@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "paths": {
+      "@fennec/db": ["./packages/db/src"],
+      "@fennec/types": ["./packages/types/src"],
+      "@fennec/sandbox": ["./packages/sandbox/src"],
+      "@fennec/auth": ["./packages/auth/src"],
+      "@fennec/realtime": ["./packages/realtime/src"],
+      "@fennec/utils": ["./packages/utils/src"]
+    }
+  }
+}

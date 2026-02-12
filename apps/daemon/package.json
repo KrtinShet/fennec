@@ -1,0 +1,16 @@
+{
+  "name": "@fennec/daemon",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/daemon.ts",
+    "build": "tsup src/daemon.ts --format esm --dts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.8.2",
+    "@types/node": "^22.0.0"
+  }
+}
