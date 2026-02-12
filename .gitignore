@@ -45,3 +45,4 @@ yarn-debug.log*
 # Lock files (using pnpm)
 package-lock.json
 yarn.lock
+test-results/
