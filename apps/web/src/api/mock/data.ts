@@ -5,15 +5,26 @@
 import type { Workspace } from "@/contexts/workspace-context";
 import type { Project, ProjectRepository } from "@/types/project";
 import type { Task } from "@/types/task";
-import type { Sprint, SprintWithTasks } from "@/types/sprint";
-import type { Thread, Message, TaskProposal, RequirementSummary, DecisionLog } from "@/types/chat";
+import type { SprintWithTasks } from "@/types/sprint";
+import type {
+  Thread,
+  Message,
+  TaskProposal,
+  RequirementSummary,
+  DecisionLog,
+} from "@/types/chat";
 import type { ActivityEvent } from "@/types/activity";
 import type { CostSummary } from "@/types/cost";
-import type { Flow, FlowTemplate, FlowRun, FlowStep } from "@/types/flow";
+import type { Flow, FlowTemplate, FlowRun } from "@/types/flow";
 
 // ─── Inline supplementary types ────────────────────────────────────────────
 
-export type ThreadType = "meeting_notes" | "brainstorm" | "planning" | "debug" | "freeform";
+export type ThreadType =
+  | "meeting_notes"
+  | "brainstorm"
+  | "planning"
+  | "debug"
+  | "freeform";
 
 export interface ExtendedThread extends Thread {
   type: ThreadType;
@@ -126,7 +137,8 @@ export const MOCK_WORKSPACES: ExtendedWorkspace[] = [
   {
     id: WS_ACME,
     name: "Baarazify",
-    description: "AI-powered recruitment platform — ATS, matching engine, analytics",
+    description:
+      "AI-powered recruitment platform — ATS, matching engine, analytics",
     accent: "#FF6B2B",
     type: "service_client",
   },
@@ -140,7 +152,8 @@ export const MOCK_WORKSPACES: ExtendedWorkspace[] = [
   {
     id: WS_SIDE,
     name: "PXL Node",
-    description: "Distributed pixel rendering pipeline — GPU nodes, scheduler, API",
+    description:
+      "Distributed pixel rendering pipeline — GPU nodes, scheduler, API",
     accent: "#06B6D4",
     type: "solo",
   },
@@ -157,9 +170,16 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     name: "baarazify-app",
     path: "/repos/baarazify/app",
     repositories: [
-      { id: "repo_ac01fe_1", url: "git@github.com:baarazify/app.git", branch: "main", label: "App", path: "/repos/baarazify/app" },
+      {
+        id: "repo_ac01fe_1",
+        url: "git@github.com:baarazify/app.git",
+        branch: "main",
+        label: "App",
+        path: "/repos/baarazify/app",
+      },
     ],
-    description: "Next.js recruitment platform with AI matching, job board, and applicant tracking",
+    description:
+      "Next.js recruitment platform with AI matching, job board, and applicant tracking",
     languages: ["TypeScript", "CSS", "HTML"],
     last_commit_message: "feat: implement PKCE challenge generation",
     last_commit_at: hoursAgo(2),
@@ -178,10 +198,23 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     name: "odx-exchange",
     path: "/repos/odx/exchange",
     repositories: [
-      { id: "repo_odx_web", url: "git@github.com:odx-exchange/web.git", branch: "main", label: "Frontend", path: "/repos/odx/web" },
-      { id: "repo_odx_engine", url: "git@github.com:odx-exchange/engine.git", branch: "main", label: "Trading Engine", path: "/repos/odx/engine" },
+      {
+        id: "repo_odx_web",
+        url: "git@github.com:odx-exchange/web.git",
+        branch: "main",
+        label: "Frontend",
+        path: "/repos/odx/web",
+      },
+      {
+        id: "repo_odx_engine",
+        url: "git@github.com:odx-exchange/engine.git",
+        branch: "main",
+        label: "Trading Engine",
+        path: "/repos/odx/engine",
+      },
     ],
-    description: "Full-stack DEX with Next.js frontend, Rust trading engine, and custody integration",
+    description:
+      "Full-stack DEX with Next.js frontend, Rust trading engine, and custody integration",
     languages: ["TypeScript", "Rust", "SQL", "CSS"],
     last_commit_message: "feat: add step 2 workspace creation form",
     last_commit_at: hoursAgo(1),
@@ -200,10 +233,23 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     name: "pxl-scheduler",
     path: "/repos/pxl/scheduler",
     repositories: [
-      { id: "repo_pxl_sched", url: "git@github.com:pxl-node/scheduler.git", branch: "main", label: "Scheduler", path: "/repos/pxl/scheduler" },
-      { id: "repo_pxl_queue", url: "git@github.com:pxl-node/queue.git", branch: "main", label: "Queue", path: "/repos/pxl/queue" },
+      {
+        id: "repo_pxl_sched",
+        url: "git@github.com:pxl-node/scheduler.git",
+        branch: "main",
+        label: "Scheduler",
+        path: "/repos/pxl/scheduler",
+      },
+      {
+        id: "repo_pxl_queue",
+        url: "git@github.com:pxl-node/queue.git",
+        branch: "main",
+        label: "Queue",
+        path: "/repos/pxl/queue",
+      },
     ],
-    description: "Job scheduler for distributed GPU rendering — queue management, worker orchestration",
+    description:
+      "Job scheduler for distributed GPU rendering — queue management, worker orchestration",
     languages: ["TypeScript", "Rust"],
     last_commit_message: "feat: implement priority queue for render jobs",
     last_commit_at: minutesAgo(30),
@@ -222,10 +268,23 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     name: "pxl-gpu-runtime",
     path: "/repos/pxl/gpu-runtime",
     repositories: [
-      { id: "repo_pxl_gpu", url: "git@github.com:pxl-node/gpu-runtime.git", branch: "main", label: "Runtime", path: "/repos/pxl/gpu-runtime" },
-      { id: "repo_pxl_shaders", url: "git@github.com:pxl-node/shaders.git", branch: "develop", label: "Shaders", path: "/repos/pxl/shaders" },
+      {
+        id: "repo_pxl_gpu",
+        url: "git@github.com:pxl-node/gpu-runtime.git",
+        branch: "main",
+        label: "Runtime",
+        path: "/repos/pxl/gpu-runtime",
+      },
+      {
+        id: "repo_pxl_shaders",
+        url: "git@github.com:pxl-node/shaders.git",
+        branch: "develop",
+        label: "Shaders",
+        path: "/repos/pxl/shaders",
+      },
     ],
-    description: "GPU compute runtime with CUDA/Metal backends and shader compilation pipeline",
+    description:
+      "GPU compute runtime with CUDA/Metal backends and shader compilation pipeline",
     languages: ["Rust", "CUDA", "TOML"],
     last_commit_message: "feat: add Metal backend for M-series GPU support",
     last_commit_at: hoursAgo(3),
@@ -244,9 +303,16 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     name: "pxl-api",
     path: "/repos/pxl/api",
     repositories: [
-      { id: "repo_pxl_api", url: "git@github.com:pxl-node/api.git", branch: "main", label: "API", path: "/repos/pxl/api" },
+      {
+        id: "repo_pxl_api",
+        url: "git@github.com:pxl-node/api.git",
+        branch: "main",
+        label: "API",
+        path: "/repos/pxl/api",
+      },
     ],
-    description: "REST/GraphQL API for submitting render jobs and managing GPU node fleet",
+    description:
+      "REST/GraphQL API for submitting render jobs and managing GPU node fleet",
     languages: ["TypeScript", "SQL"],
     last_commit_message: "fix: handle timeout on long-running render jobs",
     last_commit_at: hoursAgo(6),
@@ -272,7 +338,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Implement OAuth2 flow with PKCE",
-    description: "Add OAuth2 authorization code flow with PKCE for the recruitment dashboard. Must support Google and GitHub providers.",
+    description:
+      "Add OAuth2 authorization code flow with PKCE for the recruitment dashboard. Must support Google and GitHub providers.",
     status: "running",
     priority: "critical",
     priority_raw: 1,
@@ -295,7 +362,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Add CSV export to reports page",
-    description: "Users should be able to export any report as a CSV file. Include column headers and handle unicode.",
+    description:
+      "Users should be able to export any report as a CSV file. Include column headers and handle unicode.",
     status: "running",
     priority: "high",
     priority_raw: 3,
@@ -318,7 +386,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Fix login timeout on mobile Safari",
-    description: "Login session expires after 30 seconds on mobile Safari due to cookie SameSite attribute issue.",
+    description:
+      "Login session expires after 30 seconds on mobile Safari due to cookie SameSite attribute issue.",
     status: "done",
     priority: "critical",
     priority_raw: 1,
@@ -340,7 +409,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Add rate limiting to public API endpoints",
-    description: "Implement token-bucket rate limiting on all /api/v1/public/* endpoints. 100 req/min per API key.",
+    description:
+      "Implement token-bucket rate limiting on all /api/v1/public/* endpoints. 100 req/min per API key.",
     status: "done",
     priority: "high",
     priority_raw: 3,
@@ -363,7 +433,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Migrate user table to UUID primary keys",
-    description: "Replace auto-increment integer IDs with UUIDs across the user table and all foreign key references.",
+    description:
+      "Replace auto-increment integer IDs with UUIDs across the user table and all foreign key references.",
     status: "done",
     priority: "medium",
     priority_raw: 5,
@@ -386,7 +457,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Build role-based access control UI",
-    description: "Create admin UI for managing roles and permissions. Must support custom roles beyond the default admin/member/viewer.",
+    description:
+      "Create admin UI for managing roles and permissions. Must support custom roles beyond the default admin/member/viewer.",
     status: "done",
     priority: "high",
     priority_raw: 3,
@@ -409,7 +481,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Set up webhook delivery system",
-    description: "Build reliable webhook delivery with exponential backoff retries and delivery logs.",
+    description:
+      "Build reliable webhook delivery with exponential backoff retries and delivery logs.",
     status: "pending",
     priority: "medium",
     priority_raw: 5,
@@ -432,7 +505,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Add dark mode toggle to settings",
-    description: "Implement theme switching with system preference detection and manual override.",
+    description:
+      "Implement theme switching with system preference detection and manual override.",
     status: "done",
     priority: "low",
     priority_raw: 7,
@@ -455,7 +529,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Fix N+1 query in billing endpoint",
-    description: "The /api/v1/billing/invoices endpoint makes N+1 queries for line items. Use eager loading.",
+    description:
+      "The /api/v1/billing/invoices endpoint makes N+1 queries for line items. Use eager loading.",
     status: "failed",
     priority: "high",
     priority_raw: 3,
@@ -468,7 +543,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     execution_target: "claude_code",
     source: "manual",
     cost_usd: 0.15,
-    error_message: "Test suite failed: expected 1 query but got 3. The eager loading join produces duplicate rows when invoices have multiple line items.",
+    error_message:
+      "Test suite failed: expected 1 query but got 3. The eager loading join produces duplicate rows when invoices have multiple line items.",
     created_at: daysAgo(1),
     completed_at: null,
   },
@@ -477,7 +553,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     title: "Implement real-time notification bell",
-    description: "Add a notification dropdown in the top nav that shows real-time updates via WebSocket.",
+    description:
+      "Add a notification dropdown in the top nav that shows real-time updates via WebSocket.",
     status: "pending",
     priority: "medium",
     priority_raw: 5,
@@ -502,7 +579,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Build onboarding wizard with 3 steps",
-    description: "Create a multi-step onboarding flow: profile setup, workspace creation, and invite teammates.",
+    description:
+      "Create a multi-step onboarding flow: profile setup, workspace creation, and invite teammates.",
     status: "running",
     priority: "high",
     priority_raw: 3,
@@ -526,7 +604,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Implement search API with full-text indexing",
-    description: "Add Tantivy-based full-text search across tasks, messages, and documents.",
+    description:
+      "Add Tantivy-based full-text search across tasks, messages, and documents.",
     status: "done",
     priority: "high",
     priority_raw: 3,
@@ -549,7 +628,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Add keyboard shortcuts for power users",
-    description: "Implement global keyboard shortcuts: Cmd+K for command palette, Cmd+/ for help, arrow keys for navigation.",
+    description:
+      "Implement global keyboard shortcuts: Cmd+K for command palette, Cmd+/ for help, arrow keys for navigation.",
     status: "done",
     priority: "medium",
     priority_raw: 5,
@@ -572,7 +652,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Fix hydration mismatch on dashboard page",
-    description: "Next.js hydration error when rendering relative timestamps. Server and client produce different strings.",
+    description:
+      "Next.js hydration error when rendering relative timestamps. Server and client produce different strings.",
     status: "done",
     priority: "high",
     priority_raw: 3,
@@ -594,7 +675,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Add WebSocket support for live task updates",
-    description: "Implement WebSocket server in Rust for pushing task status changes to connected clients.",
+    description:
+      "Implement WebSocket server in Rust for pushing task status changes to connected clients.",
     status: "blocked",
     priority: "high",
     priority_raw: 3,
@@ -617,7 +699,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Implement drag-and-drop kanban board",
-    description: "Build a kanban board view for tasks with drag-and-drop between columns using dnd-kit.",
+    description:
+      "Build a kanban board view for tasks with drag-and-drop between columns using dnd-kit.",
     status: "done",
     priority: "medium",
     priority_raw: 5,
@@ -640,7 +723,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     title: "Create analytics dashboard with charts",
-    description: "Build analytics page showing task completion rate, velocity, and cost trends using Recharts.",
+    description:
+      "Build analytics page showing task completion rate, velocity, and cost trends using Recharts.",
     status: "pending",
     priority: "medium",
     priority_raw: 5,
@@ -665,7 +749,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     title: "Implement priority queue for render jobs",
-    description: "Build a priority-based job queue that schedules render tasks across available GPU workers based on urgency and estimated duration.",
+    description:
+      "Build a priority-based job queue that schedules render tasks across available GPU workers based on urgency and estimated duration.",
     status: "running",
     priority: "high",
     priority_raw: 3,
@@ -688,7 +773,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     title: "Write comprehensive README with scheduler examples",
-    description: "Create README.md with installation, quick start, API reference for the job scheduler, and configuration guide.",
+    description:
+      "Create README.md with installation, quick start, API reference for the job scheduler, and configuration guide.",
     status: "done",
     priority: "medium",
     priority_raw: 5,
@@ -711,7 +797,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     title: "Set up CI pipeline with GitHub Actions",
-    description: "Configure GitHub Actions for lint, test, build, and publish on tag for pxl-scheduler.",
+    description:
+      "Configure GitHub Actions for lint, test, build, and publish on tag for pxl-scheduler.",
     status: "done",
     priority: "medium",
     priority_raw: 5,
@@ -734,7 +821,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     title: "Fix memory leak in recursive job dependency resolution",
-    description: "Deeply nested job dependency chains cause stack overflow. Need to convert recursive resolution to iterative.",
+    description:
+      "Deeply nested job dependency chains cause stack overflow. Need to convert recursive resolution to iterative.",
     status: "failed",
     priority: "critical",
     priority_raw: 1,
@@ -748,7 +836,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     execution_target: "claude_code",
     source: "manual",
     cost_usd: 0.07,
-    error_message: "Iterative approach passes depth test but fails on circular dependency detection. Need to add a visited-set check.",
+    error_message:
+      "Iterative approach passes depth test but fails on circular dependency detection. Need to add a visited-set check.",
     created_at: hoursAgo(10),
     completed_at: null,
   },
@@ -757,7 +846,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     title: "Add custom error message support for scheduler errors",
-    description: "Allow users to provide custom error messages for scheduler failures and job timeouts.",
+    description:
+      "Allow users to provide custom error messages for scheduler failures and job timeouts.",
     status: "pending",
     priority: "low",
     priority_raw: 7,
@@ -781,7 +871,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_PXL_GPU,
     title: "Add Metal backend for M-series GPU support",
-    description: "Implement a Metal compute backend to support Apple Silicon GPUs for shader compilation and rendering.",
+    description:
+      "Implement a Metal compute backend to support Apple Silicon GPUs for shader compilation and rendering.",
     status: "running",
     priority: "high",
     priority_raw: 3,
@@ -804,7 +895,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_PXL_GPU,
     title: "Implement shader hot-reload for development",
-    description: "Watch shader source files and recompile on change, pushing updated pipelines to running render sessions.",
+    description:
+      "Watch shader source files and recompile on change, pushing updated pipelines to running render sessions.",
     status: "pending",
     priority: "medium",
     priority_raw: 5,
@@ -828,7 +920,8 @@ export const MOCK_TASKS: (Task & { workspace_id: string })[] = [
     workspace_id: WS_SIDE,
     project_id: PROJ_PXL_API,
     title: "Handle timeout on long-running render jobs",
-    description: "Add configurable timeout handling for render jobs that exceed expected duration, with graceful cancellation and partial result retrieval.",
+    description:
+      "Add configurable timeout handling for render jobs that exceed expected duration, with graceful cancellation and partial result retrieval.",
     status: "done",
     priority: "high",
     priority_raw: 3,
@@ -865,16 +958,66 @@ export const MOCK_SPRINTS: SprintWithTasks[] = [
     updated_at: hoursAgo(2),
     task_count: 10,
     tasks: [
-      { id: "tsk_a001", title: "Implement OAuth2 flow with PKCE", status: "running", priority: "critical" },
-      { id: "tsk_a003", title: "Fix login timeout on mobile Safari", status: "done", priority: "critical" },
-      { id: "tsk_a006", title: "Build role-based access control UI", status: "done", priority: "high" },
-      { id: "tsk_a008", title: "Add dark mode toggle to settings", status: "done", priority: "low" },
-      { id: "tsk_a010", title: "Implement real-time notification bell", status: "pending", priority: "medium" },
-      { id: "spr_t01", title: "Add session refresh endpoint", status: "done", priority: "high" },
-      { id: "spr_t02", title: "Write auth integration tests", status: "done", priority: "medium" },
-      { id: "spr_t03", title: "Add password reset flow", status: "done", priority: "high" },
-      { id: "spr_t04", title: "Implement MFA with TOTP", status: "done", priority: "medium" },
-      { id: "spr_t05", title: "Create auth documentation", status: "pending", priority: "low" },
+      {
+        id: "tsk_a001",
+        title: "Implement OAuth2 flow with PKCE",
+        status: "running",
+        priority: "critical",
+      },
+      {
+        id: "tsk_a003",
+        title: "Fix login timeout on mobile Safari",
+        status: "done",
+        priority: "critical",
+      },
+      {
+        id: "tsk_a006",
+        title: "Build role-based access control UI",
+        status: "done",
+        priority: "high",
+      },
+      {
+        id: "tsk_a008",
+        title: "Add dark mode toggle to settings",
+        status: "done",
+        priority: "low",
+      },
+      {
+        id: "tsk_a010",
+        title: "Implement real-time notification bell",
+        status: "pending",
+        priority: "medium",
+      },
+      {
+        id: "spr_t01",
+        title: "Add session refresh endpoint",
+        status: "done",
+        priority: "high",
+      },
+      {
+        id: "spr_t02",
+        title: "Write auth integration tests",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t03",
+        title: "Add password reset flow",
+        status: "done",
+        priority: "high",
+      },
+      {
+        id: "spr_t04",
+        title: "Implement MFA with TOTP",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t05",
+        title: "Create auth documentation",
+        status: "pending",
+        priority: "low",
+      },
     ],
   },
   {
@@ -890,18 +1033,78 @@ export const MOCK_SPRINTS: SprintWithTasks[] = [
     updated_at: daysAgo(7),
     task_count: 12,
     tasks: [
-      { id: "tsk_a004", title: "Add rate limiting to public API endpoints", status: "done", priority: "high" },
-      { id: "tsk_a005", title: "Migrate user table to UUID primary keys", status: "done", priority: "medium" },
-      { id: "spr_t06", title: "Add pagination to list endpoints", status: "done", priority: "medium" },
-      { id: "spr_t07", title: "Implement API key rotation", status: "done", priority: "high" },
-      { id: "spr_t08", title: "Add request/response logging", status: "done", priority: "medium" },
-      { id: "spr_t09", title: "Write OpenAPI spec for v2", status: "done", priority: "medium" },
-      { id: "spr_t10", title: "Add CORS configuration", status: "done", priority: "low" },
-      { id: "spr_t11", title: "Implement batch operations endpoint", status: "done", priority: "high" },
-      { id: "spr_t12", title: "Add ETag support for caching", status: "done", priority: "low" },
-      { id: "spr_t13", title: "Set up API monitoring alerts", status: "done", priority: "medium" },
-      { id: "spr_t14", title: "Write API migration guide", status: "done", priority: "medium" },
-      { id: "spr_t15", title: "Performance test all v2 endpoints", status: "done", priority: "high" },
+      {
+        id: "tsk_a004",
+        title: "Add rate limiting to public API endpoints",
+        status: "done",
+        priority: "high",
+      },
+      {
+        id: "tsk_a005",
+        title: "Migrate user table to UUID primary keys",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t06",
+        title: "Add pagination to list endpoints",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t07",
+        title: "Implement API key rotation",
+        status: "done",
+        priority: "high",
+      },
+      {
+        id: "spr_t08",
+        title: "Add request/response logging",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t09",
+        title: "Write OpenAPI spec for v2",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t10",
+        title: "Add CORS configuration",
+        status: "done",
+        priority: "low",
+      },
+      {
+        id: "spr_t11",
+        title: "Implement batch operations endpoint",
+        status: "done",
+        priority: "high",
+      },
+      {
+        id: "spr_t12",
+        title: "Add ETag support for caching",
+        status: "done",
+        priority: "low",
+      },
+      {
+        id: "spr_t13",
+        title: "Set up API monitoring alerts",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t14",
+        title: "Write API migration guide",
+        status: "done",
+        priority: "medium",
+      },
+      {
+        id: "spr_t15",
+        title: "Performance test all v2 endpoints",
+        status: "done",
+        priority: "high",
+      },
     ],
   },
   {
@@ -917,11 +1120,36 @@ export const MOCK_SPRINTS: SprintWithTasks[] = [
     updated_at: hoursAgo(2),
     task_count: 5,
     tasks: [
-      { id: "tsk_m001", title: "Build onboarding wizard with 3 steps", status: "running", priority: "high" },
-      { id: "tsk_m005", title: "Add WebSocket support for live task updates", status: "blocked", priority: "high" },
-      { id: "tsk_m007", title: "Create analytics dashboard with charts", status: "pending", priority: "medium" },
-      { id: "spr_t16", title: "Add email verification flow", status: "pending", priority: "high" },
-      { id: "spr_t17", title: "Write beta launch checklist", status: "pending", priority: "medium" },
+      {
+        id: "tsk_m001",
+        title: "Build onboarding wizard with 3 steps",
+        status: "running",
+        priority: "high",
+      },
+      {
+        id: "tsk_m005",
+        title: "Add WebSocket support for live task updates",
+        status: "blocked",
+        priority: "high",
+      },
+      {
+        id: "tsk_m007",
+        title: "Create analytics dashboard with charts",
+        status: "pending",
+        priority: "medium",
+      },
+      {
+        id: "spr_t16",
+        title: "Add email verification flow",
+        status: "pending",
+        priority: "high",
+      },
+      {
+        id: "spr_t17",
+        title: "Write beta launch checklist",
+        status: "pending",
+        priority: "medium",
+      },
     ],
   },
 ];
@@ -940,7 +1168,8 @@ export const MOCK_THREADS: ExtendedThread[] = [
     createdAt: daysAgo(3),
     updatedAt: hoursAgo(8),
     messageCount: 8,
-    lastMessagePreview: "Extracted 4 action items from the Q1 review meeting...",
+    lastMessagePreview:
+      "Extracted 4 action items from the Q1 review meeting...",
   },
   {
     id: THREAD_NOTIF,
@@ -973,7 +1202,8 @@ export const MOCK_THREADS: ExtendedThread[] = [
     createdAt: daysAgo(2),
     updatedAt: daysAgo(1),
     messageCount: 10,
-    lastMessagePreview: "Root cause: SameSite cookie attribute not set for cross-origin...",
+    lastMessagePreview:
+      "Root cause: SameSite cookie attribute not set for cross-origin...",
   },
   {
     id: THREAD_CSV,
@@ -984,7 +1214,8 @@ export const MOCK_THREADS: ExtendedThread[] = [
     createdAt: daysAgo(1),
     updatedAt: hoursAgo(3),
     messageCount: 5,
-    lastMessagePreview: "Client needs CSV export for reports, invoices, and user lists...",
+    lastMessagePreview:
+      "Client needs CSV export for reports, invoices, and user lists...",
   },
   {
     id: THREAD_ARCH,
@@ -995,7 +1226,8 @@ export const MOCK_THREADS: ExtendedThread[] = [
     createdAt: daysAgo(4),
     updatedAt: daysAgo(2),
     messageCount: 15,
-    lastMessagePreview: "Agreed on event-sourcing for the task system with CQRS...",
+    lastMessagePreview:
+      "Agreed on event-sourcing for the task system with CQRS...",
   },
 ];
 
@@ -1005,11 +1237,13 @@ export const MOCK_THREADS: ExtendedThread[] = [
 
 const taskProposalNotification: TaskProposal = {
   type: "task_proposal",
-  summary: "Based on the notification system discussion, here are the proposed tasks:",
+  summary:
+    "Based on the notification system discussion, here are the proposed tasks:",
   tasks: [
     {
       title: "Implement real-time notification bell",
-      description: "Add a notification dropdown in the top nav that shows real-time updates via WebSocket.",
+      description:
+        "Add a notification dropdown in the top nav that shows real-time updates via WebSocket.",
       acceptance_criteria: [
         "Bell icon with unread count badge",
         "Dropdown shows last 20 notifications",
@@ -1022,7 +1256,8 @@ const taskProposalNotification: TaskProposal = {
     },
     {
       title: "Set up webhook delivery system",
-      description: "Build reliable webhook delivery with exponential backoff retries and delivery logs.",
+      description:
+        "Build reliable webhook delivery with exponential backoff retries and delivery logs.",
       acceptance_criteria: [
         "Webhook registration endpoint with URL validation",
         "Delivery with 3 retries and exponential backoff",
@@ -1034,7 +1269,8 @@ const taskProposalNotification: TaskProposal = {
     },
     {
       title: "Add email notification preferences",
-      description: "Let users configure which events trigger email notifications.",
+      description:
+        "Let users configure which events trigger email notifications.",
       acceptance_criteria: [
         "Settings page with notification toggles",
         "Per-event-type email opt-in/out",
@@ -1058,11 +1294,27 @@ const requirementSummaryQ1: RequirementSummary = {
   title: "Q1 Review Requirements",
   source: "Q1 review meeting notes",
   requirements: [
-    { id: 1, text: "OAuth2 flow with PKCE for recruitment dashboard (Google + GitHub)", priority: "critical" },
-    { id: 2, text: "CSV export on all report pages with Unicode support", priority: "high" },
-    { id: 3, text: "Fix mobile Safari login timeout before Friday demo", priority: "critical" },
+    {
+      id: 1,
+      text: "OAuth2 flow with PKCE for recruitment dashboard (Google + GitHub)",
+      priority: "critical",
+    },
+    {
+      id: 2,
+      text: "CSV export on all report pages with Unicode support",
+      priority: "high",
+    },
+    {
+      id: 3,
+      text: "Fix mobile Safari login timeout before Friday demo",
+      priority: "critical",
+    },
     { id: 4, text: "Plan webhook delivery system for Q2", priority: "medium" },
-    { id: 5, text: "Expand rate limiting monitoring dashboard", priority: "low" },
+    {
+      id: 5,
+      text: "Expand rate limiting monitoring dashboard",
+      priority: "low",
+    },
   ],
 };
 
@@ -1070,9 +1322,24 @@ const decisionLogArch: DecisionLog = {
   type: "decision_log",
   title: "Architecture Decisions",
   decisions: [
-    { id: 1, decision: "Use event-sourcing with CQRS for the task management system", rationale: "Full audit trail, time-travel debugging, natural fit for real-time features" },
-    { id: 2, decision: "PostgreSQL for event store, Redis for hot read models", rationale: "Append-only events table in Postgres, materialized views in Redis for kanban/dashboard" },
-    { id: 3, decision: "Redis Streams as the event bus for projections and notifications", rationale: "Lightweight, built-in consumer groups, already in our stack" },
+    {
+      id: 1,
+      decision: "Use event-sourcing with CQRS for the task management system",
+      rationale:
+        "Full audit trail, time-travel debugging, natural fit for real-time features",
+    },
+    {
+      id: 2,
+      decision: "PostgreSQL for event store, Redis for hot read models",
+      rationale:
+        "Append-only events table in Postgres, materialized views in Redis for kanban/dashboard",
+    },
+    {
+      id: 3,
+      decision:
+        "Redis Streams as the event bus for projections and notifications",
+      rationale: "Lightweight, built-in consumer groups, already in our stack",
+    },
   ],
 };
 
@@ -1127,7 +1394,8 @@ Should I create tasks for the Q2 webhook planning and update the CSV export task
     id: "msg_q1_03",
     threadId: THREAD_Q1,
     role: "user",
-    content: "Yes, update the CSV task and create a webhook planning task. Also mark the login bug as critical priority.",
+    content:
+      "Yes, update the CSV task and create a webhook planning task. Also mark the login bug as critical priority.",
     createdAt: daysAgo(3),
   },
   {
@@ -1149,7 +1417,8 @@ The Auth System v1 sprint now shows 7/10 tasks complete. The two critical items 
     id: "msg_notif_01",
     threadId: THREAD_NOTIF,
     role: "user",
-    content: "I want to build a notification system for Baarazify. Users should get real-time notifications in the app, and optionally via email. We also need webhooks for their API consumers.",
+    content:
+      "I want to build a notification system for Baarazify. Users should get real-time notifications in the app, and optionally via email. We also need webhooks for their API consumers.",
     createdAt: daysAgo(2),
   },
   {
@@ -1189,7 +1458,8 @@ Let me propose some tasks based on this.`,
     id: "msg_notif_04",
     threadId: THREAD_NOTIF,
     role: "user",
-    content: "Looks good. Let's go with just the bell dropdown for now, skip the full notification center. Approve the first two tasks, skip the email one for now.",
+    content:
+      "Looks good. Let's go with just the bell dropdown for now, skip the full notification center. Approve the first two tasks, skip the email one for now.",
     createdAt: daysAgo(2),
   },
   {
@@ -1210,7 +1480,8 @@ The webhook system needs to be built first since the notification bell depends o
     id: "msg_oauth_01",
     threadId: THREAD_OAUTH,
     role: "user",
-    content: "We need to implement OAuth2 for the recruitment dashboard. Requirements: Google and GitHub providers, secure token storage, and it needs to work with our existing session system.",
+    content:
+      "We need to implement OAuth2 for the recruitment dashboard. Requirements: Google and GitHub providers, secure token storage, and it needs to work with our existing session system.",
     createdAt: daysAgo(5),
   },
   {
@@ -1265,7 +1536,8 @@ The task includes acceptance criteria for both Google and GitHub providers, PKCE
     id: "msg_login_01",
     threadId: THREAD_LOGIN,
     role: "user",
-    content: "Users are reporting that the login session expires almost immediately on mobile Safari. Works fine on Chrome and Firefox. Can you investigate?",
+    content:
+      "Users are reporting that the login session expires almost immediately on mobile Safari. Works fine on Chrome and Firefox. Can you investigate?",
     createdAt: daysAgo(2),
   },
   {
@@ -1357,7 +1629,8 @@ I've updated **tsk_a002** with the expanded scope covering all 4 export targets.
     id: "msg_arch_01",
     threadId: THREAD_ARCH,
     role: "user",
-    content: "Let's discuss the architecture for the task system. I'm thinking event-sourcing might be a good fit since we need full audit trails and the ability to replay state.",
+    content:
+      "Let's discuss the architecture for the task system. I'm thinking event-sourcing might be a good fit since we need full audit trails and the ability to replay state.",
     createdAt: daysAgo(4),
   },
   {
@@ -1394,7 +1667,8 @@ The main trade-off is increased complexity in the write path, but the benefits f
     id: "msg_arch_03",
     threadId: THREAD_ARCH,
     role: "user",
-    content: "I agree. Let's go with PostgreSQL for the event store and Redis for the hot read models. Can you document this decision?",
+    content:
+      "I agree. Let's go with PostgreSQL for the event store and Redis for the hot read models. Can you document this decision?",
     createdAt: daysAgo(4),
   },
   {
@@ -1463,7 +1737,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(1),
-    description: 'Completed "Fix login timeout on mobile Safari" — SameSite cookie fix verified on iOS 17',
+    description:
+      'Completed "Fix login timeout on mobile Safari" — SameSite cookie fix verified on iOS 17',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { task_id: "tsk_a003", project_id: PROJ_ACME_FE },
@@ -1473,7 +1748,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(3),
-    description: 'Completed "Add rate limiting to public API endpoints" — 100 req/min per API key',
+    description:
+      'Completed "Add rate limiting to public API endpoints" — 100 req/min per API key',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { task_id: "tsk_a004", project_id: PROJ_ACME_FE },
@@ -1483,7 +1759,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_failed",
     actor: "fennec",
     timestamp: hoursAgo(2),
-    description: 'Failed "Fix N+1 query in billing endpoint" — eager loading produces duplicate rows',
+    description:
+      'Failed "Fix N+1 query in billing endpoint" — eager loading produces duplicate rows',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { task_id: "tsk_a009", project_id: PROJ_ACME_FE },
@@ -1493,7 +1770,7 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(4),
-    description: "Sprint \"API Endpoints v2\" completed — all 12 tasks done",
+    description: 'Sprint "API Endpoints v2" completed — all 12 tasks done',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { sprint_id: SPRINT_API },
@@ -1503,7 +1780,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_started",
     actor: "fennec",
     timestamp: hoursAgo(1),
-    description: 'Started "Build onboarding wizard with 3 steps" on odx-exchange',
+    description:
+      'Started "Build onboarding wizard with 3 steps" on odx-exchange',
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     data: { task_id: "tsk_m001", project_id: PROJ_MYAPP_WEB },
@@ -1513,7 +1791,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(5),
-    description: 'Completed "Implement search API with full-text indexing" — Tantivy index operational',
+    description:
+      'Completed "Implement search API with full-text indexing" — Tantivy index operational',
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     data: { task_id: "tsk_m002", project_id: PROJ_MYAPP_WEB },
@@ -1523,7 +1802,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(8),
-    description: 'Completed "Add keyboard shortcuts for power users" — Cmd+K, Cmd+/, arrow keys',
+    description:
+      'Completed "Add keyboard shortcuts for power users" — Cmd+K, Cmd+/, arrow keys',
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     data: { task_id: "tsk_m003", project_id: PROJ_MYAPP_WEB },
@@ -1533,7 +1813,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(12),
-    description: 'Completed "Fix hydration mismatch on dashboard page" — relative timestamps fixed',
+    description:
+      'Completed "Fix hydration mismatch on dashboard page" — relative timestamps fixed',
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     data: { task_id: "tsk_m004", project_id: PROJ_MYAPP_WEB },
@@ -1553,7 +1834,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_started",
     actor: "fennec",
     timestamp: minutesAgo(30),
-    description: 'Started "Implement priority queue for render jobs" on pxl-scheduler',
+    description:
+      'Started "Implement priority queue for render jobs" on pxl-scheduler',
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     data: { task_id: "tsk_s001", project_id: PROJ_OSS_LIB },
@@ -1563,7 +1845,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(10),
-    description: 'Completed "Write comprehensive README with scheduler examples" — includes API reference and configuration guide',
+    description:
+      'Completed "Write comprehensive README with scheduler examples" — includes API reference and configuration guide',
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     data: { task_id: "tsk_s002", project_id: PROJ_OSS_LIB },
@@ -1573,7 +1856,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_failed",
     actor: "fennec",
     timestamp: hoursAgo(7),
-    description: 'Failed "Fix memory leak in recursive job dependency resolution" — circular dependency detection missing',
+    description:
+      'Failed "Fix memory leak in recursive job dependency resolution" — circular dependency detection missing',
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     data: { task_id: "tsk_s004", project_id: PROJ_OSS_LIB },
@@ -1583,7 +1867,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(15),
-    description: 'Completed "Set up CI pipeline with GitHub Actions" — lint, test, build, publish configured',
+    description:
+      'Completed "Set up CI pipeline with GitHub Actions" — lint, test, build, publish configured',
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
     data: { task_id: "tsk_s003", project_id: PROJ_OSS_LIB },
@@ -1593,7 +1878,7 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(20),
-    description: "Workspace \"PXL Node\" daily cost: $1.47 (under $5.00 budget)",
+    description: 'Workspace "PXL Node" daily cost: $1.47 (under $5.00 budget)',
     workspace_id: WS_SIDE,
     project_id: PROJ_OSS_LIB,
   },
@@ -1611,7 +1896,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(22),
-    description: 'Completed "Implement drag-and-drop kanban board" — dnd-kit integration with optimistic UI',
+    description:
+      'Completed "Implement drag-and-drop kanban board" — dnd-kit integration with optimistic UI',
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     data: { task_id: "tsk_m006", project_id: PROJ_MYAPP_WEB },
@@ -1622,7 +1908,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(1),
-    description: "Daily cost report: Baarazify spent $4.82 today across 3 active agents",
+    description:
+      "Daily cost report: Baarazify spent $4.82 today across 3 active agents",
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { category: "cost", cost_usd: 4.82 },
@@ -1632,7 +1919,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(5),
-    description: "Budget alert: Baarazify at 29% of $500 monthly budget ($147.32 used)",
+    description:
+      "Budget alert: Baarazify at 29% of $500 monthly budget ($147.32 used)",
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { category: "cost", cost_usd: 147.32, budget_pct: 29 },
@@ -1653,7 +1941,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(2),
-    description: 'Sprint "Auth System v1" progress: 7/10 tasks done (70%) — 4 days remaining',
+    description:
+      'Sprint "Auth System v1" progress: 7/10 tasks done (70%) — 4 days remaining',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { category: "sprint", sprint_id: SPRINT_AUTH, progress_pct: 70 },
@@ -1663,7 +1952,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(6),
-    description: 'Sprint "Week 12 Deliverables" kicked off with 5 planned tasks for beta launch',
+    description:
+      'Sprint "Week 12 Deliverables" kicked off with 5 planned tasks for beta launch',
     workspace_id: WS_MYAPP,
     project_id: PROJ_MYAPP_WEB,
     data: { category: "sprint", sprint_id: SPRINT_W12 },
@@ -1673,7 +1963,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: daysAgo(1),
-    description: 'Completed "Add session refresh endpoint" — token refresh working for all providers',
+    description:
+      'Completed "Add session refresh endpoint" — token refresh working for all providers',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { task_id: "spr_t01", sprint_id: SPRINT_AUTH },
@@ -1683,7 +1974,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: daysAgo(1),
-    description: 'Completed "Write auth integration tests" — 94% coverage across auth flows',
+    description:
+      'Completed "Write auth integration tests" — 94% coverage across auth flows',
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     data: { task_id: "spr_t02", sprint_id: SPRINT_AUTH },
@@ -1694,7 +1986,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_started",
     actor: "fennec",
     timestamp: hoursAgo(4),
-    description: 'Started "Add Metal backend for M-series GPU support" on pxl-gpu-runtime',
+    description:
+      'Started "Add Metal backend for M-series GPU support" on pxl-gpu-runtime',
     workspace_id: WS_SIDE,
     project_id: PROJ_PXL_GPU,
     data: { task_id: "tsk_px01", project_id: PROJ_PXL_GPU },
@@ -1704,7 +1997,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "system_event",
     actor: "fennec",
     timestamp: hoursAgo(5),
-    description: "GPU runtime benchmarks: Metal backend achieving 87% of CUDA throughput on M3 Max",
+    description:
+      "GPU runtime benchmarks: Metal backend achieving 87% of CUDA throughput on M3 Max",
     workspace_id: WS_SIDE,
     project_id: PROJ_PXL_GPU,
   },
@@ -1714,7 +2008,8 @@ export const MOCK_ACTIVITY: ActivityEvent[] = [
     type: "task_completed",
     actor: "fennec",
     timestamp: hoursAgo(6),
-    description: 'Completed "Handle timeout on long-running render jobs" — graceful cancellation with partial result retrieval',
+    description:
+      'Completed "Handle timeout on long-running render jobs" — graceful cancellation with partial result retrieval',
     workspace_id: WS_SIDE,
     project_id: PROJ_PXL_API,
     data: { task_id: "tsk_px03", project_id: PROJ_PXL_API },
@@ -1776,8 +2071,8 @@ function generateTimeSeries(
 ): CostTimeSeriesPoint[] {
   const points: CostTimeSeriesPoint[] = [];
   for (let i = days - 1; i >= 0; i--) {
-    const workerJitter = 1 + (Math.sin(i * 1.7) * variance);
-    const brainJitter = 1 + (Math.cos(i * 2.3) * variance);
+    const workerJitter = 1 + Math.sin(i * 1.7) * variance;
+    const brainJitter = 1 + Math.cos(i * 2.3) * variance;
     const worker = Math.round(avgWorker * workerJitter * 100) / 100;
     const brain = Math.round(avgBrain * brainJitter * 100) / 100;
     points.push({
@@ -1801,14 +2096,54 @@ export const MOCK_COSTS: Record<string, WorkspaceCostData> = {
     budgetLimit: 500,
     timeSeries: generateTimeSeries(30, 3.2, 1.6, 0.35),
     taskCosts: [
-      { taskId: "tsk_a001", taskTitle: "Implement OAuth2 flow with PKCE", cost_usd: 0.34, model: "claude-opus-4-6" },
-      { taskId: "tsk_a002", taskTitle: "Add CSV export to reports page", cost_usd: 0.18, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_a003", taskTitle: "Fix login timeout on mobile Safari", cost_usd: 0.12, model: "claude-opus-4-6" },
-      { taskId: "tsk_a006", taskTitle: "Build role-based access control UI", cost_usd: 0.28, model: "claude-opus-4-6" },
-      { taskId: "tsk_a008", taskTitle: "Add dark mode toggle to settings", cost_usd: 0.08, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_a004", taskTitle: "Add rate limiting to public API endpoints", cost_usd: 0.22, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_a005", taskTitle: "Migrate user table to UUID primary keys", cost_usd: 0.38, model: "claude-opus-4-6" },
-      { taskId: "tsk_a009", taskTitle: "Fix N+1 query in billing endpoint", cost_usd: 0.15, model: "claude-sonnet-4-5-20250929" },
+      {
+        taskId: "tsk_a001",
+        taskTitle: "Implement OAuth2 flow with PKCE",
+        cost_usd: 0.34,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_a002",
+        taskTitle: "Add CSV export to reports page",
+        cost_usd: 0.18,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_a003",
+        taskTitle: "Fix login timeout on mobile Safari",
+        cost_usd: 0.12,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_a006",
+        taskTitle: "Build role-based access control UI",
+        cost_usd: 0.28,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_a008",
+        taskTitle: "Add dark mode toggle to settings",
+        cost_usd: 0.08,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_a004",
+        taskTitle: "Add rate limiting to public API endpoints",
+        cost_usd: 0.22,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_a005",
+        taskTitle: "Migrate user table to UUID primary keys",
+        cost_usd: 0.38,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_a009",
+        taskTitle: "Fix N+1 query in billing endpoint",
+        cost_usd: 0.15,
+        model: "claude-sonnet-4-5-20250929",
+      },
     ],
   },
   [PROJ_MYAPP_WEB]: {
@@ -1821,11 +2156,36 @@ export const MOCK_COSTS: Record<string, WorkspaceCostData> = {
     budgetLimit: 300,
     timeSeries: generateTimeSeries(30, 1.9, 1.1, 0.3),
     taskCosts: [
-      { taskId: "tsk_m001", taskTitle: "Build onboarding wizard with 3 steps", cost_usd: 0.27, model: "claude-opus-4-6" },
-      { taskId: "tsk_m003", taskTitle: "Add keyboard shortcuts for power users", cost_usd: 0.14, model: "claude-opus-4-6" },
-      { taskId: "tsk_m004", taskTitle: "Fix hydration mismatch on dashboard page", cost_usd: 0.06, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_m006", taskTitle: "Implement drag-and-drop kanban board", cost_usd: 0.19, model: "claude-opus-4-6" },
-      { taskId: "tsk_m002", taskTitle: "Implement search API with full-text indexing", cost_usd: 0.42, model: "o3" },
+      {
+        taskId: "tsk_m001",
+        taskTitle: "Build onboarding wizard with 3 steps",
+        cost_usd: 0.27,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_m003",
+        taskTitle: "Add keyboard shortcuts for power users",
+        cost_usd: 0.14,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_m004",
+        taskTitle: "Fix hydration mismatch on dashboard page",
+        cost_usd: 0.06,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_m006",
+        taskTitle: "Implement drag-and-drop kanban board",
+        cost_usd: 0.19,
+        model: "claude-opus-4-6",
+      },
+      {
+        taskId: "tsk_m002",
+        taskTitle: "Implement search API with full-text indexing",
+        cost_usd: 0.42,
+        model: "o3",
+      },
     ],
   },
   [PROJ_OSS_LIB]: {
@@ -1838,23 +2198,48 @@ export const MOCK_COSTS: Record<string, WorkspaceCostData> = {
     budgetLimit: 50,
     timeSeries: generateTimeSeries(30, 0.5, 0.25, 0.4),
     taskCosts: [
-      { taskId: "tsk_s001", taskTitle: "Implement priority queue for render jobs", cost_usd: 0.21, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_s002", taskTitle: "Write comprehensive README with scheduler examples", cost_usd: 0.09, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_s003", taskTitle: "Set up CI pipeline with GitHub Actions", cost_usd: 0.11, model: "claude-sonnet-4-5-20250929" },
-      { taskId: "tsk_s004", taskTitle: "Fix memory leak in recursive job dependency resolution", cost_usd: 0.07, model: "claude-sonnet-4-5-20250929" },
+      {
+        taskId: "tsk_s001",
+        taskTitle: "Implement priority queue for render jobs",
+        cost_usd: 0.21,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_s002",
+        taskTitle: "Write comprehensive README with scheduler examples",
+        cost_usd: 0.09,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_s003",
+        taskTitle: "Set up CI pipeline with GitHub Actions",
+        cost_usd: 0.11,
+        model: "claude-sonnet-4-5-20250929",
+      },
+      {
+        taskId: "tsk_s004",
+        taskTitle: "Fix memory leak in recursive job dependency resolution",
+        cost_usd: 0.07,
+        model: "claude-sonnet-4-5-20250929",
+      },
     ],
   },
   [PROJ_PXL_GPU]: {
     summary: {
       total_usd: 12.45,
-      worker_usd: 8.30,
+      worker_usd: 8.3,
       brain_usd: 4.15,
       task_count: 5,
     },
     budgetLimit: 30,
     timeSeries: generateTimeSeries(14, 0.6, 0.3, 0.35),
     taskCosts: [
-      { taskId: "tsk_px01", taskTitle: "Add Metal backend for M-series GPU support", cost_usd: 0.28, model: "claude-opus-4-6" },
+      {
+        taskId: "tsk_px01",
+        taskTitle: "Add Metal backend for M-series GPU support",
+        cost_usd: 0.28,
+        model: "claude-opus-4-6",
+      },
     ],
   },
   [PROJ_PXL_API]: {
@@ -1867,7 +2252,12 @@ export const MOCK_COSTS: Record<string, WorkspaceCostData> = {
     budgetLimit: 20,
     timeSeries: generateTimeSeries(14, 0.3, 0.15, 0.3),
     taskCosts: [
-      { taskId: "tsk_px03", taskTitle: "Handle timeout on long-running render jobs", cost_usd: 0.12, model: "claude-sonnet-4-5-20250929" },
+      {
+        taskId: "tsk_px03",
+        taskTitle: "Handle timeout on long-running render jobs",
+        cost_usd: 0.12,
+        model: "claude-sonnet-4-5-20250929",
+      },
     ],
   },
 };
@@ -1880,20 +2270,41 @@ export const MOCK_FLOW_TEMPLATES: FlowTemplate[] = [
   {
     id: "tmpl_pr_review",
     name: "PR Review",
-    description: "AI-powered code review on every pull request. Checks for security, errors, test coverage, and performance.",
-    trigger: { type: "event", event: "pr_opened", branches: ["main", "develop"] },
+    description:
+      "AI-powered code review on every pull request. Checks for security, errors, test coverage, and performance.",
+    trigger: {
+      type: "event",
+      event: "pr_opened",
+      branches: ["main", "develop"],
+    },
     steps: [
-      { id: "s1", type: "action", label: "Fetch PR Diff", order: 0, action: "fetch_pr_diff" },
       {
-        id: "s2", type: "ai_step", label: "Review Code", order: 1,
+        id: "s1",
+        type: "action",
+        label: "Fetch PR Diff",
+        order: 0,
+        action: "fetch_pr_diff",
+      },
+      {
+        id: "s2",
+        type: "ai_step",
+        label: "Review Code",
+        order: 1,
         ai_config: {
           persona: "pr_reviewer",
-          default_instructions: "Review this pull request for security vulnerabilities, missing error handling, test coverage gaps, edge cases, and performance issues. Be concise and actionable.",
+          default_instructions:
+            "Review this pull request for security vulnerabilities, missing error handling, test coverage gaps, edge cases, and performance issues. Be concise and actionable.",
           custom_instructions: "",
           output_format: "review_comments",
         },
       },
-      { id: "s3", type: "action", label: "Post Comments", order: 2, action: "post_github_comment" },
+      {
+        id: "s3",
+        type: "action",
+        label: "Post Comments",
+        order: 2,
+        action: "post_github_comment",
+      },
     ],
     approval_gate_enabled: true,
     category: "code_review",
@@ -1901,20 +2312,37 @@ export const MOCK_FLOW_TEMPLATES: FlowTemplate[] = [
   {
     id: "tmpl_bug_reporter",
     name: "Automated Bug Reporter",
-    description: "Periodically analyze CI/test failures, group related issues, and create bug tickets automatically.",
+    description:
+      "Periodically analyze CI/test failures, group related issues, and create bug tickets automatically.",
     trigger: { type: "schedule", cron: "0 9 * * *" },
     steps: [
-      { id: "s1", type: "action", label: "Fetch CI Results", order: 0, action: "fetch_ci_results" },
       {
-        id: "s2", type: "ai_step", label: "Analyze Failures", order: 1,
+        id: "s1",
+        type: "action",
+        label: "Fetch CI Results",
+        order: 0,
+        action: "fetch_ci_results",
+      },
+      {
+        id: "s2",
+        type: "ai_step",
+        label: "Analyze Failures",
+        order: 1,
         ai_config: {
           persona: "bug_analyst",
-          default_instructions: "Analyze test and CI failures. Group related failures by root cause. Assign severity (critical, high, medium, low). Generate structured bug tickets with title, description, and steps to reproduce.",
+          default_instructions:
+            "Analyze test and CI failures. Group related failures by root cause. Assign severity (critical, high, medium, low). Generate structured bug tickets with title, description, and steps to reproduce.",
           custom_instructions: "",
           output_format: "bug_tickets",
         },
       },
-      { id: "s3", type: "action", label: "Create Issues", order: 2, action: "create_github_issue" },
+      {
+        id: "s3",
+        type: "action",
+        label: "Create Issues",
+        order: 2,
+        action: "create_github_issue",
+      },
     ],
     approval_gate_enabled: true,
     category: "testing",
@@ -1922,16 +2350,44 @@ export const MOCK_FLOW_TEMPLATES: FlowTemplate[] = [
   {
     id: "tmpl_deploy",
     name: "Deploy on Merge",
-    description: "Run tests and deploy to staging when a PR is merged to main. Fast, no approval gate.",
+    description:
+      "Run tests and deploy to staging when a PR is merged to main. Fast, no approval gate.",
     trigger: { type: "event", event: "pr_merged", branches: ["main"] },
     steps: [
-      { id: "s1", type: "action", label: "Run Tests", order: 0, action: "trigger_github_action" },
       {
-        id: "s2", type: "condition", label: "Tests Pass?", order: 1,
-        condition: { field: "tests_passed", operator: "eq", value: "true", on_true: "s3", on_false: "s4" },
+        id: "s1",
+        type: "action",
+        label: "Run Tests",
+        order: 0,
+        action: "trigger_github_action",
       },
-      { id: "s3", type: "action", label: "Deploy to Staging", order: 2, action: "trigger_github_action" },
-      { id: "s4", type: "action", label: "Notify Status", order: 3, action: "notify_activity_feed" },
+      {
+        id: "s2",
+        type: "condition",
+        label: "Tests Pass?",
+        order: 1,
+        condition: {
+          field: "tests_passed",
+          operator: "eq",
+          value: "true",
+          on_true: "s3",
+          on_false: "s4",
+        },
+      },
+      {
+        id: "s3",
+        type: "action",
+        label: "Deploy to Staging",
+        order: 2,
+        action: "trigger_github_action",
+      },
+      {
+        id: "s4",
+        type: "action",
+        label: "Notify Status",
+        order: 3,
+        action: "notify_activity_feed",
+      },
     ],
     approval_gate_enabled: false,
     category: "deployment",
@@ -1939,20 +2395,37 @@ export const MOCK_FLOW_TEMPLATES: FlowTemplate[] = [
   {
     id: "tmpl_retro",
     name: "Sprint Retrospective",
-    description: "Generate a sprint retrospective summary with insights, action items, and recommendations.",
+    description:
+      "Generate a sprint retrospective summary with insights, action items, and recommendations.",
     trigger: { type: "manual" },
     steps: [
-      { id: "s1", type: "action", label: "Gather Sprint Data", order: 0, action: "gather_sprint_data" },
       {
-        id: "s2", type: "ai_step", label: "Generate Retro", order: 1,
+        id: "s1",
+        type: "action",
+        label: "Gather Sprint Data",
+        order: 0,
+        action: "gather_sprint_data",
+      },
+      {
+        id: "s2",
+        type: "ai_step",
+        label: "Generate Retro",
+        order: 1,
         ai_config: {
           persona: "sprint_analyst",
-          default_instructions: "Analyze sprint data: completed tasks, velocity, blockers, and team performance. Generate a retrospective covering what went well, what didn't, and actionable recommendations for the next sprint.",
+          default_instructions:
+            "Analyze sprint data: completed tasks, velocity, blockers, and team performance. Generate a retrospective covering what went well, what didn't, and actionable recommendations for the next sprint.",
           custom_instructions: "",
           output_format: "summary",
         },
       },
-      { id: "s3", type: "action", label: "Save & Notify", order: 2, action: "save_retrospective" },
+      {
+        id: "s3",
+        type: "action",
+        label: "Save & Notify",
+        order: 2,
+        action: "save_retrospective",
+      },
     ],
     approval_gate_enabled: true,
     category: "project_management",
@@ -1965,9 +2438,15 @@ export const MOCK_FLOWS: Flow[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     name: "PR Review",
-    description: "AI code review on every PR to acme-frontend. Checks security, errors, and test coverage.",
+    description:
+      "AI code review on every PR to acme-frontend. Checks security, errors, and test coverage.",
     status: "active",
-    trigger: { type: "event", event: "pr_opened", repo: "acme-corp/acme-frontend", branches: ["main"] },
+    trigger: {
+      type: "event",
+      event: "pr_opened",
+      repo: "acme-corp/acme-frontend",
+      branches: ["main"],
+    },
     steps: MOCK_FLOW_TEMPLATES[0].steps,
     approval_gate_enabled: true,
     template_id: "tmpl_pr_review",
@@ -1981,7 +2460,8 @@ export const MOCK_FLOWS: Flow[] = [
     workspace_id: WS_ACME,
     project_id: PROJ_ACME_FE,
     name: "Nightly Bug Reporter",
-    description: "Analyze CI failures every morning and create bug tickets for review.",
+    description:
+      "Analyze CI failures every morning and create bug tickets for review.",
     status: "active",
     trigger: { type: "schedule", cron: "0 9 * * *" },
     steps: MOCK_FLOW_TEMPLATES[1].steps,
@@ -1999,7 +2479,12 @@ export const MOCK_FLOWS: Flow[] = [
     name: "Deploy on Merge",
     description: "Run tests and deploy to staging on every merge to main.",
     status: "active",
-    trigger: { type: "event", event: "pr_merged", repo: "acme-corp/acme-frontend", branches: ["main"] },
+    trigger: {
+      type: "event",
+      event: "pr_merged",
+      repo: "acme-corp/acme-frontend",
+      branches: ["main"],
+    },
     steps: MOCK_FLOW_TEMPLATES[2].steps,
     approval_gate_enabled: false,
     template_id: "tmpl_deploy",
@@ -2042,25 +2527,74 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       repo: "acme-corp/acme-frontend",
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { files_changed: 4, additions: 87, deletions: 23 }, started_at: hoursAgo(2), completed_at: hoursAgo(2), duration_ms: 1200 },
       {
-        step_id: "s2", status: "success",
+        step_id: "s1",
+        status: "success",
+        output: { files_changed: 4, additions: 87, deletions: 23 },
+        started_at: hoursAgo(2),
+        completed_at: hoursAgo(2),
+        duration_ms: 1200,
+      },
+      {
+        step_id: "s2",
+        status: "success",
         output: {
           comments: [
-            { file: "src/auth/session.ts", line: 42, severity: "high", message: "Session token is stored in localStorage without encryption. Consider using httpOnly cookies or encrypted storage." },
-            { file: "src/auth/session.ts", line: 67, severity: "high", message: "Missing error handling for expired refresh tokens. If refreshToken() fails, the user will see a blank page instead of being redirected to login." },
-            { file: "src/auth/middleware.ts", line: 15, severity: "medium", message: "The timeout value is hardcoded to 3600s. Consider making this configurable via environment variable." },
+            {
+              file: "src/auth/session.ts",
+              line: 42,
+              severity: "high",
+              message:
+                "Session token is stored in localStorage without encryption. Consider using httpOnly cookies or encrypted storage.",
+            },
+            {
+              file: "src/auth/session.ts",
+              line: 67,
+              severity: "high",
+              message:
+                "Missing error handling for expired refresh tokens. If refreshToken() fails, the user will see a blank page instead of being redirected to login.",
+            },
+            {
+              file: "src/auth/middleware.ts",
+              line: 15,
+              severity: "medium",
+              message:
+                "The timeout value is hardcoded to 3600s. Consider making this configurable via environment variable.",
+            },
           ],
         },
-        started_at: hoursAgo(2), completed_at: hoursAgo(2), duration_ms: 3400,
+        started_at: hoursAgo(2),
+        completed_at: hoursAgo(2),
+        duration_ms: 3400,
       },
     ],
     approval: {
       summary: "Found 2 high-severity issues and 1 suggestion in PR #142",
       proposed_actions: [
-        { type: "review_comment", file: "src/auth/session.ts", line: 42, severity: "high", message: "Session token is stored in localStorage without encryption. Consider using httpOnly cookies or encrypted storage." },
-        { type: "review_comment", file: "src/auth/session.ts", line: 67, severity: "high", message: "Missing error handling for expired refresh tokens. If refreshToken() fails, the user will see a blank page instead of being redirected to login." },
-        { type: "review_comment", file: "src/auth/middleware.ts", line: 15, severity: "medium", message: "The timeout value is hardcoded to 3600s. Consider making this configurable via environment variable." },
+        {
+          type: "review_comment",
+          file: "src/auth/session.ts",
+          line: 42,
+          severity: "high",
+          message:
+            "Session token is stored in localStorage without encryption. Consider using httpOnly cookies or encrypted storage.",
+        },
+        {
+          type: "review_comment",
+          file: "src/auth/session.ts",
+          line: 67,
+          severity: "high",
+          message:
+            "Missing error handling for expired refresh tokens. If refreshToken() fails, the user will see a blank page instead of being redirected to login.",
+        },
+        {
+          type: "review_comment",
+          file: "src/auth/middleware.ts",
+          line: 15,
+          severity: "medium",
+          message:
+            "The timeout value is hardcoded to 3600s. Consider making this configurable via environment variable.",
+        },
       ],
       decision: "pending",
       decided_at: null,
@@ -2083,13 +2617,52 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       repo: "acme-corp/acme-frontend",
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { files_changed: 3, additions: 45, deletions: 8 }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 980 },
-      { step_id: "s2", status: "success", output: { comments: [{ file: "src/components/settings.tsx", line: 22, severity: "low", message: "Consider using CSS custom properties for theme colors instead of Tailwind dark: variants for easier maintenance." }] }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 2800 },
-      { step_id: "s3", status: "success", output: { comments_posted: 1 }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 600 },
+      {
+        step_id: "s1",
+        status: "success",
+        output: { files_changed: 3, additions: 45, deletions: 8 },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 980,
+      },
+      {
+        step_id: "s2",
+        status: "success",
+        output: {
+          comments: [
+            {
+              file: "src/components/settings.tsx",
+              line: 22,
+              severity: "low",
+              message:
+                "Consider using CSS custom properties for theme colors instead of Tailwind dark: variants for easier maintenance.",
+            },
+          ],
+        },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 2800,
+      },
+      {
+        step_id: "s3",
+        status: "success",
+        output: { comments_posted: 1 },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 600,
+      },
     ],
     approval: {
       summary: "1 low-severity suggestion for PR #139",
-      proposed_actions: [{ type: "review_comment", file: "src/components/settings.tsx", line: 22, severity: "low", message: "Consider using CSS custom properties for theme colors." }],
+      proposed_actions: [
+        {
+          type: "review_comment",
+          file: "src/components/settings.tsx",
+          line: 22,
+          severity: "low",
+          message: "Consider using CSS custom properties for theme colors.",
+        },
+      ],
       decision: "approved",
       decided_at: daysAgo(1),
       decided_by: "krtinshet",
@@ -2111,11 +2684,26 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       repo: "acme-corp/acme-frontend",
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { files_changed: 12, additions: 340, deletions: 290 }, started_at: daysAgo(3), completed_at: daysAgo(3), duration_ms: 1500 },
-      { step_id: "s2", status: "success", output: { comments: [] }, started_at: daysAgo(3), completed_at: daysAgo(3), duration_ms: 5200 },
+      {
+        step_id: "s1",
+        status: "success",
+        output: { files_changed: 12, additions: 340, deletions: 290 },
+        started_at: daysAgo(3),
+        completed_at: daysAgo(3),
+        duration_ms: 1500,
+      },
+      {
+        step_id: "s2",
+        status: "success",
+        output: { comments: [] },
+        started_at: daysAgo(3),
+        completed_at: daysAgo(3),
+        duration_ms: 5200,
+      },
     ],
     approval: {
-      summary: "Large refactor (12 files) — AI flagged 0 issues but review may be incomplete due to diff size",
+      summary:
+        "Large refactor (12 files) — AI flagged 0 issues but review may be incomplete due to diff size",
       proposed_actions: [],
       decision: "rejected",
       decided_at: daysAgo(3),
@@ -2136,23 +2724,56 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       scheduled_at: hoursAgo(14),
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { total_runs: 48, failed: 3, passed: 45 }, started_at: hoursAgo(14), completed_at: hoursAgo(14), duration_ms: 2100 },
       {
-        step_id: "s2", status: "success",
+        step_id: "s1",
+        status: "success",
+        output: { total_runs: 48, failed: 3, passed: 45 },
+        started_at: hoursAgo(14),
+        completed_at: hoursAgo(14),
+        duration_ms: 2100,
+      },
+      {
+        step_id: "s2",
+        status: "success",
         output: {
           bugs: [
-            { title: "Auth token refresh fails silently on slow connections", severity: "high", test: "test_auth_refresh_timeout", root_cause: "Missing timeout configuration in fetch wrapper" },
-            { title: "Dashboard chart renders empty on first load", severity: "medium", test: "test_dashboard_chart_init", root_cause: "Race condition between data fetch and chart initialization" },
+            {
+              title: "Auth token refresh fails silently on slow connections",
+              severity: "high",
+              test: "test_auth_refresh_timeout",
+              root_cause: "Missing timeout configuration in fetch wrapper",
+            },
+            {
+              title: "Dashboard chart renders empty on first load",
+              severity: "medium",
+              test: "test_dashboard_chart_init",
+              root_cause:
+                "Race condition between data fetch and chart initialization",
+            },
           ],
         },
-        started_at: hoursAgo(14), completed_at: hoursAgo(14), duration_ms: 4500,
+        started_at: hoursAgo(14),
+        completed_at: hoursAgo(14),
+        duration_ms: 4500,
       },
     ],
     approval: {
       summary: "Found 2 bugs from 3 test failures (1 flaky test ignored)",
       proposed_actions: [
-        { type: "github_issue", title: "Auth token refresh fails silently on slow connections", severity: "high", body: "## Description\nThe auth token refresh mechanism fails without user feedback when network latency exceeds 5s.\n\n## Steps to Reproduce\n1. Throttle network to Slow 3G\n2. Wait for token expiry (1h)\n3. Observe silent failure\n\n## Root Cause\nMissing timeout configuration in the fetch wrapper used by `refreshToken()`.", labels: ["bug", "auth", "high-priority"] },
-        { type: "github_issue", title: "Dashboard chart renders empty on first load", severity: "medium", body: "## Description\nThe dashboard performance chart shows an empty container on initial page load.\n\n## Steps to Reproduce\n1. Navigate to /dashboard\n2. Observe empty chart area for ~500ms\n\n## Root Cause\nRace condition: chart component mounts before the data fetch completes. `useEffect` dependency array is missing `data`.", labels: ["bug", "dashboard", "ux"] },
+        {
+          type: "github_issue",
+          title: "Auth token refresh fails silently on slow connections",
+          severity: "high",
+          body: "## Description\nThe auth token refresh mechanism fails without user feedback when network latency exceeds 5s.\n\n## Steps to Reproduce\n1. Throttle network to Slow 3G\n2. Wait for token expiry (1h)\n3. Observe silent failure\n\n## Root Cause\nMissing timeout configuration in the fetch wrapper used by `refreshToken()`.",
+          labels: ["bug", "auth", "high-priority"],
+        },
+        {
+          type: "github_issue",
+          title: "Dashboard chart renders empty on first load",
+          severity: "medium",
+          body: "## Description\nThe dashboard performance chart shows an empty container on initial page load.\n\n## Steps to Reproduce\n1. Navigate to /dashboard\n2. Observe empty chart area for ~500ms\n\n## Root Cause\nRace condition: chart component mounts before the data fetch completes. `useEffect` dependency array is missing `data`.",
+          labels: ["bug", "dashboard", "ux"],
+        },
       ],
       decision: "pending",
       decided_at: null,
@@ -2172,8 +2793,22 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       scheduled_at: daysAgo(1),
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { total_runs: 48, failed: 0, passed: 48 }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 1900 },
-      { step_id: "s2", status: "success", output: { bugs: [] }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 1200 },
+      {
+        step_id: "s1",
+        status: "success",
+        output: { total_runs: 48, failed: 0, passed: 48 },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 1900,
+      },
+      {
+        step_id: "s2",
+        status: "success",
+        output: { bugs: [] },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 1200,
+      },
     ],
     started_at: daysAgo(1),
     completed_at: daysAgo(1),
@@ -2192,10 +2827,38 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       repo: "acme-corp/acme-frontend",
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { workflow: "test-suite", run_id: "9281" }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 45000 },
-      { step_id: "s2", status: "success", output: { result: true }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 10 },
-      { step_id: "s3", status: "success", output: { workflow: "deploy-staging", run_id: "9282" }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 32000 },
-      { step_id: "s4", status: "success", output: { message: "Deployed to staging successfully" }, started_at: daysAgo(1), completed_at: daysAgo(1), duration_ms: 200 },
+      {
+        step_id: "s1",
+        status: "success",
+        output: { workflow: "test-suite", run_id: "9281" },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 45000,
+      },
+      {
+        step_id: "s2",
+        status: "success",
+        output: { result: true },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 10,
+      },
+      {
+        step_id: "s3",
+        status: "success",
+        output: { workflow: "deploy-staging", run_id: "9282" },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 32000,
+      },
+      {
+        step_id: "s4",
+        status: "success",
+        output: { message: "Deployed to staging successfully" },
+        started_at: daysAgo(1),
+        completed_at: daysAgo(1),
+        duration_ms: 200,
+      },
     ],
     started_at: daysAgo(1),
     completed_at: daysAgo(1),
@@ -2213,10 +2876,38 @@ export const MOCK_FLOW_RUNS: FlowRun[] = [
       repo: "acme-corp/acme-frontend",
     },
     step_results: [
-      { step_id: "s1", status: "success", output: { workflow: "test-suite", run_id: "9270" }, started_at: daysAgo(4), completed_at: daysAgo(4), duration_ms: 52000 },
-      { step_id: "s2", status: "failed", output: { result: false, failed_tests: 3 }, started_at: daysAgo(4), completed_at: daysAgo(4), duration_ms: 10 },
-      { step_id: "s3", status: "skipped", output: null, started_at: daysAgo(4), completed_at: daysAgo(4), duration_ms: 0 },
-      { step_id: "s4", status: "success", output: { message: "Deploy skipped — 3 tests failed" }, started_at: daysAgo(4), completed_at: daysAgo(4), duration_ms: 200 },
+      {
+        step_id: "s1",
+        status: "success",
+        output: { workflow: "test-suite", run_id: "9270" },
+        started_at: daysAgo(4),
+        completed_at: daysAgo(4),
+        duration_ms: 52000,
+      },
+      {
+        step_id: "s2",
+        status: "failed",
+        output: { result: false, failed_tests: 3 },
+        started_at: daysAgo(4),
+        completed_at: daysAgo(4),
+        duration_ms: 10,
+      },
+      {
+        step_id: "s3",
+        status: "skipped",
+        output: null,
+        started_at: daysAgo(4),
+        completed_at: daysAgo(4),
+        duration_ms: 0,
+      },
+      {
+        step_id: "s4",
+        status: "success",
+        output: { message: "Deploy skipped — 3 tests failed" },
+        started_at: daysAgo(4),
+        completed_at: daysAgo(4),
+        duration_ms: 200,
+      },
     ],
     started_at: daysAgo(4),
     completed_at: daysAgo(4),
@@ -2232,7 +2923,9 @@ export function getWorkspace(id: string): ExtendedWorkspace | undefined {
   return MOCK_WORKSPACES.find((w) => w.id === id);
 }
 
-export function getProjectsForWorkspace(workspaceId: string): ExtendedProject[] {
+export function getProjectsForWorkspace(
+  workspaceId: string,
+): ExtendedProject[] {
   return MOCK_PROJECTS.filter((p) => p.workspace_id === workspaceId);
 }
 
@@ -2256,7 +2949,9 @@ export function getActivityForWorkspace(workspaceId: string) {
   return MOCK_ACTIVITY.filter((e) => e.workspace_id === workspaceId);
 }
 
-export function getCostsForWorkspace(workspaceId: string): WorkspaceCostData | undefined {
+export function getCostsForWorkspace(
+  workspaceId: string,
+): WorkspaceCostData | undefined {
   return MOCK_COSTS[workspaceId];
 }
 
@@ -2265,7 +2960,9 @@ export function getAgentRunForTask(taskId: string): AgentRun | undefined {
 }
 
 export function getRunningTasks(workspaceId: string) {
-  return MOCK_TASKS.filter((t) => t.workspace_id === workspaceId && t.status === "running");
+  return MOCK_TASKS.filter(
+    (t) => t.workspace_id === workspaceId && t.status === "running",
+  );
 }
 
 export function getFlowsForWorkspace(workspaceId: string): Flow[] {
@@ -2281,8 +2978,12 @@ export function getFlowRunsForFlow(flowId: string): FlowRun[] {
 }
 
 export function getPendingApprovals(projectId: string): FlowRun[] {
-  const projectFlowIds = new Set(MOCK_FLOWS.filter((f) => f.project_id === projectId).map((f) => f.id));
-  return MOCK_FLOW_RUNS.filter((r) => r.status === "pending_approval" && projectFlowIds.has(r.flow_id));
+  const projectFlowIds = new Set(
+    MOCK_FLOWS.filter((f) => f.project_id === projectId).map((f) => f.id),
+  );
+  return MOCK_FLOW_RUNS.filter(
+    (r) => r.status === "pending_approval" && projectFlowIds.has(r.flow_id),
+  );
 }
 
 export function getFlowById(flowId: string): Flow | undefined {
@@ -2295,12 +2996,16 @@ export function getActivityForProject(projectId: string): ActivityEvent[] {
   return MOCK_ACTIVITY.filter((e) => e.project_id === projectId);
 }
 
-export function getCostsForProject(projectId: string): WorkspaceCostData | undefined {
+export function getCostsForProject(
+  projectId: string,
+): WorkspaceCostData | undefined {
   return MOCK_COSTS[projectId];
 }
 
 export function getRunningTasksForProject(projectId: string) {
-  return MOCK_TASKS.filter((t) => t.project_id === projectId && t.status === "running");
+  return MOCK_TASKS.filter(
+    (t) => t.project_id === projectId && t.status === "running",
+  );
 }
 
 export function getFlowsForProject(projectId: string): Flow[] {

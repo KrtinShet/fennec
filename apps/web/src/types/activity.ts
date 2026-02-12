@@ -30,4 +30,10 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   flow_approval_pending: "Approval Pending",
 };
 
-export type ActivityFilter = "all" | "tasks" | "sprints" | "costs" | "system" | "flows";
+export type ActivityFilter =
+  | "all"
+  | "tasks"
+  | "sprints"
+  | "costs"
+  | "system"
+  | "flows";

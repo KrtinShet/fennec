@@ -1,18 +1,15 @@
 "use client";
 
-import {
-  Sparkles,
-  GitBranch,
-  Zap,
-  ChevronRight,
-  Activity,
-} from "lucide-react";
+import { Sparkles, GitBranch, Zap, ChevronRight, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FlowStep, StepType } from "@/types/flow";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const STEP_STYLES: Record<StepType, { bg: string; border: string; text: string; borderTop: string }> = {
+const STEP_STYLES: Record<
+  StepType,
+  { bg: string; border: string; text: string; borderTop: string }
+> = {
   action: {
     bg: "bg-blue-500/15",
     border: "border-blue-500/30",
@@ -62,7 +59,7 @@ function PipelineSmall({ steps }: { steps: FlowStep[] }) {
                 "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap",
                 style.bg,
                 style.border,
-                style.text
+                style.text,
               )}
             >
               <Icon className="h-3 w-3 shrink-0" />
@@ -103,7 +100,7 @@ function PipelineNodeCard({
         style.borderTop,
         isSelected
           ? "bg-card ring-1 ring-border/50"
-          : "hover:bg-card/80 hover:border-border/40"
+          : "hover:bg-card/80 hover:border-border/40",
       )}
     >
       <Icon className={cn("h-4 w-4 shrink-0", style.text)} />

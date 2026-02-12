@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { apiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/client";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useToast } from "@/components/ui/toast";
 import { Project } from "@/types/project";
@@ -57,7 +57,10 @@ export function LinkProjectDialog({
     }
   }, [open, fetchProjects]);
 
-  const linkedSet = useMemo(() => new Set(linkedProjectIds), [linkedProjectIds]);
+  const linkedSet = useMemo(
+    () => new Set(linkedProjectIds),
+    [linkedProjectIds],
+  );
 
   const available = useMemo(() => {
     const unlinked = allProjects.filter((p) => !linkedSet.has(p.id));
@@ -65,7 +68,7 @@ export function LinkProjectDialog({
     const q = search.trim().toLowerCase();
     return unlinked.filter(
       (p) =>
-        p.name.toLowerCase().includes(q) || p.path.toLowerCase().includes(q)
+        p.name.toLowerCase().includes(q) || p.path.toLowerCase().includes(q),
     );
   }, [allProjects, linkedSet, search]);
 

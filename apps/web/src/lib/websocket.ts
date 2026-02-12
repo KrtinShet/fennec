@@ -3,7 +3,11 @@
  * and offline message queuing.
  */
 
-export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'reconnecting';
+export type ConnectionStatus =
+  | "connecting"
+  | "connected"
+  | "disconnected"
+  | "reconnecting";
 
 export interface WebSocketClientOptions {
   /** WebSocket URL. Defaults to ws://localhost:8000/ws */
@@ -19,13 +23,13 @@ export interface WebSocketClientOptions {
 }
 
 const DEFAULT_URL = (() => {
-  const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9090';
-  return api.replace(/^http/, 'ws') + '/ws';
+  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9090";
+  return api.replace(/^http/, "ws") + "/ws";
 })();
 
 export class WebSocketClient {
   private ws: WebSocket | null = null;
-  private _status: ConnectionStatus = 'disconnected';
+  private _status: ConnectionStatus = "disconnected";
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private messageQueue: string[] = [];
@@ -53,7 +57,7 @@ export class WebSocketClient {
   connect(): void {
     if (this.destroyed) return;
     this.cleanup();
-    this.setStatus('connecting');
+    this.setStatus("connecting");
 
     try {
       this.ws = new WebSocket(this.url);
@@ -64,7 +68,7 @@ export class WebSocketClient {
 
     this.ws.onopen = () => {
       this.reconnectAttempt = 0;
-      this.setStatus('connected');
+      this.setStatus("connected");
       this.flushQueue();
     };
 
@@ -80,7 +84,7 @@ export class WebSocketClient {
 
     this.ws.onclose = () => {
       if (!this.destroyed) {
-        this.setStatus('reconnecting');
+        this.setStatus("reconnecting");
         this.scheduleReconnect();
       }
     };
@@ -92,7 +96,7 @@ export class WebSocketClient {
 
   /** Send a message. If disconnected, the message is queued for later. */
   send(data: unknown): void {
-    const payload = typeof data === 'string' ? data : JSON.stringify(data);
+    const payload = typeof data === "string" ? data : JSON.stringify(data);
 
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(payload);
@@ -109,7 +113,7 @@ export class WebSocketClient {
       this.reconnectTimer = null;
     }
     this.cleanup();
-    this.setStatus('disconnected');
+    this.setStatus("disconnected");
   }
 
   // ── Internal ──────────────────────────────────────────────────────
@@ -128,7 +132,10 @@ export class WebSocketClient {
       this.ws.onmessage = null;
       this.ws.onclose = null;
       this.ws.onerror = null;
-      if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
+      if (
+        this.ws.readyState === WebSocket.OPEN ||
+        this.ws.readyState === WebSocket.CONNECTING
+      ) {
         this.ws.close();
       }
       this.ws = null;

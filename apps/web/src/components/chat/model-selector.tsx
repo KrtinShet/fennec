@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/client";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { Bot, ChevronDown } from "lucide-react";
 
@@ -32,14 +32,18 @@ const EXECUTOR_LABELS: Record<Executor, string> = {
 
 export function ModelSelector() {
   const { currentWorkspace } = useWorkspace();
-  const [activeProject, setActiveProject] = useState<ProjectConfig | null>(null);
+  const [activeProject, setActiveProject] = useState<ProjectConfig | null>(
+    null,
+  );
   const [models, setModels] = useState<ModelsResponse | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Fetch available models
   useEffect(() => {
-    apiClient<ModelsResponse>("/models").then(setModels).catch(() => {});
+    apiClient<ModelsResponse>("/models")
+      .then(setModels)
+      .catch(() => {});
   }, []);
 
   // Fetch active project config
@@ -48,10 +52,12 @@ export function ModelSelector() {
     (async () => {
       try {
         const list = await apiClient<{ id: string; name: string }[]>(
-          `/workspaces/${currentWorkspace.id}/projects`
+          `/workspaces/${currentWorkspace.id}/projects`,
         );
         if (list.length === 0) return;
-        const detail = await apiClient<ProjectConfig>(`/projects/${list[0].id}`);
+        const detail = await apiClient<ProjectConfig>(
+          `/projects/${list[0].id}`,
+        );
         setActiveProject(detail);
       } catch {}
     })();
@@ -60,22 +66,28 @@ export function ModelSelector() {
   if (!activeProject || !models) return null;
 
   const executor = (activeProject.executor || "claude_code") as Executor;
-  const currentModel = executor === "codex"
-    ? (activeProject.codex_model || "o4-mini")
-    : (activeProject.model || "claude-sonnet-4-5-20250929");
+  const currentModel =
+    executor === "codex"
+      ? activeProject.codex_model || "o4-mini"
+      : activeProject.model || "claude-sonnet-4-5-20250929";
   const modelList = models[executor] || [];
-  const currentModelName = modelList.find((m) => m.id === currentModel)?.name || currentModel;
+  const currentModelName =
+    modelList.find((m) => m.id === currentModel)?.name || currentModel;
 
   async function updateConfig(updates: Record<string, string>) {
     if (!activeProject) return;
     setSaving(true);
     try {
-      const res = await apiClient<ProjectConfig>(`/projects/${activeProject.id}/config`, {
-        method: "PATCH",
-        body: JSON.stringify(updates),
-      });
-      setActiveProject((prev) => prev ? { ...prev, ...res } : prev);
-    } catch {} finally {
+      const res = await apiClient<ProjectConfig>(
+        `/projects/${activeProject.id}/config`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(updates),
+        },
+      );
+      setActiveProject((prev) => (prev ? { ...prev, ...res } : prev));
+    } catch {
+    } finally {
       setSaving(false);
     }
   }
@@ -123,7 +135,10 @@ export function ModelSelector() {
         </button>
         {open && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setOpen(false)}
+            />
             <div className="absolute bottom-full left-0 mb-1 z-50 min-w-[220px] rounded-lg border border-border bg-popover p-1 shadow-lg">
               {modelList.map((m) => (
                 <button
@@ -137,7 +152,9 @@ export function ModelSelector() {
                 >
                   <span className="font-medium">{m.name}</span>
                   {m.name !== m.id && (
-                    <span className="ml-auto font-mono text-[10px] opacity-50">{m.id}</span>
+                    <span className="ml-auto font-mono text-[10px] opacity-50">
+                      {m.id}
+                    </span>
                   )}
                 </button>
               ))}

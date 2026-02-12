@@ -1,0 +1,132 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFennecAuthClient } from "@fennec/auth/client";
+
+export const authClient = createFennecAuthClient();
+
+export function useSession() {
+  return authClient.useSession();
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { name: string }) => {
+      const res = await authClient.updateUser(data);
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["session"] });
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (data: {
+      currentPassword: string;
+      newPassword: string;
+      revokeOtherSessions?: boolean;
+    }) => {
+      const res = await authClient.changePassword(data);
+      return res;
+    },
+  });
+}
+
+export function useListSessions() {
+  return useQuery({
+    queryKey: ["sessions"],
+    queryFn: async () => {
+      const res = await authClient.listSessions();
+      return res.data ?? [];
+    },
+  });
+}
+
+export function useRevokeSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) => {
+      const res = await authClient.revokeSession({ token });
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
+  });
+}
+
+export function useRevokeAllSessions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await authClient.revokeSessions();
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
+  });
+}
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: async () => {
+      const res = await authClient.deleteUser();
+      return res;
+    },
+  });
+}
+
+export function useLinkSocial() {
+  return useMutation({
+    mutationFn: async (data: { provider: "github"; callbackURL: string }) => {
+      const res = await authClient.linkSocial(data);
+      return res;
+    },
+  });
+}
+
+export function useSignIn() {
+  return useMutation({
+    mutationFn: async (data: { email: string; password: string }) => {
+      const res = await authClient.signIn.email(data);
+      return res;
+    },
+  });
+}
+
+export function useSignUp() {
+  return useMutation({
+    mutationFn: async (data: {
+      name: string;
+      email: string;
+      password: string;
+    }) => {
+      const res = await authClient.signUp.email(data);
+      return res;
+    },
+  });
+}
+
+export function useSignOut() {
+  return useMutation({
+    mutationFn: async () => {
+      await authClient.signOut();
+    },
+  });
+}
+
+export function useSignInWithGithub() {
+  return useMutation({
+    mutationFn: async (callbackURL: string) => {
+      const res = await authClient.signIn.social({
+        provider: "github",
+        callbackURL,
+      });
+      return res;
+    },
+  });
+}

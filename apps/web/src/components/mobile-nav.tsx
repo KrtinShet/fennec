@@ -55,9 +55,11 @@ export function MobileNav() {
   }, [fabOpen]);
 
   // Close FAB on route change
+  /* eslint-disable react-hooks/set-state-in-effect -- resetting UI on route change */
   useEffect(() => {
     setFabOpen(false);
   }, [pathname]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <>
@@ -74,7 +76,7 @@ export function MobileNav() {
             "absolute bottom-14 right-0 flex flex-col gap-2 transition-all duration-200",
             fabOpen
               ? "scale-100 opacity-100"
-              : "pointer-events-none scale-0 opacity-0"
+              : "pointer-events-none scale-0 opacity-0",
           )}
           style={{ transformOrigin: "bottom right" }}
         >
@@ -98,7 +100,7 @@ export function MobileNav() {
           onClick={() => setFabOpen((v) => !v)}
           className={cn(
             "flex h-12 w-12 items-center justify-center rounded-full bg-primary shadow-lg shadow-primary/25 transition-all duration-200 active:scale-95",
-            fabOpen && "rotate-45 bg-muted shadow-none"
+            fabOpen && "rotate-45 bg-muted shadow-none",
           )}
         >
           {fabOpen ? (
@@ -119,7 +121,7 @@ export function MobileNav() {
               href={item.href}
               className={cn(
                 "relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] transition-all min-h-[44px] active:scale-95",
-                active ? "text-primary" : "text-muted-foreground"
+                active ? "text-primary" : "text-muted-foreground",
               )}
             >
               {active && (

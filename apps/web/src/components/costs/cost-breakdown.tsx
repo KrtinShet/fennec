@@ -17,7 +17,9 @@ export function CostBreakdown({ workerUsd, brainUsd }: CostBreakdownProps) {
               <span className="inline-block h-2.5 w-2.5 rounded-sm bg-primary" />
               <span className="text-muted-foreground">Worker</span>
             </span>
-            <span className="font-medium tabular-nums">${workerUsd.toFixed(2)} ({workerPct.toFixed(1)}%)</span>
+            <span className="font-medium tabular-nums">
+              ${workerUsd.toFixed(2)} ({workerPct.toFixed(1)}%)
+            </span>
           </div>
           <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
             <div
@@ -33,7 +35,9 @@ export function CostBreakdown({ workerUsd, brainUsd }: CostBreakdownProps) {
               <span className="inline-block h-2.5 w-2.5 rounded-sm bg-muted-foreground/40" />
               <span className="text-muted-foreground">Brain</span>
             </span>
-            <span className="font-medium tabular-nums">${brainUsd.toFixed(2)} ({brainPct.toFixed(1)}%)</span>
+            <span className="font-medium tabular-nums">
+              ${brainUsd.toFixed(2)} ({brainPct.toFixed(1)}%)
+            </span>
           </div>
           <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
             <div

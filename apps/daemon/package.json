@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "tsx watch src/daemon.ts",
+    "dev": "echo 'Daemon dev mode not yet configured'",
     "build": "tsup src/daemon.ts --format esm --dts",
     "typecheck": "tsc --noEmit"
   },

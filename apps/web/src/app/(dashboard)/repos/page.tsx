@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, type FormEvent } from "react";
 import {
   FolderKanban,
   GitBranch,
@@ -16,10 +16,10 @@ import {
   Activity,
 } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
-import { useMockProjects } from "@/hooks/use-mock-api";
+import { useGetProjects } from "@/api/project";
 import { EXECUTOR_LABELS, type ExecutorType } from "@/types/project";
-import type { ExtendedProject } from "@/lib/mock-data";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ExtendedProject } from "@/api/mock/data";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,13 +46,26 @@ const LANGUAGE_COLORS: Record<string, string> = {
 };
 
 const MODEL_LABELS: Record<string, { label: string; color: string }> = {
-  "claude-opus-4-6": { label: "Opus", color: "bg-blue-500/15 text-blue-300 border-blue-500/30" },
-  "claude-sonnet-4-5-20250929": { label: "Sonnet", color: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
-  o3: { label: "o3", color: "bg-purple-500/15 text-purple-300 border-purple-500/30" },
+  "claude-opus-4-6": {
+    label: "Opus",
+    color: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+  },
+  "claude-sonnet-4-5-20250929": {
+    label: "Sonnet",
+    color: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  },
+  o3: {
+    label: "o3",
+    color: "bg-purple-500/15 text-purple-300 border-purple-500/30",
+  },
 };
 
 const STATUS_CONFIG = {
-  active: { label: "Active", dot: "bg-emerald-400", ring: "ring-emerald-400/20" },
+  active: {
+    label: "Active",
+    dot: "bg-emerald-400",
+    ring: "ring-emerald-400/20",
+  },
   idle: { label: "Idle", dot: "bg-zinc-400", ring: "ring-zinc-400/20" },
   error: { label: "Error", dot: "bg-red-400", ring: "ring-red-400/20" },
 } as const;
@@ -146,12 +159,19 @@ function StatCard({
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
               {label}
             </p>
-            <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              {value}
+            </p>
             {subtext && (
               <p className="text-[11px] text-muted-foreground">{subtext}</p>
             )}
           </div>
-          <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", iconBg)}>
+          <div
+            className={cn(
+              "flex h-10 w-10 items-center justify-center rounded-lg",
+              iconBg,
+            )}
+          >
             <Icon className="h-5 w-5" />
           </div>
         </div>
@@ -178,7 +198,13 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-semibold truncate">{project.name}</h3>
               <div className={cn("flex items-center gap-1.5 shrink-0")}>
-                <div className={cn("h-2 w-2 rounded-full ring-2", statusCfg.dot, statusCfg.ring)} />
+                <div
+                  className={cn(
+                    "h-2 w-2 rounded-full ring-2",
+                    statusCfg.dot,
+                    statusCfg.ring,
+                  )}
+                />
                 <span className="text-[10px] text-muted-foreground font-medium">
                   {statusCfg.label}
                 </span>
@@ -228,7 +254,8 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
               key={lang}
               className={cn(
                 "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold",
-                LANGUAGE_COLORS[lang] ?? "bg-zinc-500/15 text-zinc-300 border-zinc-500/30"
+                LANGUAGE_COLORS[lang] ??
+                  "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
               )}
             >
               {lang}
@@ -242,13 +269,17 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
             {/* Executor */}
             <span className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
               <Cpu className="h-2.5 w-2.5" />
-              {EXECUTOR_LABELS[(project.executor ?? "claude_code") as ExecutorType]}
+              {
+                EXECUTOR_LABELS[
+                  (project.executor ?? "claude_code") as ExecutorType
+                ]
+              }
             </span>
             {/* Model */}
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold",
-                modelInfo.color
+                modelInfo.color,
               )}
             >
               <Bot className="h-2.5 w-2.5" />
@@ -290,7 +321,7 @@ function AddRepoDialog({
   const [branch, setBranch] = useState("main");
   const [description, setDescription] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     // Mock: just close the dialog
     onOpenChange(false);
@@ -381,7 +412,7 @@ function AddRepoDialog({
 export default function ProjectsPage() {
   const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id ?? "";
-  const { projects, loading } = useMockProjects(workspaceId);
+  const { projects, projectsLoading: loading } = useGetProjects(workspaceId);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
@@ -409,7 +440,7 @@ export default function ProjectsPage() {
           p.name.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
           p.languages.some((l) => l.toLowerCase().includes(q)) ||
-          p.repositories.some((r) => r.url.toLowerCase().includes(q))
+          p.repositories.some((r) => r.url.toLowerCase().includes(q)),
       );
     }
     return result;
@@ -458,7 +489,11 @@ export default function ProjectsPage() {
           <p className="text-xs text-muted-foreground/60 max-w-xs">
             Add a repository to start running AI agents on your codebase.
           </p>
-          <Button variant="outline" size="sm" onClick={() => setAddDialogOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAddDialogOpen(true)}
+          >
             <Plus className="h-3.5 w-3.5 mr-1.5" />
             Add your first repo
           </Button>
@@ -477,7 +512,9 @@ export default function ProjectsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Repos</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Linked repositories and their configurations</p>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Linked repositories and their configurations
+            </p>
           </div>
           <Button size="sm" onClick={() => setAddDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5 mr-1.5" />
@@ -530,7 +567,7 @@ export default function ProjectsPage() {
                   "px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all capitalize",
                   statusFilter === s
                     ? "bg-zinc-700 text-zinc-100 shadow-sm"
-                    : "hover:bg-muted text-muted-foreground"
+                    : "hover:bg-muted text-muted-foreground",
                 )}
               >
                 {s === "all" ? "All" : STATUS_CONFIG[s].label}
@@ -543,9 +580,14 @@ export default function ProjectsPage() {
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-2 text-center">
             <CircleDot className="h-6 w-6 text-muted-foreground/30 mb-1" />
-            <p className="text-sm text-muted-foreground">No repos match your filters</p>
+            <p className="text-sm text-muted-foreground">
+              No repos match your filters
+            </p>
             <button
-              onClick={() => { setSearch(""); setStatusFilter("all"); }}
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("all");
+              }}
               className="text-xs text-primary hover:underline"
             >
               Clear filters

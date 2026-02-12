@@ -1,7 +1,17 @@
 "use client";
 
-import { Sprint, SPRINT_STATUS_LABELS, SPRINT_STATUS_COLORS } from "@/types/sprint";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+  Sprint,
+  SPRINT_STATUS_LABELS,
+  SPRINT_STATUS_COLORS,
+} from "@/types/sprint";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 interface SprintCardProps {
@@ -26,12 +36,17 @@ export function SprintCard({ sprint, onClick }: SprintCardProps) {
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base truncate">{sprint.name}</CardTitle>
-          <Badge className={SPRINT_STATUS_COLORS[sprint.status]} variant="secondary">
+          <Badge
+            className={SPRINT_STATUS_COLORS[sprint.status]}
+            variant="secondary"
+          >
             {SPRINT_STATUS_LABELS[sprint.status]}
           </Badge>
         </div>
         {sprint.goal && (
-          <CardDescription className="line-clamp-2">{sprint.goal}</CardDescription>
+          <CardDescription className="line-clamp-2">
+            {sprint.goal}
+          </CardDescription>
         )}
       </CardHeader>
       <CardContent>

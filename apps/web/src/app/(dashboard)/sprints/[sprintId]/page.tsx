@@ -29,7 +29,9 @@ import {
   Tooltip as RechartsTooltip,
   CartesianGrid,
 } from "recharts";
-import { useMockSprints, useMockWorkspaces, useMockCosts } from "@/hooks/use-mock-api";
+import { useGetSprints } from "@/api/sprint";
+import { useGetWorkspaces } from "@/api/workspace";
+import { useGetCosts } from "@/api/cost";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,7 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { PullCommandCard } from "@/components/pull-command-card";
 import { VersionTimeline } from "@/components/version-timeline";
 import { VisualPreview } from "@/components/visual-preview";
-import { getSprintVersions } from "@/lib/mock-versions";
+import { getSprintVersions } from "@/api/mock/versions";
 import type { SprintStatus, SprintWithTasks } from "@/types/sprint";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -124,7 +126,7 @@ function generateBurndown(sprint: SprintWithTasks) {
   const startDate = new Date(sprint.start_date!);
   const endDate = new Date(sprint.end_date!);
   const totalDays = Math.ceil(
-    (endDate.getTime() - startDate.getTime()) / 86400000
+    (endDate.getTime() - startDate.getTime()) / 86400000,
   );
   const doneTasks = sprint.tasks.filter((t) => t.status === "done").length;
 
@@ -141,7 +143,7 @@ function generateBurndown(sprint: SprintWithTasks) {
       day: i,
       date: new Date(startDate.getTime() + i * 86400000).toLocaleDateString(
         "en-US",
-        { month: "short", day: "numeric" }
+        { month: "short", day: "numeric" },
       ),
       ideal: Math.round(ideal * 10) / 10,
       actual: Math.round(actual * 10) / 10,
@@ -207,7 +209,7 @@ function LargeProgressBar({
               ? "text-emerald-400"
               : percentage > 50
                 ? "text-blue-400"
-                : "text-muted-foreground"
+                : "text-muted-foreground",
           )}
         >
           {percentage}%
@@ -221,7 +223,7 @@ function LargeProgressBar({
               ? "bg-emerald-500"
               : percentage > 50
                 ? "bg-blue-500"
-                : "bg-zinc-500"
+                : "bg-zinc-500",
           )}
           style={{ width: `${percentage}%` }}
         />
@@ -297,11 +299,11 @@ function StatsGrid({
   const endDate = new Date(sprint.end_date!);
   const elapsedDays = Math.max(
     1,
-    Math.ceil((now.getTime() - startDate.getTime()) / 86_400_000)
+    Math.ceil((now.getTime() - startDate.getTime()) / 86_400_000),
   );
   const sprintDays = Math.max(
     1,
-    Math.ceil((endDate.getTime() - startDate.getTime()) / 86_400_000)
+    Math.ceil((endDate.getTime() - startDate.getTime()) / 86_400_000),
   );
 
   const velocity =
@@ -523,12 +525,11 @@ export default function SprintDetailPage() {
   const params = useParams();
   const sprintId = params.sprintId as string;
 
-  const { currentWorkspace, loading: wsLoading } = useMockWorkspaces();
+  const { workspacesLoading: wsLoading } = useGetWorkspaces();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
-  const workspaceId = currentWorkspace?.id ?? "";
-  const { sprints, loading: sprintsLoading } = useMockSprints(projectId, workspaceId);
-  const { taskCosts, loading: costsLoading } = useMockCosts(projectId);
+  const { sprints, sprintsLoading } = useGetSprints(projectId);
+  const { taskCosts, costsLoading } = useGetCosts(projectId);
 
   const loading = wsLoading || sprintsLoading;
 
@@ -634,7 +635,7 @@ export default function SprintDetailPage() {
                 variant="outline"
                 className={cn(
                   "text-[10px]",
-                  SPRINT_STATUS_BADGE[sprint.status]
+                  SPRINT_STATUS_BADGE[sprint.status],
                 )}
               >
                 {SPRINT_STATUS_LABELS[sprint.status]}
@@ -821,8 +822,7 @@ export default function SprintDetailPage() {
                       </div>
                       {tasksInGroup.map((task) => {
                         const Icon = STATUS_ICONS[task.status] ?? Circle;
-                        const color =
-                          STATUS_COLORS[task.status] ?? "#6B7280";
+                        const color = STATUS_COLORS[task.status] ?? "#6B7280";
                         const cost = taskCostMap.get(task.id);
                         return (
                           <div
@@ -838,7 +838,7 @@ export default function SprintDetailPage() {
                                 "text-sm flex-1 min-w-0 truncate",
                                 task.status === "done"
                                   ? "text-muted-foreground line-through"
-                                  : "text-foreground/90"
+                                  : "text-foreground/90",
                               )}
                             >
                               {task.title}
@@ -848,7 +848,7 @@ export default function SprintDetailPage() {
                               className={cn(
                                 "text-[9px] px-1.5 py-0 shrink-0",
                                 PRIORITY_BADGE[task.priority] ??
-                                  PRIORITY_BADGE.low
+                                  PRIORITY_BADGE.low,
                               )}
                             >
                               {task.priority}
@@ -882,7 +882,8 @@ export default function SprintDetailPage() {
                   variant="outline"
                   className="text-[9px] font-mono border-violet-500/30 bg-violet-500/10 text-violet-300"
                 >
-                  {sprintVersions.length} version{sprintVersions.length !== 1 ? "s" : ""}
+                  {sprintVersions.length} version
+                  {sprintVersions.length !== 1 ? "s" : ""}
                 </Badge>
               </div>
 
@@ -895,7 +896,9 @@ export default function SprintDetailPage() {
               {/* Timeline */}
               <div className="flex items-center gap-1.5 mb-2">
                 <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-xs font-medium text-muted-foreground">Version Timeline</span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  Version Timeline
+                </span>
               </div>
               <VersionTimeline versions={sprintVersions} />
             </CardContent>

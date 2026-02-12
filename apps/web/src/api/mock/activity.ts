@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/client";
 import { ActivityEvent, ActivityType } from "@/types/activity";
 
 interface ApiActivityEvent {
@@ -28,11 +28,15 @@ function mapEvent(raw: ApiActivityEvent, workspaceId: string): ActivityEvent {
     description: raw.summary,
     workspace_id: workspaceId,
     project_id: raw.project_id ?? "",
-    data: raw.task_id ? { task_id: raw.task_id, project_id: raw.project_id } : undefined,
+    data: raw.task_id
+      ? { task_id: raw.task_id, project_id: raw.project_id }
+      : undefined,
   };
 }
 
-export async function fetchActivityEvents(workspaceId: string): Promise<ActivityEvent[]> {
+export async function fetchActivityEvents(
+  workspaceId: string,
+): Promise<ActivityEvent[]> {
   try {
     const raw = await apiClient<ApiActivityEvent[]>(`/activity?limit=50`);
     return raw.map((e) => mapEvent(e, workspaceId));

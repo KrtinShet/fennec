@@ -1,10 +1,16 @@
-'use client';
+"use client";
 
-import { Badge } from '@/components/ui/badge';
-import { Scale } from 'lucide-react';
-import type { DecisionLog, DecisionEntry } from '@/types/chat';
+import { Badge } from "@/components/ui/badge";
+import { Scale } from "lucide-react";
+import type { DecisionLog, DecisionEntry } from "@/types/chat";
 
-function DecisionRow({ entry, index }: { entry: DecisionEntry; index: number }) {
+function DecisionRow({
+  entry,
+  index,
+}: {
+  entry: DecisionEntry;
+  index: number;
+}) {
   return (
     <div className="flex gap-3 px-4 py-2.5 group">
       <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-400 mt-0.5">
@@ -39,11 +45,15 @@ export function DecisionLogCard({ data }: DecisionLogCardProps) {
           <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/10">
             <Scale className="h-3.5 w-3.5 text-amber-400" />
           </div>
-          <Badge variant="outline" className="text-[11px] font-medium border-amber-500/20 bg-amber-500/5 text-amber-400">
+          <Badge
+            variant="outline"
+            className="text-[11px] font-medium border-amber-500/20 bg-amber-500/5 text-amber-400"
+          >
             Decision Log
           </Badge>
           <span className="text-[11px] text-muted-foreground/50 font-medium">
-            {data.decisions.length} {data.decisions.length === 1 ? 'decision' : 'decisions'}
+            {data.decisions.length}{" "}
+            {data.decisions.length === 1 ? "decision" : "decisions"}
           </span>
         </div>
         <p className="text-sm font-medium text-foreground">{data.title}</p>

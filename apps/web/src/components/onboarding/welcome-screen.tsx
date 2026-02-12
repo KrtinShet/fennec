@@ -91,7 +91,7 @@ export function WelcomeScreen({ onSelect }: WelcomeScreenProps) {
                   "transition-all duration-300 ease-out",
                   "hover:bg-white/[0.06] hover:shadow-lg hover:shadow-[var(--fennec-orange)]/5",
                   "hover:-translate-y-0.5",
-                  "animate-slide-up"
+                  "animate-slide-up",
                 )}
               >
                 {/* Icon container */}
@@ -100,7 +100,7 @@ export function WelcomeScreen({ onSelect }: WelcomeScreenProps) {
                     "flex h-12 w-12 items-center justify-center rounded-lg transition-all duration-300",
                     isHovered
                       ? "bg-[var(--fennec-orange)]/15 text-[var(--fennec-orange)]"
-                      : "bg-muted/50 text-muted-foreground"
+                      : "bg-muted/50 text-muted-foreground",
                   )}
                 >
                   <Icon className="h-6 w-6" />
@@ -121,7 +121,7 @@ export function WelcomeScreen({ onSelect }: WelcomeScreenProps) {
                   className={cn(
                     "absolute inset-0 rounded-xl transition-opacity duration-300",
                     "bg-gradient-to-b from-[var(--fennec-orange)]/[0.02] to-transparent",
-                    isHovered ? "opacity-100" : "opacity-0"
+                    isHovered ? "opacity-100" : "opacity-0",
                   )}
                 />
               </button>

@@ -1,10 +1,18 @@
 "use client";
 
-import { Bot, CheckCircle2, Clock, ExternalLink, FileCode2, Loader2, XCircle } from "lucide-react";
+import {
+  Bot,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileCode2,
+  Loader2,
+  XCircle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Version } from "@/lib/mock-versions";
+import type { Version } from "@/api/mock/versions";
 
 const STATUS_CONFIG: Record<
   Version["status"],
@@ -81,7 +89,7 @@ export function VersionTimeline({
                   "relative z-10 h-2.5 w-2.5 rounded-full ring-2 ring-background",
                   config.dotColor,
                   isFirst && "h-3 w-3",
-                  version.status === "building" && "animate-pulse"
+                  version.status === "building" && "animate-pulse",
                 )}
               />
               {/* Line */}
@@ -91,18 +99,13 @@ export function VersionTimeline({
             </div>
 
             {/* Content */}
-            <div
-              className={cn(
-                "flex-1 pb-5 min-w-0",
-                isLast && "pb-0"
-              )}
-            >
+            <div className={cn("flex-1 pb-5 min-w-0", isLast && "pb-0")}>
               {/* Top row: version badge + timestamp */}
               <div className="flex items-center gap-2 mb-1.5">
                 <span
                   className={cn(
                     "text-xs font-semibold font-mono",
-                    isFirst ? "text-foreground" : "text-muted-foreground"
+                    isFirst ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
                   {version.number}

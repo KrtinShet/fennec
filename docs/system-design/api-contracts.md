@@ -10,6 +10,7 @@ Route: `apps/www/src/app/api/cli/[[...slug]]/route.ts`
 Router: `apps/www/src/server/orpc/cli-router.ts`
 
 ### `threads.list`
+
 ```typescript
 Input:  { repo?: string }
 Output: Array<{
@@ -26,6 +27,7 @@ Output: Array<{
 ```
 
 ### `threads.detail`
+
 ```typescript
 Input:  { threadId: string }
 Output: {
@@ -43,6 +45,7 @@ Output: {
 ```
 
 ### `threads.create`
+
 ```typescript
 Input:  {
   message: string;
@@ -59,12 +62,14 @@ Output: {
 ```
 
 ### `auth.whoami`
+
 ```typescript
 Input:  void
 Output: { userId: string }
 ```
 
 ### Error Types
+
 ```typescript
 errors: {
   UNAUTHORIZED: "Unauthorized",
@@ -94,41 +99,56 @@ This is the primary data ingestion endpoint. The daemon inside each sandbox POST
 ## Internal APIs
 
 ### Broadcast Auth
+
 Route: `GET /api/internal/broadcast?channel={channel}`
 Auth: `X-Daemon-Token` or `Authorization: Bearer <token>`
 Purpose: Validates whether a client can connect to a broadcast channel
 
 ### Daemon Token
+
 Route: `/api/internal/daemon-token`
 Purpose: Issue/validate daemon authentication tokens
 
 ### Sandbox Keepalive
+
 Route: `POST /api/internal/broadcast/sandbox/keepalive`
 Auth: `Authorization: Bearer <token>`
+
 ```typescript
-Body: { sandboxId: string; threadId: string }
+Body: {
+  sandboxId: string;
+  threadId: string;
+}
 ```
 
 ### Sandbox Environment
+
 Route: `POST /api/internal/broadcast/sandbox/env`
 Auth: `Authorization: Bearer <token>`
+
 ```typescript
-Body: { sandboxId: string; threadId: string }
-Response: { environmentVariables: Record<string, string> }
+Body: {
+  sandboxId: string;
+  threadId: string;
+}
+Response: {
+  environmentVariables: Record<string, string>;
+}
 ```
 
 ## Proxy APIs
 
 These proxy agent API calls through the server for billing/metering:
 
-| Route | Target | Purpose |
-|-------|--------|---------|
-| `/api/proxy/anthropic` | Anthropic API | Claude usage metering |
-| `/api/proxy/google` | Google AI API | Gemini usage metering |
-| `/api/proxy/openai` | OpenAI API | Codex usage metering |
+| Route                   | Target         | Purpose                    |
+| ----------------------- | -------------- | -------------------------- |
+| `/api/proxy/anthropic`  | Anthropic API  | Claude usage metering      |
+| `/api/proxy/google`     | Google AI API  | Gemini usage metering      |
+| `/api/proxy/openai`     | OpenAI API     | Codex usage metering       |
 | `/api/proxy/openrouter` | OpenRouter API | Multi-model usage metering |
 
 Each proxy:
+
 1. Authenticates the request (daemon token)
 2. Forwards to the provider API
 3. Logs usage events to `usage_events` table
@@ -137,20 +157,26 @@ Each proxy:
 ## Webhook APIs
 
 ### GitHub Webhooks
+
 Route: `POST /api/webhooks/github`
 Handles:
+
 - `@terragon` mentions in issues/PRs/comments → creates threads
 - PR events (opened, closed, merged) → updates `github_pr` table, triggers automations
 - Check run events → updates `github_check_run` table
 
 ### Slack Webhooks
+
 Route: `POST /api/webhooks/slack`
 Handles:
+
 - `@terragon` mentions → creates threads
 - Slash commands
 
 ### Stripe Webhooks
+
 Handled by Better Auth's Stripe plugin:
+
 - Subscription events
 - Credit top-up events
 - Checkout session events (promo codes)
@@ -160,75 +186,81 @@ Handled by Better Auth's Stripe plugin:
 Server actions are the primary API surface for the web app. Located in `apps/www/src/server-actions/`.
 
 ### Thread Operations
-| Action | File | Purpose |
-|--------|------|---------|
-| `newThread` | `new-thread.ts` | Create new thread |
-| `followUp` | `follow-up.ts` | Send follow-up message |
-| `stopThread` | `stop-thread.ts` | Stop running agent |
-| `deleteThread` | `delete-thread.ts` | Delete thread |
-| `archiveThread` | `archive-thread.ts` | Archive thread |
-| `retryThread` | `retry-thread.ts` | Retry failed thread |
-| `redoThread` | `redo-thread.ts` | Redo thread from scratch |
-| `forkThread` | `fork-thread.ts` | Fork into new thread |
-| `getThread` | `get-thread.ts` | Get thread details |
-| `getThreads` | `get-threads.ts` | List user's threads |
-| `readThread` | `read-thread.ts` | Mark as read |
-| `updateThreadName` | `update-thread-name.ts` | Rename thread |
-| `draftThread` | `draft-thread.ts` | Save/update draft |
-| `scheduledThread` | `scheduled-thread.ts` | Schedule thread execution |
-| `approvePlan` | `approve-plan.ts` | Approve agent's plan |
+
+| Action             | File                    | Purpose                   |
+| ------------------ | ----------------------- | ------------------------- |
+| `newThread`        | `new-thread.ts`         | Create new thread         |
+| `followUp`         | `follow-up.ts`          | Send follow-up message    |
+| `stopThread`       | `stop-thread.ts`        | Stop running agent        |
+| `deleteThread`     | `delete-thread.ts`      | Delete thread             |
+| `archiveThread`    | `archive-thread.ts`     | Archive thread            |
+| `retryThread`      | `retry-thread.ts`       | Retry failed thread       |
+| `redoThread`       | `redo-thread.ts`        | Redo thread from scratch  |
+| `forkThread`       | `fork-thread.ts`        | Fork into new thread      |
+| `getThread`        | `get-thread.ts`         | Get thread details        |
+| `getThreads`       | `get-threads.ts`        | List user's threads       |
+| `readThread`       | `read-thread.ts`        | Mark as read              |
+| `updateThreadName` | `update-thread-name.ts` | Rename thread             |
+| `draftThread`      | `draft-thread.ts`       | Save/update draft         |
+| `scheduledThread`  | `scheduled-thread.ts`   | Schedule thread execution |
+| `approvePlan`      | `approve-plan.ts`       | Approve agent's plan      |
 
 ### Settings & Config
-| Action | Purpose |
-|--------|---------|
-| `userSettings` | Update user preferences |
-| `userFlags` | Update feature flags |
-| `userRepos` | List accessible GitHub repos |
-| `createEnvironment` | Create repo environment config |
-| `deleteEnvironment` | Delete environment |
-| `environmentVariables` | Manage env vars |
-| `environmentSetupScript` | Manage setup script |
-| `mcpConfig` | Manage MCP server config |
-| `threadVisibility` | Set thread visibility |
+
+| Action                   | Purpose                        |
+| ------------------------ | ------------------------------ |
+| `userSettings`           | Update user preferences        |
+| `userFlags`              | Update feature flags           |
+| `userRepos`              | List accessible GitHub repos   |
+| `createEnvironment`      | Create repo environment config |
+| `deleteEnvironment`      | Delete environment             |
+| `environmentVariables`   | Manage env vars                |
+| `environmentSetupScript` | Manage setup script            |
+| `mcpConfig`              | Manage MCP server config       |
+| `threadVisibility`       | Set thread visibility          |
 
 ### Credentials
-| Action | Purpose |
-|--------|---------|
-| `credentials` | Manage agent provider credentials |
-| `userCredentials` | Get credential status |
-| `claudeOauth` | Claude OAuth flow |
-| `codexAuth` | Codex/OpenAI OAuth flow |
-| `cliApiToken` | CLI API token management |
+
+| Action            | Purpose                           |
+| ----------------- | --------------------------------- |
+| `credentials`     | Manage agent provider credentials |
+| `userCredentials` | Get credential status             |
+| `claudeOauth`     | Claude OAuth flow                 |
+| `codexAuth`       | Codex/OpenAI OAuth flow           |
+| `cliApiToken`     | CLI API token management          |
 
 ### Billing
-| Action | Purpose |
-|--------|---------|
-| `billing` | Billing info |
-| `subscription` | Manage subscription |
-| `credits` | Credit operations |
-| `creditBreakdown` | Usage breakdown |
-| `userCreditBalance` | Current balance |
+
+| Action              | Purpose             |
+| ------------------- | ------------------- |
+| `billing`           | Billing info        |
+| `subscription`      | Manage subscription |
+| `credits`           | Credit operations   |
+| `creditBreakdown`   | Usage breakdown     |
+| `userCreditBalance` | Current balance     |
 
 ### GitHub Integration
-| Action | Purpose |
-|--------|---------|
-| `pullRequest` | PR operations |
-| `markPrReady` | Mark draft PR as ready |
-| `fixGithubChecks` | Re-run check runs |
-| `githubFileContent` | Read file from GitHub |
-| `githubTreeSearch` | Search repo file tree |
+
+| Action              | Purpose                |
+| ------------------- | ---------------------- |
+| `pullRequest`       | PR operations          |
+| `markPrReady`       | Mark draft PR as ready |
+| `fixGithubChecks`   | Re-run check runs      |
+| `githubFileContent` | Read file from GitHub  |
+| `githubTreeSearch`  | Search repo file tree  |
 
 ### Other
-| Action | Purpose |
-|--------|---------|
-| `automations` | CRUD automations |
-| `feedback` | Submit feedback |
-| `onboarding` | Onboarding flow |
-| `slack` | Slack integration |
-| `stats` | Usage statistics |
-| `transcribeAudio` | Audio transcription |
-| `generateFileUploadUrl` | R2 pre-signed URLs |
-| `retryGitCheckpoint` | Retry failed git ops |
+
+| Action                  | Purpose              |
+| ----------------------- | -------------------- |
+| `automations`           | CRUD automations     |
+| `feedback`              | Submit feedback      |
+| `onboarding`            | Onboarding flow      |
+| `slack`                 | Slack integration    |
+| `stats`                 | Usage statistics     |
+| `transcribeAudio`       | Audio transcription  |
+| `generateFileUploadUrl` | R2 pre-signed URLs   |
+| `retryGitCheckpoint`    | Retry failed git ops |
 
 ## Daemon Message Protocol
 

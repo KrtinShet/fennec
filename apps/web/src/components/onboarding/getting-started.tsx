@@ -69,6 +69,7 @@ export function GettingStarted() {
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
 
   // Check dismissed state and completed items on mount
+  /* eslint-disable react-hooks/set-state-in-effect -- loading persisted state on mount */
   useEffect(() => {
     const isDismissed = localStorage.getItem(DISMISSED_KEY) === "true";
     setDismissed(isDismissed);
@@ -81,6 +82,7 @@ export function GettingStarted() {
     }
     setCompletedIds(completed);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleDismiss = useCallback(() => {
     localStorage.setItem(DISMISSED_KEY, "true");
@@ -137,9 +139,7 @@ export function GettingStarted() {
                 key={item.id}
                 className={cn(
                   "flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors",
-                  isComplete
-                    ? "opacity-60"
-                    : "hover:bg-muted/30"
+                  isComplete ? "opacity-60" : "hover:bg-muted/30",
                 )}
               >
                 {isComplete ? (
@@ -152,7 +152,7 @@ export function GettingStarted() {
                     "text-xs",
                     isComplete
                       ? "text-muted-foreground line-through"
-                      : "text-foreground/90"
+                      : "text-foreground/90",
                   )}
                 >
                   {item.label}

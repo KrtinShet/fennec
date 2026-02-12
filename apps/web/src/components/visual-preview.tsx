@@ -1,17 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ChevronDown,
-  Globe,
-  Monitor,
-  Smartphone,
-  Tablet,
-} from "lucide-react";
+import { ChevronDown, Globe, Monitor, Smartphone, Tablet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Version } from "@/lib/mock-versions";
+import type { Version } from "@/api/mock/versions";
 
 // Gradient palettes per version to visually differentiate versions
 const VERSION_GRADIENTS: string[] = [
@@ -34,7 +28,7 @@ function MockPreviewContent({
     <div
       className={cn(
         "w-full h-full bg-gradient-to-br rounded-b-lg p-4 flex flex-col gap-3",
-        gradient
+        gradient,
       )}
     >
       {/* Mock navbar */}
@@ -79,11 +73,11 @@ interface VisualPreviewProps {
 
 export function VisualPreview({ versions, className }: VisualPreviewProps) {
   const deployedVersions = versions.filter(
-    (v) => v.status === "deployed" || v.status === "building"
+    (v) => v.status === "deployed" || v.status === "building",
   );
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [compareIdx, setCompareIdx] = useState(
-    deployedVersions.length > 1 ? 1 : 0
+    deployedVersions.length > 1 ? 1 : 0,
   );
   const [mode, setMode] = useState<CompareMode>("single");
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -129,7 +123,7 @@ export function VisualPreview({ versions, className }: VisualPreviewProps) {
                   type="button"
                   className={cn(
                     "w-full text-left px-3 py-1.5 text-xs hover:bg-muted/30 transition-colors flex items-center gap-2",
-                    i === selectedIdx && "bg-muted/20 text-foreground"
+                    i === selectedIdx && "bg-muted/20 text-foreground",
                   )}
                   onClick={() => {
                     setSelectedIdx(i);
@@ -181,7 +175,7 @@ export function VisualPreview({ versions, className }: VisualPreviewProps) {
                         type="button"
                         className={cn(
                           "w-full text-left px-3 py-1.5 text-xs hover:bg-muted/30 transition-colors flex items-center gap-2",
-                          i === compareIdx && "bg-muted/20 text-foreground"
+                          i === compareIdx && "bg-muted/20 text-foreground",
                         )}
                         onClick={() => {
                           setCompareIdx(i);
@@ -235,7 +229,7 @@ export function VisualPreview({ versions, className }: VisualPreviewProps) {
       <div
         className={cn(
           "grid gap-3",
-          mode === "side-by-side" ? "grid-cols-2" : "grid-cols-1"
+          mode === "side-by-side" ? "grid-cols-2" : "grid-cols-1",
         )}
       >
         {/* Main preview */}

@@ -1,3 +1,12 @@
 packages:
   - apps/*
   - packages/*
+
+enablePrePostScripts: true
+
+ignoredBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver
+
+onlyBuiltDependenciesFile: ''

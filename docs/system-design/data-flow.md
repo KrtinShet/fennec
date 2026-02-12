@@ -55,17 +55,21 @@ sequenceDiagram
 ## Detailed Code Paths
 
 ### 1. Thread Creation
+
 **Entry:** `apps/www/src/server-actions/new-thread.ts`
 **Flow:**
+
 1. Server action validates user, checks subscription/credits
 2. Calls `server-lib/new-thread-internal.ts` → inserts thread into DB
 3. Thread status set to `"queued"`, queued messages stored
 4. Broadcasts thread creation to user's PartyKit channel
 
 ### 2. Queue Processing
+
 **Entry:** `apps/www/src/server-lib/process-queued-thread.ts`
 **Trigger:** Called after thread creation, follow-up messages, or daemon event completion
 **Flow:**
+
 1. `getEligibleQueuedThreadChats()` checks:
    - Concurrency limit (max active threads per user/tier)
    - Sandbox creation rate limit
@@ -73,8 +77,10 @@ sequenceDiagram
 3. Calls `startAgentMessage()` which triggers sandbox creation
 
 ### 3. Sandbox Creation & Setup
+
 **Entry:** `packages/sandbox/src/sandbox.ts` → `getOrCreateSandbox()`
 **Flow:**
+
 1. `getSandboxProvider()` returns E2B/Daytona/Docker/Mock provider
 2. Provider creates or resumes sandbox VM
 3. `setupSandboxEveryTime()`:
@@ -90,8 +96,10 @@ sequenceDiagram
    - Run `terragon-setup.sh` or custom setup script
 
 ### 4. Daemon Message Handling
+
 **Entry:** `packages/daemon/src/daemon.ts` → `TerragonDaemon`
 **Flow:**
+
 1. Daemon listens on Unix socket `/tmp/terragon-daemon.sock`
 2. Receives message types:
    - `"claude"` → spawn agent CLI
@@ -109,8 +117,10 @@ sequenceDiagram
 6. Flushed to `/api/daemon-event` via HTTP POST with exponential backoff retry
 
 ### 5. Daemon Event Processing (Server Side)
+
 **Entry:** `apps/www/src/app/api/daemon-event/route.ts`
 **Flow:**
+
 1. Authenticate via `X-Daemon-Token` header
 2. Extract context usage from message metadata
 3. Call `handleDaemonEvent()` (in `server-lib/handle-daemon-event.ts`)
@@ -120,8 +130,10 @@ sequenceDiagram
 7. On completion: generates commit message, pushes branch, creates PR
 
 ### 6. Real-Time Updates to Browser
+
 **Entry:** `packages/shared/src/broadcast-server.ts` → `publishBroadcastUserMessage()`
 **Flow:**
+
 1. Server publishes to PartyKit: `POST /parties/main/user:{userId}`
 2. PartyKit broadcasts to all connected WebSocket clients for that user
 3. Client receives `BroadcastUserMessage` with data about what changed:
@@ -132,8 +144,10 @@ sequenceDiagram
 4. Client invalidates/refetches relevant queries
 
 ### 7. Follow-Up Messages
+
 **Entry:** `apps/www/src/server-actions/follow-up.ts`
 **Flow:**
+
 1. User sends follow-up message to existing thread
 2. Message appended to `queued_messages` in thread/thread_chat
 3. If agent is working: message sent to daemon via Unix socket (enqueued)
@@ -141,8 +155,10 @@ sequenceDiagram
 5. Session continuity maintained via `session_id`
 
 ### 8. Thread Stop
+
 **Entry:** `apps/www/src/server-actions/stop-thread.ts`
 **Flow:**
+
 1. Server sends `"stop"` message to daemon via sandbox
 2. Daemon kills the agent process
 3. Daemon sends `"custom-stop"` message back to server
@@ -161,19 +177,23 @@ type ClaudeMessage =
   | { type: "result"; subtype: "error_max_turns" }
   | { type: "result"; subtype: "error_during_execution"; error: string }
   | { type: "custom-stop"; duration_ms: number }
-  | { type: "custom-error"; duration_ms: number; error_info?: string }
+  | { type: "custom-error"; duration_ms: number; error_info?: string };
 ```
 
 ## Data Flow for External Triggers
 
 ### GitHub Mentions
+
 `/api/webhooks/github` → detects @terragon mention → creates thread with `source_type: "github-mention"`
 
 ### Slack Mentions
+
 `/api/webhooks/slack` → detects @terragon mention → creates thread with `source_type: "slack-mention"`
 
 ### Automations (Cron/PR triggers)
+
 `automations` table → `next_run_at` checked by cron → creates thread with `source_type: "automation"`
 
 ### CLI
+
 `apps/cli` → `POST /api/cli/threads.create` (ORPC) → creates thread with `source_type: "cli"`

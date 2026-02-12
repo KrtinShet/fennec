@@ -21,9 +21,7 @@ interface StatCard {
 export function ActivityStats({ events }: ActivityStatsProps) {
   const stats = useMemo((): StatCard[] => {
     const total = events.length;
-    const completed = events.filter(
-      (e) => e.type === "task_completed"
-    ).length;
+    const completed = events.filter((e) => e.type === "task_completed").length;
     const tasks = events.filter((e) => e.type.startsWith("task_")).length;
     const successRate = tasks > 0 ? Math.round((completed / tasks) * 100) : 0;
     const latest = events.length > 0 ? events[0] : null;
@@ -81,7 +79,7 @@ export function ActivityStats({ events }: ActivityStatsProps) {
               "group relative overflow-hidden rounded-lg border border-border/50",
               "bg-card/50 backdrop-blur-sm p-3.5",
               "transition-all duration-200 hover:border-border hover:bg-card/80",
-              "animate-slide-up"
+              "animate-slide-up",
             )}
             style={{ animationDelay: `${i * 60}ms` }}
           >
@@ -97,7 +95,7 @@ export function ActivityStats({ events }: ActivityStatsProps) {
               <div
                 className={cn(
                   "flex h-9 w-9 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110",
-                  stat.iconBg
+                  stat.iconBg,
                 )}
               >
                 <Icon className={cn("h-4.5 w-4.5", stat.iconColor)} />

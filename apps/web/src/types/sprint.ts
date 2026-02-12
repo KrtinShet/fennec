@@ -23,7 +23,11 @@ export interface SprintWithTasks extends Sprint {
   }>;
 }
 
-export const SPRINT_STATUSES: SprintStatus[] = ["planning", "active", "completed"];
+export const SPRINT_STATUSES: SprintStatus[] = [
+  "planning",
+  "active",
+  "completed",
+];
 
 export const SPRINT_STATUS_LABELS: Record<SprintStatus, string> = {
   planning: "Planning",

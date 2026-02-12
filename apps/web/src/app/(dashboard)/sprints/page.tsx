@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Circle,
   Clock,
-  Flame,
   OctagonAlert,
   Play,
   Plus,
@@ -26,7 +25,8 @@ import {
   Tooltip as RechartsTooltip,
   CartesianGrid,
 } from "recharts";
-import { useMockSprints, useMockWorkspaces } from "@/hooks/use-mock-api";
+import { useGetSprints } from "@/api/sprint";
+import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -72,7 +72,13 @@ const PRIORITY_BADGE: Record<string, string> = {
   low: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
 };
 
-const TASK_STATUS_ORDER: string[] = ["running", "pending", "blocked", "done", "failed"];
+const TASK_STATUS_ORDER: string[] = [
+  "running",
+  "pending",
+  "blocked",
+  "done",
+  "failed",
+];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -119,7 +125,7 @@ function generateBurndown(sprint: SprintWithTasks) {
   const startDate = new Date(sprint.start_date!);
   const endDate = new Date(sprint.end_date!);
   const totalDays = Math.ceil(
-    (endDate.getTime() - startDate.getTime()) / 86400000
+    (endDate.getTime() - startDate.getTime()) / 86400000,
   );
   const doneTasks = sprint.tasks.filter((t) => t.status === "done").length;
 
@@ -137,7 +143,7 @@ function generateBurndown(sprint: SprintWithTasks) {
       day: i,
       date: new Date(startDate.getTime() + i * 86400000).toLocaleDateString(
         "en-US",
-        { month: "short", day: "numeric" }
+        { month: "short", day: "numeric" },
       ),
       ideal: Math.round(ideal * 10) / 10,
       actual: Math.round(actual * 10) / 10,
@@ -225,8 +231,20 @@ function ProgressRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={cn(size <= 80 ? "text-sm" : "text-xl", "font-bold tracking-tight")}>{percentage}%</span>
-        <span className={cn(size <= 80 ? "text-[8px]" : "text-[10px]", "text-muted-foreground")}>
+        <span
+          className={cn(
+            size <= 80 ? "text-sm" : "text-xl",
+            "font-bold tracking-tight",
+          )}
+        >
+          {percentage}%
+        </span>
+        <span
+          className={cn(
+            size <= 80 ? "text-[8px]" : "text-[10px]",
+            "text-muted-foreground",
+          )}
+        >
           {completed}/{total}
         </span>
       </div>
@@ -282,7 +300,10 @@ function BurndownSparkline({ sprint }: { sprint: SprintWithTasks }) {
   return (
     <div className="h-10 w-28">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
+        <LineChart
+          data={data}
+          margin={{ top: 2, right: 2, bottom: 2, left: 2 }}
+        >
           <Line
             type="monotone"
             dataKey="ideal"
@@ -318,7 +339,7 @@ function SprintStatsRow({ sprint }: { sprint: SprintWithTasks }) {
   const now = new Date();
   const elapsedDays = Math.max(
     1,
-    Math.ceil((now.getTime() - startDate.getTime()) / 86_400_000)
+    Math.ceil((now.getTime() - startDate.getTime()) / 86_400_000),
   );
   const velocity =
     sprint.status === "completed"
@@ -326,7 +347,7 @@ function SprintStatsRow({ sprint }: { sprint: SprintWithTasks }) {
           total /
           Math.ceil(
             (new Date(sprint.end_date!).getTime() - startDate.getTime()) /
-              86_400_000
+              86_400_000,
           )
         ).toFixed(1)
       : (completed / elapsedDays).toFixed(1);
@@ -411,7 +432,7 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
       groups[status].push(task);
     }
     return groups;
-  }, [sortedTasks]);
+  }, [sortedTasks, sprint]);
 
   return (
     <div className="space-y-5 pt-1 animate-fade-in">
@@ -421,7 +442,12 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
           <ProgressRing completed={completed} total={total} />
         </div>
         <div className="md:hidden">
-          <ProgressRing completed={completed} total={total} size={72} strokeWidth={5} />
+          <ProgressRing
+            completed={completed}
+            total={total}
+            size={72}
+            strokeWidth={5}
+          />
         </div>
         <div className="flex-1 min-w-0 space-y-2 pt-1">
           <div>
@@ -431,7 +457,10 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
               </h3>
               <Badge
                 variant="outline"
-                className={cn("text-[10px]", SPRINT_STATUS_BADGE[sprint.status])}
+                className={cn(
+                  "text-[10px]",
+                  SPRINT_STATUS_BADGE[sprint.status],
+                )}
               >
                 {SPRINT_STATUS_LABELS[sprint.status]}
               </Badge>
@@ -445,7 +474,8 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
           <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <CalendarRange className="h-3 w-3" />
-              {formatDateFull(sprint.start_date)} - {formatDateFull(sprint.end_date)}
+              {formatDateFull(sprint.start_date)} -{" "}
+              {formatDateFull(sprint.end_date)}
             </span>
             {sprint.status === "active" && sprint.end_date && (
               <span className="text-emerald-400 font-medium">
@@ -510,7 +540,10 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
                   />
                   <RechartsTooltip
                     content={<BurndownTooltip />}
-                    cursor={{ stroke: "oklch(0.35 0 0)", strokeDasharray: "3 3" }}
+                    cursor={{
+                      stroke: "oklch(0.35 0 0)",
+                      strokeDasharray: "3 3",
+                    }}
                   />
                   <Line
                     type="monotone"
@@ -545,16 +578,24 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Progress
               </h4>
-              <span className={cn(
-                "text-xs font-medium",
-                percentage === 100 ? "text-emerald-400" : percentage > 50 ? "text-blue-400" : "text-muted-foreground"
-              )}>
+              <span
+                className={cn(
+                  "text-xs font-medium",
+                  percentage === 100
+                    ? "text-emerald-400"
+                    : percentage > 50
+                      ? "text-blue-400"
+                      : "text-muted-foreground",
+                )}
+              >
                 {percentage}%
               </span>
             </div>
             <TaskBreakdownBar tasks={sprint.tasks} height={8} />
             <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-              <span>{completed} of {total} tasks done</span>
+              <span>
+                {completed} of {total} tasks done
+              </span>
               {sprint.status === "active" && sprint.end_date && (
                 <span className="text-emerald-400 font-medium">
                   {daysRemaining(sprint.end_date)}d remaining
@@ -609,7 +650,7 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
                           "text-sm flex-1 min-w-0 truncate",
                           task.status === "done"
                             ? "text-muted-foreground line-through"
-                            : "text-foreground/90"
+                            : "text-foreground/90",
                         )}
                       >
                         {task.title}
@@ -618,7 +659,7 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
                         variant="outline"
                         className={cn(
                           "text-[9px] px-1.5 py-0 shrink-0",
-                          PRIORITY_BADGE[task.priority] ?? PRIORITY_BADGE.low
+                          PRIORITY_BADGE[task.priority] ?? PRIORITY_BADGE.low,
                         )}
                       >
                         {task.priority}
@@ -657,7 +698,7 @@ function SprintCardItem({
         "transition-all duration-200",
         isExpanded
           ? "border-border/80 shadow-md"
-          : "hover:border-border/60 hover:shadow-sm"
+          : "hover:border-border/60 hover:shadow-sm",
       )}
     >
       <CardContent className="p-0">
@@ -688,7 +729,7 @@ function SprintCardItem({
                     variant="outline"
                     className={cn(
                       "text-[10px] shrink-0",
-                      SPRINT_STATUS_BADGE[sprint.status]
+                      SPRINT_STATUS_BADGE[sprint.status],
                     )}
                   >
                     {SPRINT_STATUS_LABELS[sprint.status]}
@@ -724,7 +765,7 @@ function SprintCardItem({
                         ? "text-emerald-400"
                         : percentage > 50
                           ? "text-blue-400"
-                          : "text-muted-foreground"
+                          : "text-muted-foreground",
                     )}
                   >
                     {percentage}%
@@ -737,7 +778,8 @@ function SprintCardItem({
               <div className="flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <CalendarRange className="h-3 w-3" />
-                  {formatDate(sprint.start_date)} - {formatDate(sprint.end_date)}
+                  {formatDate(sprint.start_date)} -{" "}
+                  {formatDate(sprint.end_date)}
                 </span>
                 <Separator orientation="vertical" className="h-3" />
                 {/* Mini status counts */}
@@ -851,11 +893,11 @@ function SprintsSkeleton() {
 // ─── Main Page ──────────────────────────────────────────────────────────────
 
 export default function SprintsPage() {
-  const { currentWorkspace, loading: wsLoading } = useMockWorkspaces();
+  const { workspaces, workspacesLoading: wsLoading } = useGetWorkspaces();
+  const currentWorkspace = workspaces[0] ?? null;
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
-  const workspaceId = currentWorkspace?.id ?? "";
-  const { sprints, loading: sprintsLoading } = useMockSprints(projectId, workspaceId);
+  const { sprints, sprintsLoading } = useGetSprints(projectId);
 
   const [filterStatus, setFilterStatus] = useState<SprintStatus | "all">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -888,10 +930,15 @@ export default function SprintsPage() {
     const totalTasks = sprints.reduce((sum, s) => sum + s.tasks.length, 0);
     const doneTasks = sprints.reduce(
       (sum, s) => sum + s.tasks.filter((t) => t.status === "done").length,
-      0
+      0,
     );
     const activeSprints = sprints.filter((s) => s.status === "active").length;
-    return { totalTasks, doneTasks, activeSprints, totalSprints: sprints.length };
+    return {
+      totalTasks,
+      doneTasks,
+      activeSprints,
+      totalSprints: sprints.length,
+    };
   }, [sprints]);
 
   if (!currentWorkspace && !wsLoading) {
@@ -910,40 +957,42 @@ export default function SprintsPage() {
       <div className="border-b border-border/50 px-4 py-2 md:px-6 md:py-3 space-y-2 md:space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg md:text-xl font-semibold text-foreground">Sprints</h1>
+            <h1 className="text-lg md:text-xl font-semibold text-foreground">
+              Sprints
+            </h1>
           </div>
           <div className="flex items-center gap-3">
-          <Link
-            href="/sprints/new"
-            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Sprint
-          </Link>
-          {!loading && (
-            <div className="hidden sm:flex items-center gap-4 text-[11px] text-muted-foreground">
-              <span>
-                <span className="text-foreground font-medium">
-                  {summaryStats.totalSprints}
-                </span>{" "}
-                sprints
-              </span>
-              <Separator orientation="vertical" className="h-3" />
-              <span>
-                <span className="text-foreground font-medium">
-                  {summaryStats.activeSprints}
-                </span>{" "}
-                active
-              </span>
-              <Separator orientation="vertical" className="h-3" />
-              <span>
-                <span className="text-emerald-400 font-medium">
-                  {summaryStats.doneTasks}
+            <Link
+              href="/sprints/new"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Sprint
+            </Link>
+            {!loading && (
+              <div className="hidden sm:flex items-center gap-4 text-[11px] text-muted-foreground">
+                <span>
+                  <span className="text-foreground font-medium">
+                    {summaryStats.totalSprints}
+                  </span>{" "}
+                  sprints
                 </span>
-                /{summaryStats.totalTasks} tasks done
-              </span>
-            </div>
-          )}
+                <Separator orientation="vertical" className="h-3" />
+                <span>
+                  <span className="text-foreground font-medium">
+                    {summaryStats.activeSprints}
+                  </span>{" "}
+                  active
+                </span>
+                <Separator orientation="vertical" className="h-3" />
+                <span>
+                  <span className="text-emerald-400 font-medium">
+                    {summaryStats.doneTasks}
+                  </span>
+                  /{summaryStats.totalTasks} tasks done
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -964,7 +1013,7 @@ export default function SprintsPage() {
                 "inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150",
                 filterStatus === key
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
               )}
             >
               {label}
@@ -974,7 +1023,7 @@ export default function SprintsPage() {
                     "ml-1.5 text-[10px]",
                     filterStatus === key
                       ? "text-primary-foreground/70"
-                      : "text-muted-foreground/60"
+                      : "text-muted-foreground/60",
                   )}
                 >
                   {sprints.filter((s) => s.status === key).length}
@@ -1039,7 +1088,7 @@ export default function SprintsPage() {
                           isExpanded={expandedId === sprint.id}
                           onToggle={() =>
                             setExpandedId(
-                              expandedId === sprint.id ? null : sprint.id
+                              expandedId === sprint.id ? null : sprint.id,
                             )
                           }
                         />
@@ -1047,7 +1096,7 @@ export default function SprintsPage() {
                     </div>
                   </section>
                 );
-              }
+              },
             )}
           </div>
         )}

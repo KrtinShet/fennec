@@ -1,9 +1,16 @@
-'use client';
+"use client";
 
-import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { WebSocketClient, ConnectionStatus } from '@/lib/websocket';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
+import { WebSocketClient, ConnectionStatus } from "@/lib/websocket";
 
-type Callback = (data: any) => void;
+type Callback = (data: unknown) => void;
 
 interface WebSocketContextValue {
   status: ConnectionStatus;
@@ -14,7 +21,7 @@ interface WebSocketContextValue {
 const WebSocketContext = createContext<WebSocketContextValue | null>(null);
 
 export function WebSocketProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = useState<ConnectionStatus>('disconnected');
+  const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const subscribersRef = useRef<Set<Callback>>(new Set());
   const clientRef = useRef<WebSocketClient | null>(null);
 
@@ -51,6 +58,7 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
 
 export function useWebSocket() {
   const ctx = useContext(WebSocketContext);
-  if (!ctx) throw new Error('useWebSocket must be used within WebSocketProvider');
+  if (!ctx)
+    throw new Error("useWebSocket must be used within WebSocketProvider");
   return ctx;
 }

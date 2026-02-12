@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Calendar,
-  Webhook,
-  Hand,
-  GitPullRequest,
-} from "lucide-react";
+import { Calendar, Hand, GitPullRequest } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { PipelineView } from "@/components/flows/pipeline-view";
@@ -25,7 +20,10 @@ const TRIGGER_LABELS: Record<TriggerType, string> = {
   manual: "Manual",
 };
 
-const CATEGORY_STYLES: Record<FlowCategory, { bg: string; text: string; border: string }> = {
+const CATEGORY_STYLES: Record<
+  FlowCategory,
+  { bg: string; text: string; border: string }
+> = {
   code_review: {
     bg: "bg-blue-500/10",
     text: "text-blue-400",
@@ -82,7 +80,7 @@ function TemplateCard({
             "shrink-0 text-[9px] px-1.5 py-0 h-4 rounded-sm font-medium border",
             categoryStyle.bg,
             categoryStyle.text,
-            categoryStyle.border
+            categoryStyle.border,
           )}
         >
           {CATEGORY_LABELS[template.category]}

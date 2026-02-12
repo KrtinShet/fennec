@@ -1,8 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 import { useWorkspace } from "@/contexts/workspace-context";
-import { getProjectsForWorkspace, type ExtendedProject } from "@/lib/mock-data";
+import { getProjectsForWorkspace, type ExtendedProject } from "@/api/mock/data";
 
 interface ProjectContextValue {
   projects: ExtendedProject[];
@@ -21,7 +27,8 @@ function storageKey(workspaceId: string): string {
 export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const { currentWorkspace, loading: workspaceLoading } = useWorkspace();
   const [projects, setProjects] = useState<ExtendedProject[]>([]);
-  const [currentProject, setCurrentProjectState] = useState<ExtendedProject | null>(null);
+  const [currentProject, setCurrentProjectState] =
+    useState<ExtendedProject | null>(null);
   const [loading, setLoading] = useState(true);
 
   const workspaceId = currentWorkspace?.id ?? "";
@@ -51,11 +58,13 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   }, [workspaceId]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- loading projects on workspace change */
   useEffect(() => {
     if (!workspaceLoading) {
       fetchProjects();
     }
   }, [fetchProjects, workspaceLoading]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const setCurrentProject = useCallback(
     (project: ExtendedProject) => {

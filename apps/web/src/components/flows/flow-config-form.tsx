@@ -63,23 +63,22 @@ export function FlowConfigForm({
   const [name, setName] = useState(template.name);
   const [description, setDescription] = useState(template.description);
   const [approvalGateEnabled, setApprovalGateEnabled] = useState(
-    template.approval_gate_enabled
+    template.approval_gate_enabled,
   );
 
   // Trigger config
   const [repo, setRepo] = useState(template.trigger.repo ?? "");
   const [branches, setBranches] = useState(
-    template.trigger.branches?.join(", ") ?? ""
+    template.trigger.branches?.join(", ") ?? "",
   );
   const [cron, setCron] = useState(template.trigger.cron ?? "0 9 * * *");
 
   // AI instructions - gather from all AI steps
   const aiSteps = template.steps.filter((s) => s.type === "ai_step");
   const hasAISteps = aiSteps.length > 0;
-  const defaultInstructions =
-    aiSteps[0]?.ai_config?.default_instructions ?? "";
+  const defaultInstructions = aiSteps[0]?.ai_config?.default_instructions ?? "";
   const [customInstructions, setCustomInstructions] = useState(
-    aiSteps[0]?.ai_config?.custom_instructions ?? ""
+    aiSteps[0]?.ai_config?.custom_instructions ?? "",
   );
 
   const TriggerIcon = TRIGGER_ICONS[template.trigger.type];
@@ -90,7 +89,10 @@ export function FlowConfigForm({
       config.event = template.trigger.event;
       if (repo) config.repo = repo;
       if (branches.trim()) {
-        config.branches = branches.split(",").map((b) => b.trim()).filter(Boolean);
+        config.branches = branches
+          .split(",")
+          .map((b) => b.trim())
+          .filter(Boolean);
       }
     } else if (template.trigger.type === "schedule") {
       config.cron = cron;
@@ -157,7 +159,8 @@ export function FlowConfigForm({
                     Event
                   </label>
                   <div className="text-xs font-medium text-foreground/70 bg-muted/10 rounded-md border border-border/20 px-3 py-2">
-                    {EVENT_LABELS[template.trigger.event] ?? template.trigger.event}
+                    {EVENT_LABELS[template.trigger.event] ??
+                      template.trigger.event}
                   </div>
                 </div>
               )}
@@ -260,7 +263,7 @@ export function FlowConfigForm({
                   "h-3.5 w-3.5",
                   approvalGateEnabled
                     ? "text-amber-400"
-                    : "text-muted-foreground/40"
+                    : "text-muted-foreground/40",
                 )}
               />
               <div>

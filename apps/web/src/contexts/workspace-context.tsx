@@ -1,7 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { MOCK_WORKSPACES, type ExtendedWorkspace } from "@/lib/mock-data";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+import { MOCK_WORKSPACES, type ExtendedWorkspace } from "@/api/mock/data";
 
 export interface Workspace {
   id: string;
@@ -31,7 +37,12 @@ interface WorkspaceContextValue {
   setCurrentWorkspace: (ws: ExtendedWorkspace) => void;
   loading: boolean;
   refreshWorkspaces: () => Promise<void>;
-  createWorkspace: (name: string, description?: string, type?: WorkspaceType, accent?: string) => Promise<ExtendedWorkspace>;
+  createWorkspace: (
+    name: string,
+    description?: string,
+    type?: WorkspaceType,
+    accent?: string,
+  ) => Promise<ExtendedWorkspace>;
   deleteWorkspace: (id: string) => Promise<void>;
 }
 
@@ -51,7 +62,8 @@ function applyAccentColor(accent: string | null) {
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [workspaces, setWorkspaces] = useState<ExtendedWorkspace[]>([]);
-  const [currentWorkspace, setCurrentWorkspaceState] = useState<ExtendedWorkspace | null>(null);
+  const [currentWorkspace, setCurrentWorkspaceState] =
+    useState<ExtendedWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchWorkspaces = useCallback(async () => {
@@ -87,7 +99,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const createWorkspace = useCallback(
-    async (name: string, description?: string, type?: WorkspaceType, accent?: string): Promise<ExtendedWorkspace> => {
+    async (
+      name: string,
+      description?: string,
+      type?: WorkspaceType,
+      accent?: string,
+    ): Promise<ExtendedWorkspace> => {
       const ws: ExtendedWorkspace = {
         id: `ws_${Date.now().toString(36)}`,
         name,
@@ -134,6 +151,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
 export function useWorkspace() {
   const ctx = useContext(WorkspaceContext);
-  if (!ctx) throw new Error("useWorkspace must be used within WorkspaceProvider");
+  if (!ctx)
+    throw new Error("useWorkspace must be used within WorkspaceProvider");
   return ctx;
 }

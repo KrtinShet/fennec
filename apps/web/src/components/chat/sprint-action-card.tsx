@@ -1,27 +1,22 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-  Zap,
-  Check,
-  X,
-  Loader2,
-  CheckCircle2,
-  ListTodo,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { PullCommandInline } from '@/components/pull-command-card';
-import { useMockTasks, useMockSprints, useMockWorkspaces } from '@/hooks/use-mock-api';
-import { useProject } from '@/contexts/project-context';
-import type { SprintAction } from '@/types/chat';
+import { useState, useCallback } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Zap, Check, X, Loader2, CheckCircle2, ListTodo } from "lucide-react";
+import { cn } from "@/api/utils";
+import { PullCommandInline } from "@/components/pull-command-card";
+import { useGetWorkspaces } from "@/api/workspace";
+import { useCreateTask } from "@/api/task";
+import { useCreateSprint } from "@/api/sprint";
+import { useProject } from "@/contexts/project-context";
+import type { SprintAction } from "@/types/chat";
 
 const PRIORITY_COLORS: Record<string, string> = {
-  critical: 'bg-red-500/10 text-red-400 border-red-500/20',
-  high: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-  medium: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-  low: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+  critical: "bg-red-500/10 text-red-400 border-red-500/20",
+  high: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+  medium: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  low: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
 };
 
 interface SprintActionCardProps {
@@ -29,12 +24,13 @@ interface SprintActionCardProps {
 }
 
 export function SprintActionCard({ data }: SprintActionCardProps) {
-  const { currentWorkspace } = useMockWorkspaces();
-  const workspaceId = currentWorkspace?.id || '';
+  const { workspaces } = useGetWorkspaces();
+  const currentWorkspace = workspaces[0] ?? null;
+  const workspaceId = currentWorkspace?.id || "";
   const { currentProject } = useProject();
-  const projectId = currentProject?.id || '';
-  const { createTask } = useMockTasks(projectId, workspaceId);
-  const { createSprint } = useMockSprints(projectId, workspaceId);
+  const projectId = currentProject?.id || "";
+  const createTask = useCreateTask(projectId, workspaceId);
+  const createSprint = useCreateSprint(workspaceId, projectId);
 
   const [name, setName] = useState(data.name);
   const [goal, setGoal] = useState(data.goal);
@@ -51,7 +47,7 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
     // Create each suggested task first
     const taskIds: string[] = [];
     for (const suggestedTask of data.suggestedTasks) {
-      const taskId = createTask({
+      const taskId = await createTask.mutateAsync({
         title: suggestedTask.title,
         description: `Sprint task for: ${name}`,
         priority: suggestedTask.priority,
@@ -60,7 +56,7 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
     }
 
     // Create the sprint with the task IDs
-    const sprintId = createSprint({
+    const sprintId = await createSprint.mutateAsync({
       name,
       goal,
       taskIds,
@@ -87,10 +83,11 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
   return (
     <div
       className={cn(
-        'my-3 w-full rounded-2xl border overflow-hidden transition-all duration-500 relative',
-        'bg-gradient-to-br from-card/80 to-card/60 backdrop-blur-sm',
-        !created && 'border-cyan-500/20 shadow-sm',
-        created && 'border-emerald-500/25 shadow-[0_0_24px_oklch(0.65_0.15_160/0.06)]',
+        "my-3 w-full rounded-2xl border overflow-hidden transition-all duration-500 relative",
+        "bg-gradient-to-br from-card/80 to-card/60 backdrop-blur-sm",
+        !created && "border-cyan-500/20 shadow-sm",
+        created &&
+          "border-emerald-500/25 shadow-[0_0_24px_oklch(0.65_0.15_160/0.06)]",
       )}
     >
       <div className="absolute inset-0 rounded-2xl pointer-events-none bg-gradient-to-br from-white/[0.03] to-transparent" />
@@ -102,7 +99,10 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
             <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-cyan-500/10">
               <Zap className="h-3.5 w-3.5 text-cyan-400" />
             </div>
-            <Badge variant="outline" className="text-[11px] font-medium border-cyan-500/20 bg-cyan-500/5 text-cyan-400">
+            <Badge
+              variant="outline"
+              className="text-[11px] font-medium border-cyan-500/20 bg-cyan-500/5 text-cyan-400"
+            >
               Create Sprint
             </Badge>
             <span className="text-[11px] text-muted-foreground/50">
@@ -134,7 +134,14 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
                 placeholder="Sprint name..."
               />
             ) : (
-              <p className={cn('text-sm font-medium', created && 'text-muted-foreground/70')}>{name}</p>
+              <p
+                className={cn(
+                  "text-sm font-medium",
+                  created && "text-muted-foreground/70",
+                )}
+              >
+                {name}
+              </p>
             )}
           </div>
 
@@ -161,10 +168,15 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
               {data.suggestedTasks.map((task, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <ListTodo className="h-3 w-3 text-muted-foreground/40 shrink-0" />
-                  <span className="text-xs text-muted-foreground flex-1">{task.title}</span>
+                  <span className="text-xs text-muted-foreground flex-1">
+                    {task.title}
+                  </span>
                   <Badge
                     variant="outline"
-                    className={cn('text-[10px] px-1.5 py-0 font-medium shrink-0', PRIORITY_COLORS[task.priority] || PRIORITY_COLORS.medium)}
+                    className={cn(
+                      "text-[10px] px-1.5 py-0 font-medium shrink-0",
+                      PRIORITY_COLORS[task.priority] || PRIORITY_COLORS.medium,
+                    )}
                   >
                     {task.priority}
                   </Badge>
@@ -190,8 +202,8 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
             onClick={handleCreate}
             disabled={creating || !name.trim()}
             className={cn(
-              'h-8 px-4 text-xs font-medium rounded-xl transition-all duration-200',
-              'bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-md active:scale-[0.97]'
+              "h-8 px-4 text-xs font-medium rounded-xl transition-all duration-200",
+              "bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-md active:scale-[0.97]",
             )}
           >
             {creating ? (
@@ -208,7 +220,7 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
             onClick={() => setEditing(!editing)}
             className="h-8 px-3 text-xs font-medium rounded-xl border-border/50"
           >
-            {editing ? 'Done' : 'Edit'}
+            {editing ? "Done" : "Edit"}
           </Button>
 
           <div className="flex-1" />

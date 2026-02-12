@@ -28,7 +28,11 @@ export function getCached<T>(key: string): T | undefined {
 /**
  * Set a cached value with a TTL.
  */
-export function setCached<T>(key: string, data: T, ttlMs: number = DEFAULT_TTL_MS): void {
+export function setCached<T>(
+  key: string,
+  data: T,
+  ttlMs: number = DEFAULT_TTL_MS,
+): void {
   cache.set(key, { data, expiresAt: Date.now() + ttlMs });
 }
 
@@ -66,14 +70,16 @@ export async function cachedFetch<T>(
   const existing = inflight.get(key);
   if (existing) return existing as Promise<T>;
 
-  const promise = fetcher().then((data) => {
-    setCached(key, data, ttlMs);
-    inflight.delete(key);
-    return data;
-  }).catch((err) => {
-    inflight.delete(key);
-    throw err;
-  });
+  const promise = fetcher()
+    .then((data) => {
+      setCached(key, data, ttlMs);
+      inflight.delete(key);
+      return data;
+    })
+    .catch((err) => {
+      inflight.delete(key);
+      throw err;
+    });
 
   inflight.set(key, promise);
   return promise;

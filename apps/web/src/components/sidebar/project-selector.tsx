@@ -92,7 +92,9 @@ export function ProjectSelector({ collapsed }: ProjectSelectorProps) {
                   )}
                 />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[12px] font-medium">{project.name}</span>
+                  <span className="truncate text-[12px] font-medium">
+                    {project.name}
+                  </span>
                   <span className="truncate text-[10px] text-muted-foreground/50">
                     {project.languages.join(", ")}
                   </span>

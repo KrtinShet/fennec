@@ -5,13 +5,13 @@
 
 ## Supported Agents
 
-| Agent | CLI Tool | Config Dir | Credential Type |
-|-------|----------|-----------|-----------------|
-| `claudeCode` | `claude` (Anthropic CLI) | `~/.claude/` | OAuth credentials JSON or API key |
-| `gemini` | Gemini CLI | `~/.gemini/` | API key via env var |
-| `codex` | Codex CLI (OpenAI) | `~/.codex/` | OAuth JSON or API key |
-| `amp` | Amp CLI | `~/.config/amp/` | API key via env var |
-| `opencode` | Opencode CLI | `~/.config/opencode/` | API key via env var |
+| Agent        | CLI Tool                 | Config Dir            | Credential Type                   |
+| ------------ | ------------------------ | --------------------- | --------------------------------- |
+| `claudeCode` | `claude` (Anthropic CLI) | `~/.claude/`          | OAuth credentials JSON or API key |
+| `gemini`     | Gemini CLI               | `~/.gemini/`          | API key via env var               |
+| `codex`      | Codex CLI (OpenAI)       | `~/.codex/`           | OAuth JSON or API key             |
+| `amp`        | Amp CLI                  | `~/.config/amp/`      | API key via env var               |
+| `opencode`   | Opencode CLI             | `~/.config/opencode/` | API key via env var               |
 
 ## Agent Lifecycle
 
@@ -37,30 +37,32 @@ stateDiagram-v2
 ## Daemon Architecture (`TerragonDaemon` class)
 
 ### Key State
+
 ```typescript
 class TerragonDaemon {
   private activeProcesses: Map<string, ActiveProcessState>; // threadChatId → state
-  private messageBuffer: MessageBufferEntry[];              // Pending messages to flush
-  private retryBackoff: RetryBackoff;                       // API retry state
-  private featureFlags: FeatureFlags;                       // Runtime feature flags
-  private agentFrontmatterReader: AgentFrontmatterReader;   // Agent metadata
+  private messageBuffer: MessageBufferEntry[]; // Pending messages to flush
+  private retryBackoff: RetryBackoff; // API retry state
+  private featureFlags: FeatureFlags; // Runtime feature flags
+  private agentFrontmatterReader: AgentFrontmatterReader; // Agent metadata
 }
 ```
 
 ### `ActiveProcessState`
+
 ```typescript
 type ActiveProcessState = {
-  agent: AIAgent;           // Which agent type
+  agent: AIAgent; // Which agent type
   threadId: string;
   threadChatId: string;
-  token: string;            // Auth token for API calls
+  token: string; // Auth token for API calls
   processId: number | null; // OS process ID
   sessionId: string | null; // Agent session ID (for continuity)
   startTime: number;
-  stderr: string[];         // Last 20 stderr lines
-  isWorking: boolean;       // Agent has started producing output
-  isStopping: boolean;      // Stop requested
-  isCompleted: boolean;     // Result message received
+  stderr: string[]; // Last 20 stderr lines
+  isWorking: boolean; // Agent has started producing output
+  isStopping: boolean; // Stop requested
+  isCompleted: boolean; // Result message received
   pollInterval: NodeJS.Timeout | null; // Process liveness polling
 };
 ```
@@ -68,6 +70,7 @@ type ActiveProcessState = {
 ## Process Spawning
 
 ### `spawnAgentProcess()` (generic)
+
 File: `packages/daemon/src/daemon.ts:491-613`
 
 1. Builds command string (agent-specific)
@@ -81,7 +84,9 @@ File: `packages/daemon/src/daemon.ts:491-613`
 ### Agent-Specific Commands
 
 #### Claude Code (`claudeCommand()`)
+
 File: `packages/daemon/src/claude.ts:177-244`
+
 ```bash
 cat /tmp/claude-prompt-{nanoid}.txt | claude -p \
   --model {model} \
@@ -94,6 +99,7 @@ cat /tmp/claude-prompt-{nanoid}.txt | claude -p \
 ```
 
 **Environment:**
+
 - `ANTHROPIC_API_KEY` — from credentials file or fallback
 - `BASH_MAX_TIMEOUT_MS=60000`
 - If using credits: `ANTHROPIC_BASE_URL` → proxy through server
@@ -101,35 +107,45 @@ cat /tmp/claude-prompt-{nanoid}.txt | claude -p \
 **Output parsing:** JSON lines directly (Claude outputs `stream-json` format natively)
 
 #### Gemini (`geminiCommand()`)
+
 File: `packages/daemon/src/gemini.ts`
+
 - Uses delta-accumulation parser state (`createGeminiParserState()`)
 - Proxied through server: `GOOGLE_GEMINI_BASE_URL` → `/api/proxy/google`
 - `GEMINI_API_KEY` set to the daemon token for proxy auth
 
 #### Codex (`codexCommand()`)
+
 File: `packages/daemon/src/codex.ts`
+
 - Parses non-standard output format into `ClaudeMessage` schema
 - Supports credit proxy mode
 
 #### Amp (`ampCommand()`)
+
 File: `packages/daemon/src/amp.ts`
+
 - Filters out echoed user messages
 - Uses `AMP_API_KEY` env var
 
 #### Opencode (`opencodeCommand()`)
+
 File: `packages/daemon/src/opencode.ts`
+
 - Custom line parser
 - Uses `OPENCODE_API_KEY` env var
 
 ## Message Buffering & Delivery
 
 ### Buffer Strategy
+
 1. Messages added to `messageBuffer` array
 2. Debounced flush: 1 second delay (`messageFlushDelay`)
 3. If flush is in progress, new messages queue for next flush
 4. Messages grouped by `threadChatId` for independent delivery
 
 ### `flushMessageBuffer()` Flow
+
 1. Copy buffer, clear original
 2. Group by `threadChatId`
 3. For each group:
@@ -138,6 +154,7 @@ File: `packages/daemon/src/opencode.ts`
 4. On failure: put unsent messages back in buffer, increment retry backoff
 
 ### Retry Configuration
+
 File: `packages/daemon/src/retry.ts`
 
 ```typescript
@@ -155,6 +172,7 @@ Exponential backoff with jitter: `delay = min(base * 1.3^attempt, 60s) + random(
 ## Session Continuity
 
 When resuming a thread (follow-up message):
+
 1. Server sends `sessionId` in the daemon message
 2. Claude: `--resume {sessionId}` flag
 3. Daemon validates session log file exists in `~/.claude/projects/**/{sessionId}.jsonl`
@@ -167,17 +185,18 @@ File: `packages/sandbox/src/setup.ts` → `updateAgentFiles()`
 
 Each agent gets its config files written to the sandbox:
 
-| Agent | Credentials File | System Prompt File | Extra Config |
-|-------|-----------------|-------------------|--------------|
-| claudeCode | `.claude/.credentials.json` | `.claude/CLAUDE.md` | — |
-| codex | `.codex/auth.json` | `.codex/AGENTS.md` | `.codex/config.toml` (MCP config) |
-| amp | — | `.config/AGENTS.md` | `.config/amp/settings.json` |
-| opencode | — | `.config/opencode/AGENTS.md` | `.config/opencode/opencode.json` + auto-approve plugin |
-| gemini | — | `.gemini/GEMINI.md` | `.gemini/settings.json` |
+| Agent      | Credentials File            | System Prompt File           | Extra Config                                           |
+| ---------- | --------------------------- | ---------------------------- | ------------------------------------------------------ |
+| claudeCode | `.claude/.credentials.json` | `.claude/CLAUDE.md`          | —                                                      |
+| codex      | `.codex/auth.json`          | `.codex/AGENTS.md`           | `.codex/config.toml` (MCP config)                      |
+| amp        | —                           | `.config/AGENTS.md`          | `.config/amp/settings.json`                            |
+| opencode   | —                           | `.config/opencode/AGENTS.md` | `.config/opencode/opencode.json` + auto-approve plugin |
+| gemini     | —                           | `.gemini/GEMINI.md`          | `.gemini/settings.json`                                |
 
 ## Idle Watchdog
 
 Prevents runaway processes:
+
 - Default timeout: 15 minutes
 - Reset on any stdout/stderr output
 - On timeout: sends error result message, kills process, flushes buffer
@@ -186,6 +205,7 @@ Prevents runaway processes:
 ## Process Cleanup
 
 `killActiveProcess(threadChatId)`:
+
 1. Send SIGKILL to process group (`process.kill(-pid, "SIGKILL")`)
 2. Clear polling interval
 3. For Claude: fix session logs (`maybeFixLogsForSessionId`)
@@ -194,5 +214,6 @@ Prevents runaway processes:
 ## MCP Server Integration
 
 The daemon can be started with `--mcp-config-path` pointing to a JSON file that merges:
+
 - Built-in "terry" MCP server (provides custom tools to the agent)
 - User-configured MCP servers from the environment settings

@@ -28,7 +28,11 @@ export interface TriggerConfig {
 
 export type StepType = "action" | "condition" | "ai_step";
 
-export type AIPersona = "pr_reviewer" | "bug_analyst" | "sprint_analyst" | "general";
+export type AIPersona =
+  | "pr_reviewer"
+  | "bug_analyst"
+  | "sprint_analyst"
+  | "general";
 
 export type ActionType =
   | "fetch_pr_diff"
@@ -40,7 +44,11 @@ export type ActionType =
   | "gather_sprint_data"
   | "save_retrospective";
 
-export type OutputFormat = "review_comments" | "bug_tickets" | "summary" | "structured_json";
+export type OutputFormat =
+  | "review_comments"
+  | "bug_tickets"
+  | "summary"
+  | "structured_json";
 
 export interface FlowStepCondition {
   field: string;
@@ -141,7 +149,11 @@ export interface FlowRun {
 
 // ─── Templates ──────────────────────────────────────────────────────────────
 
-export type FlowCategory = "code_review" | "testing" | "deployment" | "project_management";
+export type FlowCategory =
+  | "code_review"
+  | "testing"
+  | "deployment"
+  | "project_management";
 
 export interface FlowTemplate {
   id: string;

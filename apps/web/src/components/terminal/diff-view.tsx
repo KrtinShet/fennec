@@ -16,23 +16,32 @@ interface DiffViewProps {
 
 export function DiffView({ filePath, lines, className }: DiffViewProps) {
   return (
-    <div className={cn("rounded border border-border/30 overflow-hidden", className)}>
+    <div
+      className={cn(
+        "rounded border border-border/30 overflow-hidden",
+        className,
+      )}
+    >
       {/* File path header */}
       <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50 border-b border-border/20">
-        <span className="text-[11px] font-mono text-muted-foreground">{filePath}</span>
+        <span className="text-[11px] font-mono text-muted-foreground">
+          {filePath}
+        </span>
       </div>
 
       {/* Diff lines */}
       <div className="font-mono text-xs leading-[1.6]">
         {lines.map((line, i) => {
-          const prefix = line.type === "add" ? "+" : line.type === "remove" ? "-" : " ";
+          const prefix =
+            line.type === "add" ? "+" : line.type === "remove" ? "-" : " ";
           return (
             <div
               key={i}
               className={cn(
                 "flex",
-                line.type === "add" && "bg-emerald-500/15 dark:bg-emerald-500/10",
-                line.type === "remove" && "bg-red-500/15 dark:bg-red-500/10"
+                line.type === "add" &&
+                  "bg-emerald-500/15 dark:bg-emerald-500/10",
+                line.type === "remove" && "bg-red-500/15 dark:bg-red-500/10",
               )}
             >
               {/* Line number */}
@@ -43,9 +52,10 @@ export function DiffView({ filePath, lines, className }: DiffViewProps) {
               <span
                 className={cn(
                   "flex-1 px-2 whitespace-pre",
-                  line.type === "add" && "text-emerald-700 dark:text-emerald-400",
+                  line.type === "add" &&
+                    "text-emerald-700 dark:text-emerald-400",
                   line.type === "remove" && "text-red-700 dark:text-red-400",
-                  line.type === "context" && "text-muted-foreground"
+                  line.type === "context" && "text-muted-foreground",
                 )}
               >
                 {prefix} {line.content}

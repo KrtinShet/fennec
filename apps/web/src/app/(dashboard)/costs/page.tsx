@@ -4,10 +4,8 @@ import { useState, useMemo } from "react";
 import {
   DollarSign,
   TrendingUp,
-  TrendingDown,
   Activity,
   Cpu,
-  Brain,
   ArrowUpRight,
   ArrowDownRight,
 } from "lucide-react";
@@ -25,8 +23,8 @@ import {
 } from "recharts";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useMockCosts } from "@/hooks/use-mock-api";
-import { getRunningTasks } from "@/lib/mock-data";
+import { useGetCosts } from "@/api/cost";
+import { getRunningTasks } from "@/api/mock/data";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -50,7 +48,10 @@ const CHART_COLORS = {
   budgetDanger: "#EF4444",
 } as const;
 
-const MODEL_BADGE_STYLES: Record<string, { bg: string; text: string; border: string; label: string }> = {
+const MODEL_BADGE_STYLES: Record<
+  string,
+  { bg: string; text: string; border: string; label: string }
+> = {
   "claude-opus-4-6": {
     bg: "bg-blue-500/15",
     text: "text-blue-300",
@@ -89,12 +90,14 @@ function getBudgetColor(percent: number): string {
 }
 
 function getModelBadge(model: string) {
-  return MODEL_BADGE_STYLES[model] ?? {
-    bg: "bg-zinc-500/15",
-    text: "text-zinc-300",
-    border: "border-zinc-500/30",
-    label: model,
-  };
+  return (
+    MODEL_BADGE_STYLES[model] ?? {
+      bg: "bg-zinc-500/15",
+      text: "text-zinc-300",
+      border: "border-zinc-500/30",
+      label: model,
+    }
+  );
 }
 
 // ─── Loading Skeleton ────────────────────────────────────────────────────────
@@ -194,24 +197,36 @@ function SpendTooltip({
         {worker && (
           <div className="flex items-center justify-between gap-6 text-xs">
             <div className="flex items-center gap-1.5">
-              <div className="h-2 w-2 rounded-full" style={{ backgroundColor: CHART_COLORS.worker }} />
+              <div
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: CHART_COLORS.worker }}
+              />
               <span className="text-muted-foreground">Worker</span>
             </div>
-            <span className="font-mono font-medium">{formatCurrency(worker.value)}</span>
+            <span className="font-mono font-medium">
+              {formatCurrency(worker.value)}
+            </span>
           </div>
         )}
         {brain && (
           <div className="flex items-center justify-between gap-6 text-xs">
             <div className="flex items-center gap-1.5">
-              <div className="h-2 w-2 rounded-full" style={{ backgroundColor: CHART_COLORS.brain }} />
+              <div
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: CHART_COLORS.brain }}
+              />
               <span className="text-muted-foreground">Brain</span>
             </div>
-            <span className="font-mono font-medium">{formatCurrency(brain.value)}</span>
+            <span className="font-mono font-medium">
+              {formatCurrency(brain.value)}
+            </span>
           </div>
         )}
         <div className="border-t border-border/40 pt-1 mt-1 flex items-center justify-between gap-6 text-xs">
           <span className="text-muted-foreground font-medium">Total</span>
-          <span className="font-mono font-semibold">{formatCurrency(total)}</span>
+          <span className="font-mono font-semibold">
+            {formatCurrency(total)}
+          </span>
         </div>
       </div>
     </div>
@@ -220,13 +235,7 @@ function SpendTooltip({
 
 // ─── Budget Gauge (SVG Ring) ─────────────────────────────────────────────────
 
-function BudgetGauge({
-  spent,
-  limit,
-}: {
-  spent: number;
-  limit: number;
-}) {
+function BudgetGauge({ spent, limit }: { spent: number; limit: number }) {
   const percent = limit > 0 ? Math.min((spent / limit) * 100, 100) : 0;
   const color = getBudgetColor(percent);
 
@@ -238,7 +247,12 @@ function BudgetGauge({
 
   return (
     <div className="relative inline-flex items-center justify-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90"
+      >
         {/* Background ring */}
         <circle
           cx={size / 2}
@@ -303,7 +317,9 @@ function MetricCard({
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
               {label}
             </p>
-            <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              {value}
+            </p>
             {trend && (
               <div className="flex items-center gap-1">
                 {trend.direction === "up" ? (
@@ -314,7 +330,9 @@ function MetricCard({
                 <span
                   className={cn(
                     "text-[11px] font-medium",
-                    trend.direction === "up" ? "text-red-400" : "text-emerald-400"
+                    trend.direction === "up"
+                      ? "text-red-400"
+                      : "text-emerald-400",
                   )}
                 >
                   {trend.text}
@@ -328,7 +346,7 @@ function MetricCard({
           <div
             className={cn(
               "flex h-10 w-10 items-center justify-center rounded-lg",
-              iconBg
+              iconBg,
             )}
           >
             <Icon className="h-5 w-5" />
@@ -348,7 +366,13 @@ export default function CostsPage() {
   const [period, setPeriod] = useState<CostPeriod>("30d");
 
   const workspaceId = currentWorkspace?.id ?? "";
-  const { summary, timeSeries, taskCosts, budgetLimit, loading } = useMockCosts(projectId);
+  const {
+    summary,
+    timeSeries,
+    taskCosts,
+    budgetLimit,
+    costsLoading: loading,
+  } = useGetCosts(projectId);
 
   // Compute active workers count
   const activeWorkers = useMemo(() => {
@@ -445,7 +469,9 @@ export default function CostsPage() {
         {/* ── Header ──────────────────────────────────────────────────── */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold text-foreground">Cost Intelligence</h1>
+            <h1 className="text-xl font-semibold text-foreground">
+              Cost Intelligence
+            </h1>
           </div>
 
           {/* Period selector */}
@@ -458,7 +484,7 @@ export default function CostsPage() {
                   "px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all",
                   period === p.value
                     ? "bg-zinc-700 text-zinc-100 shadow-sm"
-                    : "hover:bg-muted text-muted-foreground"
+                    : "hover:bg-muted text-muted-foreground",
                 )}
               >
                 {p.label}
@@ -486,7 +512,7 @@ export default function CostsPage() {
                 ? "bg-red-500/10 text-red-400"
                 : budgetPercent >= 50
                   ? "bg-amber-500/10 text-amber-400"
-                  : "bg-emerald-500/10 text-emerald-400"
+                  : "bg-emerald-500/10 text-emerald-400",
             )}
           />
           <MetricCard
@@ -499,7 +525,9 @@ export default function CostsPage() {
           <MetricCard
             label="Active Workers"
             value={String(activeWorkers)}
-            subtext={activeWorkers > 0 ? "agents running now" : "all agents idle"}
+            subtext={
+              activeWorkers > 0 ? "agents running now" : "all agents idle"
+            }
             icon={Activity}
             iconBg="bg-purple-500/10 text-purple-400"
           />
@@ -517,15 +545,46 @@ export default function CostsPage() {
             <CardContent>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <AreaChart
+                    data={chartData}
+                    margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                  >
                     <defs>
-                      <linearGradient id="gradWorker" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={CHART_COLORS.worker} stopOpacity={0.3} />
-                        <stop offset="100%" stopColor={CHART_COLORS.worker} stopOpacity={0.02} />
+                      <linearGradient
+                        id="gradWorker"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor={CHART_COLORS.worker}
+                          stopOpacity={0.3}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor={CHART_COLORS.worker}
+                          stopOpacity={0.02}
+                        />
                       </linearGradient>
-                      <linearGradient id="gradBrain" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={CHART_COLORS.brain} stopOpacity={0.25} />
-                        <stop offset="100%" stopColor={CHART_COLORS.brain} stopOpacity={0.02} />
+                      <linearGradient
+                        id="gradBrain"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor={CHART_COLORS.brain}
+                          stopOpacity={0.25}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor={CHART_COLORS.brain}
+                          stopOpacity={0.02}
+                        />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -551,7 +610,10 @@ export default function CostsPage() {
                     />
                     <RechartsTooltip
                       content={<SpendTooltip />}
-                      cursor={{ stroke: "oklch(0.4 0 0)", strokeDasharray: "4 4" }}
+                      cursor={{
+                        stroke: "oklch(0.4 0 0)",
+                        strokeDasharray: "4 4",
+                      }}
                     />
                     <Area
                       type="monotone"
@@ -612,7 +674,9 @@ export default function CostsPage() {
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-muted-foreground">Remaining</span>
                   <span className="font-mono font-medium">
-                    {formatCurrency(Math.max(0, budgetLimit - (summary?.total_usd ?? 0)))}
+                    {formatCurrency(
+                      Math.max(0, budgetLimit - (summary?.total_usd ?? 0)),
+                    )}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[11px]">
@@ -621,7 +685,7 @@ export default function CostsPage() {
                     {formatCurrency(
                       timeSeries.length > 0
                         ? (summary?.total_usd ?? 0) / timeSeries.length
-                        : 0
+                        : 0,
                     )}
                   </span>
                 </div>
@@ -634,7 +698,10 @@ export default function CostsPage() {
                           ? (summary?.total_usd ?? 0) / timeSeries.length
                           : 0;
                       if (dailyAvg <= 0) return "--";
-                      const remaining = Math.max(0, budgetLimit - (summary?.total_usd ?? 0));
+                      const remaining = Math.max(
+                        0,
+                        budgetLimit - (summary?.total_usd ?? 0),
+                      );
                       return `${Math.floor(remaining / dailyAvg)}d`;
                     })()}
                   </span>
@@ -656,7 +723,9 @@ export default function CostsPage() {
             <CardContent>
               {sortedTaskCosts.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
-                  <p className="text-sm text-muted-foreground">No task cost data available.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No task cost data available.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-1">
@@ -670,7 +739,8 @@ export default function CostsPage() {
                   {/* Table rows */}
                   {sortedTaskCosts.map((task) => {
                     const badge = getModelBadge(task.model);
-                    const barWidth = maxTaskCost > 0 ? (task.cost_usd / maxTaskCost) * 100 : 0;
+                    const barWidth =
+                      maxTaskCost > 0 ? (task.cost_usd / maxTaskCost) * 100 : 0;
 
                     return (
                       <div
@@ -697,7 +767,7 @@ export default function CostsPage() {
                             "relative w-16 text-center inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-[10px] font-semibold",
                             badge.bg,
                             badge.text,
-                            badge.border
+                            badge.border,
                           )}
                         >
                           {badge.label}
@@ -764,7 +834,9 @@ export default function CostsPage() {
                       <span className="text-lg font-bold tracking-tight tabular-nums">
                         {formatCurrency(summary.total_usd)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">total</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        total
+                      </span>
                     </div>
                   </div>
 
@@ -785,7 +857,9 @@ export default function CostsPage() {
                               className="h-2.5 w-2.5 rounded-sm"
                               style={{ backgroundColor: entry.color }}
                             />
-                            <span className="text-muted-foreground">{entry.name}</span>
+                            <span className="text-muted-foreground">
+                              {entry.name}
+                            </span>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-medium tabular-nums">
@@ -802,7 +876,9 @@ export default function CostsPage() {
                 </>
               ) : (
                 <div className="flex items-center justify-center py-12">
-                  <p className="text-sm text-muted-foreground">No cost data available.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No cost data available.
+                  </p>
                 </div>
               )}
             </CardContent>

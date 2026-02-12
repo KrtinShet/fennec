@@ -1,6 +1,6 @@
-import { cachedFetch } from '@/lib/cache';
+import { cachedFetch } from "@/lib/cache";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:9090';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9090";
 
 // ---------------------------------------------------------------------------
 // Error types
@@ -13,7 +13,7 @@ export class ApiError extends Error {
     public readonly detail: string,
   ) {
     super(`API error ${status}: ${error}`);
-    this.name = 'ApiError';
+    this.name = "ApiError";
   }
 
   /** True for 5xx or network errors that may succeed on retry. */
@@ -23,9 +23,12 @@ export class ApiError extends Error {
 }
 
 export class NetworkError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
     super(message);
-    this.name = 'NetworkError';
+    this.name = "NetworkError";
   }
 }
 
@@ -64,7 +67,7 @@ async function fetchWithRetry<T>(
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { 'Content-Type': 'application/json', ...options?.headers },
+        headers: { "Content-Type": "application/json", ...options?.headers },
         ...options,
       });
 
@@ -120,8 +123,11 @@ async function fetchWithRetry<T>(
 // Public client
 // ---------------------------------------------------------------------------
 
-export async function apiClient<T>(path: string, options?: RequestInit): Promise<T> {
-  const isGet = !options?.method || options.method === 'GET';
+export async function apiClient<T>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
+  const isGet = !options?.method || options.method === "GET";
   const url = `${API_URL}${path}`;
 
   const doFetch = async (): Promise<T> => {

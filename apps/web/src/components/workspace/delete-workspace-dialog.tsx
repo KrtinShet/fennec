@@ -19,7 +19,11 @@ interface DeleteWorkspaceDialogProps {
   workspace: Workspace | null;
 }
 
-export function DeleteWorkspaceDialog({ open, onOpenChange, workspace }: DeleteWorkspaceDialogProps) {
+export function DeleteWorkspaceDialog({
+  open,
+  onOpenChange,
+  workspace,
+}: DeleteWorkspaceDialogProps) {
   const [submitting, setSubmitting] = useState(false);
   const { deleteWorkspace } = useWorkspace();
   const { toast } = useToast();
@@ -30,7 +34,10 @@ export function DeleteWorkspaceDialog({ open, onOpenChange, workspace }: DeleteW
     setSubmitting(true);
     try {
       await deleteWorkspace(workspace.id);
-      toast({ title: "Workspace deleted", description: `"${workspace.name}" has been removed.` });
+      toast({
+        title: "Workspace deleted",
+        description: `"${workspace.name}" has been removed.`,
+      });
       onOpenChange(false);
     } catch {
       toast({ title: "Failed to delete workspace", variant: "destructive" });
@@ -50,15 +57,19 @@ export function DeleteWorkspaceDialog({ open, onOpenChange, workspace }: DeleteW
         </DialogHeader>
         <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
           <p className="text-sm text-destructive">
-            This action cannot be undone. All projects, tasks, and data associated
-            with this workspace will be permanently deleted.
+            This action cannot be undone. All projects, tasks, and data
+            associated with this workspace will be permanently deleted.
           </p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={submitting}>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            disabled={submitting}
+          >
             {submitting ? "Deleting..." : "Delete Workspace"}
           </Button>
         </DialogFooter>

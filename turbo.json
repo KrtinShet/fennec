@@ -13,6 +13,7 @@
       "cache": false
     },
     "lint": {},
+    "lint:fix": {},
     "typecheck": {
       "dependsOn": ["^build"]
     },

@@ -1,13 +1,14 @@
-'use client';
+"use client";
 
-import { useState, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
-import { MessageInput } from '@/components/chat/message-input';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useWorkspace } from '@/contexts/workspace-context';
-import { useProject } from '@/contexts/project-context';
-import { useMockThreads, useMockWorkspaces, useMockProjects } from '@/hooks/use-mock-api';
+import { useState, useCallback, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { MessageInput } from "@/components/chat/message-input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useWorkspace } from "@/contexts/workspace-context";
+import { useProject } from "@/contexts/project-context";
+import { useGetThreads, useCreateThread } from "@/api/thread";
+import { useGetWorkspaces } from "@/api/workspace";
 import {
   Code,
   Bug,
@@ -17,12 +18,11 @@ import {
   ClipboardList,
   MessageSquare,
   Map,
-  Clock,
   Hash,
   ArrowRight,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import type { ThreadType, ExtendedThread } from '@/lib/mock-data';
+} from "lucide-react";
+import { cn } from "@/api/utils";
+import type { ThreadType, ExtendedThread } from "@/api/mock/data";
 
 // ─── Thread type configuration ───────────────────────────────────────────
 
@@ -32,45 +32,80 @@ const THREAD_TYPE_CONFIG: Record<
 > = {
   meeting_notes: {
     icon: FileText,
-    label: 'Meeting Notes',
-    color: 'text-amber-400',
-    bg: 'bg-amber-500/10 border-amber-500/20',
+    label: "Meeting Notes",
+    color: "text-amber-400",
+    bg: "bg-amber-500/10 border-amber-500/20",
   },
   brainstorm: {
     icon: Lightbulb,
-    label: 'Brainstorm',
-    color: 'text-yellow-400',
-    bg: 'bg-yellow-500/10 border-yellow-500/20',
+    label: "Brainstorm",
+    color: "text-yellow-400",
+    bg: "bg-yellow-500/10 border-yellow-500/20",
   },
   planning: {
     icon: Map,
-    label: 'Planning',
-    color: 'text-blue-400',
-    bg: 'bg-blue-500/10 border-blue-500/20',
+    label: "Planning",
+    color: "text-blue-400",
+    bg: "bg-blue-500/10 border-blue-500/20",
   },
   debug: {
     icon: Bug,
-    label: 'Debug',
-    color: 'text-red-400',
-    bg: 'bg-red-500/10 border-red-500/20',
+    label: "Debug",
+    color: "text-red-400",
+    bg: "bg-red-500/10 border-red-500/20",
   },
   freeform: {
     icon: MessageSquare,
-    label: 'Freeform',
-    color: 'text-purple-400',
-    bg: 'bg-purple-500/10 border-purple-500/20',
+    label: "Freeform",
+    color: "text-purple-400",
+    bg: "bg-purple-500/10 border-purple-500/20",
   },
 };
 
 // ─── Suggestions ──────────────────────────────────────────────────────────
 
-const SUGGESTIONS: { icon: React.ElementType; label: string; prompt: string; threadType: ThreadType }[] = [
-  { icon: Code, label: 'Create a feature', prompt: 'Help me plan and implement a new feature', threadType: 'planning' },
-  { icon: Bug, label: 'Fix a bug', prompt: 'Help me debug and fix an issue', threadType: 'debug' },
-  { icon: Lightbulb, label: 'Explore codebase', prompt: 'Help me understand the codebase architecture', threadType: 'brainstorm' },
-  { icon: Layers, label: 'Plan a sprint', prompt: 'Help me plan tasks for the next sprint', threadType: 'planning' },
-  { icon: FileText, label: 'Meeting notes', prompt: 'Paste meeting notes for requirement extraction', threadType: 'meeting_notes' },
-  { icon: ClipboardList, label: 'Client requirements', prompt: 'Help me gather and organize client requirements', threadType: 'freeform' },
+const SUGGESTIONS: {
+  icon: React.ElementType;
+  label: string;
+  prompt: string;
+  threadType: ThreadType;
+}[] = [
+  {
+    icon: Code,
+    label: "Create a feature",
+    prompt: "Help me plan and implement a new feature",
+    threadType: "planning",
+  },
+  {
+    icon: Bug,
+    label: "Fix a bug",
+    prompt: "Help me debug and fix an issue",
+    threadType: "debug",
+  },
+  {
+    icon: Lightbulb,
+    label: "Explore codebase",
+    prompt: "Help me understand the codebase architecture",
+    threadType: "brainstorm",
+  },
+  {
+    icon: Layers,
+    label: "Plan a sprint",
+    prompt: "Help me plan tasks for the next sprint",
+    threadType: "planning",
+  },
+  {
+    icon: FileText,
+    label: "Meeting notes",
+    prompt: "Paste meeting notes for requirement extraction",
+    threadType: "meeting_notes",
+  },
+  {
+    icon: ClipboardList,
+    label: "Client requirements",
+    prompt: "Help me gather and organize client requirements",
+    threadType: "freeform",
+  },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -83,13 +118,13 @@ function formatRelativeTime(dateStr: string): string {
     const diffMin = Math.floor(diffMs / 60000);
     const diffHrs = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
-    if (diffMin < 1) return 'just now';
+    if (diffMin < 1) return "just now";
     if (diffMin < 60) return `${diffMin}m ago`;
     if (diffHrs < 24) return `${diffHrs}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   } catch {
-    return '';
+    return "";
   }
 }
 
@@ -102,9 +137,9 @@ function ThreadTypeBadge({ type }: { type: ThreadType }) {
     <Badge
       variant="outline"
       className={cn(
-        'text-[10px] font-medium gap-1 px-1.5 py-0 border',
+        "text-[10px] font-medium gap-1 px-1.5 py-0 border",
         config.bg,
-        config.color
+        config.color,
       )}
     >
       <Icon className="h-2.5 w-2.5" />
@@ -148,11 +183,11 @@ function RecentThreadRow({ thread }: { thread: ExtendedThread }) {
     >
       <div
         className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors',
-          config.bg
+          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+          config.bg,
         )}
       >
-        <Icon className={cn('h-3.5 w-3.5', config.color)} />
+        <Icon className={cn("h-3.5 w-3.5", config.color)} />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground/90 truncate group-hover:text-foreground transition-colors">
@@ -183,31 +218,39 @@ export default function ChatPage() {
   const router = useRouter();
   const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
-  const projectId = currentProject?.id ?? '';
+  const projectId = currentProject?.id ?? "";
   const [sending, setSending] = useState(false);
 
-  // Mock data for recent threads
-  const { currentWorkspace: mockWorkspace } = useMockWorkspaces();
-  const workspaceId = currentWorkspace?.id || mockWorkspace?.id || '';
-  const { threads, loading: threadsLoading, createThread } = useMockThreads(projectId, workspaceId);
-  const { projects } = useMockProjects(workspaceId);
+  // Data for recent threads
+  const { workspaces } = useGetWorkspaces();
+  const mockWorkspace = workspaces[0] ?? null;
+  const workspaceId = currentWorkspace?.id || mockWorkspace?.id || "";
+  const { threads, threadsLoading } = useGetThreads(projectId, workspaceId);
+  const createThread = useCreateThread(workspaceId, projectId);
 
   // Get last 5 threads sorted by updatedAt
   const recentThreads = useMemo(() => {
     return [...threads]
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      )
       .slice(0, 5);
   }, [threads]);
 
   const handleSend = useCallback(
-    (content: string, threadType: ThreadType = 'freeform') => {
+    async (content: string, threadType: ThreadType = "freeform") => {
       if (!workspaceId) return;
       setSending(true);
-      const title = content.slice(0, 50).trim() || 'New thread';
-      const threadId = createThread(title, threadType, content);
+      const title = content.slice(0, 50).trim() || "New thread";
+      const threadId = await createThread.mutateAsync({
+        title,
+        type: threadType,
+        initialMessage: content,
+      });
       router.push(`/chat/${threadId}`);
     },
-    [router, workspaceId, createThread, projects]
+    [router, workspaceId, createThread],
   );
 
   return (
@@ -227,9 +270,7 @@ export default function ChatPage() {
             <span className="text-lg font-bold">F</span>
           </div>
 
-          <h1 className="text-2xl font-semibold">
-            What can I help with?
-          </h1>
+          <h1 className="text-2xl font-semibold">What can I help with?</h1>
 
           {/* Suggestions grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-lg mt-2">
@@ -282,7 +323,10 @@ export default function ChatPage() {
       </div>
 
       {/* Input always visible at bottom */}
-      <MessageInput onSend={(content) => handleSend(content)} disabled={sending} />
+      <MessageInput
+        onSend={(content) => handleSend(content)}
+        disabled={sending}
+      />
     </div>
   );
 }

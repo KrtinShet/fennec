@@ -16,7 +16,13 @@ import { Pause, Play, X, SendHorizonal } from "lucide-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type LineColor = "command" | "output" | "error" | "success" | "thinking" | "info";
+export type LineColor =
+  | "command"
+  | "output"
+  | "error"
+  | "success"
+  | "thinking"
+  | "info";
 
 export interface TerminalLine {
   id: string;
@@ -55,15 +61,44 @@ const MOCK_AGENTS: AgentOption[] = [
 const MOCK_DIFF: { filePath: string; lines: DiffLine[] } = {
   filePath: "src/auth/oauth.ts",
   lines: [
-    { type: "context", content: "import { AuthConfig } from './config';", lineNumber: 1 },
+    {
+      type: "context",
+      content: "import { AuthConfig } from './config';",
+      lineNumber: 1,
+    },
     { type: "context", content: "", lineNumber: 2 },
-    { type: "remove", content: "export function authenticate(token: string) {", lineNumber: 3 },
-    { type: "add", content: "export async function authenticate(token: string): Promise<AuthResult> {", lineNumber: 3 },
-    { type: "context", content: "  const config = getConfig();", lineNumber: 4 },
-    { type: "remove", content: "  return validateToken(token);", lineNumber: 5 },
-    { type: "add", content: "  const result = await validateToken(token);", lineNumber: 5 },
+    {
+      type: "remove",
+      content: "export function authenticate(token: string) {",
+      lineNumber: 3,
+    },
+    {
+      type: "add",
+      content:
+        "export async function authenticate(token: string): Promise<AuthResult> {",
+      lineNumber: 3,
+    },
+    {
+      type: "context",
+      content: "  const config = getConfig();",
+      lineNumber: 4,
+    },
+    {
+      type: "remove",
+      content: "  return validateToken(token);",
+      lineNumber: 5,
+    },
+    {
+      type: "add",
+      content: "  const result = await validateToken(token);",
+      lineNumber: 5,
+    },
     { type: "add", content: "  if (!result.valid) {", lineNumber: 6 },
-    { type: "add", content: "    throw new AuthError('Invalid token', result.reason);", lineNumber: 7 },
+    {
+      type: "add",
+      content: "    throw new AuthError('Invalid token', result.reason);",
+      lineNumber: 7,
+    },
     { type: "add", content: "  }", lineNumber: 8 },
     { type: "add", content: "  return result;", lineNumber: 9 },
     { type: "context", content: "}", lineNumber: 10 },
@@ -73,7 +108,10 @@ const MOCK_DIFF: { filePath: string; lines: DiffLine[] } = {
 function createMockSequence(): Omit<TerminalLine, "id" | "timestamp">[] {
   return [
     { text: "$ fennec run task-1842 --agent fennec-coder", color: "command" },
-    { text: "Initializing agent fennec-coder (claude-sonnet-4-5-20250514)...", color: "thinking" },
+    {
+      text: "Initializing agent fennec-coder (claude-sonnet-4-5-20250514)...",
+      color: "thinking",
+    },
     { text: "Connected to workspace ws_fennec-v2", color: "info" },
     { text: "Analyzing codebase...", color: "thinking" },
     { text: "Scanned 247 files in 1.2s", color: "output" },
@@ -96,7 +134,10 @@ function createMockSequence(): Omit<TerminalLine, "id" | "timestamp">[] {
     { text: "Retrying tests...", color: "thinking" },
     { text: "  PASS  src/auth/__tests__/session.test.ts", color: "success" },
     { text: "Tests: 15/15 passed", color: "success" },
-    { text: "Task complete. 3 files changed, 127 lines added, 12 lines removed.", color: "success" },
+    {
+      text: "Task complete. 3 files changed, 127 lines added, 12 lines removed.",
+      color: "success",
+    },
   ];
 }
 
@@ -118,7 +159,8 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
   const sequenceIndex = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const agentName = MOCK_AGENTS.find((a) => a.id === selectedAgent)?.name ?? "unknown";
+  const _agentName =
+    MOCK_AGENTS.find((a) => a.id === selectedAgent)?.name ?? "unknown";
 
   // Auto-scroll logic
   const scrollToBottom = useCallback(() => {
@@ -159,7 +201,12 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
       setLines((prev) => [...prev, newLine]);
 
       // Variable delay to simulate realistic timing
-      const delay = entry.color === "thinking" ? 800 : entry.diff ? 400 : 150 + Math.random() * 200;
+      const delay =
+        entry.color === "thinking"
+          ? 800
+          : entry.diff
+            ? 400
+            : 150 + Math.random() * 200;
       timerRef.current = setTimeout(pushNext, delay);
     }
 
@@ -217,10 +264,20 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
   };
 
   const formatTime = (d: Date) =>
-    d.toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    d.toLocaleTimeString("en-US", {
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
 
   return (
-    <div className={cn("flex flex-col h-full bg-background rounded-t-lg overflow-hidden", className)}>
+    <div
+      className={cn(
+        "flex flex-col h-full bg-background rounded-t-lg overflow-hidden",
+        className,
+      )}
+    >
       {/* ── Header bar ──────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 px-3 py-2 border-b border-border/20 bg-muted/50 shrink-0">
         {/* Agent selector */}
@@ -230,7 +287,11 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
           </SelectTrigger>
           <SelectContent>
             {MOCK_AGENTS.map((agent) => (
-              <SelectItem key={agent.id} value={agent.id} className="text-xs font-mono">
+              <SelectItem
+                key={agent.id}
+                value={agent.id}
+                className="text-xs font-mono"
+              >
                 {agent.name}
               </SelectItem>
             ))}
@@ -242,7 +303,9 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
           <div
             className={cn(
               "h-2 w-2 rounded-full",
-              status === "running" ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"
+              status === "running"
+                ? "bg-emerald-400 animate-pulse"
+                : "bg-zinc-600",
             )}
           />
           <span className="text-[11px] font-mono text-muted-foreground">
@@ -257,7 +320,12 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
 
         {/* Start button (when idle) */}
         {status === "idle" && (
-          <Button variant="ghost" size="sm" onClick={handleStart} className="h-6 px-2 text-[10px] text-emerald-400 hover:text-emerald-300">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleStart}
+            className="h-6 px-2 text-[10px] text-emerald-400 hover:text-emerald-300"
+          >
             <Play className="h-3 w-3 mr-1" />
             Run
           </Button>
@@ -294,7 +362,10 @@ export function LiveTerminal({ className }: LiveTerminalProps) {
                 {/* Inline diff */}
                 {line.diff && (
                   <div className="ml-[68px] my-1.5">
-                    <DiffView filePath={line.diff.filePath} lines={line.diff.lines} />
+                    <DiffView
+                      filePath={line.diff.filePath}
+                      lines={line.diff.lines}
+                    />
                   </div>
                 )}
               </div>

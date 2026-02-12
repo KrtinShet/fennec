@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWorkspace, type Workspace } from "@/contexts/workspace-context";
 import { useToast } from "@/components/ui/toast";
-import { apiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/client";
 
 interface RenameWorkspaceDialogProps {
   open: boolean;
@@ -21,7 +21,11 @@ interface RenameWorkspaceDialogProps {
   workspace: Workspace | null;
 }
 
-export function RenameWorkspaceDialog({ open, onOpenChange, workspace }: RenameWorkspaceDialogProps) {
+export function RenameWorkspaceDialog({
+  open,
+  onOpenChange,
+  workspace,
+}: RenameWorkspaceDialogProps) {
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { refreshWorkspaces } = useWorkspace();
@@ -33,10 +37,15 @@ export function RenameWorkspaceDialog({ open, onOpenChange, workspace }: RenameW
     }
   }, [workspace, open]);
 
-  const nameError = name.length > 0 && (name.length < 3 || name.length > 50)
-    ? "Name must be between 3 and 50 characters"
-    : null;
-  const canSubmit = name.length >= 3 && name.length <= 50 && !submitting && name !== workspace?.name;
+  const nameError =
+    name.length > 0 && (name.length < 3 || name.length > 50)
+      ? "Name must be between 3 and 50 characters"
+      : null;
+  const canSubmit =
+    name.length >= 3 &&
+    name.length <= 50 &&
+    !submitting &&
+    name !== workspace?.name;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +58,10 @@ export function RenameWorkspaceDialog({ open, onOpenChange, workspace }: RenameW
         body: JSON.stringify({ name }),
       });
       await refreshWorkspaces();
-      toast({ title: "Workspace renamed", description: `Renamed to "${name}".` });
+      toast({
+        title: "Workspace renamed",
+        description: `Renamed to "${name}".`,
+      });
       onOpenChange(false);
     } catch {
       toast({ title: "Failed to rename workspace", variant: "destructive" });
@@ -84,7 +96,11 @@ export function RenameWorkspaceDialog({ open, onOpenChange, workspace }: RenameW
             )}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={!canSubmit}>

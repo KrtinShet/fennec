@@ -2,7 +2,7 @@
 // Generates realistic-looking AI responses based on thread type and user input.
 // Each thread type has multiple response templates to avoid repetition.
 
-import type { ThreadType } from "@/lib/mock-data";
+import type { ThreadType } from "@/api/mock/data";
 
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -11,7 +11,7 @@ function pick<T>(arr: T[]): T {
 // ─── Planning Responses ─────────────────────────────────────────────────────
 
 const PLANNING_RESPONSES = [
-  (input: string) => `Looking at this, here's how I'd break it down:
+  (_input: string) => `Looking at this, here's how I'd break it down:
 
 **Phase 1 — Foundation**
 - Set up the base structure and data models
@@ -32,7 +32,9 @@ The biggest risk here is the integration with external services — I'd recommen
 
 Want me to create tasks for each phase?`,
 
-  (input: string) => `I've reviewed the requirements around "${input.slice(0, 50)}..." and here's my recommended approach:
+  (
+    input: string,
+  ) => `I've reviewed the requirements around "${input.slice(0, 50)}..." and here's my recommended approach:
 
 **Architecture:**
 - Use a service layer to abstract the data access
@@ -78,7 +80,7 @@ Should I create a sprint with these tasks?`,
 // ─── Debug Responses ────────────────────────────────────────────────────────
 
 const DEBUG_RESPONSES = [
-  (input: string) => `I've analyzed the issue. Here's what I found:
+  (_input: string) => `I've analyzed the issue. Here's what I found:
 
 **Symptoms:** The behavior you're describing points to a state synchronization problem.
 
@@ -104,7 +106,7 @@ return () => controller.abort();
 
 Want me to create a task to implement this fix?`,
 
-  (input: string) => `Interesting. Let me trace through the execution path:
+  (_input: string) => `Interesting. Let me trace through the execution path:
 
 **What's happening:**
 1. The initial render triggers the data fetch correctly
@@ -125,7 +127,9 @@ I'd recommend **Option B** as the simplest fix. Option C is better long-term if 
 
 Should I implement the fix?`,
 
-  (input: string) => `After investigating, this looks like a race condition in the event handler.
+  (
+    _input: string,
+  ) => `After investigating, this looks like a race condition in the event handler.
 
 **Timeline of what happens:**
 1. User triggers action A (e.g., button click)
@@ -155,7 +159,7 @@ This is a common pattern when user interactions can outpace async operations. Th
 // ─── Brainstorm Responses ───────────────────────────────────────────────────
 
 const BRAINSTORM_RESPONSES = [
-  (input: string) => `Great starting point. Let me build on that idea:
+  (_input: string) => `Great starting point. Let me build on that idea:
 
 **Concept 1: Progressive Disclosure**
 Start with the simplest version and reveal complexity as users need it. New users see 3 buttons; power users can unlock the full control panel. This avoids the "cockpit problem" where too many options paralyze new users.
@@ -171,7 +175,7 @@ What if the system could run tasks autonomously in the background and just surfa
 
 Which direction resonates most with you?`,
 
-  (input: string) => `Here are some angles to explore:
+  (_input: string) => `Here are some angles to explore:
 
 **From the user's perspective:**
 - What's the single action they do most? Make it zero-friction.
@@ -188,7 +192,9 @@ What if we deliberately *don't* build this as a feature and instead improve the 
 
 **My top recommendation:** Start with the "zero-friction core action" approach. Identify the one thing users do 20x a day and make it ridiculously fast.`,
 
-  (input: string) => `Interesting problem space. Here are three different framings:
+  (
+    _input: string,
+  ) => `Interesting problem space. Here are three different framings:
 
 **Framing 1: The Dashboard Approach**
 Build a single view that aggregates everything the user cares about. Think Bloomberg Terminal — dense, information-rich, everything visible at a glance. No clicking around to find things.
@@ -207,7 +213,9 @@ What's your instinct?`,
 // ─── Meeting Notes Responses ────────────────────────────────────────────────
 
 const MEETING_NOTES_RESPONSES = [
-  (input: string) => `I've processed the meeting notes. Here's what I extracted:
+  (
+    _input: string,
+  ) => `I've processed the meeting notes. Here's what I extracted:
 
 **Key Decisions:**
 - Agreed to prioritize the current sprint items before taking on new work
@@ -230,7 +238,7 @@ const MEETING_NOTES_RESPONSES = [
 
 Should I create tasks for these action items?`,
 
-  (input: string) => `Here's my summary of the discussion:
+  (_input: string) => `Here's my summary of the discussion:
 
 **Topics Covered:**
 1. Sprint progress review — on track for 4/5 deliverables
@@ -252,7 +260,7 @@ Team is feeling good about progress but concerned about the upcoming deadline. T
 
 I can create tasks for the open items if you'd like.`,
 
-  (input: string) => `Meeting notes processed. Here's the structured output:
+  (_input: string) => `Meeting notes processed. Here's the structured output:
 
 **Attendees Context:** Based on the discussion, this appears to be a planning/sync meeting.
 
@@ -277,7 +285,7 @@ Want me to update the task priorities based on this discussion?`,
 // ─── Freeform Responses ─────────────────────────────────────────────────────
 
 const FREEFORM_RESPONSES = [
-  (input: string) => `Good question. Here's my take:
+  (_input: string) => `Good question. Here's my take:
 
 The key consideration is the trade-off between complexity and maintainability. A simpler solution that's easy to understand and modify will almost always beat a clever one that only the original author can debug.
 
@@ -292,7 +300,7 @@ The most common mistake I see is premature optimization — solving performance 
 
 Does that help, or do you want me to dig into a specific aspect?`,
 
-  (input: string) => `That's a solid approach. A few things to consider:
+  (_input: string) => `That's a solid approach. A few things to consider:
 
 **What works well about this:**
 - Clean separation of concerns
@@ -309,7 +317,7 @@ The fan-out pattern you described can create N+1 query problems at scale. If you
 
 Want me to elaborate on any of these points?`,
 
-  (input: string) => `Here's how I'd think about this:
+  (_input: string) => `Here's how I'd think about this:
 
 **Context matters a lot here.** The right answer depends on:
 1. How many users will interact with this feature?
@@ -332,65 +340,67 @@ Which scenario matches your case?`,
 
 export function generatePRDResponse(sourceName?: string): string {
   const title = sourceName
-    ? `PRD: ${sourceName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ')}`
-    : 'Product Requirements Document';
+    ? `PRD: ${sourceName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ")}`
+    : "Product Requirements Document";
 
   const prd = {
-    type: 'prd_draft',
+    type: "prd_draft",
     title,
-    projectName: 'baarazify-app',
-    status: 'draft',
+    projectName: "baarazify-app",
+    status: "draft",
     source: sourceName || undefined,
     sections: {
       overview: {
-        title: 'Overview',
-        content: 'This document outlines the requirements for implementing a comprehensive feature set that addresses the core user needs identified from the provided requirements. The goal is to deliver a production-ready solution within a 2-week sprint cycle, prioritizing high-impact items that directly improve user productivity.',
+        title: "Overview",
+        content:
+          "This document outlines the requirements for implementing a comprehensive feature set that addresses the core user needs identified from the provided requirements. The goal is to deliver a production-ready solution within a 2-week sprint cycle, prioritizing high-impact items that directly improve user productivity.",
       },
       userStories: {
-        title: 'User Stories',
+        title: "User Stories",
         items: [
-          'As a user, I want to upload documents and have AI extract actionable requirements so I can skip manual analysis',
-          'As a project manager, I want auto-generated sprint plans so I can start execution immediately',
-          'As a developer, I want clearly defined acceptance criteria so I can build with confidence',
-          'As a team lead, I want real-time progress tracking so I can identify blockers early',
-          'As a stakeholder, I want cost visibility per feature so I can make informed prioritization decisions',
+          "As a user, I want to upload documents and have AI extract actionable requirements so I can skip manual analysis",
+          "As a project manager, I want auto-generated sprint plans so I can start execution immediately",
+          "As a developer, I want clearly defined acceptance criteria so I can build with confidence",
+          "As a team lead, I want real-time progress tracking so I can identify blockers early",
+          "As a stakeholder, I want cost visibility per feature so I can make informed prioritization decisions",
         ],
       },
       technicalRequirements: {
-        title: 'Technical Requirements',
+        title: "Technical Requirements",
         items: [
-          'RESTful API endpoints with JSON request/response format and proper error codes',
-          'WebSocket integration for real-time status updates and notifications',
-          'Role-based access control (RBAC) with workspace-level permissions',
-          'Optimistic UI updates with server reconciliation for responsive UX',
-          'Database migrations with zero-downtime deployment support',
-          'Rate limiting on public API endpoints (100 req/min per API key)',
-          'Comprehensive error handling with user-friendly error messages',
+          "RESTful API endpoints with JSON request/response format and proper error codes",
+          "WebSocket integration for real-time status updates and notifications",
+          "Role-based access control (RBAC) with workspace-level permissions",
+          "Optimistic UI updates with server reconciliation for responsive UX",
+          "Database migrations with zero-downtime deployment support",
+          "Rate limiting on public API endpoints (100 req/min per API key)",
+          "Comprehensive error handling with user-friendly error messages",
         ],
       },
       acceptanceCriteria: {
-        title: 'Acceptance Criteria',
+        title: "Acceptance Criteria",
         items: [
-          'All API endpoints return responses within 200ms p95 latency',
-          'UI renders correctly on viewport widths 1024px and above',
-          'All user-facing actions have loading states and error handling',
-          'Authentication flow completes in under 3 seconds end-to-end',
-          'Unit test coverage above 80% for business logic modules',
-          'Zero critical or high-severity security vulnerabilities in OWASP scan',
+          "All API endpoints return responses within 200ms p95 latency",
+          "UI renders correctly on viewport widths 1024px and above",
+          "All user-facing actions have loading states and error handling",
+          "Authentication flow completes in under 3 seconds end-to-end",
+          "Unit test coverage above 80% for business logic modules",
+          "Zero critical or high-severity security vulnerabilities in OWASP scan",
         ],
       },
       timeline: {
-        title: 'Timeline',
-        content: '**Week 1:** Foundation — data models, API endpoints, authentication flow, core UI components.\n\n**Week 2:** Integration — real-time updates, error handling, testing, performance optimization, deployment.\n\n**Buffer:** 2 days for QA, bug fixes, and documentation.',
+        title: "Timeline",
+        content:
+          "**Week 1:** Foundation — data models, API endpoints, authentication flow, core UI components.\n\n**Week 2:** Integration — real-time updates, error handling, testing, performance optimization, deployment.\n\n**Buffer:** 2 days for QA, bug fixes, and documentation.",
       },
       successMetrics: {
-        title: 'Success Metrics',
+        title: "Success Metrics",
         items: [
-          'Reduce project setup time from 2 hours to under 10 minutes',
-          'Achieve 90%+ accuracy on requirement extraction from documents',
-          'Sprint velocity increase of 30% within first month of adoption',
-          'User satisfaction score above 4.2/5.0 in post-launch survey',
-          'Zero critical bugs reported in first 2 weeks post-launch',
+          "Reduce project setup time from 2 hours to under 10 minutes",
+          "Achieve 90%+ accuracy on requirement extraction from documents",
+          "Sprint velocity increase of 30% within first month of adoption",
+          "User satisfaction score above 4.2/5.0 in post-launch survey",
+          "Zero critical bugs reported in first 2 weeks post-launch",
         ],
       },
     },
@@ -405,38 +415,114 @@ export function generatePRDResponse(sourceName?: string): string {
 export function generateSprintPlanResponse(prdTitle?: string): string {
   const now = new Date();
   const startDate = now.toISOString().slice(0, 10);
-  const endDate = new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10);
+  const endDate = new Date(now.getTime() + 14 * 86400000)
+    .toISOString()
+    .slice(0, 10);
 
   const plan = {
-    type: 'sprint_plan',
-    sprintName: prdTitle ? `Sprint: ${prdTitle.replace(/^PRD:\s*/, '')}` : 'Implementation Sprint',
-    goal: 'Deliver the core feature set defined in the PRD with production-quality code, tests, and documentation.',
+    type: "sprint_plan",
+    sprintName: prdTitle
+      ? `Sprint: ${prdTitle.replace(/^PRD:\s*/, "")}`
+      : "Implementation Sprint",
+    goal: "Deliver the core feature set defined in the PRD with production-quality code, tests, and documentation.",
     startDate,
     endDate,
     prdTitle: prdTitle || undefined,
     milestones: [
       {
-        name: 'Foundation (Days 1-3)',
+        name: "Foundation (Days 1-3)",
         tasks: [
-          { title: 'Set up database schema and migrations', description: 'Define data models, create migration files, seed development data', priority: 'critical' as const, complexity: 'medium' as const, estimatedHours: 6, tags: ['backend', 'database'] },
-          { title: 'Implement authentication and RBAC', description: 'JWT-based auth flow with role-based permissions middleware', priority: 'critical' as const, complexity: 'large' as const, estimatedHours: 10, tags: ['backend', 'security'] },
-          { title: 'Create core API endpoints', description: 'CRUD endpoints with validation, error handling, and rate limiting', priority: 'high' as const, complexity: 'medium' as const, estimatedHours: 8, tags: ['backend', 'api'] },
+          {
+            title: "Set up database schema and migrations",
+            description:
+              "Define data models, create migration files, seed development data",
+            priority: "critical" as const,
+            complexity: "medium" as const,
+            estimatedHours: 6,
+            tags: ["backend", "database"],
+          },
+          {
+            title: "Implement authentication and RBAC",
+            description:
+              "JWT-based auth flow with role-based permissions middleware",
+            priority: "critical" as const,
+            complexity: "large" as const,
+            estimatedHours: 10,
+            tags: ["backend", "security"],
+          },
+          {
+            title: "Create core API endpoints",
+            description:
+              "CRUD endpoints with validation, error handling, and rate limiting",
+            priority: "high" as const,
+            complexity: "medium" as const,
+            estimatedHours: 8,
+            tags: ["backend", "api"],
+          },
         ],
       },
       {
-        name: 'Core Features (Days 4-7)',
+        name: "Core Features (Days 4-7)",
         tasks: [
-          { title: 'Build main UI components', description: 'Dashboard views, forms, and data tables with responsive layouts', priority: 'high' as const, complexity: 'large' as const, estimatedHours: 12, tags: ['frontend', 'ui'] },
-          { title: 'Integrate WebSocket real-time updates', description: 'Live status updates, notifications, and event streaming', priority: 'high' as const, complexity: 'medium' as const, estimatedHours: 8, tags: ['frontend', 'backend', 'websocket'] },
-          { title: 'Implement document upload and AI processing', description: 'File upload pipeline with text extraction and AI analysis', priority: 'medium' as const, complexity: 'large' as const, estimatedHours: 10, tags: ['backend', 'ai'] },
+          {
+            title: "Build main UI components",
+            description:
+              "Dashboard views, forms, and data tables with responsive layouts",
+            priority: "high" as const,
+            complexity: "large" as const,
+            estimatedHours: 12,
+            tags: ["frontend", "ui"],
+          },
+          {
+            title: "Integrate WebSocket real-time updates",
+            description:
+              "Live status updates, notifications, and event streaming",
+            priority: "high" as const,
+            complexity: "medium" as const,
+            estimatedHours: 8,
+            tags: ["frontend", "backend", "websocket"],
+          },
+          {
+            title: "Implement document upload and AI processing",
+            description:
+              "File upload pipeline with text extraction and AI analysis",
+            priority: "medium" as const,
+            complexity: "large" as const,
+            estimatedHours: 10,
+            tags: ["backend", "ai"],
+          },
         ],
       },
       {
-        name: 'Polish & Ship (Days 8-10)',
+        name: "Polish & Ship (Days 8-10)",
         tasks: [
-          { title: 'Write unit and integration tests', description: 'Test coverage for business logic, API endpoints, and critical UI flows', priority: 'high' as const, complexity: 'medium' as const, estimatedHours: 8, tags: ['testing'] },
-          { title: 'Performance optimization pass', description: 'Optimize queries, add caching, lazy load heavy components', priority: 'medium' as const, complexity: 'small' as const, estimatedHours: 4, tags: ['performance'] },
-          { title: 'Documentation and deployment', description: 'API docs, deployment scripts, environment configuration', priority: 'medium' as const, complexity: 'small' as const, estimatedHours: 4, tags: ['devops', 'docs'] },
+          {
+            title: "Write unit and integration tests",
+            description:
+              "Test coverage for business logic, API endpoints, and critical UI flows",
+            priority: "high" as const,
+            complexity: "medium" as const,
+            estimatedHours: 8,
+            tags: ["testing"],
+          },
+          {
+            title: "Performance optimization pass",
+            description:
+              "Optimize queries, add caching, lazy load heavy components",
+            priority: "medium" as const,
+            complexity: "small" as const,
+            estimatedHours: 4,
+            tags: ["performance"],
+          },
+          {
+            title: "Documentation and deployment",
+            description:
+              "API docs, deployment scripts, environment configuration",
+            priority: "medium" as const,
+            complexity: "small" as const,
+            estimatedHours: 4,
+            tags: ["devops", "docs"],
+          },
         ],
       },
     ],
@@ -457,7 +543,10 @@ const RESPONSE_MAP: Record<ThreadType, ((input: string) => string)[]> = {
   freeform: FREEFORM_RESPONSES,
 };
 
-export function generateMockAIResponse(threadType: ThreadType, userMessage: string): string {
+export function generateMockAIResponse(
+  threadType: ThreadType,
+  userMessage: string,
+): string {
   const templates = RESPONSE_MAP[threadType];
   return pick(templates)(userMessage);
 }

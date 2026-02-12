@@ -14,11 +14,12 @@
 
 Today's developer tools are fragmented: project management lives in Jira, code lives in VS Code, deployments live in Vercel, monitoring lives in Datadog, and AI assistance lives in ChatGPT. Developers spend 40% of their time context-switching between these tools, losing flow state, and translating intent between systems that don't talk to each other.
 
-Fennec eliminates this fragmentation. It is a unified surface where a developer *thinks* about what they want to build, and the system *orchestrates* everything needed to make it happen — from task decomposition, to code generation, to deployment, to monitoring, to cost optimization — all within a single, cohesive experience.
+Fennec eliminates this fragmentation. It is a unified surface where a developer _thinks_ about what they want to build, and the system _orchestrates_ everything needed to make it happen — from task decomposition, to code generation, to deployment, to monitoring, to cost optimization — all within a single, cohesive experience.
 
-**The core insight:** The best developer is one who thinks like a product manager. Fennec makes that not just possible, but inevitable. You describe *outcomes*. Fennec handles *execution*.
+**The core insight:** The best developer is one who thinks like a product manager. Fennec makes that not just possible, but inevitable. You describe _outcomes_. Fennec handles _execution_.
 
 Fennec serves two fundamental modes of operation:
+
 - **Service mode**: A client describes what they need in a meeting. That conversation becomes requirements, requirements become tasks, tasks become shipped software — all in one flow, within one workspace.
 - **Product mode**: An internal team ideates on a feature. The brainstorm becomes a spec, the spec becomes a sprint, the sprint runs autonomously — all without leaving the conversation that started it.
 
@@ -35,6 +36,7 @@ To collapse the entire software delivery lifecycle — from a conversation about
 ## 3. Target Users & Personas
 
 ### 3.1 The Product Builder (Product Company Mode)
+
 - Technical founder, engineering lead, or full-stack developer
 - Building their own SaaS product, internal tool, or open-source project
 - Wears both the PM and developer hat — thinks in features, ships in code
@@ -42,6 +44,7 @@ To collapse the entire software delivery lifecycle — from a conversation about
 - Needs visibility into cost, velocity, and quality across the product
 
 ### 3.2 The Service Delivery Lead (Service Company Mode)
+
 - Agency owner, tech lead at a consultancy, or freelancer managing client work
 - Juggles multiple client projects with different requirements and timelines
 - Needs workspace isolation between clients (billing, context, access)
@@ -49,6 +52,7 @@ To collapse the entire software delivery lifecycle — from a conversation about
 - Values transparent cost tracking for client billing and profitability analysis
 
 ### 3.3 The Solo Shipper
+
 - Solo developer or very small team (1-3 people)
 - Wants to ship 10x faster without hiring
 - Comfortable with AI but frustrated that current tools are fragmented
@@ -74,27 +78,30 @@ Workspace                    ← One per client, product, or context
 
 ### Key Concepts
 
-| Concept | Definition |
-|---------|-----------|
-| **Workspace** | An isolated context. For a product company: one workspace per product. For a service company: one workspace per client. Everything inside is scoped — projects, threads, tasks, costs, settings. |
-| **Thread** | **The universal entry point.** A conversation that can be anything: a client meeting debrief, a brainstorm, a bug report, a feature spec, a code review. Threads are where ideas enter the system. The AI watches the conversation and surfaces actionable work — you approve, it becomes tasks. |
-| **Task** | An atomic unit of work. Has acceptance criteria, priority, and an execution target (which AI agent runs it). Tasks can be AI-executable or human-required. Tasks track their own cost, diffs, and status. |
-| **Project** | A git repository linked to the workspace. Tasks execute against projects. A workspace can have multiple projects (e.g., frontend + backend + infra). |
-| **Sprint** | An optional time-boxed grouping. Useful for organizing a week's work or a client deliverable. Not mandatory — tasks can exist outside sprints. |
-| **Agent** | An AI executor (Claude Code, Codex, or custom). Configured per-workspace or per-task. |
-| **Flow** | A reusable automation. "When a task completes, run tests and notify Slack." Flows connect events to actions. |
+| Concept       | Definition                                                                                                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Workspace** | An isolated context. For a product company: one workspace per product. For a service company: one workspace per client. Everything inside is scoped — projects, threads, tasks, costs, settings.                                                                                                 |
+| **Thread**    | **The universal entry point.** A conversation that can be anything: a client meeting debrief, a brainstorm, a bug report, a feature spec, a code review. Threads are where ideas enter the system. The AI watches the conversation and surfaces actionable work — you approve, it becomes tasks. |
+| **Task**      | An atomic unit of work. Has acceptance criteria, priority, and an execution target (which AI agent runs it). Tasks can be AI-executable or human-required. Tasks track their own cost, diffs, and status.                                                                                        |
+| **Project**   | A git repository linked to the workspace. Tasks execute against projects. A workspace can have multiple projects (e.g., frontend + backend + infra).                                                                                                                                             |
+| **Sprint**    | An optional time-boxed grouping. Useful for organizing a week's work or a client deliverable. Not mandatory — tasks can exist outside sprints.                                                                                                                                                   |
+| **Agent**     | An AI executor (Claude Code, Codex, or custom). Configured per-workspace or per-task.                                                                                                                                                                                                            |
+| **Flow**      | A reusable automation. "When a task completes, run tests and notify Slack." Flows connect events to actions.                                                                                                                                                                                     |
 
 ### The Thread → Task Pipeline (Core Innovation)
 
 The most important concept in Fennec is that **Threads are the source of truth for requirements.** Here's how it works in practice:
 
 **Service company scenario:**
+
 > You just finished a client call. You paste your meeting notes (or voice memo transcript) into a Thread. Fennec's AI reads the notes, identifies actionable items, and proposes Tasks with acceptance criteria. You review, tweak, approve — and agents start executing. The client's words become running code within minutes, not days.
 
 **Product company scenario:**
+
 > Your team is brainstorming a new feature in a Thread. As the conversation evolves, the AI identifies decisions being made and requirements crystallizing. It proposes a structured task breakdown. You approve what makes sense, edit what doesn't, and defer the rest. No separate "write a spec" step — the conversation IS the spec.
 
 **Solo developer scenario:**
+
 > You type "I need user auth with Google OAuth and magic links" into a Thread. The AI proposes 4 tasks with acceptance criteria and cost estimates. You hit approve. Tasks execute. You review diffs. Done.
 
 In all cases: **conversation → structured work → execution → review**. One flow.
@@ -149,6 +156,7 @@ In all cases: **conversation → structured work → execution → review**. One
 ```
 
 **Key Features:**
+
 - **Live Task Stream**: Real-time view of what AI agents are doing RIGHT NOW. Not just status badges — actual streaming output, diffs being written, tests running. Like watching a teammate code in real-time.
 - **Sprint Velocity**: Not just "how many tasks done" but "how much value delivered at what cost"
 - **Cost Burn Rate**: Real-time token/cost tracking per workspace. Know exactly what your AI agents are costing.
@@ -156,11 +164,12 @@ In all cases: **conversation → structured work → execution → review**. One
 
 ### 5.2 The Command Bar (⌘K)
 
-**What it is:** The nerve center. A Raycast/Spotlight-style command palette that can do *everything*.
+**What it is:** The nerve center. A Raycast/Spotlight-style command palette that can do _everything_.
 
 **Why it matters:** Power users hate clicking through menus. The command bar lets you perform any action in <3 keystrokes.
 
 **Capabilities:**
+
 - **Navigate**: Jump to any workspace, project, task, thread, or sprint
 - **Create**: "New task: implement dark mode for settings page" → creates task with AI-generated description and criteria
 - **Execute**: "Run auth-service tasks" → kicks off execution
@@ -169,6 +178,7 @@ In all cases: **conversation → structured work → execution → review**. One
 - **AI Chat**: Start typing naturally and it becomes a conversation. "What tasks are blocked right now?" → instant answer with links
 
 **UX Details:**
+
 - Opens with ⌘K (or Ctrl+K)
 - Type-ahead with fuzzy matching
 - Categories: Navigation | Actions | Search | AI
@@ -185,15 +195,16 @@ In all cases: **conversation → structured work → execution → review**. One
 
 **How workspaces map to real-world use:**
 
-| Mode | Workspace = | Example |
-|------|-------------|---------|
-| **Service company** | One per client | "Acme Corp", "Beta Inc", "Gamma LLC" |
-| **Product company** | One per product | "Main App", "Admin Dashboard", "Mobile API" |
-| **Solo developer** | One per project | "My SaaS", "Side Project", "Open Source Lib" |
+| Mode                | Workspace =     | Example                                      |
+| ------------------- | --------------- | -------------------------------------------- |
+| **Service company** | One per client  | "Acme Corp", "Beta Inc", "Gamma LLC"         |
+| **Product company** | One per product | "Main App", "Admin Dashboard", "Mobile API"  |
+| **Solo developer**  | One per project | "My SaaS", "Side Project", "Open Source Lib" |
 
 Everything is scoped to a workspace: threads, tasks, sprints, projects, costs, settings. When you switch workspaces, you switch full context — it's like opening a different desk with completely different work on it.
 
 **Each workspace has:**
+
 - **Its own projects** — linked git repositories
 - **Its own threads** — conversations, client meetings, brainstorms
 - **Its own tasks and sprints** — execution state
@@ -205,6 +216,7 @@ Everything is scoped to a workspace: threads, tasks, sprints, projects, costs, s
 **Service company bonus:** Each workspace tracks cumulative cost. When billing a client, you know exactly how much AI execution cost went into their project. Filter by date range, export a summary — done.
 
 **Switching:**
+
 - ⌘+1/2/3 to switch between first three workspaces
 - Workspace indicator always visible in sidebar
 - Switching is instant — full state preserved per workspace (scroll position, open panels, active filters)
@@ -233,6 +245,7 @@ When the AI has enough context, it generates a **TaskProposal** inline in the th
 6. **Sprint assignment** — optionally group into a sprint, or just let them run standalone
 
 **What makes this 10x:**
+
 - No separate spec document. The thread IS the spec. The proposal IS the backlog.
 - The AI remembers the full conversation context — "when the client said CSV export, they meant this" — and encodes it into acceptance criteria.
 - Edit a task's criteria, and the cost estimate updates in real-time.
@@ -247,6 +260,7 @@ When the AI has enough context, it generates a **TaskProposal** inline in the th
 **Next-Gen Vision:**
 
 **Multiple View Modes:**
+
 - **Kanban** (default): Columns by status with drag-and-drop
 - **Timeline**: Gantt-style view showing dependencies and execution order
 - **Table**: Dense list view with sortable columns (like Linear)
@@ -255,11 +269,13 @@ When the AI has enough context, it generates a **TaskProposal** inline in the th
 
 **Smart Columns:**
 Instead of static status columns, offer **dynamic grouping**:
+
 - Group by: Status | Priority | Project | Agent | Sprint | Tag
 - Filter by: Any combination of the above
 - Save custom views per workspace
 
 **Task Card Enhancements:**
+
 ```
 ┌─────────────────────────────────────┐
 │ 🔴 HIGH  |  auth-service            │
@@ -288,6 +304,7 @@ Instead of static status columns, offer **dynamic grouping**:
 **Why it matters:** The #1 anxiety with AI agents is "what is it doing?" The Terminal eliminates this by giving full transparency.
 
 **Features:**
+
 - **Streaming Output**: See the agent's thought process, commands, and code changes in real-time
 - **Diff View**: Side-by-side diff of files being modified
 - **Intervention**: Pause the agent, send it a message ("try a different approach"), or cancel
@@ -295,6 +312,7 @@ Instead of static status columns, offer **dynamic grouping**:
 - **Multi-Agent Split**: View 2-4 agents side by side (like tmux)
 
 **UX Pattern:**
+
 - Accessible from any running task card (click "Terminal")
 - Also available as a persistent panel (dock to bottom/right)
 - Full-screen mode for deep focus
@@ -313,6 +331,7 @@ Every piece of work starts as a conversation — whether it's a client call, a t
 
 **Context-Aware AI:**
 The AI has full context of:
+
 - Your workspace's projects, tasks, and sprints
 - Running agent statuses and recent activity
 - Your codebase structure and patterns
@@ -322,6 +341,7 @@ The AI has full context of:
 **Thread Input Modes:**
 
 Threads accept more than just typed text:
+
 - **Text** — normal conversation
 - **Paste meeting notes** — paste raw notes from a client call or team meeting. AI identifies action items, decisions, requirements, and open questions. Proposes tasks for the actionable items.
 - **Voice memo / transcript** — paste a transcript (from Otter, Fireflies, etc.) and the AI extracts requirements the same way.
@@ -340,6 +360,7 @@ As you talk (or paste notes), the AI identifies:
 The AI doesn't auto-create tasks. It **proposes** them as interactive cards within the thread. You review, edit, approve, or dismiss. You stay in control.
 
 **Thread → Task Flow:**
+
 ```
 Thread conversation happening...
       │
@@ -368,6 +389,7 @@ AI identifies: "3 actionable items, 1 open question"
 
 **Rich Embeds in Chat:**
 Messages aren't just text. They can contain:
+
 - **Task Proposal Cards** — interactive, editable task lists (as above)
 - **Requirement Summaries** — AI-extracted requirements from meeting notes
 - **Diff Previews** — inline code changes with approve/reject
@@ -376,6 +398,7 @@ Messages aren't just text. They can contain:
 - **Decision Log** — running list of decisions made in this thread
 
 **Slash Commands in Chat:**
+
 - `/plan` — "here's what I want to build" → task decomposition
 - `/notes` — paste meeting notes → AI extracts requirements
 - `/status` — get current sprint/task status
@@ -392,12 +415,14 @@ Messages aren't just text. They can contain:
 **Next-Gen Vision:**
 
 **Flexible Time Boxes:**
+
 - **Micro-Sprints** (1-4 hours): Quick feature bursts
 - **Daily Sprints**: End-of-day review cycle
 - **Weekly Sprints**: Traditional cadence for larger features
 - **Custom Duration**: Set any start/end date
 
 **Sprint Intelligence:**
+
 - **Auto-Planning**: AI suggests which tasks to include based on priority, dependencies, and estimated capacity
 - **Velocity Tracking**: How many tasks completed per sprint? How much did it cost? What's the trend?
 - **Burndown Charts**: Real-time progress visualization
@@ -405,6 +430,7 @@ Messages aren't just text. They can contain:
 - **Rollover**: Uncompleted tasks automatically roll to next sprint with priority boost
 
 **Sprint View:**
+
 ```
 ┌────────────────────────────────────────────────────────────┐
 │ Sprint: Auth System v1  |  Active  |  3 days remaining     │
@@ -434,6 +460,7 @@ Messages aren't just text. They can contain:
 **Next-Gen Vision:**
 
 **Cost Dashboard:**
+
 - **Per-Workspace Spend**: Which workspace is most expensive?
 - **Per-Project Spend**: Which project consumes the most tokens?
 - **Per-Task Spend**: Which task was the most expensive? Why?
@@ -443,6 +470,7 @@ Messages aren't just text. They can contain:
 - **Cost Optimization Tips**: "Task X retried 4 times — consider adding more context to the description"
 
 **Budget Controls:**
+
 - Set daily/weekly/monthly limits per workspace
 - Hard stop vs soft warning
 - Auto-downgrade model when budget is tight (Claude → Haiku)
@@ -454,12 +482,14 @@ Messages aren't just text. They can contain:
 
 **Why it's 10x:**
 Traditional CI/CD is YAML hell. Fennec Flows are:
+
 - **Visual**: Build pipelines by connecting nodes in a canvas
 - **AI-Configurable**: "Create a flow that deploys to staging on every merge to main" → done
 - **Context-Aware**: Flows can read task status, sprint progress, and cost data
 - **Flexible Triggers**: On task completion, on schedule, on chat command, on webhook
 
 **Example Flows:**
+
 ```
 Mission Complete → Run All Tests → Deploy to Staging → Slack Notification
 Sprint Complete → Generate Retrospective → Create Next Sprint → Notify Team
@@ -470,6 +500,7 @@ Daily 9AM → Generate Status Report → Post to Thread
 
 **Flow Builder:**
 A node-based visual editor (inspired by n8n/Zapier) where:
+
 - Drag nodes from a palette (triggers, actions, conditions, AI steps)
 - Connect them with edges
 - Configure each node inline
@@ -485,6 +516,7 @@ A node-based visual editor (inspired by n8n/Zapier) where:
 **Next-Gen Vision:**
 
 **Smart Activity:**
+
 - **Grouped by Context**: Instead of a flat list, group by: "Sprint Auth v1" → [3 tasks completed, 1 failed, $2.10 spent]
 - **Expandable Detail**: Click to expand any event for full details
 - **Threaded Discussion**: Reply to any activity event to start a discussion
@@ -495,6 +527,7 @@ A node-based visual editor (inspired by n8n/Zapier) where:
 ### 5.12 Settings & Configuration
 
 **Workspace Settings:**
+
 - Default AI model per workspace
 - Cost budgets and alerts
 - Linked projects and their configurations
@@ -503,6 +536,7 @@ A node-based visual editor (inspired by n8n/Zapier) where:
 - Theme and display preferences
 
 **Project Settings:**
+
 - Git repository configuration
 - AI agent configuration (which model, which executor)
 - Execution constraints (max retries, timeout, cost limit per task)
@@ -510,6 +544,7 @@ A node-based visual editor (inspired by n8n/Zapier) where:
 - Test requirements (what tests must pass before a task is "done")
 
 **Global Settings:**
+
 - Account and authentication
 - API keys for AI providers
 - Connected integrations (GitHub, Slack, etc.)
@@ -652,6 +687,7 @@ Workspace Accents (subtle, per-workspace):
 ### 7.4 Layout Architecture
 
 **Three-Column Layout:**
+
 ```
 ┌──────────┬────────────────────────────────┬──────────────┐
 │          │                                │              │
@@ -692,6 +728,7 @@ Workspace Accents (subtle, per-workspace):
 Every entity (task, sprint, project, thread) has a rich context menu with all available actions.
 
 **Drag and Drop:**
+
 - Tasks between kanban columns
 - Tasks between sprints
 - Projects between workspaces
@@ -703,32 +740,32 @@ Every entity (task, sprint, project, thread) has a rich context menu with all av
 
 ### 8.1 Frontend Stack
 
-| Technology | Purpose |
-|-----------|---------|
-| **Next.js 15** (App Router) | Framework — SSR, routing, RSC |
-| **React 19** | UI library |
-| **TypeScript 5** | Type safety |
-| **Tailwind CSS 4** | Styling |
-| **Radix UI** | Accessible primitives |
-| **Zustand** or **Jotai** | Client state management (consider replacing context-heavy approach) |
-| **TanStack Query** | Server state, caching, real-time sync |
-| **WebSocket** (native) | Real-time updates |
-| **Framer Motion** | Animations (subtle, purposeful) |
-| **Monaco Editor** | Code/diff viewing |
-| **ReactFlow** | Flow builder (node-based editor) |
-| **Recharts** | Charts and data visualization |
+| Technology                  | Purpose                                                             |
+| --------------------------- | ------------------------------------------------------------------- |
+| **Next.js 15** (App Router) | Framework — SSR, routing, RSC                                       |
+| **React 19**                | UI library                                                          |
+| **TypeScript 5**            | Type safety                                                         |
+| **Tailwind CSS 4**          | Styling                                                             |
+| **Radix UI**                | Accessible primitives                                               |
+| **Zustand** or **Jotai**    | Client state management (consider replacing context-heavy approach) |
+| **TanStack Query**          | Server state, caching, real-time sync                               |
+| **WebSocket** (native)      | Real-time updates                                                   |
+| **Framer Motion**           | Animations (subtle, purposeful)                                     |
+| **Monaco Editor**           | Code/diff viewing                                                   |
+| **ReactFlow**               | Flow builder (node-based editor)                                    |
+| **Recharts**                | Charts and data visualization                                       |
 
 ### 8.2 Backend Stack (Recommendations)
 
-| Technology | Purpose |
-|-----------|---------|
-| **Rust** or **Go** | Core API server (performance-critical) |
-| **PostgreSQL** | Primary datastore |
-| **Redis** | Caching, pub/sub for real-time |
-| **SQLite** | Per-project local task storage (like current approach) |
-| **WebSocket** | Real-time bidirectional communication |
-| **Docker** | Agent execution sandboxing |
-| **S3-compatible** | Artifact storage (logs, diffs, snapshots) |
+| Technology         | Purpose                                                |
+| ------------------ | ------------------------------------------------------ |
+| **Rust** or **Go** | Core API server (performance-critical)                 |
+| **PostgreSQL**     | Primary datastore                                      |
+| **Redis**          | Caching, pub/sub for real-time                         |
+| **SQLite**         | Per-project local task storage (like current approach) |
+| **WebSocket**      | Real-time bidirectional communication                  |
+| **Docker**         | Agent execution sandboxing                             |
+| **S3-compatible**  | Artifact storage (logs, diffs, snapshots)              |
 
 ### 8.3 Real-Time Architecture
 
@@ -840,19 +877,19 @@ Sidebar Navigation:
 
 ## 10. Competitive Differentiation
 
-| Capability | Terragon | Vibe Kanban | Linear | Cursor | **Fennec v2** |
-|-----------|----------|-------------|--------|--------|---------------|
-| Requirement capture from conversations | None | None | None | None | **AI extracts tasks from meeting notes/conversations** |
-| Task management | Thread list | Kanban + workspace sidebar | Best-in-class | None | **Kanban with live agent streams + cost per task** |
-| AI code execution | Cloud sandbox agents | Git worktree + multi-agent | None | In-editor | **Autonomous agents with mission decomposition** |
-| Multi-agent support | 5 agents | 9 agents | None | 1 (parallel) | **Multi-agent with per-task assignment** |
-| Sprint/cycle management | None | None | Cycles | None | **Flexible sprints with AI planning + retrospectives** |
-| Cost tracking | None | None | None | None | **Per-task, per-workspace cost intelligence** |
-| Workspace isolation | None | Per-task worktree | Teams | None | **Full client/product isolation with cost tracking** |
-| Automation | Cron + PR/issue triggers | None | Basic | None | **Visual flow builder with event triggers** |
-| Real-time visibility | Chat + terminal | Chat + diff + preview | Webhooks | None | **Live terminal, multi-agent view, streaming diffs** |
-| GitHub integration | Deep (PR, issues, webhooks) | PR creation + status | Basic | None | **PR creation, branch management, webhook triggers** |
-| Requirements → Code pipeline | Manual | Manual | Manual | Manual | **Conversation → tasks → execution → review in one flow** |
+| Capability                             | Terragon                    | Vibe Kanban                | Linear        | Cursor       | **Fennec v2**                                             |
+| -------------------------------------- | --------------------------- | -------------------------- | ------------- | ------------ | --------------------------------------------------------- |
+| Requirement capture from conversations | None                        | None                       | None          | None         | **AI extracts tasks from meeting notes/conversations**    |
+| Task management                        | Thread list                 | Kanban + workspace sidebar | Best-in-class | None         | **Kanban with live agent streams + cost per task**        |
+| AI code execution                      | Cloud sandbox agents        | Git worktree + multi-agent | None          | In-editor    | **Autonomous agents with mission decomposition**          |
+| Multi-agent support                    | 5 agents                    | 9 agents                   | None          | 1 (parallel) | **Multi-agent with per-task assignment**                  |
+| Sprint/cycle management                | None                        | None                       | Cycles        | None         | **Flexible sprints with AI planning + retrospectives**    |
+| Cost tracking                          | None                        | None                       | None          | None         | **Per-task, per-workspace cost intelligence**             |
+| Workspace isolation                    | None                        | Per-task worktree          | Teams         | None         | **Full client/product isolation with cost tracking**      |
+| Automation                             | Cron + PR/issue triggers    | None                       | Basic         | None         | **Visual flow builder with event triggers**               |
+| Real-time visibility                   | Chat + terminal             | Chat + diff + preview      | Webhooks      | None         | **Live terminal, multi-agent view, streaming diffs**      |
+| GitHub integration                     | Deep (PR, issues, webhooks) | PR creation + status       | Basic         | None         | **PR creation, branch management, webhook triggers**      |
+| Requirements → Code pipeline           | Manual                      | Manual                     | Manual        | Manual       | **Conversation → tasks → execution → review in one flow** |
 
 **Fennec's moat:** No other tool connects the full chain from "the client said X in a meeting" to "X is deployed." Terragon is powerful for agent execution but starts at the task level. Vibe Kanban has great workspace isolation but no requirements capture. Linear has beautiful UX but no AI execution. Fennec is the only platform where the entire lifecycle lives in one place — and the Thread is the glue that connects it all.
 
@@ -861,6 +898,7 @@ Sidebar Navigation:
 ## 11. Phased Roadmap
 
 ### Phase 1: Foundation (Weeks 1-4) — "Walk"
+
 **Goal:** The core loop works end-to-end: Thread → Tasks → Execution → Review
 
 - [ ] Thread system with rich input (text, paste notes, file attachments)
@@ -877,6 +915,7 @@ Sidebar Navigation:
 - [ ] Dark theme polish and design system
 
 ### Phase 2: Intelligence (Weeks 5-8) — "Run"
+
 **Goal:** AI gets smarter, execution gets faster, visibility gets deeper
 
 - [ ] Conversation-aware task extraction (AI identifies requirements as you talk, not just on command)
@@ -891,6 +930,7 @@ Sidebar Navigation:
 - [ ] Workspace cost export (for client billing)
 
 ### Phase 3: Automation (Weeks 9-12) — "Fly"
+
 **Goal:** Flows, integrations, and self-operating capabilities
 
 - [ ] Flow builder (visual, node-based)
@@ -904,6 +944,7 @@ Sidebar Navigation:
 - [ ] Export/import workspace configurations
 
 ### Phase 4: Scale (Weeks 13+) — "Soar"
+
 **Goal:** Multi-user, team, and enterprise features
 
 - [ ] Team collaboration (multi-user workspaces)
@@ -920,17 +961,17 @@ Sidebar Navigation:
 
 ## 12. Success Metrics
 
-| Metric | Target | Why |
-|--------|--------|-----|
-| Time from conversation to running tasks | <5 minutes | The core promise — conversation becomes execution fast |
-| Time from meeting notes paste to task proposals | <30 seconds | Service company workflow must feel instant |
-| Task completion rate (AI) | >85% | Reliability of autonomous execution |
-| Cost per task (average) | <$0.20 | Economic viability for both product and service use |
-| Daily active workspace sessions | >3 per user | Engagement and stickiness |
-| Sprint velocity trend | Increasing | Platform helps users ship faster |
-| Command bar usage | >60% of actions | Power users embracing keyboard-first |
-| Mean time to task failure resolution | <5 minutes | Quick retry/debug loop |
-| % of tasks originating from threads | >70% | Threads are actually being used as the entry point |
+| Metric                                          | Target          | Why                                                    |
+| ----------------------------------------------- | --------------- | ------------------------------------------------------ |
+| Time from conversation to running tasks         | <5 minutes      | The core promise — conversation becomes execution fast |
+| Time from meeting notes paste to task proposals | <30 seconds     | Service company workflow must feel instant             |
+| Task completion rate (AI)                       | >85%            | Reliability of autonomous execution                    |
+| Cost per task (average)                         | <$0.20          | Economic viability for both product and service use    |
+| Daily active workspace sessions                 | >3 per user     | Engagement and stickiness                              |
+| Sprint velocity trend                           | Increasing      | Platform helps users ship faster                       |
+| Command bar usage                               | >60% of actions | Power users embracing keyboard-first                   |
+| Mean time to task failure resolution            | <5 minutes      | Quick retry/debug loop                                 |
+| % of tasks originating from threads             | >70%            | Threads are actually being used as the entry point     |
 
 ---
 
@@ -960,4 +1001,4 @@ Sidebar Navigation:
 
 ---
 
-*This PRD is a living document. It will evolve as we build, learn, and discover what users actually need. The north star remains constant: reduce the distance between developer intent and production software to near-zero.*
+_This PRD is a living document. It will evolve as we build, learn, and discover what users actually need. The north star remains constant: reduce the distance between developer intent and production software to near-zero._

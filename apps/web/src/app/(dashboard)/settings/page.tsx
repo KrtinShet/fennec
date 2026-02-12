@@ -1,17 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import {
-  Settings,
-  Plus,
-  Trash2,
-  Eye,
-  EyeOff,
-  GitBranch,
-  RefreshCw,
-  Command,
-  Keyboard,
-} from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, GitBranch, RefreshCw } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "@/components/settings/theme-toggle";
+import { AccountTab } from "@/components/settings/account-tab";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
@@ -254,27 +245,28 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  const { currentWorkspace } = useWorkspace();
+  useWorkspace();
   const [settings, setSettings] = useState<AppSettings>(defaults);
   const [mounted, setMounted] = useState(false);
   const [showAnthropicKey, setShowAnthropicKey] = useState(false);
   const [showOpenAIKey, setShowOpenAIKey] = useState(false);
-  const [defaultModelId, setDefaultModelId] = useState<string>("claude-sonnet-4-5");
-  const [defaultHarness, setDefaultHarness] = useState<AgentHarnessType>("claude_code");
+  const [defaultModelId, setDefaultModelId] =
+    useState<string>("claude-sonnet-4-5");
+  const [defaultHarness, setDefaultHarness] =
+    useState<AgentHarnessType>("claude_code");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- loading persisted settings on mount */
   useEffect(() => {
     setSettings(loadSettings());
     setMounted(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
-  const save = useCallback(
-    (next: AppSettings, message: string) => {
-      setSettings(next);
-      saveSettings(next);
-      toast({ title: message });
-    },
-    []
-  );
+  const save = useCallback((next: AppSettings, message: string) => {
+    setSettings(next);
+    saveSettings(next);
+    toast({ title: message });
+  }, []);
 
   // ── Workspace updaters ────────────────────────────────────────────────────
 
@@ -286,7 +278,7 @@ export default function SettingsPage() {
       };
       save(next, "Workspace settings saved");
     },
-    [settings, save]
+    [settings, save],
   );
 
   const updateBudget = useCallback(
@@ -300,7 +292,7 @@ export default function SettingsPage() {
       };
       save(next, "Budget settings saved");
     },
-    [settings, save]
+    [settings, save],
   );
 
   const updateNotification = useCallback(
@@ -314,7 +306,7 @@ export default function SettingsPage() {
       };
       save(next, "Notification preferences saved");
     },
-    [settings, save]
+    [settings, save],
   );
 
   // ── Env var handlers ──────────────────────────────────────────────────────
@@ -339,7 +331,7 @@ export default function SettingsPage() {
         workspace: { ...prev.workspace, envVars },
       }));
     },
-    [settings.workspace.envVars]
+    [settings.workspace.envVars],
   );
 
   const removeEnvVar = useCallback(
@@ -351,7 +343,7 @@ export default function SettingsPage() {
       };
       save(next, "Environment variable removed");
     },
-    [settings, save]
+    [settings, save],
   );
 
   const saveEnvVars = useCallback(() => {
@@ -372,18 +364,15 @@ export default function SettingsPage() {
       };
       save(next, "Agent configuration saved");
     },
-    [settings, save]
+    [settings, save],
   );
 
-  const updateCodeStyle = useCallback(
-    (codeStyle: string) => {
-      setSettings((prev) => ({
-        ...prev,
-        project: { ...prev.project, codeStyle },
-      }));
-    },
-    []
-  );
+  const updateCodeStyle = useCallback((codeStyle: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      project: { ...prev.project, codeStyle },
+    }));
+  }, []);
 
   const saveCodeStyle = useCallback(() => {
     saveSettings(settings);
@@ -400,7 +389,7 @@ export default function SettingsPage() {
       };
       setSettings(next);
     },
-    [settings]
+    [settings],
   );
 
   const saveGlobal = useCallback(
@@ -408,7 +397,7 @@ export default function SettingsPage() {
       saveSettings(settings);
       toast({ title: message });
     },
-    [settings]
+    [settings],
   );
 
   if (!mounted) return null;
@@ -421,7 +410,9 @@ export default function SettingsPage() {
         {/* Header */}
         <div>
           <h1 className="text-xl font-semibold text-foreground">Settings</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Configure your workspace, projects, and preferences</p>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Configure your workspace, projects, and preferences
+          </p>
         </div>
 
         {/* Tabs */}
@@ -431,6 +422,7 @@ export default function SettingsPage() {
             <TabsTrigger value="ai">AI & Agents</TabsTrigger>
             <TabsTrigger value="project">Project</TabsTrigger>
             <TabsTrigger value="global">Global</TabsTrigger>
+            <TabsTrigger value="account">Account</TabsTrigger>
           </TabsList>
 
           {/* ═══════════════════════════════════════════════════════════════ */}
@@ -585,7 +577,7 @@ export default function SettingsPage() {
                       "h-8 w-8 rounded-full transition-all duration-150",
                       settings.workspace.accentColor === color.value
                         ? "ring-2 ring-offset-2 ring-offset-background scale-110"
-                        : "hover:scale-105 opacity-70 hover:opacity-100"
+                        : "hover:scale-105 opacity-70 hover:opacity-100",
                     )}
                     style={{
                       backgroundColor: color.value,
@@ -729,9 +721,13 @@ export default function SettingsPage() {
                 title="Default Model"
                 description="The AI model used for new tasks and threads by default."
               />
-              <ModelSelector value={defaultModelId} onChange={setDefaultModelId} />
+              <ModelSelector
+                value={defaultModelId}
+                onChange={setDefaultModelId}
+              />
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                This sets the default model for new tasks and chat threads. You can override the model on individual tasks or threads.
+                This sets the default model for new tasks and chat threads. You
+                can override the model on individual tasks or threads.
               </p>
             </div>
 
@@ -741,16 +737,26 @@ export default function SettingsPage() {
                 title="Default Agent Harness"
                 description="Choose which agent runtime executes your tasks."
               />
-              <AgentHarnessSelector value={defaultHarness} onChange={setDefaultHarness} variant="cards" />
+              <AgentHarnessSelector
+                value={defaultHarness}
+                onChange={setDefaultHarness}
+                variant="cards"
+              />
               <div className="rounded-lg border border-border/30 bg-muted/10 p-3 space-y-2">
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  <strong className="text-foreground">Claude Code</strong> -- Anthropic&apos;s CLI agent that handles multi-file edits, git operations, and complex refactors. Best for large tasks.
+                  <strong className="text-foreground">Claude Code</strong> --
+                  Anthropic&apos;s CLI agent that handles multi-file edits, git
+                  operations, and complex refactors. Best for large tasks.
                 </p>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  <strong className="text-foreground">Codex CLI</strong> -- OpenAI&apos;s code agent optimized for fast inline edits and single-file changes. Best for quick fixes.
+                  <strong className="text-foreground">Codex CLI</strong> --
+                  OpenAI&apos;s code agent optimized for fast inline edits and
+                  single-file changes. Best for quick fixes.
                 </p>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  <strong className="text-foreground">Custom Agent</strong> -- Use your own agent configuration for full control over the execution pipeline.
+                  <strong className="text-foreground">Custom Agent</strong> --
+                  Use your own agent configuration for full control over the
+                  execution pipeline.
                 </p>
               </div>
             </div>
@@ -982,9 +988,7 @@ export default function SettingsPage() {
                 <FieldLabel>URL</FieldLabel>
                 <Input
                   value={settings.global.daemonUrl}
-                  onChange={(e) =>
-                    updateGlobal({ daemonUrl: e.target.value })
-                  }
+                  onChange={(e) => updateGlobal({ daemonUrl: e.target.value })}
                   placeholder="http://localhost:7777"
                   className="border-border/50 bg-card max-w-md"
                 />
@@ -1029,6 +1033,13 @@ export default function SettingsPage() {
                 ))}
               </div>
             </div>
+          </TabsContent>
+
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* Tab: Account                                                  */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          <TabsContent value="account">
+            <AccountTab />
           </TabsContent>
         </Tabs>
       </div>

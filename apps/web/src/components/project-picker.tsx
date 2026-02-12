@@ -3,7 +3,7 @@
 import { FolderKanban, GitBranch } from "lucide-react";
 import { useProject } from "@/contexts/project-context";
 import { useWorkspace } from "@/contexts/workspace-context";
-import type { ExtendedProject } from "@/lib/mock-data";
+import type { ExtendedProject } from "@/api/mock/data";
 import { cn } from "@/lib/utils";
 
 const STATUS_DOT: Record<string, string> = {
@@ -12,7 +12,13 @@ const STATUS_DOT: Record<string, string> = {
   error: "bg-red-400",
 };
 
-function ProjectCard({ project, onSelect }: { project: ExtendedProject; onSelect: () => void }) {
+function ProjectCard({
+  project,
+  onSelect,
+}: {
+  project: ExtendedProject;
+  onSelect: () => void;
+}) {
   return (
     <button
       onClick={onSelect}
@@ -24,10 +30,19 @@ function ProjectCard({ project, onSelect }: { project: ExtendedProject; onSelect
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold">{project.name}</span>
-            <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[project.status] ?? "bg-zinc-400")} />
+            <span className="truncate text-sm font-semibold">
+              {project.name}
+            </span>
+            <span
+              className={cn(
+                "h-2 w-2 shrink-0 rounded-full",
+                STATUS_DOT[project.status] ?? "bg-zinc-400",
+              )}
+            />
           </div>
-          <span className="truncate text-xs text-muted-foreground">{project.description}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {project.description}
+          </span>
         </div>
       </div>
 
@@ -45,11 +60,14 @@ function ProjectCard({ project, onSelect }: { project: ExtendedProject; onSelect
       <div className="flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <GitBranch className="h-3 w-3" />
-          {project.repositories.length} {project.repositories.length === 1 ? "repo" : "repos"}
+          {project.repositories.length}{" "}
+          {project.repositories.length === 1 ? "repo" : "repos"}
         </span>
         <span>{project.task_count} tasks</span>
         {project.running_tasks > 0 && (
-          <span className="text-green-400">{project.running_tasks} running</span>
+          <span className="text-green-400">
+            {project.running_tasks} running
+          </span>
         )}
       </div>
     </button>
@@ -67,7 +85,8 @@ export function ProjectPicker() {
           <h2 className="text-lg font-semibold">Select a project</h2>
           {currentWorkspace && (
             <p className="text-sm text-muted-foreground">
-              {currentWorkspace.name} has {projects.length} {projects.length === 1 ? "project" : "projects"}
+              {currentWorkspace.name} has {projects.length}{" "}
+              {projects.length === 1 ? "project" : "projects"}
             </p>
           )}
         </div>
@@ -75,7 +94,9 @@ export function ProjectPicker() {
         {projects.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border/60 px-12 py-10 text-center">
             <FolderKanban className="mx-auto mb-3 h-8 w-8 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">No projects in this workspace yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No projects in this workspace yet.
+            </p>
           </div>
         ) : (
           <div className="grid w-full gap-3 sm:grid-cols-2">

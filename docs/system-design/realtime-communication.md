@@ -24,6 +24,7 @@
 ## Two PartyKit Server Types
 
 ### 1. BroadcastServer (`apps/broadcast/src/server.ts`)
+
 **Purpose:** Stateless message relay for user-level events.
 
 ```typescript
@@ -45,17 +46,21 @@ class BroadcastServer implements Party.Server {
 - No state maintained — pure relay
 
 ### 2. SandboxParty (`apps/broadcast/src/sandbox.ts`)
+
 **Purpose:** Stateful PTY terminal session proxy.
 
 ```typescript
 class SandboxParty implements Party.Server {
   options = { hibernate: false }; // Keep alive for PTY
 
-  private infoByConnectionId: Record<string, {
-    sandbox: ISandboxSession | null;
-    ptyPid: number | null;
-    state: BroadcastSandboxTerminalState;
-  }>;
+  private infoByConnectionId: Record<
+    string,
+    {
+      sandbox: ISandboxSession | null;
+      ptyPid: number | null;
+      state: BroadcastSandboxTerminalState;
+    }
+  >;
 }
 ```
 
@@ -67,11 +72,13 @@ class SandboxParty implements Party.Server {
 ## Channel Types
 
 ### User Channel
+
 Format: `user:{userId}`
 
 Used for all thread/settings updates. Published server-side via `publishBroadcastUserMessage()`.
 
 ### Sandbox Channel
+
 Format: `sandbox:{base64JSON}`
 
 Where base64JSON encodes: `{ userId, threadId, sandboxId, sandboxProvider }`
@@ -81,6 +88,7 @@ Used for terminal PTY streaming.
 ## Message Types
 
 ### `BroadcastUserMessage` (Server → Client)
+
 ```typescript
 {
   type: "user",
@@ -109,6 +117,7 @@ Used for terminal PTY streaming.
 ```
 
 ### `BroadcastSandboxMessage` (PTY Server → Client)
+
 ```typescript
 {
   type: "sandbox",
@@ -124,6 +133,7 @@ Used for terminal PTY streaming.
 ```
 
 ### `BroadcastClientMessage` (Client → PTY Server)
+
 ```typescript
 {
   type: "sandbox",
@@ -141,14 +151,17 @@ Used for terminal PTY streaming.
 ## Authentication
 
 ### WebSocket Connection Auth
+
 File: `apps/broadcast/src/auth.ts` → `validateRequest()`
 
 Three auth methods (checked in order):
+
 1. **API Key** (query param `?apiKey=...`): Validated against `/api/internal/broadcast` on the main app
 2. **Bearer Token** (query param `?token=...` or `Authorization` header): Validated against `/api/internal/broadcast`
 3. **Internal Shared Secret** (header `X-Terragon-Secret`): For server-to-server POST requests
 
 ### HTTP POST Auth (Server → PartyKit)
+
 Uses `X-Terragon-Secret` header with `INTERNAL_SHARED_SECRET` env var.
 
 ## Server-Side Publishing
@@ -164,7 +177,7 @@ async function publishBroadcastUserMessage(message: BroadcastUserMessage) {
       method: "POST",
       body: JSON.stringify(message),
       headers: { "X-Terragon-Secret": env.INTERNAL_SHARED_SECRET },
-    }
+    },
   );
 }
 ```
@@ -205,12 +218,14 @@ sequenceDiagram
 ## Sandbox Keepalive
 
 The SandboxParty extends sandbox lifetime on terminal activity:
+
 1. `extendSandboxTimeout()` — calls `sandbox.setTimeout(5min)` (debounced 1 min)
 2. `setSandboxActive()` — POSTs to `/api/internal/broadcast/sandbox/keepalive` (debounced 1 min)
 
 ## PartyKit Configuration
 
 File: `apps/broadcast/partykit.json`
+
 - Main party: `BroadcastServer` (default, for user channels)
 - Named party "sandbox": `SandboxParty` (for terminal connections)
 

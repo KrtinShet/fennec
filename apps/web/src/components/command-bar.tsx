@@ -9,7 +9,6 @@ import {
   LayoutGrid,
   FolderKanban,
   CalendarRange,
-  CalendarDays,
   DollarSign,
   Zap,
   Settings,
@@ -30,14 +29,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  useMockThreads,
-  useMockTasks,
-  useMockSprints,
-  useMockWorkspaces,
-} from "@/hooks/use-mock-api";
+import { useGetWorkspaces } from "@/api/workspace";
+import { useGetThreads } from "@/api/thread";
+import { useGetTasks } from "@/api/task";
+import { useGetSprints } from "@/api/sprint";
 import { useProject } from "@/contexts/project-context";
-import type { ThreadType } from "@/lib/mock-data";
+import type { ThreadType } from "@/api/mock/data";
 import type { TaskStatus, TaskPriority } from "@/types/task";
 import type { SprintStatus } from "@/types/sprint";
 
@@ -50,7 +47,7 @@ const ITEM_CLS = cn(
   "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-muted-foreground cursor-pointer select-none",
   "aria-selected:bg-accent aria-selected:text-accent-foreground",
   "hover:bg-accent/50",
-  "transition-colors duration-75"
+  "transition-colors duration-75",
 );
 
 const KBD_CLS =
@@ -58,7 +55,8 @@ const KBD_CLS =
 
 const SEPARATOR_CLS = "mx-2 my-1.5 h-px bg-border";
 
-const PREVIEW_CLS = "text-[11px] text-muted-foreground/60 truncate max-w-[200px]";
+const PREVIEW_CLS =
+  "text-[11px] text-muted-foreground/60 truncate max-w-[200px]";
 
 // ─── Thread type badge colors ───────────────────────────────────────────────
 
@@ -135,15 +133,15 @@ export function CommandBar() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
 
-  // Mock data hooks
-  const { currentWorkspace, workspaces, setCurrentWorkspace } =
-    useMockWorkspaces();
+  // Data hooks
+  const { workspaces } = useGetWorkspaces();
+  const currentWorkspace = workspaces[0] ?? null;
   const { currentProject } = useProject();
   const wsId = currentWorkspace?.id ?? "";
   const projectId = currentProject?.id ?? "";
-  const { threads, loading: threadsLoading } = useMockThreads(projectId, wsId);
-  const { tasks, loading: tasksLoading } = useMockTasks(projectId, wsId);
-  const { sprints, loading: sprintsLoading } = useMockSprints(projectId, wsId);
+  const { threads, threadsLoading } = useGetThreads(projectId, wsId);
+  const { tasks, tasksLoading } = useGetTasks(projectId, wsId);
+  const { sprints, sprintsLoading } = useGetSprints(projectId);
 
   const hasQuery = inputValue.trim().length > 0;
   const isLoading = threadsLoading || tasksLoading || sprintsLoading;
@@ -158,7 +156,7 @@ export function CommandBar() {
       (t) =>
         t.title.toLowerCase().includes(q) ||
         t.type.toLowerCase().includes(q) ||
-        t.lastMessagePreview.toLowerCase().includes(q)
+        t.lastMessagePreview.toLowerCase().includes(q),
     );
 
     const matchedTasks = tasks.filter(
@@ -167,14 +165,14 @@ export function CommandBar() {
         t.status.toLowerCase().includes(q) ||
         t.priority.toLowerCase().includes(q) ||
         t.tags.some((tag) => tag.toLowerCase().includes(q)) ||
-        (t.description?.toLowerCase().includes(q) ?? false)
+        (t.description?.toLowerCase().includes(q) ?? false),
     );
 
     const matchedSprints = sprints.filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.status.toLowerCase().includes(q) ||
-        (s.goal?.toLowerCase().includes(q) ?? false)
+        (s.goal?.toLowerCase().includes(q) ?? false),
     );
 
     return {
@@ -184,7 +182,7 @@ export function CommandBar() {
     };
   }, [hasQuery, inputValue, threads, tasks, sprints]);
 
-  const hasSearchResults =
+  const _hasSearchResults =
     searchResults.threads.length > 0 ||
     searchResults.tasks.length > 0 ||
     searchResults.sprints.length > 0;
@@ -205,9 +203,11 @@ export function CommandBar() {
   }, []);
 
   // Reset input when dialog closes
+  /* eslint-disable react-hooks/set-state-in-effect -- resetting input on dialog close */
   useEffect(() => {
     if (!open) setInputValue("");
   }, [open]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // ─── Actions ──────────────────────────────────────────────────────────
 
@@ -220,7 +220,7 @@ export function CommandBar() {
     (href: string) => {
       runCommand(() => router.push(href));
     },
-    [router, runCommand]
+    [router, runCommand],
   );
 
   return (
@@ -234,7 +234,7 @@ export function CommandBar() {
         "fixed left-[50%] top-[50%] z-50 w-full max-w-[640px] translate-x-[-50%] translate-y-[-50%]",
         "overflow-hidden rounded-xl border border-border bg-popover",
         "shadow-xl",
-        "ring-1 ring-border/50"
+        "ring-1 ring-border/50",
       )}
     >
       {/* ── Search Input ───────────────────────────────────────────────── */}
@@ -247,19 +247,17 @@ export function CommandBar() {
           className={cn(
             "flex h-12 w-full bg-transparent text-sm text-foreground",
             "placeholder:text-muted-foreground",
-            "outline-none border-0 ring-0 focus:ring-0 focus:outline-none focus-visible:outline-none focus-visible:ring-0"
+            "outline-none border-0 ring-0 focus:ring-0 focus:outline-none focus-visible:outline-none focus-visible:ring-0",
           )}
         />
-        <kbd className={cn("hidden sm:inline-flex", KBD_CLS, "ml-0")}>
-          esc
-        </kbd>
+        <kbd className={cn("hidden sm:inline-flex", KBD_CLS, "ml-0")}>esc</kbd>
       </div>
 
       {/* ── Command List ───────────────────────────────────────────────── */}
       <Command.List
         className={cn(
           "max-h-[min(60vh,400px)] overflow-y-auto overflow-x-hidden",
-          "p-2"
+          "p-2",
         )}
       >
         {/* Empty state — show AI fallback */}
@@ -301,7 +299,7 @@ export function CommandBar() {
                       <span
                         className={cn(
                           "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
-                          THREAD_TYPE_STYLES[thread.type]
+                          THREAD_TYPE_STYLES[thread.type],
                         )}
                       >
                         {THREAD_TYPE_LABELS[thread.type]}
@@ -325,7 +323,7 @@ export function CommandBar() {
                           <StatusIcon
                             className={cn(
                               "h-4 w-4 shrink-0",
-                              statusConfig.color
+                              statusConfig.color,
                             )}
                           />
                           <div className="flex-1 min-w-0">
@@ -337,7 +335,7 @@ export function CommandBar() {
                           <span
                             className={cn(
                               "text-[11px] capitalize shrink-0",
-                              statusConfig.color
+                              statusConfig.color,
                             )}
                           >
                             {task.status}
@@ -419,7 +417,8 @@ export function CommandBar() {
                   keywords={["workspace", "switch", ws.name]}
                   onSelect={() =>
                     runCommand(() => {
-                      setCurrentWorkspace(ws);
+                      // TODO: implement workspace switching with new API
+                      console.log("Switch workspace to:", ws.id);
                     })
                   }
                   className={ITEM_CLS}
@@ -456,10 +455,7 @@ export function CommandBar() {
 
             {/* Search: Threads */}
             {searchResults.threads.length > 0 && (
-              <Command.Group
-                heading="Threads"
-                className={GROUP_HEADING_CLS}
-              >
+              <Command.Group heading="Threads" className={GROUP_HEADING_CLS}>
                 {searchResults.threads.map((thread) => (
                   <Command.Item
                     key={`search-thread-${thread.id}`}
@@ -482,7 +478,7 @@ export function CommandBar() {
                     <span
                       className={cn(
                         "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
-                        THREAD_TYPE_STYLES[thread.type]
+                        THREAD_TYPE_STYLES[thread.type],
                       )}
                     >
                       {THREAD_TYPE_LABELS[thread.type]}
@@ -524,14 +520,14 @@ export function CommandBar() {
                         <span
                           className={cn(
                             "h-2 w-2 rounded-full shrink-0",
-                            PRIORITY_DOTS[task.priority]
+                            PRIORITY_DOTS[task.priority],
                           )}
                           title={task.priority}
                         />
                         <span
                           className={cn(
                             "text-[11px] capitalize",
-                            statusConfig.color
+                            statusConfig.color,
                           )}
                         >
                           {task.status}
@@ -545,26 +541,17 @@ export function CommandBar() {
 
             {/* Search: Sprints */}
             {searchResults.sprints.length > 0 && (
-              <Command.Group
-                heading="Sprints"
-                className={GROUP_HEADING_CLS}
-              >
+              <Command.Group heading="Sprints" className={GROUP_HEADING_CLS}>
                 {searchResults.sprints.map((sprint) => {
                   const doneCount = sprint.tasks.filter(
-                    (t) => t.status === "done"
+                    (t) => t.status === "done",
                   ).length;
                   return (
                     <Command.Item
                       key={`search-sprint-${sprint.id}`}
                       value={`sprint ${sprint.name} ${sprint.status} ${sprint.goal ?? ""}`}
-                      keywords={[
-                        sprint.name,
-                        sprint.status,
-                        sprint.goal ?? "",
-                      ]}
-                      onSelect={() =>
-                        navigate(`/sprints/${sprint.id}`)
-                      }
+                      keywords={[sprint.name, sprint.status, sprint.goal ?? ""]}
+                      onSelect={() => navigate(`/sprints/${sprint.id}`)}
                       className={ITEM_CLS}
                     >
                       <CalendarRange className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
@@ -579,7 +566,7 @@ export function CommandBar() {
                       <span
                         className={cn(
                           "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize shrink-0",
-                          SPRINT_STATUS_STYLES[sprint.status]
+                          SPRINT_STATUS_STYLES[sprint.status],
                         )}
                       >
                         {sprint.status}
@@ -595,9 +582,7 @@ export function CommandBar() {
               <Command.Item
                 value={`ask ai ${inputValue}`}
                 onSelect={() =>
-                  navigate(
-                    `/chat?q=${encodeURIComponent(inputValue.trim())}`
-                  )
+                  navigate(`/chat?q=${encodeURIComponent(inputValue.trim())}`)
                 }
                 className={ITEM_CLS}
               >
@@ -613,9 +598,7 @@ export function CommandBar() {
                     Open a new thread with this query
                   </span>
                 </div>
-                <kbd className={KBD_CLS}>
-                  &#8629;
-                </kbd>
+                <kbd className={KBD_CLS}>&#8629;</kbd>
               </Command.Item>
             </Command.Group>
           </>
@@ -626,10 +609,7 @@ export function CommandBar() {
           <>
             <Command.Separator className={SEPARATOR_CLS} />
 
-            <Command.Group
-              heading="Threads"
-              className={GROUP_HEADING_CLS}
-            >
+            <Command.Group heading="Threads" className={GROUP_HEADING_CLS}>
               {threadsLoading ? (
                 <Command.Loading className="flex items-center justify-center py-4">
                   <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
@@ -657,7 +637,7 @@ export function CommandBar() {
                     <span
                       className={cn(
                         "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
-                        THREAD_TYPE_STYLES[thread.type]
+                        THREAD_TYPE_STYLES[thread.type],
                       )}
                     >
                       {THREAD_TYPE_LABELS[thread.type]}
@@ -704,14 +684,14 @@ export function CommandBar() {
                         <span
                           className={cn(
                             "h-2 w-2 rounded-full shrink-0",
-                            PRIORITY_DOTS[task.priority]
+                            PRIORITY_DOTS[task.priority],
                           )}
                           title={task.priority}
                         />
                         <span
                           className={cn(
                             "text-[11px] capitalize",
-                            statusConfig.color
+                            statusConfig.color,
                           )}
                         >
                           {task.status}

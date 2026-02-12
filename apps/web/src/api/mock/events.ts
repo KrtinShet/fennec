@@ -82,12 +82,30 @@ const AGENT_OUTPUT_LINES = [
 ];
 
 const ACTIVITY_DESCRIPTIONS = [
-  { activityType: "task_started" as ActivityType, description: 'Started "Implement webhook retry logic" on baarazify-app' },
-  { activityType: "task_completed" as ActivityType, description: 'Completed "Add input validation" -- all criteria met' },
-  { activityType: "task_failed" as ActivityType, description: 'Failed "Fix flaky test" -- timeout after 3 retries' },
-  { activityType: "system_event" as ActivityType, description: "Auto-scaled workers: 2 -> 3 concurrent agents" },
-  { activityType: "task_completed" as ActivityType, description: 'Completed "Update API docs" -- OpenAPI spec regenerated' },
-  { activityType: "system_event" as ActivityType, description: "Daily cost report: $3.41 across 2 active agents" },
+  {
+    activityType: "task_started" as ActivityType,
+    description: 'Started "Implement webhook retry logic" on baarazify-app',
+  },
+  {
+    activityType: "task_completed" as ActivityType,
+    description: 'Completed "Add input validation" -- all criteria met',
+  },
+  {
+    activityType: "task_failed" as ActivityType,
+    description: 'Failed "Fix flaky test" -- timeout after 3 retries',
+  },
+  {
+    activityType: "system_event" as ActivityType,
+    description: "Auto-scaled workers: 2 -> 3 concurrent agents",
+  },
+  {
+    activityType: "task_completed" as ActivityType,
+    description: 'Completed "Update API docs" -- OpenAPI spec regenerated',
+  },
+  {
+    activityType: "system_event" as ActivityType,
+    description: "Daily cost report: $3.41 across 2 active agents",
+  },
 ];
 
 const STATUS_TRANSITIONS: [TaskStatus, TaskStatus][] = [
@@ -175,7 +193,10 @@ class MockEventEmitter {
 
   private scheduleNext(): void {
     if (!this.running) return;
-    const delay = randomInterval(this.config.minIntervalMs, this.config.maxIntervalMs);
+    const delay = randomInterval(
+      this.config.minIntervalMs,
+      this.config.maxIntervalMs,
+    );
     this.timerId = setTimeout(() => {
       this.emitRandomEvent();
       this.scheduleNext();
@@ -245,7 +266,9 @@ class MockEventEmitter {
 
 let instance: MockEventEmitter | null = null;
 
-export function getMockEventEmitter(config?: MockEventEmitterConfig): MockEventEmitter {
+export function getMockEventEmitter(
+  config?: MockEventEmitterConfig,
+): MockEventEmitter {
   if (!instance) {
     instance = new MockEventEmitter(config);
   } else if (config) {

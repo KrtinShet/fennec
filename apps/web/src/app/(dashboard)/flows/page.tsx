@@ -22,8 +22,8 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useMockFlows, useMockFlowApprovals } from "@/hooks/use-mock-api";
-import { getFlowById } from "@/lib/mock-data";
+import { useGetFlows, useGetFlowApprovals } from "@/api/flow";
+import { getFlowById } from "@/api/mock/data";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,10 +40,25 @@ import type {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const STEP_STYLES: Record<StepType, { bg: string; border: string; text: string }> = {
-  action: { bg: "bg-blue-500/15", border: "border-blue-500/30", text: "text-blue-300" },
-  condition: { bg: "bg-amber-500/15", border: "border-amber-500/30", text: "text-amber-300" },
-  ai_step: { bg: "bg-purple-500/15", border: "border-purple-500/30", text: "text-purple-300" },
+const STEP_STYLES: Record<
+  StepType,
+  { bg: string; border: string; text: string }
+> = {
+  action: {
+    bg: "bg-blue-500/15",
+    border: "border-blue-500/30",
+    text: "text-blue-300",
+  },
+  condition: {
+    bg: "bg-amber-500/15",
+    border: "border-amber-500/30",
+    text: "text-amber-300",
+  },
+  ai_step: {
+    bg: "bg-purple-500/15",
+    border: "border-purple-500/30",
+    text: "text-purple-300",
+  },
 };
 
 const TRIGGER_ICONS: Record<TriggerType, typeof Calendar> = {
@@ -142,11 +157,17 @@ function MiniPipeline({ steps }: { steps: FlowStep[] }) {
             <div
               className={cn(
                 "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap",
-                style.bg, style.border, style.text,
+                style.bg,
+                style.border,
+                style.text,
               )}
             >
-              {step.type === "ai_step" && <Sparkles className="h-3 w-3 shrink-0" />}
-              {step.type === "condition" && <GitBranch className="h-3 w-3 shrink-0" />}
+              {step.type === "ai_step" && (
+                <Sparkles className="h-3 w-3 shrink-0" />
+              )}
+              {step.type === "condition" && (
+                <GitBranch className="h-3 w-3 shrink-0" />
+              )}
               {step.type === "action" && <Zap className="h-3 w-3 shrink-0" />}
               {step.label}
             </div>
@@ -234,7 +255,10 @@ function FlowCard({ flow }: { flow: Flow }) {
               <span>{flow.total_runs} runs</span>
             </div>
             {flow.approval_gate_enabled && (
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-500/20 text-amber-400 bg-amber-500/5">
+              <Badge
+                variant="outline"
+                className="text-[9px] px-1.5 py-0 border-amber-500/20 text-amber-400 bg-amber-500/5"
+              >
                 Approval Gate
               </Badge>
             )}
@@ -257,12 +281,11 @@ function PendingApprovalCard({ run }: { run: FlowRun }) {
   const flow = getFlowById(run.flow_id);
   if (!flow || !run.approval) return null;
 
-  const triggerLabel =
-    run.trigger_context.pr_number
-      ? `PR #${run.trigger_context.pr_number}: ${run.trigger_context.pr_title}`
-      : run.trigger_context.scheduled_at
-        ? "Scheduled run"
-        : "Manual run";
+  const triggerLabel = run.trigger_context.pr_number
+    ? `PR #${run.trigger_context.pr_number}: ${run.trigger_context.pr_title}`
+    : run.trigger_context.scheduled_at
+      ? "Scheduled run"
+      : "Manual run";
 
   return (
     <Card className="border-amber-500/20 bg-amber-500/[0.02]">
@@ -293,17 +316,32 @@ function PendingApprovalCard({ run }: { run: FlowRun }) {
               onClick={() => setExpanded(!expanded)}
               className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              <ChevronDown className={cn("h-3 w-3 transition-transform", expanded && "rotate-180")} />
-              {run.approval.proposed_actions.length} proposed action{run.approval.proposed_actions.length !== 1 ? "s" : ""}
+              <ChevronDown
+                className={cn(
+                  "h-3 w-3 transition-transform",
+                  expanded && "rotate-180",
+                )}
+              />
+              {run.approval.proposed_actions.length} proposed action
+              {run.approval.proposed_actions.length !== 1 ? "s" : ""}
             </button>
             {expanded && (
               <div className="mt-2 space-y-2 animate-fade-in">
-                {(run.approval.proposed_actions as Array<Record<string, unknown>>).map((action, i) => (
-                  <div key={i} className="rounded-md border border-border/20 bg-background/50 p-2.5 text-xs">
+                {(
+                  run.approval.proposed_actions as Array<
+                    Record<string, unknown>
+                  >
+                ).map((action, i) => (
+                  <div
+                    key={i}
+                    className="rounded-md border border-border/20 bg-background/50 p-2.5 text-xs"
+                  >
                     {action.type === "review_comment" && (
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-muted-foreground/60">{String(action.file)}:{String(action.line)}</span>
+                          <span className="font-mono text-[11px] text-muted-foreground/60">
+                            {String(action.file)}:{String(action.line)}
+                          </span>
                           <Badge
                             variant="outline"
                             className={cn(
@@ -318,13 +356,17 @@ function PendingApprovalCard({ run }: { run: FlowRun }) {
                             {String(action.severity)}
                           </Badge>
                         </div>
-                        <p className="text-muted-foreground/70 leading-relaxed">{String(action.message)}</p>
+                        <p className="text-muted-foreground/70 leading-relaxed">
+                          {String(action.message)}
+                        </p>
                       </div>
                     )}
                     {action.type === "github_issue" && (
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-foreground/90">{String(action.title)}</span>
+                          <span className="font-medium text-foreground/90">
+                            {String(action.title)}
+                          </span>
                           <Badge
                             variant="outline"
                             className={cn(
@@ -384,7 +426,10 @@ function TemplateCard({ template }: { template: FlowTemplate }) {
           <span className="text-xs font-semibold tracking-tight text-foreground/80 group-hover:text-foreground transition-colors">
             {template.name}
           </span>
-          <Badge variant="outline" className="text-[8px] px-1 py-0 ml-auto border-border/30 text-muted-foreground/50">
+          <Badge
+            variant="outline"
+            className="text-[8px] px-1 py-0 ml-auto border-border/30 text-muted-foreground/50"
+          >
             {CATEGORY_LABELS[template.category]}
           </Badge>
         </div>
@@ -396,8 +441,16 @@ function TemplateCard({ template }: { template: FlowTemplate }) {
             const style = STEP_STYLES[step.type];
             return (
               <div key={step.id} className="flex items-center">
-                <div className={cn("h-2 w-2 rounded-full border", style.bg, style.border)} />
-                {i < template.steps.length - 1 && <div className="h-px w-3 bg-border/50" />}
+                <div
+                  className={cn(
+                    "h-2 w-2 rounded-full border",
+                    style.bg,
+                    style.border,
+                  )}
+                />
+                {i < template.steps.length - 1 && (
+                  <div className="h-px w-3 bg-border/50" />
+                )}
               </div>
             );
           })}
@@ -413,11 +466,17 @@ export default function FlowsPage() {
   const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
-  const { flows, templates, loading } = useMockFlows(projectId);
-  const { approvals, loading: approvalsLoading } = useMockFlowApprovals(projectId);
+  const { flows, templates, flowsLoading: loading } = useGetFlows(projectId);
+  const { approvals, approvalsLoading } = useGetFlowApprovals(projectId);
 
-  const activeFlows = useMemo(() => flows.filter((f) => f.status === "active"), [flows]);
-  const inactiveFlows = useMemo(() => flows.filter((f) => f.status !== "active"), [flows]);
+  const activeFlows = useMemo(
+    () => flows.filter((f) => f.status === "active"),
+    [flows],
+  );
+  const inactiveFlows = useMemo(
+    () => flows.filter((f) => f.status !== "active"),
+    [flows],
+  );
 
   if (!currentWorkspace) {
     return (
@@ -427,8 +486,12 @@ export default function FlowsPage() {
             <Workflow className="h-6 w-6 text-muted-foreground/30" />
           </div>
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Select a workspace</p>
-            <p className="text-xs text-muted-foreground/60 mt-0.5">to view automation flows</p>
+            <p className="text-sm font-medium text-muted-foreground">
+              Select a workspace
+            </p>
+            <p className="text-xs text-muted-foreground/60 mt-0.5">
+              to view automation flows
+            </p>
           </div>
         </div>
       </div>
@@ -508,7 +571,9 @@ export default function FlowsPage() {
               <Workflow className="h-6 w-6 text-muted-foreground/30" />
             </div>
             <div className="text-center">
-              <p className="text-sm font-medium text-muted-foreground">No flows yet</p>
+              <p className="text-sm font-medium text-muted-foreground">
+                No flows yet
+              </p>
               <p className="text-xs text-muted-foreground/60 mt-1 max-w-xs">
                 Create your first automation flow from a template below.
               </p>

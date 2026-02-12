@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMockWorkspaces, useMockTasks } from "@/hooks/use-mock-api";
+import { useGetWorkspaces } from "@/api/workspace";
+import { useGetTasks } from "@/api/task";
 import { useProject } from "@/contexts/project-context";
-import { getProjectsForWorkspace, getAgentRunForTask } from "@/lib/mock-data";
+import { getProjectsForWorkspace, getAgentRunForTask } from "@/api/mock/data";
 import {
   Task,
   TaskStatus,
@@ -46,7 +47,6 @@ import {
   ArrowUp,
   ArrowDown,
   Bot,
-  Cpu,
   DollarSign,
   Eye,
   RotateCcw,
@@ -54,7 +54,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { ModelSelector, ModelBadge } from "@/components/model-selector";
-import { AgentHarnessSelector, HarnessBadge } from "@/components/agent-harness-selector";
+import { AgentHarnessSelector } from "@/components/agent-harness-selector";
 import type { AgentHarness } from "@/types/task";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -66,14 +66,37 @@ function kanbanStatus(s: TaskStatus): TaskStatus {
   return s;
 }
 
-const PRIORITY_OPTIONS: { value: TaskPriority; label: string; color: string; ring: string }[] = [
+const PRIORITY_OPTIONS: {
+  value: TaskPriority;
+  label: string;
+  color: string;
+  ring: string;
+}[] = [
   { value: "low", label: "Low", color: "bg-slate-500", ring: "ring-slate-500" },
-  { value: "medium", label: "Medium", color: "bg-blue-500", ring: "ring-blue-500" },
-  { value: "high", label: "High", color: "bg-orange-500", ring: "ring-orange-500" },
-  { value: "critical", label: "Critical", color: "bg-red-500", ring: "ring-red-500" },
+  {
+    value: "medium",
+    label: "Medium",
+    color: "bg-blue-500",
+    ring: "ring-blue-500",
+  },
+  {
+    value: "high",
+    label: "High",
+    color: "bg-orange-500",
+    ring: "ring-orange-500",
+  },
+  {
+    value: "critical",
+    label: "Critical",
+    color: "bg-red-500",
+    ring: "ring-red-500",
+  },
 ];
 
-const PRIORITY_FILTER_OPTIONS: { value: TaskPriority | "all"; label: string }[] = [
+const PRIORITY_FILTER_OPTIONS: {
+  value: TaskPriority | "all";
+  label: string;
+}[] = [
   { value: "all", label: "All" },
   { value: "critical", label: "Critical" },
   { value: "high", label: "High" },
@@ -85,19 +108,42 @@ const PRIORITY_FILTER_OPTIONS: { value: TaskPriority | "all"; label: string }[] 
 function getAgentLabel(target?: string): string {
   if (!target) return "";
   switch (target) {
-    case "claude_code": return "Claude Code";
-    case "codex": return "Codex";
-    default: return target;
+    case "claude_code":
+      return "Claude Code";
+    case "codex":
+      return "Codex";
+    default:
+      return target;
   }
 }
 
 // ─── Table sorting ──────────────────────────────────────────────────────────
 
-type SortKey = "title" | "status" | "priority" | "project" | "agent" | "cost" | "created";
+type SortKey =
+  | "title"
+  | "status"
+  | "priority"
+  | "project"
+  | "agent"
+  | "cost"
+  | "created";
 type SortDir = "asc" | "desc";
 
-const PRIORITY_ORDER: Record<TaskPriority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-const STATUS_ORDER: Record<TaskStatus, number> = { running: 0, pending: 1, queued: 2, blocked: 3, done: 4, failed: 5, cancelled: 6 };
+const PRIORITY_ORDER: Record<TaskPriority, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
+const STATUS_ORDER: Record<TaskStatus, number> = {
+  running: 0,
+  pending: 1,
+  queued: 2,
+  blocked: 3,
+  done: 4,
+  failed: 5,
+  cancelled: 6,
+};
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "--";
@@ -110,20 +156,29 @@ function formatDate(iso: string | null | undefined): string {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export default function TasksPage() {
-  const { currentWorkspace } = useMockWorkspaces();
+  const { workspaces } = useGetWorkspaces();
+  const currentWorkspace = workspaces[0] ?? null;
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
-  const { tasks, loading, refetch } = useMockTasks(projectId, workspaceId);
+  const {
+    tasks,
+    tasksLoading: loading,
+    tasksRefetch: refetch,
+  } = useGetTasks(projectId, workspaceId);
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState<TaskStatus | "all">("all");
-  const [filterPriority, setFilterPriority] = useState<TaskPriority | "all">("all");
+  const [filterPriority, setFilterPriority] = useState<TaskPriority | "all">(
+    "all",
+  );
   const [mobileColumn, setMobileColumn] = useState<TaskStatus>("pending");
 
   // View toggle
-  const [viewMode, setViewMode] = useState<"kanban" | "list" | "graph">("kanban");
+  const [viewMode, setViewMode] = useState<"kanban" | "list" | "graph">(
+    "kanban",
+  );
 
   // Table sorting
   const [sortKey, setSortKey] = useState<SortKey>("created");
@@ -199,7 +254,7 @@ export default function TasksPage() {
         (t) =>
           t.title.toLowerCase().includes(q) ||
           t.description.toLowerCase().includes(q) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(q))
+          t.tags.some((tag) => tag.toLowerCase().includes(q)),
       );
     }
     return result;
@@ -218,19 +273,27 @@ export default function TasksPage() {
           cmp = (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99);
           break;
         case "priority":
-          cmp = (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[b.priority] ?? 99);
+          cmp =
+            (PRIORITY_ORDER[a.priority] ?? 99) -
+            (PRIORITY_ORDER[b.priority] ?? 99);
           break;
         case "project":
-          cmp = (projectMap.get(a.project_id) ?? "").localeCompare(projectMap.get(b.project_id) ?? "");
+          cmp = (projectMap.get(a.project_id) ?? "").localeCompare(
+            projectMap.get(b.project_id) ?? "",
+          );
           break;
         case "agent":
-          cmp = getAgentLabel(a.execution_target).localeCompare(getAgentLabel(b.execution_target));
+          cmp = getAgentLabel(a.execution_target).localeCompare(
+            getAgentLabel(b.execution_target),
+          );
           break;
         case "cost":
           cmp = (a.cost_usd ?? 0) - (b.cost_usd ?? 0);
           break;
         case "created":
-          cmp = new Date(a.created_at ?? 0).getTime() - new Date(b.created_at ?? 0).getTime();
+          cmp =
+            new Date(a.created_at ?? 0).getTime() -
+            new Date(b.created_at ?? 0).getTime();
           break;
       }
       return sortDir === "asc" ? cmp : -cmp;
@@ -268,18 +331,21 @@ export default function TasksPage() {
 
   const router = useRouter();
 
-  const handleTaskClick = useCallback((task: Task) => {
-    router.push(`/tasks/${task.id}`);
-  }, [router]);
+  const handleTaskClick = useCallback(
+    (task: Task) => {
+      router.push(`/tasks/${task.id}`);
+    },
+    [router],
+  );
 
   const handleStatusChange = useCallback(
     async (taskId: string, newStatus: TaskStatus) => {
       // Mock: just update local state (no real API)
       setSelectedTask((prev) =>
-        prev?.id === taskId ? { ...prev, status: newStatus } : prev
+        prev?.id === taskId ? { ...prev, status: newStatus } : prev,
       );
     },
-    []
+    [],
   );
 
   const handleSort = useCallback((key: SortKey) => {
@@ -297,7 +363,9 @@ export default function TasksPage() {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3 animate-fade-in">
         <LayoutGrid className="w-8 h-8 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Select a workspace to view tasks</p>
+        <p className="text-sm text-muted-foreground">
+          Select a workspace to view tasks
+        </p>
       </div>
     );
   }
@@ -308,15 +376,22 @@ export default function TasksPage() {
       <div className="border-b border-border/50 px-4 py-2 space-y-2 md:px-6 md:py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-lg md:text-xl font-semibold text-foreground">Tasks</h1>
+            <h1 className="text-lg md:text-xl font-semibold text-foreground">
+              Tasks
+            </h1>
             {tasks.length > 0 && (
               <span className="text-xs text-muted-foreground">
                 {stats.total} task{stats.total !== 1 ? "s" : ""}
                 {stats.running > 0 && (
-                  <> &middot; <span className="text-yellow-500">{stats.running} running</span></>
-                )}
-                {" "}&middot;{" "}
-                <span className="text-green-500">{stats.pct}%</span>
+                  <>
+                    {" "}
+                    &middot;{" "}
+                    <span className="text-yellow-500">
+                      {stats.running} running
+                    </span>
+                  </>
+                )}{" "}
+                &middot; <span className="text-green-500">{stats.pct}%</span>
               </span>
             )}
           </div>
@@ -331,7 +406,7 @@ export default function TasksPage() {
                   "p-1.5 transition-colors",
                   viewMode === "kanban"
                     ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -343,7 +418,7 @@ export default function TasksPage() {
                   "p-1.5 transition-colors",
                   viewMode === "list"
                     ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <List className="h-3.5 w-3.5" />
@@ -355,7 +430,7 @@ export default function TasksPage() {
                   "p-1.5 transition-colors",
                   viewMode === "graph"
                     ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <GitBranch className="h-3.5 w-3.5" />
@@ -376,7 +451,11 @@ export default function TasksPage() {
               )}
             </button>
 
-            <Button size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5">
+            <Button
+              size="sm"
+              onClick={() => setCreateOpen(true)}
+              className="gap-1.5"
+            >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Create Task</span>
             </Button>
@@ -395,7 +474,7 @@ export default function TasksPage() {
                   "rounded-full px-3 py-1 text-xs font-medium transition-colors",
                   filterStatus === s
                     ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 {s === "all" ? "All" : STATUS_LABELS[s]}
@@ -421,7 +500,7 @@ export default function TasksPage() {
                           : opt.value === "low"
                             ? "bg-slate-500/20 text-slate-300"
                             : "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 {opt.label}
@@ -453,16 +532,18 @@ export default function TasksPage() {
                 "flex items-center gap-1.5 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                 mobileColumn === s
                   ? "bg-foreground text-background"
-                  : "bg-muted/50 text-muted-foreground"
+                  : "bg-muted/50 text-muted-foreground",
               )}
             >
               {STATUS_LABELS[s]}
-              <span className={cn(
-                "inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full px-1 text-[10px] font-semibold",
-                mobileColumn === s
-                  ? "bg-background/20 text-background"
-                  : "bg-muted text-muted-foreground"
-              )}>
+              <span
+                className={cn(
+                  "inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full px-1 text-[10px] font-semibold",
+                  mobileColumn === s
+                    ? "bg-background/20 text-background"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
                 {grouped[s]?.length ?? 0}
               </span>
             </button>
@@ -471,10 +552,16 @@ export default function TasksPage() {
       )}
 
       {/* Board / Table / Graph */}
-      <div className={cn(
-        "flex-1 overflow-x-auto overflow-y-hidden",
-        viewMode === "kanban" ? "p-2 md:p-6" : viewMode === "graph" ? "p-0" : "p-0"
-      )}>
+      <div
+        className={cn(
+          "flex-1 overflow-x-auto overflow-y-hidden",
+          viewMode === "kanban"
+            ? "p-2 md:p-6"
+            : viewMode === "graph"
+              ? "p-0"
+              : "p-0",
+        )}
+      >
         {loading ? (
           <>
             <div className="hidden md:flex gap-4 h-full p-3 md:p-6">
@@ -513,7 +600,9 @@ export default function TasksPage() {
             <div className="text-center space-y-1">
               <p className="text-sm font-medium">No tasks found</p>
               <p className="text-xs text-muted-foreground">
-                {filterStatus !== "all" || filterPriority !== "all" || debouncedSearch
+                {filterStatus !== "all" ||
+                filterPriority !== "all" ||
+                debouncedSearch
                   ? "Try adjusting your filters"
                   : "Create a task to get started"}
               </p>
@@ -552,13 +641,57 @@ export default function TasksPage() {
             <table className="hidden md:table w-full text-sm">
               <thead className="sticky top-0 bg-background border-b border-border z-10">
                 <tr>
-                  <SortableHeader label="Title" sortKey="title" currentKey={sortKey} dir={sortDir} onClick={handleSort} className="pl-4" />
-                  <SortableHeader label="Status" sortKey="status" currentKey={sortKey} dir={sortDir} onClick={handleSort} />
-                  <SortableHeader label="Priority" sortKey="priority" currentKey={sortKey} dir={sortDir} onClick={handleSort} />
-                  <SortableHeader label="Project" sortKey="project" currentKey={sortKey} dir={sortDir} onClick={handleSort} />
-                  <SortableHeader label="Agent" sortKey="agent" currentKey={sortKey} dir={sortDir} onClick={handleSort} />
-                  <SortableHeader label="Cost" sortKey="cost" currentKey={sortKey} dir={sortDir} onClick={handleSort} />
-                  <SortableHeader label="Created" sortKey="created" currentKey={sortKey} dir={sortDir} onClick={handleSort} className="pr-4" />
+                  <SortableHeader
+                    label="Title"
+                    sortKey="title"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                    className="pl-4"
+                  />
+                  <SortableHeader
+                    label="Status"
+                    sortKey="status"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                  />
+                  <SortableHeader
+                    label="Priority"
+                    sortKey="priority"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                  />
+                  <SortableHeader
+                    label="Project"
+                    sortKey="project"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                  />
+                  <SortableHeader
+                    label="Agent"
+                    sortKey="agent"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                  />
+                  <SortableHeader
+                    label="Cost"
+                    sortKey="cost"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                  />
+                  <SortableHeader
+                    label="Created"
+                    sortKey="created"
+                    currentKey={sortKey}
+                    dir={sortDir}
+                    onClick={handleSort}
+                    className="pr-4"
+                  />
                   <th className="w-16 pr-4" />
                 </tr>
               </thead>
@@ -580,13 +713,18 @@ export default function TasksPage() {
                           <span
                             className={cn(
                               "h-2 w-2 rounded-full shrink-0",
-                              task.priority === "critical" ? "bg-red-500"
-                                : task.priority === "high" ? "bg-orange-500"
-                                  : task.priority === "medium" ? "bg-blue-500"
-                                    : "bg-slate-500"
+                              task.priority === "critical"
+                                ? "bg-red-500"
+                                : task.priority === "high"
+                                  ? "bg-orange-500"
+                                  : task.priority === "medium"
+                                    ? "bg-blue-500"
+                                    : "bg-slate-500",
                             )}
                           />
-                          <span className="text-xs font-medium truncate">{task.title}</span>
+                          <span className="text-xs font-medium truncate">
+                            {task.title}
+                          </span>
                           <ModelBadge modelId={task.model} />
                         </div>
                         {run && (
@@ -597,7 +735,9 @@ export default function TasksPage() {
                                 style={{ width: `${run.progress}%` }}
                               />
                             </div>
-                            <span className="text-[10px] text-muted-foreground">{run.progress}%</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {run.progress}%
+                            </span>
                           </div>
                         )}
                       </td>
@@ -605,7 +745,10 @@ export default function TasksPage() {
                       {/* Status */}
                       <td className="py-2 px-3">
                         <Badge
-                          className={cn("text-[10px] px-1.5 py-0 rounded-full", STATUS_COLORS[task.status])}
+                          className={cn(
+                            "text-[10px] px-1.5 py-0 rounded-full",
+                            STATUS_COLORS[task.status],
+                          )}
                           variant="outline"
                         >
                           {STATUS_LABELS[task.status]}
@@ -615,7 +758,10 @@ export default function TasksPage() {
                       {/* Priority */}
                       <td className="py-2 px-3">
                         <Badge
-                          className={cn("text-[10px] px-1.5 py-0 rounded-full", PRIORITY_COLORS[task.priority])}
+                          className={cn(
+                            "text-[10px] px-1.5 py-0 rounded-full",
+                            PRIORITY_COLORS[task.priority],
+                          )}
                           variant="outline"
                         >
                           {task.priority}
@@ -640,7 +786,9 @@ export default function TasksPage() {
                             {agent}
                           </Badge>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground/50">--</span>
+                          <span className="text-[11px] text-muted-foreground/50">
+                            --
+                          </span>
                         )}
                       </td>
 
@@ -652,7 +800,9 @@ export default function TasksPage() {
                             {task.cost_usd.toFixed(2)}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground/50">--</span>
+                          <span className="text-[11px] text-muted-foreground/50">
+                            --
+                          </span>
                         )}
                       </td>
 
@@ -708,7 +858,7 @@ export default function TasksPage() {
                     onClick={() => handleTaskClick(task)}
                     className={cn(
                       "rounded-lg border border-border bg-card p-3 space-y-2 cursor-pointer",
-                      "active:scale-[0.98] transition-all"
+                      "active:scale-[0.98] transition-all",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -716,16 +866,24 @@ export default function TasksPage() {
                         <span
                           className={cn(
                             "h-2 w-2 rounded-full shrink-0",
-                            task.priority === "critical" ? "bg-red-500"
-                              : task.priority === "high" ? "bg-orange-500"
-                                : task.priority === "medium" ? "bg-blue-500"
-                                  : "bg-slate-500"
+                            task.priority === "critical"
+                              ? "bg-red-500"
+                              : task.priority === "high"
+                                ? "bg-orange-500"
+                                : task.priority === "medium"
+                                  ? "bg-blue-500"
+                                  : "bg-slate-500",
                           )}
                         />
-                        <span className="text-xs font-medium truncate">{task.title}</span>
+                        <span className="text-xs font-medium truncate">
+                          {task.title}
+                        </span>
                       </div>
                       <Badge
-                        className={cn("shrink-0 text-[10px] px-1.5 py-0 rounded-full", STATUS_COLORS[task.status])}
+                        className={cn(
+                          "shrink-0 text-[10px] px-1.5 py-0 rounded-full",
+                          STATUS_COLORS[task.status],
+                        )}
                         variant="outline"
                       >
                         {STATUS_LABELS[task.status]}
@@ -733,7 +891,10 @@ export default function TasksPage() {
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <Badge
-                        className={cn("text-[10px] px-1.5 py-0 rounded-full", PRIORITY_COLORS[task.priority])}
+                        className={cn(
+                          "text-[10px] px-1.5 py-0 rounded-full",
+                          PRIORITY_COLORS[task.priority],
+                        )}
                         variant="outline"
                       >
                         {task.priority}
@@ -774,12 +935,16 @@ export default function TasksPage() {
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[70vh]">
           <SheetHeader className="pb-4">
             <SheetTitle className="text-base">Filters</SheetTitle>
-            <SheetDescription className="text-xs">Narrow down your task list</SheetDescription>
+            <SheetDescription className="text-xs">
+              Narrow down your task list
+            </SheetDescription>
           </SheetHeader>
           <div className="space-y-5 overflow-y-auto">
             {/* Search */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Search</label>
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Search
+              </label>
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                 <Input
@@ -793,7 +958,9 @@ export default function TasksPage() {
 
             {/* Status */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</label>
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Status
+              </label>
               <div className="flex flex-wrap gap-2">
                 {(["all", ...KANBAN_STATUSES] as const).map((s) => (
                   <button
@@ -803,7 +970,7 @@ export default function TasksPage() {
                       "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                       filterStatus === s
                         ? "bg-foreground text-background"
-                        : "bg-muted/50 text-muted-foreground"
+                        : "bg-muted/50 text-muted-foreground",
                     )}
                   >
                     {s === "all" ? "All" : STATUS_LABELS[s]}
@@ -814,7 +981,9 @@ export default function TasksPage() {
 
             {/* Priority */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Priority</label>
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Priority
+              </label>
               <div className="flex flex-wrap gap-2">
                 {PRIORITY_FILTER_OPTIONS.map((opt) => (
                   <button
@@ -832,7 +1001,7 @@ export default function TasksPage() {
                               : opt.value === "low"
                                 ? "bg-slate-500/20 text-slate-300"
                                 : "bg-foreground text-background"
-                        : "bg-muted/50 text-muted-foreground"
+                        : "bg-muted/50 text-muted-foreground",
                     )}
                   >
                     {opt.label}
@@ -860,7 +1029,8 @@ export default function TasksPage() {
                 className="flex-1"
                 onClick={() => setMobileFilterOpen(false)}
               >
-                Apply ({filteredTasks.length} result{filteredTasks.length !== 1 ? "s" : ""})
+                Apply ({filteredTasks.length} result
+                {filteredTasks.length !== 1 ? "s" : ""})
               </Button>
             </div>
           </div>
@@ -872,7 +1042,9 @@ export default function TasksPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create Task</DialogTitle>
-            <DialogDescription>Add a new task to this workspace.</DialogDescription>
+            <DialogDescription>
+              Add a new task to this workspace.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateTask} className="space-y-4">
             <div className="space-y-2">
@@ -905,12 +1077,10 @@ export default function TasksPage() {
                       "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition-all",
                       newPriority === opt.value
                         ? `${opt.ring} ring-2 ring-offset-1 ring-offset-background border-transparent`
-                        : "border-border text-muted-foreground hover:text-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <span
-                      className={cn("h-2 w-2 rounded-full", opt.color)}
-                    />
+                    <span className={cn("h-2 w-2 rounded-full", opt.color)} />
                     {opt.label}
                   </button>
                 ))}
@@ -922,10 +1092,18 @@ export default function TasksPage() {
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Agent Harness</label>
-              <AgentHarnessSelector value={newHarness} onChange={setNewHarness} variant="compact" />
+              <AgentHarnessSelector
+                value={newHarness}
+                onChange={setNewHarness}
+                variant="compact"
+              />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateOpen(false)}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={!newTitle.trim()}>

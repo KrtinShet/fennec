@@ -84,7 +84,7 @@ function ReviewCommentItem({ comment }: { comment: ReviewComment }) {
         <Badge
           className={cn(
             "ml-auto text-[9px] px-1.5 py-0 h-4 rounded-sm font-medium border",
-            severityColors[comment.severity] ?? severityColors.low
+            severityColors[comment.severity] ?? severityColors.low,
           )}
         >
           {comment.severity}
@@ -114,7 +114,7 @@ function GithubIssueItem({ issue }: { issue: GithubIssue }) {
         <Badge
           className={cn(
             "ml-auto text-[9px] px-1.5 py-0 h-4 rounded-sm font-medium border",
-            severityColors[issue.severity] ?? severityColors.low
+            severityColors[issue.severity] ?? severityColors.low,
           )}
         >
           {issue.severity}
@@ -154,9 +154,7 @@ export function ApprovalCard({
         ? `Manual by ${run.trigger_context.triggered_by}`
         : "Manual trigger";
 
-  const TriggerIcon = run.trigger_context.pr_number
-    ? GitPullRequest
-    : Clock;
+  const TriggerIcon = run.trigger_context.pr_number ? GitPullRequest : Clock;
 
   const proposedActions = run.approval?.proposed_actions ?? [];
   const summary = run.approval?.summary ?? "";
@@ -183,9 +181,7 @@ export function ApprovalCard({
             </div>
           </div>
 
-          <Badge
-            className="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20"
-          >
+          <Badge className="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20">
             Pending
           </Badge>
         </div>
@@ -209,7 +205,8 @@ export function ApprovalCard({
               ) : (
                 <ChevronDown className="h-3 w-3" />
               )}
-              {proposedActions.length} proposed action{proposedActions.length !== 1 ? "s" : ""}
+              {proposedActions.length} proposed action
+              {proposedActions.length !== 1 ? "s" : ""}
             </button>
 
             {expanded && (

@@ -39,83 +39,88 @@ erDiagram
 ## Core Tables
 
 ### `user`
+
 The central user entity. Extended by Better Auth with admin plugin fields.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | text PK | Better Auth generated |
-| `name` | text | Display name |
-| `email` | text UNIQUE | Primary identifier |
-| `email_verified` | boolean | |
-| `image` | text? | Avatar URL |
-| `role` | text? | Admin plugin: "admin" etc |
-| `banned` / `ban_reason` / `ban_expires` | | Admin ban management |
-| `shadow_banned` | boolean | Rate-limits without blocking |
-| `stripe_customer_id` | text? | Stripe integration |
-| `signup_trial_plan` | text? | Trial tier tracking |
+| Column                                  | Type        | Notes                        |
+| --------------------------------------- | ----------- | ---------------------------- |
+| `id`                                    | text PK     | Better Auth generated        |
+| `name`                                  | text        | Display name                 |
+| `email`                                 | text UNIQUE | Primary identifier           |
+| `email_verified`                        | boolean     |                              |
+| `image`                                 | text?       | Avatar URL                   |
+| `role`                                  | text?       | Admin plugin: "admin" etc    |
+| `banned` / `ban_reason` / `ban_expires` |             | Admin ban management         |
+| `shadow_banned`                         | boolean     | Rate-limits without blocking |
+| `stripe_customer_id`                    | text?       | Stripe integration           |
+| `signup_trial_plan`                     | text?       | Trial tier tracking          |
 
 ### `session`
+
 Better Auth session management.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | text PK | |
-| `token` | text UNIQUE | Session token |
-| `expires_at` | timestamp | 60-day sessions |
-| `user_id` | text FK→user | |
-| `impersonated_by` | text? | Admin impersonation |
+| Column            | Type         | Notes               |
+| ----------------- | ------------ | ------------------- |
+| `id`              | text PK      |                     |
+| `token`           | text UNIQUE  | Session token       |
+| `expires_at`      | timestamp    | 60-day sessions     |
+| `user_id`         | text FK→user |                     |
+| `impersonated_by` | text?        | Admin impersonation |
 
 ### `account`
+
 OAuth account links (GitHub primarily). Tokens are **encrypted at rest**.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | text PK | |
-| `account_id` | text | Provider's user ID |
-| `provider_id` | text | "github" |
-| `user_id` | text FK→user | |
-| `access_token` | text? | **Encrypted** |
-| `refresh_token` | text? | **Encrypted** |
+| Column          | Type         | Notes              |
+| --------------- | ------------ | ------------------ |
+| `id`            | text PK      |                    |
+| `account_id`    | text         | Provider's user ID |
+| `provider_id`   | text         | "github"           |
+| `user_id`       | text FK→user |                    |
+| `access_token`  | text?        | **Encrypted**      |
+| `refresh_token` | text?        | **Encrypted**      |
 
 ### `thread`
+
 The core work unit — represents a coding task assigned to an AI agent.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | text PK (uuid) | |
-| `user_id` | text FK→user | Owner |
-| `name` | text? | Auto-generated thread name |
-| `github_repo_full_name` | text | e.g. "owner/repo" |
-| `repo_base_branch_name` | text | Base branch for work |
-| `current_branch_name` | text? | Working branch |
-| `github_pr_number` | integer? | Linked PR |
-| `github_issue_number` | integer? | Linked issue |
-| `codesandbox_id` | text? | Sandbox identifier |
-| `sandbox_provider` | text | "e2b" / "daytona" / "docker" / "mock" |
-| `sandbox_size` | text? | "small" / "large" |
-| `sandbox_status` | text? | "provisioning" / "booting" / "running" / "paused" / "killed" |
-| `booting_substatus` | text? | Granular boot progress |
-| `git_diff` | text? | Current diff |
-| `git_diff_stats` | jsonb? | `{files, additions, deletions}` |
-| `archived` | boolean | |
-| `automation_id` | text? FK→automations | If triggered by automation |
-| `parent_thread_id` | text? FK→thread (self) | For sub-threads |
-| `parent_tool_id` | text? | Tool use that spawned sub-thread |
-| `version` | integer | 0=single-chat, 1=multi-chat |
-| `agent` | text | "claudeCode" / "gemini" / "amp" / "codex" / "opencode" |
-| `agent_version` | integer | |
-| `status` | text | Thread state machine (see below) |
-| `messages` | jsonb? | Chat messages (DBMessage[]) |
-| `queued_messages` | jsonb? | Pending user messages |
-| `session_id` | text? | Claude session ID |
-| `error_message` | text? | Error type if failed |
-| `permission_mode` | text? | "allowAll" / "plan" |
-| `schedule_at` | timestamp? | Scheduled execution |
-| `context_length` | integer? | Token usage tracking |
-| `source_type` | text? | "www" / "cli" / "github-mention" / "slack-mention" / etc |
-| `source_metadata` | jsonb? | Source-specific metadata |
+| Column                  | Type                   | Notes                                                        |
+| ----------------------- | ---------------------- | ------------------------------------------------------------ |
+| `id`                    | text PK (uuid)         |                                                              |
+| `user_id`               | text FK→user           | Owner                                                        |
+| `name`                  | text?                  | Auto-generated thread name                                   |
+| `github_repo_full_name` | text                   | e.g. "owner/repo"                                            |
+| `repo_base_branch_name` | text                   | Base branch for work                                         |
+| `current_branch_name`   | text?                  | Working branch                                               |
+| `github_pr_number`      | integer?               | Linked PR                                                    |
+| `github_issue_number`   | integer?               | Linked issue                                                 |
+| `codesandbox_id`        | text?                  | Sandbox identifier                                           |
+| `sandbox_provider`      | text                   | "e2b" / "daytona" / "docker" / "mock"                        |
+| `sandbox_size`          | text?                  | "small" / "large"                                            |
+| `sandbox_status`        | text?                  | "provisioning" / "booting" / "running" / "paused" / "killed" |
+| `booting_substatus`     | text?                  | Granular boot progress                                       |
+| `git_diff`              | text?                  | Current diff                                                 |
+| `git_diff_stats`        | jsonb?                 | `{files, additions, deletions}`                              |
+| `archived`              | boolean                |                                                              |
+| `automation_id`         | text? FK→automations   | If triggered by automation                                   |
+| `parent_thread_id`      | text? FK→thread (self) | For sub-threads                                              |
+| `parent_tool_id`        | text?                  | Tool use that spawned sub-thread                             |
+| `version`               | integer                | 0=single-chat, 1=multi-chat                                  |
+| `agent`                 | text                   | "claudeCode" / "gemini" / "amp" / "codex" / "opencode"       |
+| `agent_version`         | integer                |                                                              |
+| `status`                | text                   | Thread state machine (see below)                             |
+| `messages`              | jsonb?                 | Chat messages (DBMessage[])                                  |
+| `queued_messages`       | jsonb?                 | Pending user messages                                        |
+| `session_id`            | text?                  | Claude session ID                                            |
+| `error_message`         | text?                  | Error type if failed                                         |
+| `permission_mode`       | text?                  | "allowAll" / "plan"                                          |
+| `schedule_at`           | timestamp?             | Scheduled execution                                          |
+| `context_length`        | integer?               | Token usage tracking                                         |
+| `source_type`           | text?                  | "www" / "cli" / "github-mention" / "slack-mention" / etc     |
+| `source_metadata`       | jsonb?                 | Source-specific metadata                                     |
 
 **Thread Status State Machine:**
+
 ```
 draft → scheduled → queued → queued-tasks-concurrency
                            → queued-sandbox-creation-rate-limit
@@ -128,133 +133,148 @@ draft → scheduled → queued → queued-tasks-concurrency
 **Indexes:** user_id, user_id+created_at, user_id+updated_at, user_id+status, parent_thread_id, github_repo+pr_number, schedule_at+status, source_type
 
 ### `thread_chat`
+
 Multi-chat support within a thread (v1 threads). Shares the same sandbox/branch.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | text PK (uuid) | |
-| `user_id` | text FK→user | |
-| `thread_id` | text FK→thread | |
-| `title` | text? | Chat title |
-| Same chat fields as thread | | agent, status, messages, etc |
+| Column                     | Type           | Notes                        |
+| -------------------------- | -------------- | ---------------------------- |
+| `id`                       | text PK (uuid) |                              |
+| `user_id`                  | text FK→user   |                              |
+| `thread_id`                | text FK→thread |                              |
+| `title`                    | text?          | Chat title                   |
+| Same chat fields as thread |                | agent, status, messages, etc |
 
 ### `thread_visibility`
+
 Controls who can see a thread.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `thread_id` | text FK→thread UNIQUE | |
-| `visibility` | text | "private" / "link" / "repo" |
+| Column       | Type                  | Notes                       |
+| ------------ | --------------------- | --------------------------- |
+| `thread_id`  | text FK→thread UNIQUE |                             |
+| `visibility` | text                  | "private" / "link" / "repo" |
 
 ### `github_pr`
+
 Tracks GitHub PR state linked to threads.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `repo_full_name` | text | |
-| `number` | integer | PR number |
-| `status` | text | "draft" / "open" / "closed" / "merged" |
-| `mergeable_state` | text | "clean" / "dirty" / "blocked" / "unknown" |
-| `checks_status` | text | "none" / "pending" / "success" / "failure" |
-| `thread_id` | text? FK→thread | |
+| Column            | Type            | Notes                                      |
+| ----------------- | --------------- | ------------------------------------------ |
+| `repo_full_name`  | text            |                                            |
+| `number`          | integer         | PR number                                  |
+| `status`          | text            | "draft" / "open" / "closed" / "merged"     |
+| `mergeable_state` | text            | "clean" / "dirty" / "blocked" / "unknown"  |
+| `checks_status`   | text            | "none" / "pending" / "success" / "failure" |
+| `thread_id`       | text? FK→thread |                                            |
 
 **Unique:** (repo_full_name, number)
 
 ### `github_check_run`
+
 GitHub check runs triggered by threads.
 
 ### `user_settings`
+
 Per-user configuration (one row per user).
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `auto_create_draft_prs` | boolean | Default: true |
-| `auto_archive_merged_prs` | boolean | Default: true |
-| `branch_name_prefix` | text | Default: "terragon/" |
-| `pr_type` | text | "draft" / "ready" |
-| `sandbox_provider` | text | "e2b" / "daytona" / "default" |
-| `sandbox_size` | text? | |
-| `custom_system_prompt` | text? | Appended to agent system prompt |
-| `default_thread_visibility` | text | "private" / "link" / "repo" |
-| `agent_model_preferences` | jsonb? | Enable/disable agents and models |
+| Column                      | Type    | Notes                            |
+| --------------------------- | ------- | -------------------------------- |
+| `auto_create_draft_prs`     | boolean | Default: true                    |
+| `auto_archive_merged_prs`   | boolean | Default: true                    |
+| `branch_name_prefix`        | text    | Default: "terragon/"             |
+| `pr_type`                   | text    | "draft" / "ready"                |
+| `sandbox_provider`          | text    | "e2b" / "daytona" / "default"    |
+| `sandbox_size`              | text?   |                                  |
+| `custom_system_prompt`      | text?   | Appended to agent system prompt  |
+| `default_thread_visibility` | text    | "private" / "link" / "repo"      |
+| `agent_model_preferences`   | jsonb?  | Enable/disable agents and models |
 
 ### `environment`
+
 Per-user, per-repo configuration for sandbox setup.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `user_id` | text FK→user | |
-| `is_global` | boolean | Global vs repo-specific |
-| `repo_full_name` | text | |
-| `environment_variables` | jsonb | `[{key, valueEncrypted}]` — **encrypted** |
-| `mcp_config_encrypted` | text? | MCP server config — **encrypted** |
-| `setup_script` | text? | Custom setup script |
+| Column                  | Type         | Notes                                     |
+| ----------------------- | ------------ | ----------------------------------------- |
+| `user_id`               | text FK→user |                                           |
+| `is_global`             | boolean      | Global vs repo-specific                   |
+| `repo_full_name`        | text         |                                           |
+| `environment_variables` | jsonb        | `[{key, valueEncrypted}]` — **encrypted** |
+| `mcp_config_encrypted`  | text?        | MCP server config — **encrypted**         |
+| `setup_script`          | text?        | Custom setup script                       |
 
 **Unique:** (user_id, repo_full_name)
 
 ### `agent_provider_credentials`
+
 Unified credential storage for all AI agent providers. Replaces deprecated per-provider tables.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `user_id` | text FK→user | |
-| `agent` | text | "claudeCode" / "gemini" / "amp" / "codex" / "opencode" |
-| `type` | text | "api-key" / "oauth" |
-| `is_active` | boolean | |
-| `api_key_encrypted` | text? | **Encrypted** |
-| `access_token_encrypted` | text? | **Encrypted** |
-| `refresh_token_encrypted` | text? | **Encrypted** |
-| `metadata` | jsonb? | Provider-specific metadata |
+| Column                    | Type         | Notes                                                  |
+| ------------------------- | ------------ | ------------------------------------------------------ |
+| `user_id`                 | text FK→user |                                                        |
+| `agent`                   | text         | "claudeCode" / "gemini" / "amp" / "codex" / "opencode" |
+| `type`                    | text         | "api-key" / "oauth"                                    |
+| `is_active`               | boolean      |                                                        |
+| `api_key_encrypted`       | text?        | **Encrypted**                                          |
+| `access_token_encrypted`  | text?        | **Encrypted**                                          |
+| `refresh_token_encrypted` | text?        | **Encrypted**                                          |
+| `metadata`                | jsonb?       | Provider-specific metadata                             |
 
 ### `subscription`
+
 Stripe subscription tracking.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `plan` | text | Plan name |
-| `reference_id` | text | User ID |
-| `stripe_subscription_id` | text? | |
-| `status` | text | "active" / "canceled" / "trialing" / etc |
-| `period_start` / `period_end` | timestamp | |
-| `cancel_at_period_end` | boolean | |
+| Column                        | Type      | Notes                                    |
+| ----------------------------- | --------- | ---------------------------------------- |
+| `plan`                        | text      | Plan name                                |
+| `reference_id`                | text      | User ID                                  |
+| `stripe_subscription_id`      | text?     |                                          |
+| `status`                      | text      | "active" / "canceled" / "trialing" / etc |
+| `period_start` / `period_end` | timestamp |                                          |
+| `cancel_at_period_end`        | boolean   |                                          |
 
 ### `automations`
+
 User-defined automation rules (cron, PR triggers).
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `trigger_type` | text | e.g. "pull_request", "cron" |
-| `trigger_config` | jsonb | Trigger-specific config |
-| `repo_full_name` | text | Target repo |
-| `action` | jsonb | What to do when triggered |
-| `next_run_at` | timestamp? | For cron scheduling |
+| Column           | Type       | Notes                       |
+| ---------------- | ---------- | --------------------------- |
+| `trigger_type`   | text       | e.g. "pull_request", "cron" |
+| `trigger_config` | jsonb      | Trigger-specific config     |
+| `repo_full_name` | text       | Target repo                 |
+| `action`         | jsonb      | What to do when triggered   |
+| `next_run_at`    | timestamp? | For cron scheduling         |
 
 ### `usage_events`
+
 Token usage tracking for billing.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `event_type` | text | "claude_cost_usd" / "billable_anthropic_usd" / etc |
-| `value` | numeric | Cost or duration |
-| `sku` | text? | Specific model SKU |
-| `input_tokens` / `cached_input_tokens` / `output_tokens` | integer? | |
+| Column                                                   | Type     | Notes                                              |
+| -------------------------------------------------------- | -------- | -------------------------------------------------- |
+| `event_type`                                             | text     | "claude_cost_usd" / "billable_anthropic_usd" / etc |
+| `value`                                                  | numeric  | Cost or duration                                   |
+| `sku`                                                    | text?    | Specific model SKU                                 |
+| `input_tokens` / `cached_input_tokens` / `output_tokens` | integer? |                                                    |
 
 ### `usage_events_agg_cache_sku`
+
 Materialized running totals for fast usage queries. Watermarked for incremental updates.
 
 ### `user_credits` / `user_credit_balance`
+
 Credit system: signup bonuses, Stripe top-ups, admin adjustments.
 
 ### Slack Tables
+
 - `slack_installation` — Workspace-level bot installation
 - `slack_account` — User ↔ Slack account link
 - `slack_settings` — Per-user per-workspace defaults
 
 ### Feature Flags
+
 - `feature_flags` — Global flag definitions
 - `user_feature_flags` — Per-user overrides
 
 ### Other Tables
+
 - `apikey` — Better Auth API key management with rate limiting
 - `verification` — Better Auth verification tokens
 - `waitlist` / `onboarding_questionnaire` / `allowed_signup` — Onboarding flow
@@ -265,6 +285,7 @@ Credit system: signup bonuses, Stripe top-ups, admin adjustments.
 - `user_stripe_promotion_code` — Coupon/promo management
 
 ## Deprecated Tables (DO NOT USE)
+
 - `claude_oauth_tokens` → replaced by `agent_provider_credentials`
 - `gemini_auth` → replaced by `agent_provider_credentials`
 - `amp_auth` → replaced by `agent_provider_credentials`

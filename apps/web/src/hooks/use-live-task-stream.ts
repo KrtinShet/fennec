@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { getMockEventEmitter, type MockEvent } from "@/lib/mock-events";
+import { getMockEventEmitter, type MockEvent } from "@/api/mock/events";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -96,7 +96,9 @@ export function useLiveTaskStream(
   maxEntriesRef.current = maxEntries;
 
   // Track active entries for status progression
-  const activeEntriesRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const activeEntriesRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
   // Guard against state updates after cleanup (Strict Mode double-render)
   const mountedRef = useRef(false);
 
@@ -110,13 +112,18 @@ export function useLiveTaskStream(
     });
   }, []);
 
-  const updateEntry = useCallback((id: string, updates: Partial<LiveTaskEntry>) => {
-    setEntries((prev) =>
-      prev.map((e) =>
-        e.id === id ? { ...e, ...updates, updatedAt: new Date().toISOString() } : e,
-      ),
-    );
-  }, []);
+  const updateEntry = useCallback(
+    (id: string, updates: Partial<LiveTaskEntry>) => {
+      setEntries((prev) =>
+        prev.map((e) =>
+          e.id === id
+            ? { ...e, ...updates, updatedAt: new Date().toISOString() }
+            : e,
+        ),
+      );
+    },
+    [],
+  );
 
   // Listen to mock events and also schedule independent lifecycle simulations
   useEffect(() => {
@@ -219,17 +226,21 @@ export function useLiveTaskStream(
     }
 
     // Periodically spawn new lifecycle simulations
-    const spawnInterval = setInterval(() => {
-      simulateTaskLifecycle();
-    }, 8000 + Math.random() * 6000);
+    const spawnInterval = setInterval(
+      () => {
+        simulateTaskLifecycle();
+      },
+      8000 + Math.random() * 6000,
+    );
 
+    const activeEntries = activeEntriesRef.current;
     return () => {
       mountedRef.current = false;
       unsubOutput();
       initialTimers.forEach(clearTimeout);
       clearInterval(spawnInterval);
-      activeEntriesRef.current.forEach((timer) => clearTimeout(timer));
-      activeEntriesRef.current.clear();
+      activeEntries.forEach((timer) => clearTimeout(timer));
+      activeEntries.clear();
     };
   }, [enabled, addEntry, updateEntry]);
 

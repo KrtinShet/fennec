@@ -1,25 +1,31 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { cn } from '@/lib/utils';
-import { TaskProposalCard } from '@/components/chat/task-proposal-card';
-import { Bot, User, Copy, Check, File } from 'lucide-react';
-import type { Message, TaskProposal } from '@/types/chat';
+import { useState, useCallback } from "react";
+import { cn } from "@/api/utils";
+import { TaskProposalCard } from "@/components/chat/task-proposal-card";
+import { Bot, Copy, Check, File } from "lucide-react";
+import type { Message, TaskProposal } from "@/types/chat";
 
-function parseTaskProposals(content: string): { text: string; proposals: TaskProposal[] } {
+function parseTaskProposals(content: string): {
+  text: string;
+  proposals: TaskProposal[];
+} {
   const proposals: TaskProposal[] = [];
-  const text = content.replace(/```json\s*(\{[\s\S]*?"type"\s*:\s*"task_proposal"[\s\S]*?\})\s*```/g, (_, json) => {
-    try {
-      const parsed = JSON.parse(json);
-      if (parsed.type === 'task_proposal') {
-        proposals.push(parsed);
-        return '';
+  const text = content.replace(
+    /```json\s*(\{[\s\S]*?"type"\s*:\s*"task_proposal"[\s\S]*?\})\s*```/g,
+    (_, json) => {
+      try {
+        const parsed = JSON.parse(json);
+        if (parsed.type === "task_proposal") {
+          proposals.push(parsed);
+          return "";
+        }
+      } catch {
+        // not valid JSON
       }
-    } catch {
-      // not valid JSON
-    }
-    return _;
-  });
+      return _;
+    },
+  );
   return { text: text.trim(), proposals };
 }
 
@@ -57,16 +63,16 @@ function CopyButton({ text }: { text: string }) {
 
 /* ── Markdown renderer ───────────────────────────────────────────── */
 function renderMarkdown(text: string) {
-  const lines = text.split('\n');
+  const lines = text.split("\n");
   const result: React.ReactNode[] = [];
   let inCodeBlock = false;
   let codeLines: string[] = [];
-  let codeLang = '';
+  let codeLang = "";
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    if (line.startsWith('```')) {
+    if (line.startsWith("```")) {
       if (!inCodeBlock) {
         inCodeBlock = true;
         codeLang = line.slice(3).trim();
@@ -74,7 +80,7 @@ function renderMarkdown(text: string) {
         continue;
       } else {
         inCodeBlock = false;
-        const codeContent = codeLines.join('\n');
+        const codeContent = codeLines.join("\n");
         result.push(
           <div
             key={i}
@@ -82,14 +88,14 @@ function renderMarkdown(text: string) {
           >
             <div className="flex items-center justify-between px-4 py-2 border-b border-border/50 bg-muted/30">
               <span className="text-[11px] font-medium text-muted-foreground/70 uppercase tracking-wider">
-                {codeLang || 'code'}
+                {codeLang || "code"}
               </span>
               <CopyButton text={codeContent} />
             </div>
             <pre className="p-4 overflow-x-auto text-[13px] font-mono leading-[1.7] text-foreground/90">
               <code>{codeContent}</code>
             </pre>
-          </div>
+          </div>,
         );
         continue;
       }
@@ -100,7 +106,7 @@ function renderMarkdown(text: string) {
       continue;
     }
 
-    if (line.trim() === '') {
+    if (line.trim() === "") {
       result.push(<div key={i} className="h-3" />);
       continue;
     }
@@ -108,12 +114,17 @@ function renderMarkdown(text: string) {
     const headerMatch = line.match(/^(#{1,3})\s+(.*)$/);
     if (headerMatch) {
       const level = headerMatch[1].length;
-      const cls = level === 1
-        ? 'text-base font-semibold mt-5 mb-2.5 text-foreground tracking-tight'
-        : level === 2
-          ? 'text-[15px] font-semibold mt-4 mb-2 text-foreground/95 tracking-tight'
-          : 'text-sm font-medium mt-3 mb-1.5 text-muted-foreground';
-      result.push(<p key={i} className={cls}>{renderInline(headerMatch[2])}</p>);
+      const cls =
+        level === 1
+          ? "text-base font-semibold mt-5 mb-2.5 text-foreground tracking-tight"
+          : level === 2
+            ? "text-[15px] font-semibold mt-4 mb-2 text-foreground/95 tracking-tight"
+            : "text-sm font-medium mt-3 mb-1.5 text-muted-foreground";
+      result.push(
+        <p key={i} className={cls}>
+          {renderInline(headerMatch[2])}
+        </p>,
+      );
       continue;
     }
 
@@ -124,8 +135,10 @@ function renderMarkdown(text: string) {
           <span className="text-muted-foreground/60 text-sm tabular-nums shrink-0 w-5 text-right font-mono">
             {listMatch[1]}
           </span>
-          <span className="text-sm leading-relaxed text-foreground/90">{renderInline(listMatch[2])}</span>
-        </div>
+          <span className="text-sm leading-relaxed text-foreground/90">
+            {renderInline(listMatch[2])}
+          </span>
+        </div>,
       );
       continue;
     }
@@ -139,8 +152,10 @@ function renderMarkdown(text: string) {
               <circle cx="2.5" cy="2.5" r="2.5" fill="currentColor" />
             </svg>
           </span>
-          <span className="text-sm leading-relaxed text-foreground/90">{renderInline(bulletMatch[1])}</span>
-        </div>
+          <span className="text-sm leading-relaxed text-foreground/90">
+            {renderInline(bulletMatch[1])}
+          </span>
+        </div>,
       );
       continue;
     }
@@ -148,7 +163,7 @@ function renderMarkdown(text: string) {
     result.push(
       <p key={i} className="text-sm leading-[1.7] my-1 text-foreground/90">
         {renderInline(line)}
-      </p>
+      </p>,
     );
   }
 
@@ -168,13 +183,13 @@ function renderInline(text: string) {
       parts.push(
         <strong key={match.index} className="font-semibold text-foreground">
           {match[2]}
-        </strong>
+        </strong>,
       );
     } else if (match[3]) {
       parts.push(
         <em key={match.index} className="italic text-foreground/85">
           {match[3]}
-        </em>
+        </em>,
       );
     } else if (match[4]) {
       parts.push(
@@ -183,7 +198,7 @@ function renderInline(text: string) {
           className="rounded-md bg-muted/60 border border-border/50 px-1.5 py-0.5 text-[12.5px] font-mono text-foreground/90"
         >
           {match[4]}
-        </code>
+        </code>,
       );
     }
     last = match.index + match[0].length;
@@ -198,14 +213,14 @@ function formatTimestamp(dateStr: string) {
   try {
     const d = new Date(dateStr);
     return d.toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
       hour12: true,
     });
   } catch {
-    return '';
+    return "";
   }
 }
 
@@ -224,7 +239,7 @@ interface ChatMessageProps {
 
 export function ChatMessage({ message, threadId }: ChatMessageProps) {
   const [showTimestamp, setShowTimestamp] = useState(false);
-  const isUser = message.role === 'user';
+  const isUser = message.role === "user";
   const { text, proposals } = isUser
     ? { text: message.content, proposals: [] }
     : parseTaskProposals(message.content);
@@ -243,8 +258,8 @@ export function ChatMessage({ message, threadId }: ChatMessageProps) {
           {/* Timestamp tooltip */}
           <div
             className={cn(
-              'absolute -left-2 top-1/2 -translate-x-full -translate-y-1/2 rounded-lg bg-popover/95 backdrop-blur-sm border border-border/50 px-2.5 py-1 text-[11px] text-muted-foreground shadow-lg whitespace-nowrap transition-all duration-200 pointer-events-none z-10',
-              showTimestamp ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+              "absolute -left-2 top-1/2 -translate-x-full -translate-y-1/2 rounded-lg bg-popover/95 backdrop-blur-sm border border-border/50 px-2.5 py-1 text-[11px] text-muted-foreground shadow-lg whitespace-nowrap transition-all duration-200 pointer-events-none z-10",
+              showTimestamp ? "opacity-100 scale-100" : "opacity-0 scale-95",
             )}
           >
             {timestamp}
@@ -259,7 +274,9 @@ export function ChatMessage({ message, threadId }: ChatMessageProps) {
                   >
                     <File className="h-3 w-3" />
                     <span className="max-w-[100px] truncate">{att.name}</span>
-                    <span className="opacity-60">{formatFileSize(att.size)}</span>
+                    <span className="opacity-60">
+                      {formatFileSize(att.size)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -288,8 +305,8 @@ export function ChatMessage({ message, threadId }: ChatMessageProps) {
           <span className="font-semibold text-sm text-foreground">Fennec</span>
           <span
             className={cn(
-              'text-[11px] text-muted-foreground/60 transition-opacity duration-200',
-              showTimestamp ? 'opacity-100' : 'opacity-0'
+              "text-[11px] text-muted-foreground/60 transition-opacity duration-200",
+              showTimestamp ? "opacity-100" : "opacity-0",
             )}
           >
             {timestamp}
@@ -297,7 +314,11 @@ export function ChatMessage({ message, threadId }: ChatMessageProps) {
         </div>
         <div className="mt-1">{renderMarkdown(text)}</div>
         {proposals.map((p, i) => (
-          <TaskProposalCard key={i} proposal={p} threadId={threadId || message.threadId} />
+          <TaskProposalCard
+            key={i}
+            proposal={p}
+            threadId={threadId || message.threadId}
+          />
         ))}
       </div>
     </div>

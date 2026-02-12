@@ -14,7 +14,8 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
-import { useMockTasks, useMockWorkspaces } from "@/hooks/use-mock-api";
+import { useGetTasks } from "@/api/task";
+import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { ModelSelector, getModelById } from "@/components/model-selector";
+import { ModelSelector } from "@/components/model-selector";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -85,11 +86,12 @@ function getAiSuggestedIds(
 
 export default function NewSprintPage() {
   const router = useRouter();
-  const { currentWorkspace, loading: wsLoading } = useMockWorkspaces();
+  const { workspaces, workspacesLoading: wsLoading } = useGetWorkspaces();
+  const currentWorkspace = workspaces[0] ?? null;
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
-  const { tasks, loading: tasksLoading } = useMockTasks(projectId, workspaceId);
+  const { tasks, tasksLoading } = useGetTasks(projectId, workspaceId);
 
   // Form state
   const [name, setName] = useState("");
@@ -97,9 +99,7 @@ export default function NewSprintPage() {
   const [duration, setDuration] = useState<DurationPreset>("1w");
   const today = toDateInputValue(new Date());
   const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(
-    getEndDateForPreset(today, "1w"),
-  );
+  const [endDate, setEndDate] = useState(getEndDateForPreset(today, "1w"));
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(
     new Set(),
   );
@@ -121,10 +121,7 @@ export default function NewSprintPage() {
   );
 
   // AI suggested task IDs
-  const aiSuggestedIds = useMemo(
-    () => getAiSuggestedIds(tasks),
-    [tasks],
-  );
+  const aiSuggestedIds = useMemo(() => getAiSuggestedIds(tasks), [tasks]);
 
   // Filtered by search
   const filteredTasks = useMemo(() => {
@@ -141,7 +138,10 @@ export default function NewSprintPage() {
   // Selected task summary
   const selectedSummary = useMemo(() => {
     const selected = tasks.filter((t) => selectedTaskIds.has(t.id));
-    const totalCost = selected.reduce((sum, t) => sum + (t.cost_usd ?? 0.13), 0);
+    const totalCost = selected.reduce(
+      (sum, t) => sum + (t.cost_usd ?? 0.13),
+      0,
+    );
     return {
       count: selected.length,
       cost: totalCost,
@@ -327,7 +327,10 @@ export default function NewSprintPage() {
                 <p className="text-[11px] text-muted-foreground mb-1">
                   Model used for all tasks in this sprint
                 </p>
-                <ModelSelector value={defaultModel} onChange={setDefaultModel} />
+                <ModelSelector
+                  value={defaultModel}
+                  onChange={setDefaultModel}
+                />
               </div>
 
               {/* Sprint Summary Preview */}

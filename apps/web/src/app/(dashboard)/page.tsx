@@ -27,16 +27,17 @@ import {
   YAxis,
   Tooltip as RechartsTooltip,
 } from "recharts";
+import { useGetDashboard } from "@/api/dashboard";
+import { useGetCosts } from "@/api/cost";
+import { useGetActivity } from "@/api/activity";
+import { useGetFlowApprovals } from "@/api/flow";
 import {
-  useMockDashboard,
-  useMockCosts,
-  useMockActivity,
-  useMockFlowApprovals,
-} from "@/hooks/use-mock-api";
-import { useLiveTaskStream, type LiveTaskPhase } from "@/hooks/use-live-task-stream";
+  useLiveTaskStream,
+  type LiveTaskPhase,
+} from "@/hooks/use-live-task-stream";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { getProjectsForWorkspace, getFlowById } from "@/lib/mock-data";
+import { getProjectsForWorkspace, getFlowById } from "@/api/mock/data";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -179,7 +180,10 @@ function DashboardSkeleton() {
       {/* Stats row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-lg border border-border/30 bg-card/30 p-3.5 space-y-2">
+          <div
+            key={i}
+            className="rounded-lg border border-border/30 bg-card/30 p-3.5 space-y-2"
+          >
             <Skeleton className="h-3 w-16" />
             <Skeleton className="h-7 w-12" />
           </div>
@@ -255,7 +259,7 @@ function StatCard({
       className={cn(
         "group relative overflow-hidden rounded-lg border border-border/50",
         "bg-card/50 backdrop-blur-sm p-3.5",
-        "transition-all duration-200 hover:border-border hover:bg-card/80"
+        "transition-all duration-200 hover:border-border hover:bg-card/80",
       )}
     >
       <div className="flex items-start justify-between">
@@ -270,7 +274,7 @@ function StatCard({
         <div
           className={cn(
             "flex h-9 w-9 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110",
-            iconBg
+            iconBg,
           )}
         >
           <Icon className={cn("h-4.5 w-4.5", iconColor)} />
@@ -298,7 +302,12 @@ function SprintDonut({
 
   return (
     <div className="relative inline-flex items-center justify-center">
-      <svg width="128" height="128" viewBox="0 0 128 128" className="-rotate-90">
+      <svg
+        width="128"
+        height="128"
+        viewBox="0 0 128 128"
+        className="-rotate-90"
+      >
         <circle
           cx="64"
           cy="64"
@@ -347,7 +356,8 @@ function CostChartTooltip({
       <p className="text-[11px] text-muted-foreground mb-1">{label}</p>
       {payload.map((entry) => (
         <p key={entry.dataKey} className="text-xs font-medium">
-          {entry.dataKey === "total_usd" ? "Total" : entry.dataKey}: ${entry.value.toFixed(2)}
+          {entry.dataKey === "total_usd" ? "Total" : entry.dataKey}: $
+          {entry.value.toFixed(2)}
         </p>
       ))}
     </div>
@@ -361,10 +371,10 @@ export default function CockpitDashboard() {
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
-  const dashboard = useMockDashboard(projectId);
-  const { timeSeries, loading: costsLoading } = useMockCosts(projectId);
-  const { events: activityEvents } = useMockActivity(projectId);
-  const { approvals: pendingApprovals } = useMockFlowApprovals(projectId);
+  const dashboard = useGetDashboard(projectId);
+  const { timeSeries, costsLoading } = useGetCosts(projectId);
+  const { events: activityEvents } = useGetActivity(projectId);
+  const { approvals: pendingApprovals } = useGetFlowApprovals(projectId);
 
   const { entries: liveEntries } = useLiveTaskStream({ maxEntries: 8 });
 
@@ -378,7 +388,9 @@ export default function CockpitDashboard() {
     if (!timeSeries.length) return [];
     return timeSeries.slice(-7).map((point) => ({
       ...point,
-      label: new Date(point.date).toLocaleDateString("en-US", { weekday: "short" }),
+      label: new Date(point.date).toLocaleDateString("en-US", {
+        weekday: "short",
+      }),
     }));
   }, [timeSeries]);
 
@@ -387,10 +399,10 @@ export default function CockpitDashboard() {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todayEvents = activityEvents.filter(
-      (e) => new Date(e.timestamp).getTime() >= today.getTime()
+      (e) => new Date(e.timestamp).getTime() >= today.getTime(),
     );
     const completedToday = todayEvents.filter(
-      (e) => e.type === "task_completed"
+      (e) => e.type === "task_completed",
     ).length;
     return { completedToday };
   }, [activityEvents]);
@@ -398,16 +410,21 @@ export default function CockpitDashboard() {
   // Sorted activity feed (most recent first, capped at 15)
   const sortedActivity = useMemo(() => {
     return [...activityEvents]
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .sort(
+        (a, b) =>
+          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      )
       .slice(0, 15);
   }, [activityEvents]);
 
-  const loading = wsLoading || dashboard.loading;
+  const loading = wsLoading || dashboard.dashboardLoading;
 
-  const { runningTasks, sprintProgress, costBurn, recentActivity } = dashboard;
+  const { runningTasks, sprintProgress, costBurn } = dashboard;
   const activeSprint = sprintProgress.active;
 
-  const animatedTotalCost = useAnimatedCounter(costBurn.summary?.total_usd ?? 0);
+  const animatedTotalCost = useAnimatedCounter(
+    costBurn.summary?.total_usd ?? 0,
+  );
   const animatedTodayCost = useAnimatedCounter(costBurn.todayCost);
 
   if (loading) {
@@ -424,11 +441,16 @@ export default function CockpitDashboard() {
             <div className="flex items-center gap-1.5 rounded-lg border border-border/50 bg-card px-3 py-1.5">
               <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
               <span className="text-[11px] font-medium text-muted-foreground">
-                {runningTasks.length} agent{runningTasks.length !== 1 ? "s" : ""} active
+                {runningTasks.length} agent
+                {runningTasks.length !== 1 ? "s" : ""} active
               </span>
             </div>
             <div className="text-xs text-muted-foreground/50">
-              Press <kbd className="px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground text-[10px] font-mono">⌘K</kbd> to search
+              Press{" "}
+              <kbd className="px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground text-[10px] font-mono">
+                ⌘K
+              </kbd>{" "}
+              to search
             </div>
           </div>
         </div>
@@ -469,7 +491,9 @@ export default function CockpitDashboard() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold tracking-tight">Active Agent Runs</h2>
+            <h2 className="text-sm font-semibold tracking-tight">
+              Active Agent Runs
+            </h2>
           </div>
 
           {runningTasks.length === 0 ? (
@@ -484,7 +508,8 @@ export default function CockpitDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 stagger-list">
               {runningTasks.map((task) => {
                 const run = task.agentRun;
-                const projectName = projectMap.get(task.project_id) ?? "unknown";
+                const projectName =
+                  projectMap.get(task.project_id) ?? "unknown";
                 return (
                   <Card
                     key={task.id}
@@ -511,7 +536,10 @@ export default function CockpitDashboard() {
                       {run && (
                         <p className="text-[11px] text-muted-foreground font-mono truncate">
                           {run.agentName}{" "}
-                          <span className="text-muted-foreground/60"> {run.model}</span>
+                          <span className="text-muted-foreground/60">
+                            {" "}
+                            {run.model}
+                          </span>
                         </p>
                       )}
 
@@ -532,7 +560,8 @@ export default function CockpitDashboard() {
                             </span>
                             <span className="flex items-center gap-1">
                               <FileCode2 className="h-3 w-3" />
-                              {run.filesChanged} file{run.filesChanged !== 1 ? "s" : ""}
+                              {run.filesChanged} file
+                              {run.filesChanged !== 1 ? "s" : ""}
                             </span>
                           </>
                         )}
@@ -543,7 +572,7 @@ export default function CockpitDashboard() {
                               ? "bg-red-500/15 text-red-300 border-red-500/30"
                               : task.priority === "high"
                                 ? "bg-orange-500/15 text-orange-300 border-orange-500/30"
-                                : "bg-zinc-500/15 text-zinc-400 border-zinc-500/30"
+                                : "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
                           )}
                           variant="outline"
                         >
@@ -564,7 +593,9 @@ export default function CockpitDashboard() {
           <section className="space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-amber-400" />
-              <h2 className="text-sm font-semibold tracking-tight">Pending Approvals</h2>
+              <h2 className="text-sm font-semibold tracking-tight">
+                Pending Approvals
+              </h2>
               {pendingApprovals.length > 0 && (
                 <Badge className="text-[9px] px-1.5 py-0 bg-amber-500/10 text-amber-400 border border-amber-500/20">
                   {pendingApprovals.length}
@@ -575,7 +606,9 @@ export default function CockpitDashboard() {
             {pendingApprovals.length === 0 ? (
               <Card>
                 <CardContent className="flex items-center justify-center py-8">
-                  <p className="text-sm text-muted-foreground">No pending approvals.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No pending approvals.
+                  </p>
                 </CardContent>
               </Card>
             ) : (
@@ -601,7 +634,9 @@ export default function CockpitDashboard() {
           <section className="space-y-3">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 text-muted-foreground" />
-              <h2 className="text-sm font-semibold tracking-tight">Live Task Stream</h2>
+              <h2 className="text-sm font-semibold tracking-tight">
+                Live Task Stream
+              </h2>
               {liveEntries.length > 0 && (
                 <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse ml-1" />
               )}
@@ -611,7 +646,9 @@ export default function CockpitDashboard() {
               <CardContent className="p-0">
                 {liveEntries.length === 0 ? (
                   <div className="flex items-center justify-center py-8">
-                    <p className="text-sm text-muted-foreground">No live tasks streaming.</p>
+                    <p className="text-sm text-muted-foreground">
+                      No live tasks streaming.
+                    </p>
                   </div>
                 ) : (
                   <div className="divide-y divide-border/30 max-h-[320px] overflow-y-auto">
@@ -721,7 +758,7 @@ export default function CockpitDashboard() {
                             <div
                               className={cn(
                                 "absolute inset-0 rounded-full",
-                                STATUS_DOT_COLORS[task.status] ?? "bg-zinc-500"
+                                STATUS_DOT_COLORS[task.status] ?? "bg-zinc-500",
                               )}
                             />
                             {task.status === "running" && (
@@ -733,7 +770,7 @@ export default function CockpitDashboard() {
                               "text-xs truncate flex-1",
                               task.status === "done"
                                 ? "text-muted-foreground line-through"
-                                : "text-foreground/90"
+                                : "text-foreground/90",
                             )}
                           >
                             {task.title}
@@ -746,7 +783,9 @@ export default function CockpitDashboard() {
               ) : (
                 <div className="flex flex-col items-center justify-center py-8">
                   <Target className="h-8 w-8 text-muted-foreground/30 mb-2" />
-                  <p className="text-sm text-muted-foreground">No active sprint</p>
+                  <p className="text-sm text-muted-foreground">
+                    No active sprint
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -769,7 +808,9 @@ export default function CockpitDashboard() {
                     <p className="text-2xl font-bold tracking-tight tabular-nums">
                       {formatCurrency(animatedTotalCost)}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">period total</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      period total
+                    </p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-medium tabular-nums">
@@ -789,7 +830,7 @@ export default function CockpitDashboard() {
                           ? "text-red-400"
                           : costBurn.budgetUsedPercent > 50
                             ? "text-amber-400"
-                            : "text-emerald-400"
+                            : "text-emerald-400",
                       )}
                     >
                       {costBurn.budgetUsedPercent}%
@@ -803,9 +844,11 @@ export default function CockpitDashboard() {
                           ? "bg-red-500"
                           : costBurn.budgetUsedPercent > 50
                             ? "bg-amber-500"
-                            : "bg-emerald-500"
+                            : "bg-emerald-500",
                       )}
-                      style={{ width: `${Math.min(costBurn.budgetUsedPercent, 100)}%` }}
+                      style={{
+                        width: `${Math.min(costBurn.budgetUsedPercent, 100)}%`,
+                      }}
                     />
                   </div>
                   <p className="text-[10px] text-muted-foreground/60">
@@ -816,7 +859,9 @@ export default function CockpitDashboard() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-[11px] text-muted-foreground font-medium">Last 7 days</p>
+                <p className="text-[11px] text-muted-foreground font-medium">
+                  Last 7 days
+                </p>
                 <div className="h-[120px] w-full">
                   {!costsLoading && last7Days.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
@@ -825,9 +870,23 @@ export default function CockpitDashboard() {
                         margin={{ top: 4, right: 4, bottom: 0, left: -20 }}
                       >
                         <defs>
-                          <linearGradient id="costGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                            <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.02} />
+                          <linearGradient
+                            id="costGradient"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="0%"
+                              stopColor="#8b5cf6"
+                              stopOpacity={0.3}
+                            />
+                            <stop
+                              offset="100%"
+                              stopColor="#8b5cf6"
+                              stopOpacity={0.02}
+                            />
                           </linearGradient>
                         </defs>
                         <XAxis
@@ -844,7 +903,10 @@ export default function CockpitDashboard() {
                         />
                         <RechartsTooltip
                           content={<CostChartTooltip />}
-                          cursor={{ stroke: "oklch(0.4 0 0)", strokeDasharray: "3 3" }}
+                          cursor={{
+                            stroke: "oklch(0.4 0 0)",
+                            strokeDasharray: "3 3",
+                          }}
                         />
                         <Area
                           type="monotone"
@@ -870,7 +932,9 @@ export default function CockpitDashboard() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold tracking-tight">Activity Timeline</h2>
+            <h2 className="text-sm font-semibold tracking-tight">
+              Activity Timeline
+            </h2>
             <span className="text-[10px] text-muted-foreground/50 ml-auto tabular-nums">
               {sortedActivity.length} recent events
             </span>
@@ -880,13 +944,16 @@ export default function CockpitDashboard() {
             <CardContent className="p-0">
               {sortedActivity.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
-                  <p className="text-sm text-muted-foreground">No recent activity.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No recent activity.
+                  </p>
                 </div>
               ) : (
                 <div className="divide-y divide-border/30 max-h-[400px] overflow-y-auto">
                   {sortedActivity.map((event) => {
                     const Icon = ACTIVITY_ICONS[event.type] ?? Zap;
-                    const iconColor = ACTIVITY_COLORS[event.type] ?? "text-zinc-400";
+                    const iconColor =
+                      ACTIVITY_COLORS[event.type] ?? "text-zinc-400";
                     const iconBg = ACTIVITY_BG[event.type] ?? "bg-zinc-500/10";
                     return (
                       <div

@@ -24,7 +24,7 @@ import {
   STATUS_COLORS,
   PRIORITY_COLORS,
 } from "@/types/task";
-import { apiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import {
   AlertCircle,
@@ -75,7 +75,9 @@ export function TaskDetailSheet({
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   // Criteria checked state (local only)
-  const [checkedCriteria, setCheckedCriteria] = useState<Set<number>>(new Set());
+  const [checkedCriteria, setCheckedCriteria] = useState<Set<number>>(
+    new Set(),
+  );
 
   // Reset local state when task changes
   useEffect(() => {
@@ -90,9 +92,12 @@ export function TaskDetailSheet({
     setResuming(true);
     setResumeMessage(null);
     try {
-      const data = await apiClient<{ branch: string }>(`/tasks/${task.id}/resume-local`, {
-        method: "POST",
-      });
+      const data = await apiClient<{ branch: string }>(
+        `/tasks/${task.id}/resume-local`,
+        {
+          method: "POST",
+        },
+      );
       setResumeMessage(`Switched to branch ${data.branch}`);
     } catch {
       setResumeMessage("Error: Network request failed");
@@ -296,11 +301,17 @@ export function TaskDetailSheet({
                         "mt-0.5 h-4 w-4 shrink-0 rounded border border-border transition-colors",
                         checkedCriteria.has(i)
                           ? "bg-primary border-primary text-primary-foreground"
-                          : "hover:border-primary/50"
+                          : "hover:border-primary/50",
                       )}
                     >
                       {checkedCriteria.has(i) && (
-                        <svg viewBox="0 0 16 16" className="h-4 w-4 p-0.5" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <svg
+                          viewBox="0 0 16 16"
+                          className="h-4 w-4 p-0.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                        >
                           <path d="M3 8l3 3 7-7" />
                         </svg>
                       )}
@@ -308,7 +319,8 @@ export function TaskDetailSheet({
                     <span
                       className={cn(
                         "text-sm leading-snug",
-                        checkedCriteria.has(i) && "line-through text-muted-foreground/60"
+                        checkedCriteria.has(i) &&
+                          "line-through text-muted-foreground/60",
                       )}
                     >
                       {c}
@@ -326,9 +338,7 @@ export function TaskDetailSheet({
                 <DollarSign className="h-3.5 w-3.5" />
                 Cost
               </label>
-              <p className="text-sm font-mono">
-                ${task.cost_usd.toFixed(2)}
-              </p>
+              <p className="text-sm font-mono">${task.cost_usd.toFixed(2)}</p>
             </section>
           )}
 
@@ -341,12 +351,16 @@ export function TaskDetailSheet({
               </label>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div>
-                  <span className="text-muted-foreground/70 text-xs">Created</span>
+                  <span className="text-muted-foreground/70 text-xs">
+                    Created
+                  </span>
                   <p className="text-xs">{formatDate(task.created_at)}</p>
                 </div>
                 {task.completed_at && (
                   <div>
-                    <span className="text-muted-foreground/70 text-xs">Completed</span>
+                    <span className="text-muted-foreground/70 text-xs">
+                      Completed
+                    </span>
                     <p className="text-xs">{formatDate(task.completed_at)}</p>
                   </div>
                 )}
@@ -401,7 +415,7 @@ export function TaskDetailSheet({
                     "text-sm",
                     resumeMessage.startsWith("Error")
                       ? "text-destructive"
-                      : "text-green-600"
+                      : "text-green-600",
                   )}
                 >
                   {resumeMessage}

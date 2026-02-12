@@ -6,7 +6,7 @@
     "fennec": "./dist/index.js"
   },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "echo 'CLI dev mode not yet configured'",
     "build": "tsup src/index.ts --format esm --dts",
     "typecheck": "tsc --noEmit"
   },

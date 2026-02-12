@@ -12,7 +12,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useWorkspace, ACCENT_COLORS, WORKSPACE_TYPES, type WorkspaceType } from "@/contexts/workspace-context";
+import {
+  useWorkspace,
+  ACCENT_COLORS,
+  WORKSPACE_TYPES,
+  type WorkspaceType,
+} from "@/contexts/workspace-context";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
@@ -22,7 +27,10 @@ interface CreateWorkspaceDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDialogProps) {
+export function CreateWorkspaceDialog({
+  open,
+  onOpenChange,
+}: CreateWorkspaceDialogProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<WorkspaceType>("product");
@@ -31,9 +39,10 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDia
   const { createWorkspace } = useWorkspace();
   const { toast } = useToast();
 
-  const nameError = name.length > 0 && (name.length < 3 || name.length > 50)
-    ? "Name must be between 3 and 50 characters"
-    : null;
+  const nameError =
+    name.length > 0 && (name.length < 3 || name.length > 50)
+      ? "Name must be between 3 and 50 characters"
+      : null;
   const canSubmit = name.length >= 3 && name.length <= 50 && !submitting;
 
   function resetForm() {
@@ -50,7 +59,10 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDia
     setSubmitting(true);
     try {
       await createWorkspace(name, description || undefined, type, accent);
-      toast({ title: "Workspace created", description: `"${name}" is ready to use.` });
+      toast({
+        title: "Workspace created",
+        description: `"${name}" is ready to use.`,
+      });
       resetForm();
       onOpenChange(false);
     } catch {
@@ -61,7 +73,13 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDia
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); onOpenChange(v); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) resetForm();
+        onOpenChange(v);
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create Workspace</DialogTitle>
@@ -135,7 +153,8 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDia
                   onClick={() => setAccent(c.value)}
                   className={cn(
                     "relative flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:scale-110",
-                    accent === c.value && "ring-2 ring-ring ring-offset-2 ring-offset-background",
+                    accent === c.value &&
+                      "ring-2 ring-ring ring-offset-2 ring-offset-background",
                   )}
                   style={{ backgroundColor: c.value }}
                   title={c.label}
@@ -149,7 +168,14 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: CreateWorkspaceDia
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => { resetForm(); onOpenChange(false); }}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                resetForm();
+                onOpenChange(false);
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={!canSubmit}>

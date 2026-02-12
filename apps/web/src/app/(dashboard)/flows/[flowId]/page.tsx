@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useMockFlows, useMockFlowRuns } from "@/hooks/use-mock-api";
+import { useGetFlows, useGetFlowRuns } from "@/api/flow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type {
@@ -245,7 +245,7 @@ function PipelineNode({
         style.border,
         isSelected
           ? "bg-card ring-1 ring-border/50"
-          : "hover:bg-card/80 hover:border-border/40"
+          : "hover:bg-card/80 hover:border-border/40",
       )}
     >
       <Icon className={cn("h-4 w-4 shrink-0", style.text)} />
@@ -498,7 +498,7 @@ function StepResultRow({
         <ChevronDown
           className={cn(
             "h-3 w-3 text-muted-foreground/30 transition-transform",
-            expanded && "rotate-180"
+            expanded && "rotate-180",
           )}
         />
       </button>
@@ -517,13 +517,7 @@ function StepResultRow({
 
 // ─── Run History Table ───────────────────────────────────────────────────────
 
-function RunHistoryTable({
-  runs,
-  flow,
-}: {
-  runs: FlowRun[];
-  flow: Flow;
-}) {
+function RunHistoryTable({ runs, flow }: { runs: FlowRun[]; flow: Flow }) {
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const stepMap = new Map(flow.steps.map((s) => [s.id, s]));
 
@@ -562,12 +556,10 @@ function RunHistoryTable({
             return (
               <div key={run.id}>
                 <button
-                  onClick={() =>
-                    setExpandedRunId(isExpanded ? null : run.id)
-                  }
+                  onClick={() => setExpandedRunId(isExpanded ? null : run.id)}
                   className={cn(
                     "grid grid-cols-5 gap-2 px-4 py-2.5 text-xs items-center w-full text-left transition-colors hover:bg-muted/5",
-                    isExpanded && "bg-muted/5"
+                    isExpanded && "bg-muted/5",
                   )}
                 >
                   <span className="font-mono text-[11px] text-muted-foreground/50 truncate">
@@ -578,13 +570,13 @@ function RunHistoryTable({
                       className={cn(
                         "inline-flex items-center gap-1 text-[10px] font-medium rounded-full px-1.5 py-0.5",
                         statusStyle.text,
-                        statusStyle.bg
+                        statusStyle.bg,
                       )}
                     >
                       <span
                         className={cn(
                           "h-1.5 w-1.5 rounded-full",
-                          statusStyle.dot
+                          statusStyle.dot,
                         )}
                       />
                       {run.status.replace("_", " ")}
@@ -787,8 +779,8 @@ export default function FlowDetailPage({
   const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
-  const { flows, loading } = useMockFlows(projectId);
-  const { runs, loading: runsLoading } = useMockFlowRuns(flowId);
+  const { flows, flowsLoading: loading } = useGetFlows(projectId);
+  const { runs, runsLoading } = useGetFlowRuns(flowId);
 
   const flow = flows.find((f) => f.id === flowId) ?? null;
   const [selectedStepId, setSelectedStepId] = useState<string>("");
@@ -850,7 +842,7 @@ export default function FlowDetailPage({
                     ? "bg-emerald-500/10 text-emerald-400"
                     : flow.status === "draft"
                       ? "bg-amber-500/10 text-amber-400"
-                      : "bg-zinc-500/10 text-zinc-400"
+                      : "bg-zinc-500/10 text-zinc-400",
                 )}
               >
                 <span
@@ -860,7 +852,7 @@ export default function FlowDetailPage({
                       ? "bg-emerald-400"
                       : flow.status === "draft"
                         ? "bg-amber-400"
-                        : "bg-zinc-400"
+                        : "bg-zinc-400",
                   )}
                 />
                 {flow.status}
@@ -903,7 +895,7 @@ export default function FlowDetailPage({
               console.log(
                 "Toggle flow:",
                 flow.id,
-                isActive ? "disable" : "enable"
+                isActive ? "disable" : "enable",
               )
             }
             className="flex items-center gap-1.5 rounded-md border border-border/30 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/10 hover:text-foreground"

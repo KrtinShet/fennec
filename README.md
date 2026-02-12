@@ -19,7 +19,7 @@ Conversation → Task Proposals → Agent Execution → Code Review → Shipped
 
 ## Key Features
 
-- **Threads** — conversations are the universal entry point; the conversation *is* the spec
+- **Threads** — conversations are the universal entry point; the conversation _is_ the spec
 - **Workspaces** — isolated contexts per client or product (projects, tasks, costs, settings)
 - **Task Board** — kanban, timeline, table, graph, and focus views
 - **Sprints** — optional time-boxed execution with AI planning and retrospectives
@@ -30,15 +30,15 @@ Conversation → Task Proposals → Agent Execution → Code Review → Shipped
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 16, React 19, Tailwind v4, Radix UI |
-| API | Hono |
-| Database | PostgreSQL + Drizzle ORM |
-| Realtime | WebSocket (PartyKit) |
-| Agents | Claude, Codex, Gemini — sandboxed via E2B / Daytona / Docker |
-| CLI | Commander + Ink |
-| Monorepo | pnpm workspaces + Turborepo |
+| Layer    | Technology                                                   |
+| -------- | ------------------------------------------------------------ |
+| Frontend | Next.js 16, React 19, Tailwind v4, Radix UI                  |
+| API      | Hono                                                         |
+| Database | PostgreSQL + Drizzle ORM                                     |
+| Realtime | WebSocket (PartyKit)                                         |
+| Agents   | Claude, Codex, Gemini — sandboxed via E2B / Daytona / Docker |
+| CLI      | Commander + Ink                                              |
+| Monorepo | pnpm workspaces + Turborepo                                  |
 
 ## Project Structure
 

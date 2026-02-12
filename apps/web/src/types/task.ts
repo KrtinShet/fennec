@@ -1,4 +1,11 @@
-export type TaskStatus = "pending" | "queued" | "running" | "done" | "failed" | "blocked" | "cancelled";
+export type TaskStatus =
+  | "pending"
+  | "queued"
+  | "running"
+  | "done"
+  | "failed"
+  | "blocked"
+  | "cancelled";
 
 export type TaskPriority = "low" | "medium" | "high" | "critical";
 
@@ -25,10 +32,23 @@ export interface Task {
   agentHarness?: AgentHarness;
 }
 
-export const TASK_STATUSES: TaskStatus[] = ["pending", "queued", "running", "done", "failed", "blocked", "cancelled"];
+export const TASK_STATUSES: TaskStatus[] = [
+  "pending",
+  "queued",
+  "running",
+  "done",
+  "failed",
+  "blocked",
+  "cancelled",
+];
 
 // Statuses shown as kanban columns
-export const KANBAN_STATUSES: TaskStatus[] = ["pending", "running", "done", "failed"];
+export const KANBAN_STATUSES: TaskStatus[] = [
+  "pending",
+  "running",
+  "done",
+  "failed",
+];
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   pending: "Pending",
@@ -68,10 +88,14 @@ export function priorityFromInt(p: number): TaskPriority {
 /** Map display priority string to API integer. */
 export function priorityToInt(p: TaskPriority): number {
   switch (p) {
-    case "critical": return 1;
-    case "high": return 3;
-    case "medium": return 5;
-    case "low": return 7;
+    case "critical":
+      return 1;
+    case "high":
+      return 3;
+    case "medium":
+      return 5;
+    case "low":
+      return 7;
   }
 }
 
@@ -84,7 +108,10 @@ export function normalizeTask(raw: any): Task {
     title: raw.title ?? "",
     description: raw.description ?? "",
     status: raw.status ?? "pending",
-    priority: typeof raw.priority === "string" ? raw.priority : priorityFromInt(priorityVal),
+    priority:
+      typeof raw.priority === "string"
+        ? raw.priority
+        : priorityFromInt(priorityVal),
     priority_raw: priorityVal,
     tags: raw.tags ?? [],
     deps: raw.dependencies ?? raw.deps ?? [],

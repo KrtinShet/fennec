@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 const COLLAPSED_KEY = "fennec-sidebar-collapsed";
 
@@ -15,10 +21,12 @@ const SidebarContext = createContext<SidebarContextValue | null>(null);
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsedState] = useState(false);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- loading persisted sidebar state */
   useEffect(() => {
     const saved = localStorage.getItem(COLLAPSED_KEY);
     if (saved === "true") setCollapsedState(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const setCollapsed = useCallback((value: boolean) => {
     setCollapsedState(value);

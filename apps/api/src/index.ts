@@ -1,3 +1,4 @@
+import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 
 const app = new Hono();
@@ -6,7 +7,12 @@ app.get("/health", (c) => {
   return c.json({ status: "ok" });
 });
 
-export default {
-  port: 3001,
-  fetch: app.fetch,
-};
+serve(
+  {
+    fetch: app.fetch,
+    port: 3001,
+  },
+  (info) => {
+    console.log(`API server running on http://localhost:${info.port}`);
+  },
+);

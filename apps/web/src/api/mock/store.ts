@@ -15,16 +15,11 @@ import {
   MOCK_TASKS,
   MOCK_SPRINTS,
   MOCK_PROJECTS,
-} from "@/lib/mock-data";
+} from "@/api/mock/data";
 
 // ─── Store Event Emitter ────────────────────────────────────────────────────
 
-type StoreEvent =
-  | "threads"
-  | "messages"
-  | "tasks"
-  | "sprints"
-  | "projects";
+type StoreEvent = "threads" | "messages" | "tasks" | "sprints" | "projects";
 
 type StoreListener = () => void;
 
@@ -133,7 +128,11 @@ export function addMessage(message: Message): void {
   storeEmitter.emit("messages");
 }
 
-export function createUserMessage(threadId: string, content: string, attachments?: MessageAttachment[]): string {
+export function createUserMessage(
+  threadId: string,
+  content: string,
+  attachments?: MessageAttachment[],
+): string {
   const id = nextId("msg");
   const message: Message = {
     id,
@@ -167,11 +166,15 @@ export function createAssistantMessage(
 
 // ─── Task Operations ────────────────────────────────────────────────────────
 
-export function getTasksByWorkspace(workspaceId: string): (Task & { workspace_id: string })[] {
+export function getTasksByWorkspace(
+  workspaceId: string,
+): (Task & { workspace_id: string })[] {
   return tasks.filter((t) => t.workspace_id === workspaceId);
 }
 
-export function getTasksByProject(projectId: string): (Task & { workspace_id: string })[] {
+export function getTasksByProject(
+  projectId: string,
+): (Task & { workspace_id: string })[] {
   return tasks.filter((t) => t.project_id === projectId);
 }
 
@@ -182,11 +185,21 @@ export function addTask(task: Task & { workspace_id: string }): void {
 
 export function updateTask(
   taskId: string,
-  updates: Partial<Pick<Task, "status" | "title" | "description" | "priority" | "tags" | "cost_usd" | "error_message" | "completed_at">>,
+  updates: Partial<
+    Pick<
+      Task,
+      | "status"
+      | "title"
+      | "description"
+      | "priority"
+      | "tags"
+      | "cost_usd"
+      | "error_message"
+      | "completed_at"
+    >
+  >,
 ): void {
-  tasks = tasks.map((t) =>
-    t.id === taskId ? { ...t, ...updates } : t,
-  );
+  tasks = tasks.map((t) => (t.id === taskId ? { ...t, ...updates } : t));
   storeEmitter.emit("tasks");
 }
 
@@ -303,7 +316,13 @@ export function createProject(data: {
     name: data.name,
     path: `/repos/${data.name}`,
     repositories: [
-      { id: nextId("repo"), url: data.repoUrl, branch: "main", label: data.name, path: `/repos/${data.name}` },
+      {
+        id: nextId("repo"),
+        url: data.repoUrl,
+        branch: "main",
+        label: data.name,
+        path: `/repos/${data.name}`,
+      },
     ],
     description: "",
     languages: [data.language],

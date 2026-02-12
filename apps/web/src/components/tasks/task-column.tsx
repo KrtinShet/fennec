@@ -36,7 +36,12 @@ interface TaskColumnProps {
   onAddClick?: () => void;
 }
 
-export function TaskColumn({ status, tasks, onTaskClick, onAddClick }: TaskColumnProps) {
+export function TaskColumn({
+  status,
+  tasks,
+  onTaskClick,
+  onAddClick,
+}: TaskColumnProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -44,7 +49,7 @@ export function TaskColumn({ status, tasks, onTaskClick, onAddClick }: TaskColum
       className={cn(
         "flex flex-col flex-1 rounded-lg",
         "w-full md:min-w-[260px] md:max-w-[300px]",
-        COLUMN_BG[status]
+        COLUMN_BG[status],
       )}
     >
       {/* Column header - hidden on mobile since we use pill tabs */}
@@ -73,7 +78,7 @@ export function TaskColumn({ status, tasks, onTaskClick, onAddClick }: TaskColum
           variant="secondary"
           className={cn(
             "text-[10px] px-1.5 py-0 rounded-full",
-            STATUS_COLORS[status]
+            STATUS_COLORS[status],
           )}
         >
           {tasks.length}

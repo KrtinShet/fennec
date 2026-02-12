@@ -5,7 +5,7 @@ import {
   getMockEventEmitter,
   type MockEvent,
   type MockEventType,
-} from "@/lib/mock-events";
+} from "@/api/mock/events";
 
 interface UseRealtimeEventsOptions {
   /** Maximum number of events to keep in history. Defaults to 50. */
@@ -34,7 +34,10 @@ export function useRealtimeEvents(
   const [events, setEvents] = useState<MockEvent[]>([]);
   const [latestEvent, setLatestEvent] = useState<MockEvent | null>(null);
   const maxHistoryRef = useRef(maxHistory);
-  maxHistoryRef.current = maxHistory;
+
+  useEffect(() => {
+    maxHistoryRef.current = maxHistory;
+  }, [maxHistory]);
 
   useEffect(() => {
     const emitter = getMockEventEmitter();

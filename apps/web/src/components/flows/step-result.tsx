@@ -92,7 +92,7 @@ export function StepResultCard({ result, step }: StepResultProps) {
         onClick={() => hasOutput && setExpanded(!expanded)}
         className={cn(
           "flex items-center gap-3 w-full px-4 py-3 text-left transition-colors",
-          hasOutput && "hover:bg-muted/5 cursor-pointer"
+          hasOutput && "hover:bg-muted/5 cursor-pointer",
         )}
       >
         {/* Step type icon */}
@@ -108,7 +108,7 @@ export function StepResultCard({ result, step }: StepResultProps) {
           className={cn(
             "flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ml-auto shrink-0",
             status.bg,
-            status.text
+            status.text,
           )}
         >
           <StatusIcon className="h-2.5 w-2.5" />

@@ -1,16 +1,28 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { ClipboardList, Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import type { RequirementSummary, RequirementItem } from '@/types/chat';
+import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { ClipboardList, Check } from "lucide-react";
+import { cn } from "@/api/utils";
+import type { RequirementSummary, RequirementItem } from "@/types/chat";
 
 const priorityConfig = {
-  critical: { label: 'Critical', className: 'bg-red-500/10 text-red-400 border-red-500/20' },
-  high: { label: 'High', className: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
-  medium: { label: 'Medium', className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-  low: { label: 'Low', className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
+  critical: {
+    label: "Critical",
+    className: "bg-red-500/10 text-red-400 border-red-500/20",
+  },
+  high: {
+    label: "High",
+    className: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  },
+  medium: {
+    label: "Medium",
+    className: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  },
+  low: {
+    label: "Low",
+    className: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  },
 };
 
 function RequirementRow({ item }: { item: RequirementItem }) {
@@ -24,10 +36,10 @@ function RequirementRow({ item }: { item: RequirementItem }) {
     >
       <div
         className={cn(
-          'mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-all duration-200',
+          "mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition-all duration-200",
           checked
-            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
-            : 'border-muted-foreground/25 bg-white/[0.02] group-hover:border-muted-foreground/40'
+            ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+            : "border-muted-foreground/25 bg-white/[0.02] group-hover:border-muted-foreground/40",
         )}
       >
         {checked && <Check className="h-3 w-3" />}
@@ -35,8 +47,8 @@ function RequirementRow({ item }: { item: RequirementItem }) {
       <div className="flex-1 min-w-0">
         <span
           className={cn(
-            'text-[13px] leading-relaxed transition-all duration-200',
-            checked && 'line-through text-muted-foreground/50'
+            "text-[13px] leading-relaxed transition-all duration-200",
+            checked && "line-through text-muted-foreground/50",
           )}
         >
           {item.text}
@@ -45,7 +57,10 @@ function RequirementRow({ item }: { item: RequirementItem }) {
       {priority && (
         <Badge
           variant="outline"
-          className={cn('text-[10px] px-1.5 py-0 font-medium shrink-0', priority.className)}
+          className={cn(
+            "text-[10px] px-1.5 py-0 font-medium shrink-0",
+            priority.className,
+          )}
         >
           {priority.label}
         </Badge>
@@ -69,7 +84,10 @@ export function RequirementSummaryCard({ data }: RequirementSummaryCardProps) {
           <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-500/10">
             <ClipboardList className="h-3.5 w-3.5 text-blue-400" />
           </div>
-          <Badge variant="outline" className="text-[11px] font-medium border-blue-500/20 bg-blue-500/5 text-blue-400">
+          <Badge
+            variant="outline"
+            className="text-[11px] font-medium border-blue-500/20 bg-blue-500/5 text-blue-400"
+          >
             Requirements
           </Badge>
           <span className="text-[11px] text-muted-foreground/50 font-medium">
@@ -77,7 +95,9 @@ export function RequirementSummaryCard({ data }: RequirementSummaryCardProps) {
           </span>
         </div>
         <p className="text-sm font-medium text-foreground">{data.title}</p>
-        <p className="text-xs text-muted-foreground/60 mt-0.5">Extracted from: {data.source}</p>
+        <p className="text-xs text-muted-foreground/60 mt-0.5">
+          Extracted from: {data.source}
+        </p>
       </div>
 
       {/* Requirements list */}

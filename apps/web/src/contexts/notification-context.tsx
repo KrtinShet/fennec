@@ -1,8 +1,15 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
-import type { Notification, NotificationType } from "@/types/notification";
-import { getMockEventEmitter, type MockEvent } from "@/lib/mock-events";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
+import type { Notification } from "@/types/notification";
+import { getMockEventEmitter, type MockEvent } from "@/api/mock/events";
 
 interface NotificationContextValue {
   notifications: Notification[];
@@ -13,7 +20,9 @@ interface NotificationContextValue {
   clearAll: () => void;
 }
 
-const NotificationContext = createContext<NotificationContextValue | null>(null);
+const NotificationContext = createContext<NotificationContextValue | null>(
+  null,
+);
 
 const MAX_NOTIFICATIONS = 20;
 
@@ -23,7 +32,9 @@ function genNotificationId(): string {
   return `notif_${Date.now()}_${idCounter}`;
 }
 
-function mapEventToNotification(event: MockEvent): Omit<Notification, "id" | "timestamp" | "read"> | null {
+function mapEventToNotification(
+  event: MockEvent,
+): Omit<Notification, "id" | "timestamp" | "read"> | null {
   switch (event.type) {
     case "task_status_change": {
       if (event.to === "done") {
@@ -85,7 +96,11 @@ function mapEventToNotification(event: MockEvent): Omit<Notification, "id" | "ti
   }
 }
 
-export function NotificationProvider({ children }: { children: React.ReactNode }) {
+export function NotificationProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const mountedRef = useRef(true);
 
@@ -97,7 +112,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         timestamp: new Date().toISOString(),
         read: false,
       };
-      setNotifications((prev) => [notification, ...prev].slice(0, MAX_NOTIFICATIONS));
+      setNotifications((prev) =>
+        [notification, ...prev].slice(0, MAX_NOTIFICATIONS),
+      );
     },
     [],
   );
@@ -133,7 +150,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           timestamp: new Date().toISOString(),
           read: false,
         };
-        setNotifications((prev) => [notification, ...prev].slice(0, MAX_NOTIFICATIONS));
+        setNotifications((prev) =>
+          [notification, ...prev].slice(0, MAX_NOTIFICATIONS),
+        );
       }
     };
 
@@ -162,6 +181,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
 export function useNotifications() {
   const ctx = useContext(NotificationContext);
-  if (!ctx) throw new Error("useNotifications must be used within NotificationProvider");
+  if (!ctx)
+    throw new Error(
+      "useNotifications must be used within NotificationProvider",
+    );
   return ctx;
 }

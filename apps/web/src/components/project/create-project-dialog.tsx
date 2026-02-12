@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useMockProjects } from "@/hooks/use-mock-api";
+import { useCreateProject } from "@/api/project";
 import { useToast } from "@/components/ui/toast";
 import { GitBranch, FolderPlus, ArrowLeft } from "lucide-react";
 
@@ -33,7 +33,10 @@ function parseRepoName(url: string): string {
   return last || "";
 }
 
-export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogProps) {
+export function CreateProjectDialog({
+  open,
+  onOpenChange,
+}: CreateProjectDialogProps) {
   const [mode, setMode] = useState<Mode>(null);
   const [name, setName] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
@@ -42,7 +45,7 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
   const [submitting, setSubmitting] = useState(false);
   const { currentWorkspace } = useWorkspace();
   const { refreshProjects } = useProject();
-  const { createProject } = useMockProjects(currentWorkspace?.id ?? "");
+  const createProject = useCreateProject(currentWorkspace?.id ?? "");
   const { toast } = useToast();
 
   const nameError =
@@ -73,9 +76,16 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
 
     setSubmitting(true);
     try {
-      createProject({ name, repoUrl: mode === "link" ? repoUrl : "", language });
+      await createProject.mutateAsync({
+        name,
+        repoUrl: mode === "link" ? repoUrl : "",
+        language,
+      });
       await refreshProjects();
-      toast({ title: "Project created", description: `"${name}" is ready to use.` });
+      toast({
+        title: "Project created",
+        description: `"${name}" is ready to use.`,
+      });
       resetForm();
       onOpenChange(false);
     } catch {
@@ -129,7 +139,8 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
                   Link Git Repository
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Connect an existing repository from GitHub, GitLab, or Bitbucket
+                  Connect an existing repository from GitHub, GitLab, or
+                  Bitbucket
                 </p>
               </div>
             </button>

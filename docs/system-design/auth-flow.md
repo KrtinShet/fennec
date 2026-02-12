@@ -13,6 +13,7 @@
 ## Auth Providers
 
 ### 1. GitHub OAuth (Primary)
+
 ```typescript
 socialProviders: {
   github: {
@@ -21,45 +22,51 @@ socialProviders: {
   },
 }
 ```
+
 - Primary sign-in method
 - GitHub access token stored encrypted in `account` table
 - Used for repo access (cloning, pushing, PR creation)
 
 ### 2. Magic Link (Email)
+
 ```typescript
 magicLink({
   expiresIn: 15 * 60, // 15 minutes
   sendMagicLink: async ({ email, url }) => {
     // Sends via Resend
   },
-})
+});
 ```
 
 ### 3. API Keys
+
 ```typescript
 apiKey({
   maximumNameLength: 64,
   rateLimit: { enabled: false },
-})
+});
 ```
+
 - Stored in `apikey` table with rate limiting fields
 - Used by CLI and external integrations
 
 ### 4. Bearer Token
+
 ```typescript
-bearer() // Better Auth bearer plugin
+bearer(); // Better Auth bearer plugin
 ```
+
 - For API authentication via `Authorization: Bearer <token>` header
 
 ## Auth Plugins
 
-| Plugin | Purpose |
-|--------|---------|
-| `admin()` | Admin panel: ban/unban users, impersonation |
-| `bearer()` | Bearer token auth for APIs |
-| `apiKey()` | API key management |
-| `magicLink()` | Email magic link auth |
-| `stripe()` | Stripe subscription integration |
+| Plugin        | Purpose                                     |
+| ------------- | ------------------------------------------- |
+| `admin()`     | Admin panel: ban/unban users, impersonation |
+| `bearer()`    | Bearer token auth for APIs                  |
+| `apiKey()`    | API key management                          |
+| `magicLink()` | Email magic link auth                       |
+| `stripe()`    | Stripe subscription integration             |
 
 ## Token Encryption
 
@@ -89,6 +96,7 @@ databaseHooks: {
 ## User Creation Hooks
 
 When a new user signs up:
+
 1. PostHog event: `user_created`
 2. Loops CRM: create contact + send `user_created` event
 3. On account link: `maybeGrantSignupBonus()` — credit grant
@@ -103,6 +111,7 @@ session: {
 ```
 
 Sessions stored in `session` table with:
+
 - `token` (unique)
 - `expires_at`
 - `user_id`
@@ -111,34 +120,39 @@ Sessions stored in `session` table with:
 ## API Authentication Flows
 
 ### Web App (Server Actions)
+
 - Better Auth session cookie
 - Server actions use `getSession()` to validate
 
 ### CLI
+
 - ORPC contract at `/api/cli/[[...slug]]`
 - Authenticated via API key or bearer token
 - `whoami` endpoint for identity discovery
 
 ### Daemon → Server
+
 - Each daemon gets a `token` when spawned
 - POSTs to `/api/daemon-event` with `X-Daemon-Token` header
 - Token validated by `getUserIdOrNullFromDaemonToken()`
 
 ### Broadcast (PartyKit)
+
 - WebSocket: `?token=...` or `?apiKey=...` query param
 - HTTP POST: `X-Terragon-Secret` header (internal shared secret)
 - Both validated against `/api/internal/broadcast` endpoint
 
 ### Agent Provider OAuth
+
 Separate from user auth. Stored in `agent_provider_credentials` table:
 
-| Agent | OAuth/API Key |
-|-------|---------------|
-| Claude | OAuth (Anthropic) or API key |
-| Codex | OAuth (OpenAI) or API key |
-| Gemini | API key |
-| Amp | API key |
-| Opencode | API key |
+| Agent    | OAuth/API Key                |
+| -------- | ---------------------------- |
+| Claude   | OAuth (Anthropic) or API key |
+| Codex    | OAuth (OpenAI) or API key    |
+| Gemini   | API key                      |
+| Amp      | API key                      |
+| Opencode | API key                      |
 
 Claude OAuth flow: `apps/www/src/lib/claude-oauth.ts`
 OpenAI OAuth flow: `apps/www/src/lib/openai-oauth.ts`
@@ -148,6 +162,7 @@ OpenAI OAuth flow: `apps/www/src/lib/openai-oauth.ts`
 File: `apps/www/src/middleware.ts`
 
 Minimal middleware — only handles access code cookies:
+
 - If `?code=` query param on `/`, `/login`, `/invited` → set cookie, redirect without param
 
 ## Trusted Origins
@@ -158,7 +173,7 @@ trustedOrigins: [
   "terragonlabs.com",
   process.env.NEXT_PUBLIC_VERCEL_BRANCH_URL, // Preview deployments
   publicAppUrl(), // Dev mode
-]
+];
 ```
 
 ## GitHub App
@@ -166,6 +181,7 @@ trustedOrigins: [
 File: `packages/shared/src/github-app.ts`
 
 Separate from user GitHub OAuth. Used for:
+
 - Repository webhooks (PR events, mentions)
 - Installation access tokens for specific repos
 - GitHub Check Runs

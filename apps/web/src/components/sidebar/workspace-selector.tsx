@@ -15,7 +15,7 @@ import {
 import { CreateWorkspaceDialog } from "@/components/workspace/create-workspace-dialog";
 import { RenameWorkspaceDialog } from "@/components/workspace/rename-workspace-dialog";
 import { DeleteWorkspaceDialog } from "@/components/workspace/delete-workspace-dialog";
-import type { ExtendedWorkspace } from "@/lib/mock-data";
+import type { ExtendedWorkspace } from "@/api/mock/data";
 import type { Workspace } from "@/contexts/workspace-context";
 import { cn } from "@/lib/utils";
 
@@ -24,11 +24,14 @@ interface WorkspaceSelectorProps {
 }
 
 export function WorkspaceSelector({ collapsed }: WorkspaceSelectorProps) {
-  const { workspaces, currentWorkspace, setCurrentWorkspace, loading } = useWorkspace();
+  const { workspaces, currentWorkspace, setCurrentWorkspace, loading } =
+    useWorkspace();
   const [createOpen, setCreateOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [targetWorkspace, setTargetWorkspace] = useState<Workspace | null>(null);
+  const [targetWorkspace, setTargetWorkspace] = useState<Workspace | null>(
+    null,
+  );
 
   if (loading) {
     return (
@@ -107,7 +110,9 @@ export function WorkspaceSelector({ collapsed }: WorkspaceSelectorProps) {
                   style={{ backgroundColor: extended.accent }}
                 />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[13px] font-medium">{ws.name}</span>
+                  <span className="truncate text-[13px] font-medium">
+                    {ws.name}
+                  </span>
                   {ws.description && (
                     <span className="truncate text-[11px] text-muted-foreground/60">
                       {ws.description}
@@ -157,8 +162,16 @@ export function WorkspaceSelector({ collapsed }: WorkspaceSelectorProps) {
       </DropdownMenu>
 
       <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <RenameWorkspaceDialog open={renameOpen} onOpenChange={setRenameOpen} workspace={targetWorkspace} />
-      <DeleteWorkspaceDialog open={deleteOpen} onOpenChange={setDeleteOpen} workspace={targetWorkspace} />
+      <RenameWorkspaceDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        workspace={targetWorkspace}
+      />
+      <DeleteWorkspaceDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        workspace={targetWorkspace}
+      />
     </div>
   );
 }

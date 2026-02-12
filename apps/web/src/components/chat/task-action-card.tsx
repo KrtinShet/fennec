@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { useState, useCallback } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   ListTodo,
   Check,
@@ -11,19 +11,40 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { PullCommandInline } from '@/components/pull-command-card';
-import { useMockTasks, useMockWorkspaces } from '@/hooks/use-mock-api';
-import { useProject } from '@/contexts/project-context';
-import type { TaskAction } from '@/types/chat';
-import type { TaskPriority } from '@/types/task';
+} from "lucide-react";
+import { cn } from "@/api/utils";
+import { PullCommandInline } from "@/components/pull-command-card";
+import { useGetWorkspaces } from "@/api/workspace";
+import { useCreateTask } from "@/api/task";
+import { useProject } from "@/contexts/project-context";
+import type { TaskAction } from "@/types/chat";
+import type { TaskPriority } from "@/types/task";
 
-const PRIORITY_OPTIONS: { value: TaskPriority; label: string; color: string }[] = [
-  { value: 'critical', label: 'Critical', color: 'bg-red-500/10 text-red-400 border-red-500/20' },
-  { value: 'high', label: 'High', color: 'bg-orange-500/10 text-orange-400 border-orange-500/20' },
-  { value: 'medium', label: 'Medium', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-  { value: 'low', label: 'Low', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
+const PRIORITY_OPTIONS: {
+  value: TaskPriority;
+  label: string;
+  color: string;
+}[] = [
+  {
+    value: "critical",
+    label: "Critical",
+    color: "bg-red-500/10 text-red-400 border-red-500/20",
+  },
+  {
+    value: "high",
+    label: "High",
+    color: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+  },
+  {
+    value: "medium",
+    label: "Medium",
+    color: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  },
+  {
+    value: "low",
+    label: "Low",
+    color: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  },
 ];
 
 interface TaskActionCardProps {
@@ -31,11 +52,12 @@ interface TaskActionCardProps {
 }
 
 export function TaskActionCard({ data }: TaskActionCardProps) {
-  const { currentWorkspace } = useMockWorkspaces();
-  const workspaceId = currentWorkspace?.id || '';
+  const { workspaces } = useGetWorkspaces();
+  const currentWorkspace = workspaces[0] ?? null;
+  const workspaceId = currentWorkspace?.id || "";
   const { currentProject } = useProject();
-  const projectId = currentProject?.id || '';
-  const { createTask } = useMockTasks(projectId, workspaceId);
+  const projectId = currentProject?.id || "";
+  const createTask = useCreateTask(projectId, workspaceId);
 
   const [title, setTitle] = useState(data.title);
   const [description, setDescription] = useState(data.description);
@@ -50,7 +72,7 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
     setCreating(true);
     // Short delay to simulate API call
     await new Promise((r) => setTimeout(r, 500));
-    const taskId = createTask({
+    const taskId = await createTask.mutateAsync({
       title,
       description,
       priority,
@@ -60,7 +82,8 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
     setCreated(true);
   }, [title, description, priority, createTask]);
 
-  const priorityConfig = PRIORITY_OPTIONS.find((p) => p.value === priority) || PRIORITY_OPTIONS[2];
+  const priorityConfig =
+    PRIORITY_OPTIONS.find((p) => p.value === priority) || PRIORITY_OPTIONS[2];
 
   if (dismissed) {
     return (
@@ -76,10 +99,11 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
   return (
     <div
       className={cn(
-        'my-3 w-full rounded-2xl border overflow-hidden transition-all duration-500 relative',
-        'bg-gradient-to-br from-card/80 to-card/60 backdrop-blur-sm',
-        !created && 'border-orange-500/20 shadow-sm',
-        created && 'border-emerald-500/25 shadow-[0_0_24px_oklch(0.65_0.15_160/0.06)]',
+        "my-3 w-full rounded-2xl border overflow-hidden transition-all duration-500 relative",
+        "bg-gradient-to-br from-card/80 to-card/60 backdrop-blur-sm",
+        !created && "border-orange-500/20 shadow-sm",
+        created &&
+          "border-emerald-500/25 shadow-[0_0_24px_oklch(0.65_0.15_160/0.06)]",
       )}
     >
       <div className="absolute inset-0 rounded-2xl pointer-events-none bg-gradient-to-br from-white/[0.03] to-transparent" />
@@ -91,7 +115,10 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
             <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-500/10">
               <ListTodo className="h-3.5 w-3.5 text-orange-400" />
             </div>
-            <Badge variant="outline" className="text-[11px] font-medium border-orange-500/20 bg-orange-500/5 text-orange-400">
+            <Badge
+              variant="outline"
+              className="text-[11px] font-medium border-orange-500/20 bg-orange-500/5 text-orange-400"
+            >
               Create Task
             </Badge>
           </div>
@@ -120,7 +147,12 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
                 placeholder="Task title..."
               />
             ) : (
-              <p className={cn('text-sm font-medium', created && 'text-muted-foreground/70')}>
+              <p
+                className={cn(
+                  "text-sm font-medium",
+                  created && "text-muted-foreground/70",
+                )}
+              >
                 {title}
               </p>
             )}
@@ -137,7 +169,9 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
                 rows={2}
               />
             ) : (
-              <p className="text-xs text-muted-foreground/70 leading-relaxed">{description}</p>
+              <p className="text-xs text-muted-foreground/70 leading-relaxed">
+                {description}
+              </p>
             )}
           </div>
 
@@ -150,8 +184,10 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
                     key={opt.value}
                     onClick={() => setPriority(opt.value)}
                     className={cn(
-                      'rounded-lg px-2 py-1 text-[11px] font-medium border transition-colors',
-                      priority === opt.value ? opt.color : 'border-border/40 text-muted-foreground/50 hover:bg-accent/30'
+                      "rounded-lg px-2 py-1 text-[11px] font-medium border transition-colors",
+                      priority === opt.value
+                        ? opt.color
+                        : "border-border/40 text-muted-foreground/50 hover:bg-accent/30",
                     )}
                   >
                     {opt.label}
@@ -159,12 +195,22 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
                 ))}
               </div>
             ) : (
-              <Badge variant="outline" className={cn('text-[10px] px-1.5 py-0 font-medium', priorityConfig.color)}>
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[10px] px-1.5 py-0 font-medium",
+                  priorityConfig.color,
+                )}
+              >
                 {priorityConfig.label}
               </Badge>
             )}
             {data.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="text-[10px] font-mono bg-muted/60">
+              <Badge
+                key={tag}
+                variant="secondary"
+                className="text-[10px] font-mono bg-muted/60"
+              >
                 {tag}
               </Badge>
             ))}
@@ -187,8 +233,8 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
             onClick={handleCreate}
             disabled={creating || !title.trim()}
             className={cn(
-              'h-8 px-4 text-xs font-medium rounded-xl transition-all duration-200',
-              'bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-md active:scale-[0.97]'
+              "h-8 px-4 text-xs font-medium rounded-xl transition-all duration-200",
+              "bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-md active:scale-[0.97]",
             )}
           >
             {creating ? (

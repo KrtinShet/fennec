@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   PanelLeftClose,
@@ -21,8 +21,8 @@ import { ProjectSelector } from "./project-selector";
 import { ThreadList } from "./thread-list";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useSidebar } from "@/contexts/sidebar-context";
-import { MOCK_WORKSPACES } from "@/lib/mock-data";
-import type { ExtendedWorkspace } from "@/lib/mock-data";
+import { MOCK_WORKSPACES } from "@/api/mock/data";
+import type { ExtendedWorkspace } from "@/api/mock/data";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -52,7 +52,9 @@ function hexToOklchTint(hex: string, alpha: number): string {
 
 function getAccentForWorkspace(workspaceId: string | undefined): string | null {
   if (!workspaceId) return null;
-  const ws = MOCK_WORKSPACES.find((w) => w.id === workspaceId) as ExtendedWorkspace | undefined;
+  const ws = MOCK_WORKSPACES.find((w) => w.id === workspaceId) as
+    | ExtendedWorkspace
+    | undefined;
   return ws?.accent ?? null;
 }
 
@@ -63,7 +65,9 @@ function CommandBarHint() {
     <button
       className="flex h-[30px] w-full items-center gap-2 rounded-md border border-sidebar-border/50 bg-sidebar-accent/20 px-2.5 text-[12px] text-muted-foreground transition-colors hover:bg-sidebar-accent/40 hover:text-sidebar-foreground"
       onClick={() => {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "k", metaKey: true }),
+        );
       }}
     >
       <Search className="h-3.5 w-3.5 shrink-0 opacity-50" />
@@ -101,11 +105,11 @@ function NavItem({
           collapsed && "justify-center px-0",
           isActive
             ? "bg-primary/10 text-primary"
-            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
         )}
         style={
           isActive && accent
-            ? { backgroundColor: hexToOklchTint(accent, 0.10) }
+            ? { backgroundColor: hexToOklchTint(accent, 0.1) }
             : undefined
         }
       >
@@ -114,7 +118,7 @@ function NavItem({
           <span
             className={cn(
               "absolute left-0 top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded-r-full transition-all duration-200",
-              !accent && "bg-primary"
+              !accent && "bg-primary",
             )}
             style={accent ? { backgroundColor: accent } : undefined}
             aria-hidden="true"
@@ -155,7 +159,7 @@ export function Sidebar() {
 
   const accent = useMemo(
     () => getAccentForWorkspace(currentWorkspace?.id),
-    [currentWorkspace?.id]
+    [currentWorkspace?.id],
   );
 
   const isNavActive = (href: string) => {
@@ -168,7 +172,7 @@ export function Sidebar() {
       <aside
         className={cn(
           "group/sidebar relative hidden h-full shrink-0 flex-col border-r border-sidebar-border/50 bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out md:flex",
-          collapsed ? "w-[52px]" : "w-[248px]"
+          collapsed ? "w-[52px]" : "w-[248px]",
         )}
       >
         {/* Accent tint overlay on top region */}
@@ -259,7 +263,11 @@ export function Sidebar() {
         {/* ── Threads (compact, scrollable) ── */}
         <div className="relative z-10 mt-3 flex min-h-0 flex-1 flex-col">
           <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-sidebar-border scrollbar-track-transparent">
-            <ThreadList collapsed={collapsed} maxThreads={5} showHeader={!collapsed} />
+            <ThreadList
+              collapsed={collapsed}
+              maxThreads={5}
+              showHeader={!collapsed}
+            />
           </div>
         </div>
 

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { MessageSquare } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useMockThreads } from "@/hooks/use-mock-api";
+import { useGetThreads } from "@/api/thread";
 import { cn } from "@/lib/utils";
 
 interface Thread {
@@ -28,12 +28,19 @@ function sortByDate(threads: Thread[]): Thread[] {
   });
 }
 
-export function ThreadList({ collapsed, maxThreads, showHeader }: ThreadListProps) {
+export function ThreadList({
+  collapsed,
+  maxThreads,
+  showHeader,
+}: ThreadListProps) {
   const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const pathname = usePathname();
   const router = useRouter();
-  const { threads, loading } = useMockThreads(currentProject?.id ?? "", currentWorkspace?.id ?? "");
+  const { threads, threadsLoading: loading } = useGetThreads(
+    currentProject?.id ?? "",
+    currentWorkspace?.id ?? "",
+  );
 
   // Hide entire section when there are no threads (and not loading)
   if (!loading && threads.length === 0) {
@@ -55,7 +62,7 @@ export function ThreadList({ collapsed, maxThreads, showHeader }: ThreadListProp
                 "flex h-7 w-7 items-center justify-center rounded-md transition-colors",
                 active
                   ? "bg-sidebar-accent text-sidebar-foreground"
-                  : "text-muted-foreground hover:bg-sidebar-accent/60"
+                  : "text-muted-foreground hover:bg-sidebar-accent/60",
               )}
             >
               <MessageSquare className="h-3.5 w-3.5" />
@@ -101,10 +108,12 @@ export function ThreadList({ collapsed, maxThreads, showHeader }: ThreadListProp
               "flex w-full items-center rounded-md px-2.5 h-7 text-[13px] text-left transition-colors",
               active
                 ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
             )}
           >
-            <span className="truncate">{thread.title || "New conversation"}</span>
+            <span className="truncate">
+              {thread.title || "New conversation"}
+            </span>
           </button>
         );
       })}

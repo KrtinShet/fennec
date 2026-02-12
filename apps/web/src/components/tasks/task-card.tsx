@@ -41,18 +41,32 @@ interface TaskCardProps {
   progress?: number;
 }
 
-export function TaskCard({ task, onClick, agentName, projectName, progress }: TaskCardProps) {
+export function TaskCard({
+  task,
+  onClick,
+  agentName,
+  projectName,
+  progress,
+}: TaskCardProps) {
   const shortId = task.id.slice(0, 6).toUpperCase();
 
   const criteriaProgress = useMemo(() => {
     if (!task.criteria || task.criteria.length === 0) return null;
     const total = task.criteria.length;
     const completed = task.status === "done" ? total : 0;
-    return { completed, total, pct: total > 0 ? Math.round((completed / total) * 100) : 0 };
+    return {
+      completed,
+      total,
+      pct: total > 0 ? Math.round((completed / total) * 100) : 0,
+    };
   }, [task.criteria, task.status]);
 
   // Use agent run progress if available, otherwise criteria progress
-  const displayProgress = progress != null ? progress : criteriaProgress?.pct ?? (task.status === "done" ? 100 : task.status === "running" ? 45 : 0);
+  const displayProgress =
+    progress != null
+      ? progress
+      : (criteriaProgress?.pct ??
+        (task.status === "done" ? 100 : task.status === "running" ? 45 : 0));
 
   return (
     <Card
@@ -60,7 +74,7 @@ export function TaskCard({ task, onClick, agentName, projectName, progress }: Ta
         "cursor-pointer border-border bg-card transition-all duration-200",
         "hover:-translate-y-[1px] hover:shadow-md",
         "active:scale-[0.98]",
-        "animate-fade-in group/card"
+        "animate-fade-in group/card",
       )}
       onClick={() => onClick(task)}
     >
@@ -70,7 +84,7 @@ export function TaskCard({ task, onClick, agentName, projectName, progress }: Ta
           <span
             className={cn(
               "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-              PRIORITY_DOT[task.priority] ?? "bg-slate-500"
+              PRIORITY_DOT[task.priority] ?? "bg-slate-500",
             )}
             title={task.priority}
           />
@@ -80,7 +94,7 @@ export function TaskCard({ task, onClick, agentName, projectName, progress }: Ta
           <Badge
             className={cn(
               "shrink-0 text-[10px] px-1.5 py-0 rounded-full",
-              PRIORITY_COLORS[task.priority]
+              PRIORITY_COLORS[task.priority],
             )}
             variant="outline"
           >

@@ -84,7 +84,7 @@ export function NotificationBell({ collapsed }: { collapsed?: boolean }) {
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
           "flex items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
-          collapsed ? "h-8 w-8" : "h-8 w-8"
+          collapsed ? "h-8 w-8" : "h-8 w-8",
         )}
         title="Notifications"
       >
@@ -144,18 +144,18 @@ export function NotificationBell({ collapsed }: { collapsed?: boolean }) {
                   onClick={() => markAsRead(n.id)}
                   className={cn(
                     "flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-accent/50",
-                    !n.read && "bg-accent/20"
+                    !n.read && "bg-accent/20",
                   )}
                 >
-                  <div className="mt-0.5 shrink-0">{getIconForType(n.type)}</div>
+                  <div className="mt-0.5 shrink-0">
+                    {getIconForType(n.type)}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span
                         className={cn(
                           "truncate text-xs font-medium",
-                          n.read
-                            ? "text-muted-foreground"
-                            : "text-foreground"
+                          n.read ? "text-muted-foreground" : "text-foreground",
                         )}
                       >
                         {n.title}

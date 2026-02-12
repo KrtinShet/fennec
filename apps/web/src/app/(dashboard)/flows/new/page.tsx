@@ -7,13 +7,11 @@ import {
   ArrowLeft,
   ChevronRight,
   Calendar,
-  Webhook,
   Hand,
   Sparkles,
   GitBranch,
   Zap,
   ShieldCheck,
-  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -22,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { useMockFlows } from "@/hooks/use-mock-api";
+import { useGetFlows } from "@/api/flow";
 import { useProject } from "@/contexts/project-context";
 import type {
   FlowTemplate,
@@ -158,7 +156,9 @@ export default function NewFlowPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentProject } = useProject();
-  const { templates, loading } = useMockFlows(currentProject?.id ?? "");
+  const { templates, flowsLoading: loading } = useGetFlows(
+    currentProject?.id ?? "",
+  );
 
   // Auto-select from URL ?template=id
   const preselectedId = searchParams.get("template");
@@ -538,10 +538,7 @@ export default function NewFlowPage() {
                     const style = STEP_STYLES[step.type];
                     const Icon = STEP_ICONS[step.type];
                     return (
-                      <div
-                        key={step.id}
-                        className="flex items-center gap-1.5"
-                      >
+                      <div key={step.id} className="flex items-center gap-1.5">
                         {i > 0 && (
                           <ChevronRight className="h-3 w-3 text-muted-foreground/30 shrink-0" />
                         )}

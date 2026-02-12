@@ -19,7 +19,7 @@ function getDateLabel(timestamp: string): string {
   const eventDate = new Date(
     date.getFullYear(),
     date.getMonth(),
-    date.getDate()
+    date.getDate(),
   );
 
   if (eventDate.getTime() === today.getTime()) return "Today";
@@ -32,7 +32,7 @@ function getDateLabel(timestamp: string): string {
 }
 
 function groupEventsByDate(
-  events: ActivityEventType[]
+  events: ActivityEventType[],
 ): { label: string; events: ActivityEventType[] }[] {
   const groups: Map<string, ActivityEventType[]> = new Map();
 
@@ -64,8 +64,7 @@ export function ActivityFeed({ events }: ActivityFeedProps) {
     if (!el) return;
     setUserScrolled(el.scrollTop > 50);
 
-    const nearBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     setIsAtBottom(nearBottom);
   }, []);
 
@@ -125,7 +124,7 @@ export function ActivityFeed({ events }: ActivityFeedProps) {
               "bg-primary text-primary-foreground text-xs font-medium",
               "shadow-lg shadow-primary/20 ring-1 ring-primary/30",
               "hover:bg-primary/90 active:scale-95",
-              "transition-all duration-200"
+              "transition-all duration-200",
             )}
           >
             <ArrowUp className="h-3 w-3" />
@@ -153,7 +152,7 @@ export function ActivityFeed({ events }: ActivityFeedProps) {
             <div
               className={cn(
                 "flex items-center gap-3 py-3 animate-fade-in",
-                groupIdx > 0 && "mt-2"
+                groupIdx > 0 && "mt-2",
               )}
               style={{ animationDelay: `${groupIdx * 40}ms` }}
             >
@@ -169,8 +168,7 @@ export function ActivityFeed({ events }: ActivityFeedProps) {
               {group.events.map((event, eventIdx) => {
                 const delay = Math.min(globalIndex * 35, 350);
                 globalIndex++;
-                const isLastInGroup =
-                  eventIdx === group.events.length - 1;
+                const isLastInGroup = eventIdx === group.events.length - 1;
                 const isLastOverall =
                   groupIdx === grouped.length - 1 && isLastInGroup;
 

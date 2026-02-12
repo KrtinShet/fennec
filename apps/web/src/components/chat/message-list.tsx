@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { ChatMessage } from './chat-message';
-import { MessageSquare, ArrowDown, Sparkles } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import type { Message } from '@/types/chat';
+import { useEffect, useRef, useState, useCallback } from "react";
+import { ChatMessage } from "./chat-message";
+import { MessageSquare, ArrowDown, Sparkles } from "lucide-react";
+import { cn } from "@/api/utils";
+import type { Message } from "@/types/chat";
 
 interface MessageListProps {
   messages: Message[];
@@ -22,18 +22,27 @@ function LoadingSkeleton() {
           className="flex gap-3.5 animate-fade-in"
           style={{ animationDelay: `${i * 100}ms` }}
         >
-          <div className="h-8 w-8 rounded-full bg-muted animate-skeleton-pulse" style={{ animationDelay: `${i * 150}ms` }} />
+          <div
+            className="h-8 w-8 rounded-full bg-muted animate-skeleton-pulse"
+            style={{ animationDelay: `${i * 150}ms` }}
+          />
           <div className="flex flex-col gap-2.5 flex-1">
-            <div className="h-3 w-20 rounded-md bg-muted animate-skeleton-pulse" style={{ animationDelay: `${i * 150 + 50}ms` }} />
+            <div
+              className="h-3 w-20 rounded-md bg-muted animate-skeleton-pulse"
+              style={{ animationDelay: `${i * 150 + 50}ms` }}
+            />
             <div
               className="w-full rounded-2xl bg-muted animate-skeleton-pulse"
               style={{
-                height: i === 1 ? '72px' : i === 2 ? '48px' : '56px',
+                height: i === 1 ? "72px" : i === 2 ? "48px" : "56px",
                 animationDelay: `${i * 150 + 100}ms`,
               }}
             />
             {i === 0 && (
-              <div className="h-10 w-3/4 rounded-2xl bg-muted animate-skeleton-pulse" style={{ animationDelay: '250ms' }} />
+              <div
+                className="h-10 w-3/4 rounded-2xl bg-muted animate-skeleton-pulse"
+                style={{ animationDelay: "250ms" }}
+              />
             )}
           </div>
         </div>
@@ -55,9 +64,12 @@ function EmptyState() {
         </div>
       </div>
       <div>
-        <p className="text-lg font-semibold tracking-tight">Start a conversation</p>
+        <p className="text-lg font-semibold tracking-tight">
+          Start a conversation
+        </p>
         <p className="text-sm text-muted-foreground/70 mt-1.5 max-w-xs leading-relaxed">
-          Ask Fennec anything. Describe a feature, debug a problem, or plan your next sprint.
+          Ask Fennec anything. Describe a feature, debug a problem, or plan your
+          next sprint.
         </p>
       </div>
     </div>
@@ -73,11 +85,11 @@ function formatDateSeparator(dateStr: string): string {
     const msgDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const diff = today.getTime() - msgDate.getTime();
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Yesterday';
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   } catch {
-    return '';
+    return "";
   }
 }
 
@@ -113,7 +125,7 @@ export function MessageList({ messages, loading, threadId }: MessageListProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
     bottomRef.current?.scrollIntoView({ behavior });
   }, []);
 
@@ -124,7 +136,8 @@ export function MessageList({ messages, loading, threadId }: MessageListProps) {
     // Only auto-scroll if user is near the bottom
     const threshold = 150;
     const isNearBottom =
-      container.scrollHeight - container.scrollTop - container.clientHeight < threshold;
+      container.scrollHeight - container.scrollTop - container.clientHeight <
+      threshold;
     if (isNearBottom) {
       scrollToBottom();
     }
@@ -138,12 +151,13 @@ export function MessageList({ messages, loading, threadId }: MessageListProps) {
     const handleScroll = () => {
       const threshold = 200;
       const isNearBottom =
-        container.scrollHeight - container.scrollTop - container.clientHeight < threshold;
+        container.scrollHeight - container.scrollTop - container.clientHeight <
+        threshold;
       setShowScrollButton(!isNearBottom);
     };
 
-    container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => container.removeEventListener('scroll', handleScroll);
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
   if (loading) return <LoadingSkeleton />;
@@ -160,11 +174,16 @@ export function MessageList({ messages, loading, threadId }: MessageListProps) {
         elements.push(<DateSeparator key={`sep-${msg.id}`} label={label} />);
       }
     }
-    elements.push(<ChatMessage key={msg.id} message={msg} threadId={threadId} />);
+    elements.push(
+      <ChatMessage key={msg.id} message={msg} threadId={threadId} />,
+    );
   }
 
   return (
-    <div ref={scrollContainerRef} className="flex flex-1 flex-col overflow-y-auto scroll-smooth relative">
+    <div
+      ref={scrollContainerRef}
+      className="flex flex-1 flex-col overflow-y-auto scroll-smooth relative"
+    >
       <div className="mx-auto flex w-full max-w-3xl flex-col py-4">
         {elements}
         <div ref={bottomRef} />
@@ -174,10 +193,10 @@ export function MessageList({ messages, loading, threadId }: MessageListProps) {
       <button
         onClick={() => scrollToBottom()}
         className={cn(
-          'fixed bottom-28 left-1/2 -translate-x-1/2 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-card border border-border shadow-lg transition-all duration-300',
+          "fixed bottom-28 left-1/2 -translate-x-1/2 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-card border border-border shadow-lg transition-all duration-300",
           showScrollButton
-            ? 'opacity-100 translate-y-0 scale-100'
-            : 'opacity-0 translate-y-4 scale-90 pointer-events-none'
+            ? "opacity-100 translate-y-0 scale-100"
+            : "opacity-0 translate-y-4 scale-90 pointer-events-none",
         )}
         aria-label="Scroll to bottom"
       >

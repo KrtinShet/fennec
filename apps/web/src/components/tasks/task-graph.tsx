@@ -52,7 +52,10 @@ const STATUS_BG: Record<TaskStatus, string> = {
 
 // ─── Layout algorithm ─────────────────────────────────────────────────────
 
-function computeLayout(tasks: Task[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
+function computeLayout(tasks: Task[]): {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+} {
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
 
   // Compute depth for each task (longest path from a root)
@@ -230,10 +233,20 @@ function TaskNode({
 
 function GraphTooltip({ task, x, y }: { task: Task; x: number; y: number }) {
   return (
-    <foreignObject x={x} y={y} width={240} height={120} style={{ pointerEvents: "none" }}>
+    <foreignObject
+      x={x}
+      y={y}
+      width={240}
+      height={120}
+      style={{ pointerEvents: "none" }}
+    >
       <div className="rounded-lg border border-border bg-popover p-3 shadow-xl">
-        <p className="text-xs font-semibold text-foreground mb-1">{task.title}</p>
-        <p className="text-[10px] text-muted-foreground line-clamp-2 mb-2">{task.description}</p>
+        <p className="text-xs font-semibold text-foreground mb-1">
+          {task.title}
+        </p>
+        <p className="text-[10px] text-muted-foreground line-clamp-2 mb-2">
+          {task.description}
+        </p>
         <div className="flex items-center gap-2 text-[10px]">
           <span
             className="rounded-full px-1.5 py-0.5 font-medium"
@@ -250,7 +263,9 @@ function GraphTooltip({ task, x, y }: { task: Task; x: number; y: number }) {
             </span>
           )}
           {task.cost_usd != null && task.cost_usd > 0 && (
-            <span className="text-emerald-400 font-mono">${task.cost_usd.toFixed(2)}</span>
+            <span className="text-emerald-400 font-mono">
+              ${task.cost_usd.toFixed(2)}
+            </span>
           )}
         </div>
       </div>
@@ -268,7 +283,11 @@ export function TaskGraph({
   onTaskClick: (task: Task) => void;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [tooltipTask, setTooltipTask] = useState<{ task: Task; x: number; y: number } | null>(null);
+  const [tooltipTask, setTooltipTask] = useState<{
+    task: Task;
+    x: number;
+    y: number;
+  } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const { nodes, edges } = useMemo(() => computeLayout(tasks), [tasks]);
@@ -334,7 +353,12 @@ export function TaskGraph({
         className="min-w-full min-h-full"
       >
         <defs>
-          <pattern id="graph-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <pattern
+            id="graph-grid"
+            width="24"
+            height="24"
+            patternUnits="userSpaceOnUse"
+          >
             <path
               d="M 24 0 L 0 0 0 24"
               fill="none"
@@ -354,7 +378,8 @@ export function TaskGraph({
 
           const isHighlighted =
             hoveredId !== null &&
-            (connectedIds.has(edge.from) && connectedIds.has(edge.to));
+            connectedIds.has(edge.from) &&
+            connectedIds.has(edge.to);
 
           return (
             <EdgePath
@@ -368,7 +393,8 @@ export function TaskGraph({
 
         {/* Nodes */}
         {nodes.map((node) => {
-          const isHighlighted = hoveredId === null || connectedIds.has(node.id);
+          const _isHighlighted =
+            hoveredId === null || connectedIds.has(node.id);
           const isDimmed = hoveredId !== null && !connectedIds.has(node.id);
 
           return (

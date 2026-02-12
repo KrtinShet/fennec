@@ -9,11 +9,19 @@ export interface MessageAttachment {
 export interface Message {
   id: string;
   threadId: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   createdAt: string;
   /** Discriminator for special message types rendered as cards */
-  messageType?: 'text' | 'task_proposal' | 'requirement_summary' | 'decision_log' | 'task_action' | 'sprint_action' | 'prd_draft' | 'sprint_plan';
+  messageType?:
+    | "text"
+    | "task_proposal"
+    | "requirement_summary"
+    | "decision_log"
+    | "task_action"
+    | "sprint_action"
+    | "prd_draft"
+    | "sprint_plan";
   attachments?: MessageAttachment[];
 }
 
@@ -31,12 +39,12 @@ export interface TaskProposalTask {
   description: string;
   acceptance_criteria: string[];
   depends_on: string[];
-  complexity: 'small' | 'medium' | 'large';
+  complexity: "small" | "medium" | "large";
   cost_estimate_usd?: number;
 }
 
 export interface TaskProposal {
-  type: 'task_proposal';
+  type: "task_proposal";
   summary: string;
   tasks: TaskProposalTask[];
   open_questions?: string[];
@@ -51,11 +59,11 @@ export interface TaskProposal {
 export interface RequirementItem {
   id: number;
   text: string;
-  priority?: 'critical' | 'high' | 'medium' | 'low';
+  priority?: "critical" | "high" | "medium" | "low";
 }
 
 export interface RequirementSummary {
-  type: 'requirement_summary';
+  type: "requirement_summary";
   title: string;
   source: string;
   requirements: RequirementItem[];
@@ -69,17 +77,17 @@ export interface DecisionEntry {
 }
 
 export interface DecisionLog {
-  type: 'decision_log';
+  type: "decision_log";
   title: string;
   decisions: DecisionEntry[];
 }
 
 /** Action card: proposed task to create */
 export interface TaskAction {
-  type: 'task_action';
+  type: "task_action";
   title: string;
   description: string;
-  priority: 'low' | 'medium' | 'high' | 'critical';
+  priority: "low" | "medium" | "high" | "critical";
   tags: string[];
   reasoning: string;
 }
@@ -91,10 +99,10 @@ export interface PRDSection {
 }
 
 export interface PRDDraft {
-  type: 'prd_draft';
+  type: "prd_draft";
   title: string;
   projectName: string;
-  status: 'draft' | 'editing' | 'approved';
+  status: "draft" | "editing" | "approved";
   source?: string;
   sections: {
     overview: PRDSection;
@@ -110,8 +118,8 @@ export interface PRDDraft {
 export interface SprintPlanTask {
   title: string;
   description: string;
-  priority: 'low' | 'medium' | 'high' | 'critical';
-  complexity: 'small' | 'medium' | 'large';
+  priority: "low" | "medium" | "high" | "critical";
+  complexity: "small" | "medium" | "large";
   estimatedHours: number;
   tags: string[];
 }
@@ -122,7 +130,7 @@ export interface SprintPlanMilestone {
 }
 
 export interface SprintPlan {
-  type: 'sprint_plan';
+  type: "sprint_plan";
   sprintName: string;
   goal: string;
   startDate: string;
@@ -135,10 +143,13 @@ export interface SprintPlan {
 
 /** Action card: proposed sprint to create */
 export interface SprintAction {
-  type: 'sprint_action';
+  type: "sprint_action";
   name: string;
   goal: string;
-  suggestedTasks: Array<{ title: string; priority: 'low' | 'medium' | 'high' | 'critical' }>;
+  suggestedTasks: Array<{
+    title: string;
+    priority: "low" | "medium" | "high" | "critical";
+  }>;
   startDate: string;
   endDate: string;
   reasoning: string;

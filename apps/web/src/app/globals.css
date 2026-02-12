@@ -9,18 +9,18 @@
 
 :root {
   /* Fennec design system palette — light mode */
-  --fennec-bg: #FAFAFA;
-  --fennec-surface: #FFFFFF;
-  --fennec-surface-hover: #F4F4F5;
-  --fennec-border: #E4E4E7;
-  --fennec-text: #18181B;
-  --fennec-text-secondary: #71717A;
-  --fennec-text-tertiary: #A1A1AA;
-  --fennec-orange: #FF6B2B;
-  --fennec-green: #16A34A;
-  --fennec-amber: #D97706;
-  --fennec-red: #DC2626;
-  --fennec-blue: #2563EB;
+  --fennec-bg: #fafafa;
+  --fennec-surface: #ffffff;
+  --fennec-surface-hover: #f4f4f5;
+  --fennec-border: #e4e4e7;
+  --fennec-text: #18181b;
+  --fennec-text-secondary: #71717a;
+  --fennec-text-tertiary: #a1a1aa;
+  --fennec-orange: #ff6b2b;
+  --fennec-green: #16a34a;
+  --fennec-amber: #d97706;
+  --fennec-red: #dc2626;
+  --fennec-blue: #2563eb;
 
   --background: oklch(0.985 0 0);
   --foreground: oklch(0.15 0 0);
@@ -42,7 +42,7 @@
   --input: oklch(0.9 0.002 260);
   --ring: oklch(0.45 0 0);
   --radius: 0.75rem;
-  --workspace-accent: #FF6B2B;
+  --workspace-accent: #ff6b2b;
   --sidebar: oklch(0.975 0.002 260);
   --sidebar-foreground: oklch(0.15 0 0);
   --sidebar-primary: oklch(0.3 0 0);
@@ -55,18 +55,18 @@
 
 .dark {
   /* Fennec design system palette — dark mode */
-  --fennec-bg: #0A0A0B;
+  --fennec-bg: #0a0a0b;
   --fennec-surface: #141416;
-  --fennec-surface-hover: #1C1C1F;
-  --fennec-border: #2A2A2E;
-  --fennec-text: #FAFAFA;
+  --fennec-surface-hover: #1c1c1f;
+  --fennec-border: #2a2a2e;
+  --fennec-text: #fafafa;
   --fennec-text-secondary: #888892;
   --fennec-text-tertiary: #555560;
-  --fennec-orange: #FF6B2B;
-  --fennec-green: #22C55E;
-  --fennec-amber: #F59E0B;
-  --fennec-red: #EF4444;
-  --fennec-blue: #3B82F6;
+  --fennec-orange: #ff6b2b;
+  --fennec-green: #22c55e;
+  --fennec-amber: #f59e0b;
+  --fennec-red: #ef4444;
+  --fennec-blue: #3b82f6;
 
   --background: oklch(0.16 0.005 260);
   --foreground: oklch(0.93 0 0);
@@ -137,7 +137,8 @@
   * {
     @apply border-border;
   }
-  button, [role="button"] {
+  button,
+  [role="button"] {
     cursor: pointer;
   }
   body {
@@ -169,38 +170,78 @@
 
 /* ── Animations ───────────────────────────────────────────────────── */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slide-in-right {
-  from { opacity: 0; transform: translateX(16px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes slide-in-left {
-  from { opacity: 0; transform: translateX(-12px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes bounce-dot {
-  0%, 60%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-4px); }
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-4px);
+  }
 }
 
 @keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.05; }
-  50% { opacity: 0.12; }
+  0%,
+  100% {
+    opacity: 0.05;
+  }
+  50% {
+    opacity: 0.12;
+  }
 }
 
 @keyframes thinking-pulse {
-  0%, 100% { box-shadow: 0 0 12px oklch(0.6 0 0 / 0.06); }
-  50% { box-shadow: 0 0 24px oklch(0.6 0 0 / 0.15); }
+  0%,
+  100% {
+    box-shadow: 0 0 12px oklch(0.6 0 0 / 0.06);
+  }
+  50% {
+    box-shadow: 0 0 24px oklch(0.6 0 0 / 0.15);
+  }
 }
 
 .animate-fade-in {
@@ -231,28 +272,57 @@
   animation: thinking-pulse 2.5s ease-in-out infinite;
 }
 
-.stagger-list > *:nth-child(1) { animation-delay: 0ms; }
-.stagger-list > *:nth-child(2) { animation-delay: 30ms; }
-.stagger-list > *:nth-child(3) { animation-delay: 60ms; }
-.stagger-list > *:nth-child(4) { animation-delay: 90ms; }
-.stagger-list > *:nth-child(5) { animation-delay: 120ms; }
-.stagger-list > *:nth-child(6) { animation-delay: 150ms; }
-.stagger-list > *:nth-child(7) { animation-delay: 180ms; }
-.stagger-list > *:nth-child(8) { animation-delay: 210ms; }
+.stagger-list > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+.stagger-list > *:nth-child(2) {
+  animation-delay: 30ms;
+}
+.stagger-list > *:nth-child(3) {
+  animation-delay: 60ms;
+}
+.stagger-list > *:nth-child(4) {
+  animation-delay: 90ms;
+}
+.stagger-list > *:nth-child(5) {
+  animation-delay: 120ms;
+}
+.stagger-list > *:nth-child(6) {
+  animation-delay: 150ms;
+}
+.stagger-list > *:nth-child(7) {
+  animation-delay: 180ms;
+}
+.stagger-list > *:nth-child(8) {
+  animation-delay: 210ms;
+}
 
 /* ── Hide scrollbar utility ──────────────────────────────────────── */
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
 /* ── Accordion animation ─────────────────────────────────────────── */
 @keyframes accordion-down {
-  from { height: 0; }
-  to { height: var(--radix-accordion-content-height); }
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
 }
 
 @keyframes accordion-up {
-  from { height: var(--radix-accordion-content-height); }
-  to { height: 0; }
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
 }
 
 .animate-accordion-down {
@@ -289,8 +359,13 @@
 
 /* ── Pulse dot animation (running task indicators) ───────────────── */
 @keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 .animate-pulse-dot {
@@ -299,9 +374,18 @@
 
 /* ── Pulse ring (expanding ring behind running dots) ──────────────── */
 @keyframes pulse-ring {
-  0% { transform: scale(1); opacity: 1; }
-  70% { transform: scale(2.4); opacity: 0; }
-  100% { transform: scale(2.4); opacity: 0; }
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
 }
 
 .animate-pulse-ring {
@@ -310,8 +394,14 @@
 
 /* ── Stream fade-in (new live task entries) ───────────────────────── */
 @keyframes stream-fade-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .animate-stream-fade-in {
@@ -320,13 +410,23 @@
 
 /* ── CMDK Dialog ─────────────────────────────────────────────────── */
 @keyframes cmdk-overlay-show {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes cmdk-content-show {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 [cmdk-overlay] {

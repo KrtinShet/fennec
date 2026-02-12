@@ -83,13 +83,17 @@ export function MobileSidebar() {
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.href);
               return (
-                <a key={item.href} href={item.href} onClick={() => setOpen(false)}>
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                >
                   <div
                     className={cn(
                       "relative flex items-center gap-2.5 rounded-md px-2.5 h-8 text-[13px] font-medium transition-colors",
                       active
                         ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                     )}
                   >
                     {active && (
@@ -98,7 +102,12 @@ export function MobileSidebar() {
                         aria-hidden="true"
                       />
                     )}
-                    <item.icon className={cn("h-4 w-4 shrink-0", active && "text-primary")} />
+                    <item.icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        active && "text-primary",
+                      )}
+                    />
                     <span>{item.label}</span>
                   </div>
                 </a>
@@ -126,7 +135,7 @@ export function MobileSidebar() {
                   "relative flex items-center gap-2.5 rounded-md px-2.5 h-8 text-[13px] font-medium transition-colors",
                   isActive(SETTINGS_ITEM.href)
                     ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                 )}
               >
                 {isActive(SETTINGS_ITEM.href) && (
@@ -135,7 +144,12 @@ export function MobileSidebar() {
                     aria-hidden="true"
                   />
                 )}
-                <SETTINGS_ITEM.icon className={cn("h-4 w-4 shrink-0", isActive(SETTINGS_ITEM.href) && "text-primary")} />
+                <SETTINGS_ITEM.icon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    isActive(SETTINGS_ITEM.href) && "text-primary",
+                  )}
+                />
                 <span>{SETTINGS_ITEM.label}</span>
               </div>
             </a>

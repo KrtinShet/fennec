@@ -156,29 +156,27 @@ export function ActivityEventRow({
           <div
             className={cn(
               "relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110",
-              config.iconBgClass
+              config.iconBgClass,
             )}
           >
             <Icon className={cn("h-4 w-4", config.iconColorClass)} />
           </div>
           {/* Vertical line */}
-          {!isLast && (
-            <div className="w-px flex-1 bg-border/60 mt-1" />
-          )}
+          {!isLast && <div className="w-px flex-1 bg-border/60 mt-1" />}
         </div>
 
         {/* Content card */}
         <div
           className={cn(
             "flex-1 min-w-0 pb-6 transition-all duration-200",
-            "group-hover:translate-x-0.5"
+            "group-hover:translate-x-0.5",
           )}
         >
           <div
             className={cn(
               "rounded-lg border border-border/50 bg-card/50 p-3 transition-all duration-200",
               "hover:border-border hover:bg-card/80",
-              "backdrop-blur-sm"
+              "backdrop-blur-sm",
             )}
           >
             {/* Top row: badge + timestamp */}
@@ -187,7 +185,7 @@ export function ActivityEventRow({
                 <Badge
                   className={cn(
                     "text-[10px] px-2 py-0.5 font-medium shrink-0 transition-colors",
-                    config.badgeClass
+                    config.badgeClass,
                   )}
                 >
                   {ACTIVITY_TYPE_LABELS[event.type]}
@@ -213,13 +211,13 @@ export function ActivityEventRow({
                   onClick={() => setExpanded(!expanded)}
                   className={cn(
                     "flex items-center gap-1.5 text-[11px] font-medium transition-colors",
-                    "text-muted-foreground hover:text-foreground"
+                    "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <ChevronDown
                     className={cn(
                       "h-3 w-3 transition-transform duration-200",
-                      expanded ? "rotate-0" : "-rotate-90"
+                      expanded ? "rotate-0" : "-rotate-90",
                     )}
                   />
                   {expanded ? "Hide details" : "Show details"}
@@ -237,7 +235,7 @@ export function ActivityEventRow({
                       className={cn(
                         "mt-2 text-[11px] leading-relaxed text-muted-foreground",
                         "bg-background/50 rounded-md border border-border/30 p-2.5",
-                        "overflow-x-auto font-mono"
+                        "overflow-x-auto font-mono",
                       )}
                     >
                       {JSON.stringify(event.data, null, 2)}
