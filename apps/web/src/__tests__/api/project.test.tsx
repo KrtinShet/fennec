@@ -9,6 +9,7 @@ import {
 } from "@/api/project";
 import { createWrapper } from "../utils/wrapper";
 import { getProjectsByWorkspace, getProjectById } from "@/api/mock/store";
+import type { ExtendedProject } from "@/api/mock/data";
 
 const WS_ACME = "ws_a1b2c3d4";
 
@@ -76,25 +77,23 @@ describe("useGetProject", () => {
 });
 
 describe("useCreateProject", () => {
-  it("creates a project and returns its id", async () => {
+  it("creates a project and returns it", async () => {
     const { result } = renderHook(() => useCreateProject(WS_ACME), {
       wrapper: createWrapper(),
     });
 
-    let projectId: string | undefined;
+    let project: ExtendedProject | undefined;
 
     await act(async () => {
-      projectId = await result.current.mutateAsync({
+      project = await result.current.mutateAsync({
         name: "Test Project",
-        repoUrl: "https://github.com/test/repo",
-        language: "TypeScript",
       });
     });
 
-    expect(projectId).toBeDefined();
-    expect(typeof projectId).toBe("string");
+    expect(project).toBeDefined();
+    expect(project!.id).toBeDefined();
 
-    const created = getProjectById(projectId!);
+    const created = getProjectById(project!.id);
     expect(created).toBeDefined();
     expect(created!.name).toBe("Test Project");
     expect(created!.workspace_id).toBe(WS_ACME);
@@ -103,30 +102,26 @@ describe("useCreateProject", () => {
 
 describe("useUpdateProject", () => {
   it("updates project fields", async () => {
-    // Create a project first
     const createHook = renderHook(() => useCreateProject(WS_ACME), {
       wrapper: createWrapper(),
     });
 
-    let projectId: string | undefined;
+    let project: ExtendedProject | undefined;
     await act(async () => {
-      projectId = await createHook.result.current.mutateAsync({
+      project = await createHook.result.current.mutateAsync({
         name: "Project to update",
-        repoUrl: "https://github.com/test/update",
-        language: "Go",
       });
     });
 
-    expect(projectId).toBeDefined();
+    expect(project).toBeDefined();
 
-    // Now update it
     const updateHook = renderHook(() => useUpdateProject(), {
       wrapper: createWrapper(),
     });
 
     await act(async () => {
       await updateHook.result.current.mutateAsync({
-        id: projectId!,
+        id: project!.id,
         updates: {
           name: "Updated Project Name",
           description: "New description",
@@ -134,7 +129,7 @@ describe("useUpdateProject", () => {
       });
     });
 
-    const updated = getProjectById(projectId!);
+    const updated = getProjectById(project!.id);
     expect(updated).toBeDefined();
     expect(updated!.name).toBe("Updated Project Name");
     expect(updated!.description).toBe("New description");
@@ -143,31 +138,27 @@ describe("useUpdateProject", () => {
 
 describe("useDeleteProject", () => {
   it("deletes a project from the store", async () => {
-    // Create a project first
     const createHook = renderHook(() => useCreateProject(WS_ACME), {
       wrapper: createWrapper(),
     });
 
-    let projectId: string | undefined;
+    let project: ExtendedProject | undefined;
     await act(async () => {
-      projectId = await createHook.result.current.mutateAsync({
+      project = await createHook.result.current.mutateAsync({
         name: "Project to delete",
-        repoUrl: "https://github.com/test/delete",
-        language: "Rust",
       });
     });
 
-    expect(getProjectById(projectId!)).toBeDefined();
+    expect(getProjectById(project!.id)).toBeDefined();
 
-    // Delete it
     const deleteHook = renderHook(() => useDeleteProject(), {
       wrapper: createWrapper(),
     });
 
     await act(async () => {
-      await deleteHook.result.current.mutateAsync(projectId!);
+      await deleteHook.result.current.mutateAsync(project!.id);
     });
 
-    expect(getProjectById(projectId!)).toBeUndefined();
+    expect(getProjectById(project!.id)).toBeUndefined();
   });
 });

@@ -3,7 +3,7 @@
 // All types are imported from src/types/* or defined inline where needed.
 
 import type { Workspace } from "@/contexts/workspace-context";
-import type { Project, ProjectRepository } from "@/types/project";
+import type { Project } from "@/types/project";
 import type { Task } from "@/types/task";
 import type { SprintWithTasks } from "@/types/sprint";
 import type {
@@ -72,15 +72,28 @@ export interface ExtendedWorkspace extends Workspace {
 
 export interface ExtendedProject extends Project {
   workspace_id: string;
-  repositories: ProjectRepository[];
   description: string;
   languages: string[];
-  last_commit_message: string;
-  last_commit_at: string;
   task_count: number;
   running_tasks: number;
   status: "active" | "idle" | "error";
   cost_usd: number;
+}
+
+export interface ExtendedRepository {
+  id: string;
+  project_id: string;
+  project_name: string;
+  workspace_id: string;
+  url: string;
+  owner: string | null;
+  name: string;
+  default_branch: string;
+  label: string;
+  languages: string[];
+  last_commit: string | null;
+  last_commit_at: string | null;
+  status: "active" | "inactive";
 }
 
 // ─── Helper: relative timestamps ───────────────────────────────────────────
@@ -171,20 +184,9 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     workspace_id: WS_ACME,
     name: "baarazify-app",
     path: "/repos/baarazify/app",
-    repositories: [
-      {
-        id: "repo_ac01fe_1",
-        url: "git@github.com:baarazify/app.git",
-        branch: "main",
-        label: "App",
-        path: "/repos/baarazify/app",
-      },
-    ],
     description:
       "Next.js recruitment platform with AI matching, job board, and applicant tracking",
     languages: ["TypeScript", "CSS", "HTML"],
-    last_commit_message: "feat: implement PKCE challenge generation",
-    last_commit_at: hoursAgo(2),
     priority: 1,
     active: true,
     executor: "claude_code",
@@ -199,27 +201,9 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     workspace_id: WS_MYAPP,
     name: "odx-exchange",
     path: "/repos/odx/exchange",
-    repositories: [
-      {
-        id: "repo_odx_web",
-        url: "git@github.com:odx-exchange/web.git",
-        branch: "main",
-        label: "Frontend",
-        path: "/repos/odx/web",
-      },
-      {
-        id: "repo_odx_engine",
-        url: "git@github.com:odx-exchange/engine.git",
-        branch: "main",
-        label: "Trading Engine",
-        path: "/repos/odx/engine",
-      },
-    ],
     description:
       "Full-stack DEX with Next.js frontend, Rust trading engine, and custody integration",
     languages: ["TypeScript", "Rust", "SQL", "CSS"],
-    last_commit_message: "feat: add step 2 workspace creation form",
-    last_commit_at: hoursAgo(1),
     priority: 1,
     active: true,
     executor: "claude_code",
@@ -234,27 +218,9 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     workspace_id: WS_SIDE,
     name: "pxl-scheduler",
     path: "/repos/pxl/scheduler",
-    repositories: [
-      {
-        id: "repo_pxl_sched",
-        url: "git@github.com:pxl-node/scheduler.git",
-        branch: "main",
-        label: "Scheduler",
-        path: "/repos/pxl/scheduler",
-      },
-      {
-        id: "repo_pxl_queue",
-        url: "git@github.com:pxl-node/queue.git",
-        branch: "main",
-        label: "Queue",
-        path: "/repos/pxl/queue",
-      },
-    ],
     description:
       "Job scheduler for distributed GPU rendering — queue management, worker orchestration",
     languages: ["TypeScript", "Rust"],
-    last_commit_message: "feat: implement priority queue for render jobs",
-    last_commit_at: minutesAgo(30),
     priority: 1,
     active: true,
     executor: "claude_code",
@@ -269,27 +235,9 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     workspace_id: WS_SIDE,
     name: "pxl-gpu-runtime",
     path: "/repos/pxl/gpu-runtime",
-    repositories: [
-      {
-        id: "repo_pxl_gpu",
-        url: "git@github.com:pxl-node/gpu-runtime.git",
-        branch: "main",
-        label: "Runtime",
-        path: "/repos/pxl/gpu-runtime",
-      },
-      {
-        id: "repo_pxl_shaders",
-        url: "git@github.com:pxl-node/shaders.git",
-        branch: "develop",
-        label: "Shaders",
-        path: "/repos/pxl/shaders",
-      },
-    ],
     description:
       "GPU compute runtime with CUDA/Metal backends and shader compilation pipeline",
     languages: ["Rust", "CUDA", "TOML"],
-    last_commit_message: "feat: add Metal backend for M-series GPU support",
-    last_commit_at: hoursAgo(3),
     priority: 1,
     active: true,
     executor: "claude_code",
@@ -304,20 +252,9 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     workspace_id: WS_SIDE,
     name: "pxl-api",
     path: "/repos/pxl/api",
-    repositories: [
-      {
-        id: "repo_pxl_api",
-        url: "git@github.com:pxl-node/api.git",
-        branch: "main",
-        label: "API",
-        path: "/repos/pxl/api",
-      },
-    ],
     description:
       "REST/GraphQL API for submitting render jobs and managing GPU node fleet",
     languages: ["TypeScript", "SQL"],
-    last_commit_message: "fix: handle timeout on long-running render jobs",
-    last_commit_at: hoursAgo(6),
     priority: 2,
     active: true,
     executor: "claude_code",
@@ -326,6 +263,142 @@ export const MOCK_PROJECTS: ExtendedProject[] = [
     running_tasks: 0,
     status: "idle",
     cost_usd: 0.18,
+  },
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// REPOSITORIES
+// ═══════════════════════════════════════════════════════════════════════════
+
+const REPO_ACME_APP = "repo_ac01fe_1";
+const REPO_ODX_WEB = "repo_odx_web";
+const REPO_ODX_ENGINE = "repo_odx_engine";
+const REPO_PXL_SCHED = "repo_pxl_sched";
+const REPO_PXL_QUEUE = "repo_pxl_queue";
+const REPO_PXL_GPU = "repo_pxl_gpu";
+const REPO_PXL_SHADERS = "repo_pxl_shaders";
+const REPO_PXL_API = "repo_pxl_api";
+
+export const MOCK_REPOSITORIES: ExtendedRepository[] = [
+  {
+    id: REPO_ACME_APP,
+    project_id: PROJ_ACME_FE,
+    project_name: "baarazify-app",
+    workspace_id: WS_ACME,
+    url: "git@github.com:baarazify/app.git",
+    owner: "baarazify",
+    name: "app",
+    default_branch: "main",
+    label: "App",
+    languages: ["TypeScript", "CSS", "HTML"],
+    last_commit: "feat: implement PKCE challenge generation",
+    last_commit_at: hoursAgo(2),
+    status: "active",
+  },
+  {
+    id: REPO_ODX_WEB,
+    project_id: PROJ_MYAPP_WEB,
+    project_name: "odx-exchange",
+    workspace_id: WS_MYAPP,
+    url: "git@github.com:odx-exchange/web.git",
+    owner: "odx-exchange",
+    name: "web",
+    default_branch: "main",
+    label: "Frontend",
+    languages: ["TypeScript", "CSS"],
+    last_commit: "feat: add step 2 workspace creation form",
+    last_commit_at: hoursAgo(1),
+    status: "active",
+  },
+  {
+    id: REPO_ODX_ENGINE,
+    project_id: PROJ_MYAPP_WEB,
+    project_name: "odx-exchange",
+    workspace_id: WS_MYAPP,
+    url: "git@github.com:odx-exchange/engine.git",
+    owner: "odx-exchange",
+    name: "engine",
+    default_branch: "main",
+    label: "Trading Engine",
+    languages: ["Rust", "SQL"],
+    last_commit: "fix: order matching race condition",
+    last_commit_at: hoursAgo(4),
+    status: "active",
+  },
+  {
+    id: REPO_PXL_SCHED,
+    project_id: PROJ_OSS_LIB,
+    project_name: "pxl-scheduler",
+    workspace_id: WS_SIDE,
+    url: "git@github.com:pxl-node/scheduler.git",
+    owner: "pxl-node",
+    name: "scheduler",
+    default_branch: "main",
+    label: "Scheduler",
+    languages: ["TypeScript", "Rust"],
+    last_commit: "feat: implement priority queue for render jobs",
+    last_commit_at: minutesAgo(30),
+    status: "active",
+  },
+  {
+    id: REPO_PXL_QUEUE,
+    project_id: PROJ_OSS_LIB,
+    project_name: "pxl-scheduler",
+    workspace_id: WS_SIDE,
+    url: "git@github.com:pxl-node/queue.git",
+    owner: "pxl-node",
+    name: "queue",
+    default_branch: "main",
+    label: "Queue",
+    languages: ["TypeScript"],
+    last_commit: "refactor: simplify queue drain logic",
+    last_commit_at: hoursAgo(8),
+    status: "active",
+  },
+  {
+    id: REPO_PXL_GPU,
+    project_id: PROJ_PXL_GPU,
+    project_name: "pxl-gpu-runtime",
+    workspace_id: WS_SIDE,
+    url: "git@github.com:pxl-node/gpu-runtime.git",
+    owner: "pxl-node",
+    name: "gpu-runtime",
+    default_branch: "main",
+    label: "Runtime",
+    languages: ["Rust", "CUDA"],
+    last_commit: "feat: add Metal backend for M-series GPU support",
+    last_commit_at: hoursAgo(3),
+    status: "active",
+  },
+  {
+    id: REPO_PXL_SHADERS,
+    project_id: PROJ_PXL_GPU,
+    project_name: "pxl-gpu-runtime",
+    workspace_id: WS_SIDE,
+    url: "git@github.com:pxl-node/shaders.git",
+    owner: "pxl-node",
+    name: "shaders",
+    default_branch: "develop",
+    label: "Shaders",
+    languages: ["CUDA", "TOML"],
+    last_commit: "fix: shader compilation on AMD GPUs",
+    last_commit_at: hoursAgo(12),
+    status: "active",
+  },
+  {
+    id: REPO_PXL_API,
+    project_id: PROJ_PXL_API,
+    project_name: "pxl-api",
+    workspace_id: WS_SIDE,
+    url: "git@github.com:pxl-node/api.git",
+    owner: "pxl-node",
+    name: "api",
+    default_branch: "main",
+    label: "API",
+    languages: ["TypeScript", "SQL"],
+    last_commit: "fix: handle timeout on long-running render jobs",
+    last_commit_at: hoursAgo(6),
+    status: "active",
   },
 ];
 

@@ -4,7 +4,6 @@ import {
   timestamp,
   uuid,
   index,
-  jsonb,
   pgEnum,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -23,12 +22,6 @@ export const project = pgTable(
       .default(sql`gen_random_uuid()`),
     name: text("name").notNull(),
     description: text("description"),
-    repoUrl: text("repo_url"),
-    repoOwner: text("repo_owner"),
-    repoName: text("repo_name"),
-    defaultBranch: text("default_branch").default("main"),
-    languages: jsonb("languages").$type<string[]>(),
-    lastCommit: text("last_commit"),
     status: projectStatusEnum("status").default("active").notNull(),
     workspaceId: uuid("workspace_id")
       .notNull()

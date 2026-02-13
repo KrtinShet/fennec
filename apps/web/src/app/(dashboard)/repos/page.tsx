@@ -9,20 +9,14 @@ import {
   ExternalLink,
   Clock,
   CircleDot,
-  Cpu,
-  Bot,
-  DollarSign,
-  ListChecks,
-  Activity,
 } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
+import { useGetRepositories, useCreateRepository } from "@/api/repository";
 import { useGetProjects } from "@/api/project";
-import { EXECUTOR_LABELS, type ExecutorType } from "@/types/project";
-import type { ExtendedProject } from "@/api/mock/data";
+import type { ExtendedRepository } from "@/api/mock/data";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -45,32 +39,20 @@ const LANGUAGE_COLORS: Record<string, string> = {
   TOML: "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
 };
 
-const MODEL_LABELS: Record<string, { label: string; color: string }> = {
-  "claude-opus-4-6": {
-    label: "Opus",
-    color: "bg-blue-500/15 text-blue-300 border-blue-500/30",
-  },
-  "claude-sonnet-4-5-20250929": {
-    label: "Sonnet",
-    color: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  },
-  o3: {
-    label: "o3",
-    color: "bg-purple-500/15 text-purple-300 border-purple-500/30",
-  },
-};
-
 const STATUS_CONFIG = {
   active: {
     label: "Active",
     dot: "bg-emerald-400",
     ring: "ring-emerald-400/20",
   },
-  idle: { label: "Idle", dot: "bg-zinc-400", ring: "ring-zinc-400/20" },
-  error: { label: "Error", dot: "bg-red-400", ring: "ring-red-400/20" },
+  inactive: {
+    label: "Inactive",
+    dot: "bg-zinc-400",
+    ring: "ring-zinc-400/20",
+  },
 } as const;
 
-type FilterStatus = "all" | "active" | "idle" | "error";
+type FilterStatus = "all" | "active" | "inactive";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -85,13 +67,16 @@ function formatRelativeTime(dateStr: string): string {
   return `${days}d ago`;
 }
 
-function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`;
+function parseRepoName(url: string): string {
+  if (!url) return "";
+  const cleaned = url.replace(/\/+$/, "").replace(/\.git$/, "");
+  const segments = cleaned.split(/[/:]/);
+  return segments[segments.length - 1] || "";
 }
 
 // ─── Loading Skeleton ────────────────────────────────────────────────────────
 
-function ProjectsSkeleton() {
+function ReposSkeleton() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -104,8 +89,8 @@ function ProjectsSkeleton() {
         </div>
         <Skeleton className="h-9 w-32 rounded-lg" />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {Array.from({ length: 3 }).map((_, i) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {Array.from({ length: 2 }).map((_, i) => (
           <Card key={i}>
             <CardContent className="p-5 space-y-3">
               <Skeleton className="h-3 w-20" />
@@ -180,14 +165,10 @@ function StatCard({
   );
 }
 
-// ─── Project Card ────────────────────────────────────────────────────────────
+// ─── Repo Card ──────────────────────────────────────────────────────────────
 
-function ProjectCardItem({ project }: { project: ExtendedProject }) {
-  const statusCfg = STATUS_CONFIG[project.status];
-  const modelInfo = MODEL_LABELS[project.model ?? ""] ?? {
-    label: project.model ?? "Unknown",
-    color: "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
-  };
+function RepoCardItem({ repo }: { repo: ExtendedRepository }) {
+  const statusCfg = STATUS_CONFIG[repo.status];
 
   return (
     <Card className="group hover:border-border transition-colors duration-200">
@@ -196,7 +177,7 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold truncate">{project.name}</h3>
+              <h3 className="text-sm font-semibold truncate">{repo.name}</h3>
               <div className={cn("flex items-center gap-1.5 shrink-0")}>
                 <div
                   className={cn(
@@ -210,50 +191,47 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
                 </span>
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
-              {project.description}
-            </p>
+            {repo.label && (
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {repo.label}
+              </p>
+            )}
+          </div>
+          {/* Project badge */}
+          <span className="inline-flex items-center rounded-md border border-border/50 bg-muted/30 px-2 py-0.5 text-[10px] font-medium text-muted-foreground shrink-0">
+            <FolderKanban className="h-2.5 w-2.5 mr-1" />
+            {repo.project_name}
+          </span>
+        </div>
+
+        {/* URL + Branch */}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-mono truncate">
+            <ExternalLink className="h-3 w-3 shrink-0" />
+            <span className="truncate">{repo.url}</span>
+          </div>
+          <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <GitBranch className="h-3 w-3" />
+            <span className="font-mono font-medium">{repo.default_branch}</span>
           </div>
         </div>
 
-        {/* Repositories */}
-        {(project.repositories ?? []).length > 0 && (
-          <div className="space-y-1.5">
-            {(project.repositories ?? []).map((repo) => (
-              <div key={repo.id} className="space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-mono truncate">
-                  <ExternalLink className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{repo.url}</span>
-                </div>
-                <div className="flex items-center gap-3 text-[11px]">
-                  <div className="flex items-center gap-1 text-muted-foreground">
-                    <GitBranch className="h-3 w-3" />
-                    <span className="font-mono font-medium">{repo.branch}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
         {/* Last commit */}
-        {project.last_commit_at && (
+        {repo.last_commit && (
+          <p className="text-[11px] text-muted-foreground/80 truncate italic">
+            &ldquo;{repo.last_commit}&rdquo;
+          </p>
+        )}
+        {repo.last_commit_at && (
           <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <Clock className="h-3 w-3" />
-            <span>{formatRelativeTime(project.last_commit_at)}</span>
+            <span>{formatRelativeTime(repo.last_commit_at)}</span>
           </div>
-        )}
-
-        {/* Last commit message */}
-        {project.last_commit_message && (
-          <p className="text-[11px] text-muted-foreground/80 truncate italic">
-            &ldquo;{project.last_commit_message}&rdquo;
-          </p>
         )}
 
         {/* Language badges */}
         <div className="flex flex-wrap gap-1.5">
-          {(project.languages ?? []).map((lang) => (
+          {(repo.languages ?? []).map((lang) => (
             <span
               key={lang}
               className={cn(
@@ -265,46 +243,6 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
               {lang}
             </span>
           ))}
-        </div>
-
-        {/* Bottom row: Agent config + Tasks + Cost */}
-        <div className="flex items-center justify-between border-t border-border/30 pt-3">
-          <div className="flex items-center gap-2">
-            {/* Executor */}
-            <span className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-              <Cpu className="h-2.5 w-2.5" />
-              {
-                EXECUTOR_LABELS[
-                  (project.executor ?? "claude_code") as ExecutorType
-                ]
-              }
-            </span>
-            {/* Model */}
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold",
-                modelInfo.color,
-              )}
-            >
-              <Bot className="h-2.5 w-2.5" />
-              {modelInfo.label}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <ListChecks className="h-3 w-3" />
-              {project.task_count ?? 0}
-            </span>
-            {(project.running_tasks ?? 0) > 0 && (
-              <span className="flex items-center gap-1 text-emerald-400">
-                <Activity className="h-3 w-3" />
-                {project.running_tasks}
-              </span>
-            )}
-            <span className="font-mono tabular-nums">
-              {formatCurrency(project.cost_usd ?? 0)}
-            </span>
-          </div>
         </div>
       </CardContent>
     </Card>
@@ -320,19 +258,39 @@ function AddRepoDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { currentWorkspace } = useWorkspace();
+  const { projects } = useGetProjects(currentWorkspace?.id ?? "");
+  const createRepo = useCreateRepository();
+  const [projectId, setProjectId] = useState("");
   const [name, setName] = useState("");
   const [gitUrl, setGitUrl] = useState("");
   const [branch, setBranch] = useState("main");
-  const [description, setDescription] = useState("");
 
-  function handleSubmit(e: FormEvent) {
+  function handleUrlChange(value: string) {
+    setGitUrl(value);
+    const parsed = parseRepoName(value);
+    if (parsed) setName(parsed);
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    // Mock: just close the dialog
-    onOpenChange(false);
-    setName("");
-    setGitUrl("");
-    setBranch("main");
-    setDescription("");
+    if (!projectId || !gitUrl || !name) return;
+
+    try {
+      await createRepo.mutateAsync({
+        projectId,
+        url: gitUrl,
+        name,
+        defaultBranch: branch,
+      });
+      onOpenChange(false);
+      setProjectId("");
+      setName("");
+      setGitUrl("");
+      setBranch("main");
+    } catch {
+      // error handled by mutation
+    }
   }
 
   return (
@@ -341,10 +299,40 @@ function AddRepoDialog({
         <DialogHeader>
           <DialogTitle className="text-base">Add Repo</DialogTitle>
           <DialogDescription className="text-xs">
-            Link a new repository to this project.
+            Link a new repository to a project.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              Project <span className="text-destructive">*</span>
+            </label>
+            <select
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              required
+            >
+              <option value="">Select a project...</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              Git URL <span className="text-destructive">*</span>
+            </label>
+            <Input
+              value={gitUrl}
+              onChange={(e) => handleUrlChange(e.target.value)}
+              placeholder="git@github.com:org/repo.git"
+              className="text-xs font-mono"
+              required
+            />
+          </div>
           <div className="space-y-2">
             <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
               Repo Name
@@ -352,20 +340,8 @@ function AddRepoDialog({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="my-project"
+              placeholder="repo-name"
               className="text-xs"
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              Git URL
-            </label>
-            <Input
-              value={gitUrl}
-              onChange={(e) => setGitUrl(e.target.value)}
-              placeholder="git@github.com:org/repo.git"
-              className="text-xs font-mono"
               required
             />
           </div>
@@ -380,18 +356,6 @@ function AddRepoDialog({
               className="text-xs font-mono"
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
-              Description
-            </label>
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief description of this project..."
-              className="text-xs resize-none"
-              rows={3}
-            />
-          </div>
           <DialogFooter>
             <Button
               type="button"
@@ -401,8 +365,8 @@ function AddRepoDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" size="sm">
-              Add Repo
+            <Button type="submit" size="sm" disabled={createRepo.isPending}>
+              {createRepo.isPending ? "Adding..." : "Add Repo"}
             </Button>
           </DialogFooter>
         </form>
@@ -413,10 +377,11 @@ function AddRepoDialog({
 
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
-export default function ProjectsPage() {
+export default function ReposPage() {
   const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id ?? "";
-  const { projects, projectsLoading: loading } = useGetProjects(workspaceId);
+  const { repositories, repositoriesLoading: loading } =
+    useGetRepositories(workspaceId);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
@@ -424,34 +389,32 @@ export default function ProjectsPage() {
 
   // Compute stats
   const stats = useMemo(() => {
-    const totalProjects = projects.length;
-    const totalTasks = projects.reduce(
-      (sum, p) => sum + (p.task_count ?? 0),
-      0,
-    );
-    const totalCost = projects.reduce((sum, p) => sum + (p.cost_usd ?? 0), 0);
-    const activeCount = projects.filter((p) => p.status === "active").length;
-    return { totalProjects, totalTasks, totalCost, activeCount };
-  }, [projects]);
+    const totalRepos = repositories.length;
+    const activeCount = repositories.filter(
+      (r) => r.status === "active",
+    ).length;
+    const uniqueProjects = new Set(repositories.map((r) => r.project_id)).size;
+    return { totalRepos, activeCount, uniqueProjects };
+  }, [repositories]);
 
-  // Filtered projects
+  // Filtered repos
   const filtered = useMemo(() => {
-    let result = projects;
+    let result = repositories;
     if (statusFilter !== "all") {
-      result = result.filter((p) => p.status === statusFilter);
+      result = result.filter((r) => r.status === statusFilter);
     }
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q) ||
-          (p.languages ?? []).some((l) => l.toLowerCase().includes(q)) ||
-          (p.repositories ?? []).some((r) => r.url.toLowerCase().includes(q)),
+        (r) =>
+          r.name.toLowerCase().includes(q) ||
+          r.url.toLowerCase().includes(q) ||
+          r.project_name.toLowerCase().includes(q) ||
+          (r.languages ?? []).some((l) => l.toLowerCase().includes(q)),
       );
     }
     return result;
-  }, [projects, search, statusFilter]);
+  }, [repositories, search, statusFilter]);
 
   // ── No workspace ────────────────────────────────────────────────────────
 
@@ -467,7 +430,7 @@ export default function ProjectsPage() {
               Select a workspace
             </p>
             <p className="text-xs text-muted-foreground/60 mt-0.5">
-              to view projects
+              to view repos
             </p>
           </div>
         </div>
@@ -478,12 +441,12 @@ export default function ProjectsPage() {
   // ── Loading ─────────────────────────────────────────────────────────────
 
   if (loading) {
-    return <ProjectsSkeleton />;
+    return <ReposSkeleton />;
   }
 
   // ── Empty state ─────────────────────────────────────────────────────────
 
-  if (projects.length === 0) {
+  if (repositories.length === 0) {
     return (
       <div className="flex-1 overflow-y-auto">
         <div className="flex flex-col items-center justify-center h-full gap-3 text-center animate-fade-in">
@@ -530,27 +493,20 @@ export default function ProjectsPage() {
         </div>
 
         {/* ── Stats Grid ──────────────────────────────────────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <StatCard
             label="Total Repos"
-            value={String(stats.totalProjects)}
+            value={String(stats.totalRepos)}
             subtext={`${stats.activeCount} active`}
-            icon={FolderKanban}
+            icon={GitBranch}
             iconBg="bg-blue-500/10 text-blue-400"
           />
           <StatCard
-            label="Total Tasks"
-            value={String(stats.totalTasks)}
-            subtext="across all repos"
-            icon={ListChecks}
+            label="Total Projects"
+            value={String(stats.uniqueProjects)}
+            subtext="with linked repos"
+            icon={FolderKanban}
             iconBg="bg-emerald-500/10 text-emerald-400"
-          />
-          <StatCard
-            label="Total Cost"
-            value={formatCurrency(stats.totalCost)}
-            subtext="this period"
-            icon={DollarSign}
-            iconBg="bg-amber-500/10 text-amber-400"
           />
         </div>
 
@@ -566,7 +522,7 @@ export default function ProjectsPage() {
             />
           </div>
           <div className="flex gap-1 rounded-lg border border-border/50 p-1 bg-background">
-            {(["all", "active", "idle", "error"] as FilterStatus[]).map((s) => (
+            {(["all", "active", "inactive"] as FilterStatus[]).map((s) => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
@@ -583,7 +539,7 @@ export default function ProjectsPage() {
           </div>
         </div>
 
-        {/* ── Project Cards Grid ──────────────────────────────────────── */}
+        {/* ── Repo Cards Grid ──────────────────────────────────────── */}
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-2 text-center">
             <CircleDot className="h-6 w-6 text-muted-foreground/30 mb-1" />
@@ -602,13 +558,13 @@ export default function ProjectsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((project, index) => (
+            {filtered.map((repo, index) => (
               <div
-                key={project.id}
+                key={repo.id}
                 className="animate-fade-in"
                 style={{ animationDelay: `${index * 50}ms` }}
               >
-                <ProjectCardItem project={project} />
+                <RepoCardItem repo={repo} />
               </div>
             ))}
           </div>

@@ -14,6 +14,12 @@ import {
   getProjectById,
   updateProject,
   deleteProject,
+  // Repository
+  createRepository,
+  getRepositoriesByProject,
+  getRepositoryById,
+  updateRepository,
+  deleteRepository,
   // Task
   createTask,
   getTaskById,
@@ -61,12 +67,11 @@ describe("Workspace CRUD lifecycle", () => {
 describe("Project CRUD lifecycle", () => {
   it("create → read → update → delete", () => {
     const wsId = createWorkspace({ name: "Proj WS", description: "d" });
-    const id = createProject({
+    const proj = createProject({
       name: "Lifecycle Proj",
-      repoUrl: "https://github.com/test/lc",
-      language: "TypeScript",
       workspaceId: wsId,
     });
+    const id = proj.id;
 
     expect(getProjectById(id)).toBeDefined();
     expect(getProjectById(id)!.name).toBe("Lifecycle Proj");
@@ -78,6 +83,43 @@ describe("Project CRUD lifecycle", () => {
 
     deleteProject(id);
     expect(getProjectById(id)).toBeUndefined();
+  });
+});
+
+describe("Repository CRUD lifecycle", () => {
+  it("create → read → update → delete", () => {
+    const proj = createProject({ name: "Repo LC Proj", workspaceId: "ws_lc" });
+    const repo = createRepository({
+      projectId: proj.id,
+      url: "git@github.com:test/lc-repo.git",
+      name: "lc-repo",
+      defaultBranch: "main",
+      label: "Main",
+      languages: ["TypeScript"],
+    });
+
+    expect(getRepositoryById(repo.id)).toBeDefined();
+    expect(getRepositoryById(repo.id)!.name).toBe("lc-repo");
+    expect(
+      getRepositoriesByProject(proj.id).some((r) => r.id === repo.id),
+    ).toBe(true);
+
+    updateRepository(repo.id, { name: "Updated Repo", status: "inactive" });
+    expect(getRepositoryById(repo.id)!.name).toBe("Updated Repo");
+    expect(getRepositoryById(repo.id)!.status).toBe("inactive");
+
+    deleteRepository(repo.id);
+    expect(getRepositoryById(repo.id)).toBeUndefined();
+  });
+
+  it("cascade-deletes when parent project is deleted", () => {
+    const proj = createProject({ name: "Cascade Proj", workspaceId: "ws_lc" });
+    const r1 = createRepository({ projectId: proj.id, url: "u1", name: "r1" });
+    const r2 = createRepository({ projectId: proj.id, url: "u2", name: "r2" });
+
+    deleteProject(proj.id);
+    expect(getRepositoryById(r1.id)).toBeUndefined();
+    expect(getRepositoryById(r2.id)).toBeUndefined();
   });
 });
 

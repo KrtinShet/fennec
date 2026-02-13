@@ -1,11 +1,3 @@
-export interface ProjectRepository {
-  id: string;
-  url: string;
-  branch: string;
-  label: string;
-  path: string;
-}
-
 export interface Project {
   id: string;
   name: string;

@@ -12,6 +12,7 @@ import type { CostSummary } from "@/types/cost";
 import {
   type ExtendedThread,
   type ExtendedProject,
+  type ExtendedRepository,
   type ExtendedWorkspace,
   type ThreadType,
   MOCK_THREADS,
@@ -19,6 +20,7 @@ import {
   MOCK_TASKS,
   MOCK_SPRINTS,
   MOCK_PROJECTS,
+  MOCK_REPOSITORIES,
   MOCK_WORKSPACES,
   MOCK_FLOWS,
   MOCK_FLOW_RUNS,
@@ -40,6 +42,7 @@ type StoreEvent =
   | "projects"
   | "workspaces"
   | "flows"
+  | "repositories"
   | "activity"
   | "costs";
 
@@ -75,6 +78,7 @@ let messages: Message[] = [...MOCK_MESSAGES];
 let tasks: (Task & { workspace_id: string })[] = [...MOCK_TASKS];
 let sprints: SprintWithTasks[] = [...MOCK_SPRINTS];
 let projects: ExtendedProject[] = [...MOCK_PROJECTS];
+let repositories: ExtendedRepository[] = [...MOCK_REPOSITORIES];
 let flows: Flow[] = [...MOCK_FLOWS];
 let flowRuns: FlowRun[] = [...MOCK_FLOW_RUNS];
 const flowTemplates: FlowTemplate[] = [...MOCK_FLOW_TEMPLATES];
@@ -140,11 +144,13 @@ export function deleteWorkspace(id: string): void {
   sprints = sprints.filter((s) => s.workspace_id !== id);
   flows = flows.filter((f) => f.workspace_id !== id);
   projects = projects.filter((p) => p.workspace_id !== id);
+  repositories = repositories.filter((r) => r.workspace_id !== id);
   activityEvents = activityEvents.filter((e) => e.workspace_id !== id);
   workspaces = workspaces.filter((w) => w.id !== id);
 
   storeEmitter.emit("workspaces");
   storeEmitter.emit("projects");
+  storeEmitter.emit("repositories");
   storeEmitter.emit("threads");
   storeEmitter.emit("messages");
   storeEmitter.emit("tasks");
@@ -511,30 +517,16 @@ export function addProject(project: ExtendedProject): void {
 
 export function createProject(data: {
   name: string;
-  repoUrl: string;
-  language: string;
   workspaceId: string;
-}): string {
+}): ExtendedProject {
   const id = nextId("proj");
-  const now = new Date().toISOString();
   const project: ExtendedProject = {
     id,
     workspace_id: data.workspaceId,
     name: data.name,
     path: `/repos/${data.name}`,
-    repositories: [
-      {
-        id: nextId("repo"),
-        url: data.repoUrl,
-        branch: "main",
-        label: data.name,
-        path: `/repos/${data.name}`,
-      },
-    ],
     description: "",
-    languages: [data.language],
-    last_commit_message: "Initial commit",
-    last_commit_at: now,
+    languages: [],
     priority: 5,
     active: true,
     executor: "claude_code",
@@ -545,7 +537,7 @@ export function createProject(data: {
     cost_usd: 0,
   };
   addProject(project);
-  return id;
+  return project;
 }
 
 export function getProjectById(id: string): ExtendedProject | undefined {
@@ -575,16 +567,85 @@ export function deleteProject(id: string): void {
   tasks = tasks.filter((t) => t.project_id !== id);
   sprints = sprints.filter((s) => s.project_id !== id);
   flows = flows.filter((f) => f.project_id !== id);
+  repositories = repositories.filter((r) => r.project_id !== id);
   activityEvents = activityEvents.filter((e) => e.project_id !== id);
   projects = projects.filter((p) => p.id !== id);
 
   storeEmitter.emit("projects");
+  storeEmitter.emit("repositories");
   storeEmitter.emit("threads");
   storeEmitter.emit("messages");
   storeEmitter.emit("tasks");
   storeEmitter.emit("sprints");
   storeEmitter.emit("flows");
   storeEmitter.emit("activity");
+}
+
+// ─── Repository Operations ─────────────────────────────────────────────────
+
+export function getRepositoriesByWorkspace(
+  workspaceId: string,
+): ExtendedRepository[] {
+  return repositories.filter((r) => r.workspace_id === workspaceId);
+}
+
+export function getRepositoriesByProject(
+  projectId: string,
+): ExtendedRepository[] {
+  return repositories.filter((r) => r.project_id === projectId);
+}
+
+export function getRepositoryById(id: string): ExtendedRepository | undefined {
+  return repositories.find((r) => r.id === id);
+}
+
+export function createRepository(data: {
+  projectId: string;
+  url: string;
+  name: string;
+  defaultBranch?: string;
+  label?: string;
+  languages?: string[];
+}): ExtendedRepository {
+  const proj = projects.find((p) => p.id === data.projectId);
+  const repo: ExtendedRepository = {
+    id: nextId("repo"),
+    project_id: data.projectId,
+    project_name: proj?.name ?? "",
+    workspace_id: proj?.workspace_id ?? "",
+    url: data.url,
+    owner: null,
+    name: data.name,
+    default_branch: data.defaultBranch ?? "main",
+    label: data.label ?? data.name,
+    languages: data.languages ?? [],
+    last_commit: null,
+    last_commit_at: null,
+    status: "active",
+  };
+  repositories = [...repositories, repo];
+  storeEmitter.emit("repositories");
+  return repo;
+}
+
+export function updateRepository(
+  id: string,
+  updates: Partial<
+    Pick<
+      ExtendedRepository,
+      "url" | "name" | "default_branch" | "label" | "languages" | "status"
+    >
+  >,
+): void {
+  repositories = repositories.map((r) =>
+    r.id === id ? { ...r, ...updates } : r,
+  );
+  storeEmitter.emit("repositories");
+}
+
+export function deleteRepository(id: string): void {
+  repositories = repositories.filter((r) => r.id !== id);
+  storeEmitter.emit("repositories");
 }
 
 // ─── Sprint Plan Operations ────────────────────────────────────────────────

@@ -89,11 +89,7 @@ export function useCreateProject(workspaceId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: {
-      name: string;
-      repoUrl: string;
-      language: string;
-    }) => {
+    mutationFn: async (data: { name: string }) => {
       if (USE_REAL_API) {
         const res = await apiClient<{ data: ExtendedProject }>(
           `/api/workspaces/${workspaceId}/projects`,

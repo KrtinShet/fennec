@@ -30,11 +30,13 @@ export function RenameWorkspaceDialog({
   const updateMutation = useUpdateWorkspace();
   const { toast } = useToast();
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (workspace && open) {
       setName(workspace.name);
     }
   }, [workspace, open]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const nameError =
     name.length > 0 && (name.length < 3 || name.length > 50)

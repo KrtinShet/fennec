@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { useCreateProject } from "@/api/project";
+import { useCreateRepository } from "@/api/repository";
 import { useToast } from "@/components/ui/toast";
 import { GitBranch, FolderPlus, ArrowLeft } from "lucide-react";
 
@@ -46,6 +47,7 @@ export function CreateProjectDialog({
   const { currentWorkspace } = useWorkspace();
   const { refreshProjects, setCurrentProject } = useProject();
   const createProject = useCreateProject(currentWorkspace?.id ?? "");
+  const createRepo = useCreateRepository();
   const { toast } = useToast();
 
   const nameError =
@@ -76,11 +78,16 @@ export function CreateProjectDialog({
 
     setSubmitting(true);
     try {
-      const created = await createProject.mutateAsync({
-        name,
-        repoUrl: mode === "link" ? repoUrl : "",
-        language,
-      });
+      const created = await createProject.mutateAsync({ name });
+      if (mode === "link" && repoUrl) {
+        const parsedName = parseRepoName(repoUrl);
+        await createRepo.mutateAsync({
+          projectId: created.id,
+          url: repoUrl,
+          name: parsedName || name,
+          languages: language ? [language] : [],
+        });
+      }
       await refreshProjects();
       setCurrentProject(created);
       toast({

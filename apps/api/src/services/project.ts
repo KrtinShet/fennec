@@ -33,21 +33,11 @@ export async function createProject({
   workspaceId,
   name,
   description,
-  repoUrl,
-  repoOwner,
-  repoName,
-  defaultBranch,
-  languages,
 }: {
   db: DB;
   workspaceId: string;
   name: string;
   description?: string;
-  repoUrl?: string;
-  repoOwner?: string;
-  repoName?: string;
-  defaultBranch?: string;
-  languages?: string[];
 }) {
   const [row] = await db
     .insert(project)
@@ -55,11 +45,6 @@ export async function createProject({
       workspaceId,
       name,
       description,
-      repoUrl,
-      repoOwner,
-      repoName,
-      defaultBranch,
-      languages,
     })
     .returning();
   return row;
@@ -75,11 +60,6 @@ export async function updateProject({
   updates: Partial<{
     name: string;
     description: string;
-    repoUrl: string;
-    repoOwner: string;
-    repoName: string;
-    defaultBranch: string;
-    languages: string[];
     status: "active" | "archived";
   }>;
 }) {

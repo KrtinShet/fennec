@@ -159,21 +159,15 @@ describe("Sprint Operations", () => {
 });
 
 describe("Project Operations", () => {
-  it("createProject generates project with repository", () => {
-    const id = createProject({
+  it("createProject generates project", () => {
+    const proj = createProject({
       name: "test-proj",
-      repoUrl: "https://github.com/test/repo",
-      language: "TypeScript",
       workspaceId: "ws_proj_test",
     });
-    expect(id).toMatch(/^proj_/);
+    expect(proj.id).toMatch(/^proj_/);
 
     const projects = getProjectsByWorkspace("ws_proj_test");
     expect(projects).toHaveLength(1);
-    expect(projects[0].repositories).toHaveLength(1);
-    expect(projects[0].repositories[0].url).toBe(
-      "https://github.com/test/repo",
-    );
-    expect(projects[0].languages).toContain("TypeScript");
+    expect(projects[0].name).toBe("test-proj");
   });
 });

@@ -82,6 +82,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     null,
   );
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (workspacesLoading || fetchedWorkspaces.length === 0) return;
 
@@ -96,6 +97,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       applyAccentColor(getAccent(fetchedWorkspaces[0]));
     }
   }, [fetchedWorkspaces, workspacesLoading]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const setCurrentWorkspace = useCallback((ws: any) => {
     setCurrentWorkspaceState(ws);

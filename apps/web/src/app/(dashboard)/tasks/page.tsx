@@ -161,11 +161,7 @@ export default function TasksPage() {
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
-  const {
-    tasks,
-    tasksLoading: loading,
-    tasksRefetch: refetch,
-  } = useGetTasks(projectId, workspaceId);
+  const { tasks, tasksLoading: loading } = useGetTasks(projectId, workspaceId);
   const createTaskMutation = useCreateTask(projectId, workspaceId);
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);

@@ -7,6 +7,7 @@ import { createAuth } from "@fennec/auth";
 import { getDb } from "./lib/db";
 import workspaceRoutes from "./routes/workspace";
 import projectRoutes from "./routes/project";
+import repositoryRoutes from "./routes/repository";
 import { taskRoutes } from "./routes/task";
 import sprintRoutes from "./routes/sprint";
 import threadRoutes from "./routes/thread";
@@ -45,6 +46,7 @@ app.use("*", authMiddleware);
 // ─── Mount Domain Routers (Protected) ───────────────────────────────────
 app.route("/", workspaceRoutes);
 app.route("/", projectRoutes);
+app.route("/", repositoryRoutes);
 app.route("/", taskRoutes);
 app.route("/", sprintRoutes);
 app.route("/", threadRoutes);

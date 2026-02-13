@@ -86,6 +86,90 @@ test.describe("API CRUD endpoints", () => {
     expect(deleteRes.ok()).toBe(true);
   });
 
+  test("Repository CRUD routes respond", async ({ request }) => {
+    // First create a workspace + project to attach repos to
+    const wsRes = await request.post(`${API_BASE}/api/workspaces`, {
+      data: { name: "Repo E2E WS", slug: "repo-e2e", description: "test" },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const wsId = (await wsRes.json()).data.id;
+
+    const projRes = await request.post(
+      `${API_BASE}/api/workspaces/${wsId}/projects`,
+      {
+        data: { name: "Repo E2E Project" },
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    expect(projRes.status()).toBe(201);
+    const projId = (await projRes.json()).data.id;
+
+    // Create repository
+    const createRes = await request.post(
+      `${API_BASE}/api/projects/${projId}/repositories`,
+      {
+        data: {
+          url: "git@github.com:e2e/test-repo.git",
+          name: "test-repo",
+          defaultBranch: "main",
+        },
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    expect(createRes.status()).toBe(201);
+    const created = await createRes.json();
+    expect(created.data.name).toBe("test-repo");
+    const repoId = created.data.id;
+
+    // List by project
+    const listByProjRes = await request.get(
+      `${API_BASE}/api/projects/${projId}/repositories`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(listByProjRes.ok()).toBe(true);
+    const listByProj = await listByProjRes.json();
+    expect(listByProj.data.length).toBeGreaterThanOrEqual(1);
+
+    // List by workspace
+    const listByWsRes = await request.get(
+      `${API_BASE}/api/workspaces/${wsId}/repositories`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(listByWsRes.ok()).toBe(true);
+
+    // Get single
+    const getRes = await request.get(`${API_BASE}/api/repositories/${repoId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(getRes.ok()).toBe(true);
+    const got = await getRes.json();
+    expect(got.data.name).toBe("test-repo");
+
+    // Update
+    const updateRes = await request.put(
+      `${API_BASE}/api/repositories/${repoId}`,
+      {
+        data: { name: "updated-repo", defaultBranch: "develop" },
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    expect(updateRes.ok()).toBe(true);
+    const updated = await updateRes.json();
+    expect(updated.data.name).toBe("updated-repo");
+
+    // Delete
+    const deleteRes = await request.delete(
+      `${API_BASE}/api/repositories/${repoId}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(deleteRes.ok()).toBe(true);
+
+    // Cleanup
+    await request.delete(`${API_BASE}/api/workspaces/${wsId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  });
+
   test("Task CRUD routes respond", async ({ request }) => {
     const createRes = await request.post(
       `${API_BASE}/api/projects/proj_1/tasks`,

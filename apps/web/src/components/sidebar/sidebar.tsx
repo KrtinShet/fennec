@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   PanelLeftClose,
-  PanelLeft,
   Settings,
   CalendarRange,
   Gauge,
