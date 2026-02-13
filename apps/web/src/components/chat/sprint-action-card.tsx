@@ -4,7 +4,7 @@ import { useState, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Zap, Check, X, Loader2, CheckCircle2, ListTodo } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { PullCommandInline } from "@/components/pull-command-card";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useCreateTask } from "@/api/task";
@@ -47,23 +47,23 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
     // Create each suggested task first
     const taskIds: string[] = [];
     for (const suggestedTask of data.suggestedTasks) {
-      const taskId = await createTask.mutateAsync({
+      const task = await createTask.mutateAsync({
         title: suggestedTask.title,
         description: `Sprint task for: ${name}`,
         priority: suggestedTask.priority,
       });
-      taskIds.push(taskId);
+      taskIds.push(task.id);
     }
 
     // Create the sprint with the task IDs
-    const sprintId = await createSprint.mutateAsync({
+    const sprint = await createSprint.mutateAsync({
       name,
       goal,
       taskIds,
       startDate: data.startDate,
       endDate: data.endDate,
     });
-    setCreatedSprintId(sprintId);
+    setCreatedSprintId(sprint.id);
 
     setCreating(false);
     setCreated(true);

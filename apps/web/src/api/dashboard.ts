@@ -1,28 +1,31 @@
 "use client";
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@/types/task";
 import type { SprintWithTasks } from "@/types/sprint";
 import type { ActivityEvent } from "@/types/activity";
 import type { CostSummary } from "@/types/cost";
+import type { AgentRun } from "@/api/mock/data";
 import {
-  type AgentRun,
-  getRunningTasksForProject,
+  getRunningTasksByProject,
   getAgentRunForTask,
-  getSprintsForProject,
-  getCostsForProject,
-  getActivityForProject,
-} from "@/api/mock/data";
+  getSprintsByProject,
+  getCostsByProject,
+  getActivityByProject,
+  storeEmitter,
+} from "@/api/mock/store";
 
 // ----------------------------------------------------------------------
 
 export function useGetDashboard(projectId: string) {
+  const queryClient = useQueryClient();
+
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["dashboard", projectId],
     queryFn: () => {
       // Running tasks with agent runs
-      const running = getRunningTasksForProject(projectId).map(
+      const running = getRunningTasksByProject(projectId).map(
         (t: Task & { workspace_id: string }) => ({
           ...t,
           agentRun: getAgentRunForTask(t.id),
@@ -30,7 +33,7 @@ export function useGetDashboard(projectId: string) {
       );
 
       // Sprint progress
-      const sprintsData = getSprintsForProject(projectId);
+      const sprintsData = getSprintsByProject(projectId);
       const activeSprint =
         sprintsData.find((s: SprintWithTasks) => s.status === "active") ?? null;
       const completedCount = activeSprint
@@ -46,7 +49,7 @@ export function useGetDashboard(projectId: string) {
       const totalCount = activeSprint ? activeSprint.tasks.length : 0;
 
       // Cost burn
-      const costs = getCostsForProject(projectId);
+      const costs = getCostsByProject(projectId);
       const todayCost =
         costs?.timeSeries[costs.timeSeries.length - 1]?.total_usd ?? 0;
       const budgetLimit = costs?.budgetLimit ?? 0;
@@ -56,12 +59,7 @@ export function useGetDashboard(projectId: string) {
           : 0;
 
       // Recent activity (last 10)
-      const activity = getActivityForProject(projectId)
-        .sort(
-          (a: ActivityEvent, b: ActivityEvent) =>
-            new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-        )
-        .slice(0, 10);
+      const activity = getActivityByProject(projectId).slice(0, 10);
 
       return {
         runningTasks: running,
@@ -85,6 +83,22 @@ export function useGetDashboard(projectId: string) {
     },
     enabled: !!projectId,
   });
+
+  // Subscribe to all relevant store changes
+  useEffect(() => {
+    const unsubs = [
+      storeEmitter.on("tasks", () =>
+        queryClient.invalidateQueries({ queryKey: ["dashboard", projectId] }),
+      ),
+      storeEmitter.on("sprints", () =>
+        queryClient.invalidateQueries({ queryKey: ["dashboard", projectId] }),
+      ),
+      storeEmitter.on("activity", () =>
+        queryClient.invalidateQueries({ queryKey: ["dashboard", projectId] }),
+      ),
+    ];
+    return () => unsubs.forEach((unsub) => unsub());
+  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({

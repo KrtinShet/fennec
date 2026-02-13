@@ -1,0 +1,102 @@
+import { Hono } from "hono";
+import type { AuthEnv } from "../middleware/auth";
+import { getDb } from "../lib/db";
+import { handleError } from "../middleware/error-handler";
+import * as sprintService from "../services/sprint";
+
+const app = new Hono<AuthEnv>();
+
+app.get("/projects/:projectId/sprints", async (c) => {
+  try {
+    const data = await sprintService.getSprintsByProject({
+      db: getDb(),
+      projectId: c.req.param("projectId"),
+    });
+    return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+app.post("/projects/:projectId/sprints", async (c) => {
+  try {
+    const body = await c.req.json();
+    const data = await sprintService.createSprint({
+      db: getDb(),
+      projectId: c.req.param("projectId"),
+      workspaceId: body.workspaceId,
+      name: body.name,
+      goal: body.goal,
+      description: body.description,
+      startDate: body.startDate ? new Date(body.startDate) : undefined,
+      endDate: body.endDate ? new Date(body.endDate) : undefined,
+    });
+    return c.json({ data, message: "Sprint created" }, 201);
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+app.get("/sprints/:id", async (c) => {
+  try {
+    const data = await sprintService.getSprintById({
+      db: getDb(),
+      sprintId: c.req.param("id"),
+    });
+    return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+app.put("/sprints/:id", async (c) => {
+  try {
+    const body = await c.req.json();
+    const data = await sprintService.updateSprint({
+      db: getDb(),
+      sprintId: c.req.param("id"),
+      updates: body,
+    });
+    return c.json({ data, message: "Sprint updated" });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+app.delete("/sprints/:id", async (c) => {
+  try {
+    await sprintService.deleteSprint({
+      db: getDb(),
+      sprintId: c.req.param("id"),
+    });
+    return c.json({ data: null, message: "Sprint deleted" });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+app.post("/sprints/:id/start", async (c) => {
+  try {
+    const data = await sprintService.startSprint({
+      db: getDb(),
+      sprintId: c.req.param("id"),
+    });
+    return c.json({ data, message: "Sprint started" });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+app.post("/sprints/:id/complete", async (c) => {
+  try {
+    const data = await sprintService.completeSprint({
+      db: getDb(),
+      sprintId: c.req.param("id"),
+    });
+    return c.json({ data, message: "Sprint completed" });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+export default app;

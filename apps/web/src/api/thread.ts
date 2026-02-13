@@ -9,6 +9,9 @@ import {
   getThreadById,
   getMessagesByThread,
   createThread as storeCreateThread,
+  updateThread as storeUpdateThread,
+  deleteThread as storeDeleteThread,
+  archiveThread as storeArchiveThread,
   createUserMessage,
   createAssistantMessage,
   storeEmitter,
@@ -290,6 +293,59 @@ export function useSendMessage(threadId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["messages", threadId] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useUpdateThread(projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      threadId,
+      title,
+      type,
+    }: {
+      threadId: string;
+      title?: string;
+      type?: ThreadType;
+    }) => {
+      storeUpdateThread(threadId, { title, type });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useDeleteThread(projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (threadId: string) => {
+      storeDeleteThread(threadId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useArchiveThread(projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (threadId: string) => {
+      storeArchiveThread(threadId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
     },
   });
 }

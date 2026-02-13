@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import {
   Bot,
   Brain,
@@ -8,7 +9,6 @@ import {
   CheckCircle2,
   XCircle,
 } from "lucide-react";
-import { cn } from "@/api/utils";
 
 interface ThinkingIndicatorProps {
   status: string;

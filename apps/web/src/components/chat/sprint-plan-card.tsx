@@ -13,7 +13,7 @@ import {
   Hash,
   ExternalLink,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { createSprintFromPlan } from "@/api/mock/store";

@@ -48,7 +48,9 @@ describe("middleware", () => {
   });
 
   it("redirects /dashboard to /login when no session", () => {
-    const result = middleware(createMockRequest("/dashboard")) as any;
+    const result = middleware(createMockRequest("/dashboard")) as unknown as {
+      url: string;
+    };
     expect(NextResponse.redirect).toHaveBeenCalled();
     expect(result.url).toContain("/login");
   });
@@ -60,13 +62,17 @@ describe("middleware", () => {
   });
 
   it("redirects /login to / when session present", () => {
-    const result = middleware(createMockRequest("/login", true)) as any;
+    const result = middleware(createMockRequest("/login", true)) as unknown as {
+      url: string;
+    };
     expect(NextResponse.redirect).toHaveBeenCalled();
     expect(result.url).toContain("http://localhost:3000/");
   });
 
   it("redirects /signup to / when session present", () => {
-    const result = middleware(createMockRequest("/signup", true)) as any;
+    const result = middleware(
+      createMockRequest("/signup", true),
+    ) as unknown as { url: string };
     expect(NextResponse.redirect).toHaveBeenCalled();
     expect(result.url).toContain("http://localhost:3000/");
   });

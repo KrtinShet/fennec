@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 
 interface PullCommandCardProps {
   type: "task" | "sprint";

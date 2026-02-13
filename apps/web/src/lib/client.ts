@@ -1,6 +1,11 @@
 import { cachedFetch } from "@/lib/cache";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9090";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+/** When true, hooks use the real API backend instead of the in-memory mock store. */
+export const USE_REAL_API =
+  process.env.NEXT_PUBLIC_USE_REAL_API === "true" ||
+  process.env.NEXT_PUBLIC_API_URL !== undefined;
 
 // ---------------------------------------------------------------------------
 // Error types
@@ -67,6 +72,7 @@ async function fetchWithRetry<T>(
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
+        credentials: "include",
         headers: { "Content-Type": "application/json", ...options?.headers },
         ...options,
       });

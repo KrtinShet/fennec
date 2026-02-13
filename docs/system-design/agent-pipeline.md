@@ -17,20 +17,20 @@
 
 ```mermaid
 stateDiagram-v2
-    [*] --> MessageReceived: Unix socket message (type: "claude")
-    MessageReceived --> KillExisting: Kill any existing process for threadChatId
-    KillExisting --> CreateState: Create ActiveProcessState
-    CreateState --> SpawnProcess: spawnAgentProcess()
-    SpawnProcess --> Running: CLI process spawned
-    Running --> Running: stdout lines → messageBuffer
-    Running --> Completed: "result" message received
-    Running --> Error: Non-zero exit code
-    Running --> Stopped: "stop" message received
-    Running --> IdleTimeout: No output for 15 min
-    Completed --> CleanUp: Remove from activeProcesses
-    Error --> CleanUp: Send custom-error, remove
-    Stopped --> CleanUp: Send custom-stop, remove
-    IdleTimeout --> CleanUp: Kill process, send error result
+    [*] --> MessageReceived : Unix socket message
+    MessageReceived --> KillExisting : Kill existing process
+    KillExisting --> CreateState : Create ActiveProcessState
+    CreateState --> SpawnProcess : spawnAgentProcess()
+    SpawnProcess --> Running : CLI process spawned
+    Running --> Running : stdout lines to messageBuffer
+    Running --> Completed : result message received
+    Running --> Error : Non-zero exit code
+    Running --> Stopped : stop message received
+    Running --> IdleTimeout : No output for 15 min
+    Completed --> CleanUp : Remove from activeProcesses
+    Error --> CleanUp : Send custom-error, remove
+    Stopped --> CleanUp : Send custom-stop, remove
+    IdleTimeout --> CleanUp : Kill process, send error result
     CleanUp --> [*]
 ```
 

@@ -5,6 +5,7 @@ import {
   uuid,
   pgEnum,
   jsonb,
+  integer,
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -12,6 +13,14 @@ import { workspace } from "./workspace";
 import { project } from "./project";
 
 export const threadStatusEnum = pgEnum("thread_status", ["active", "archived"]);
+
+export const threadTypeEnum = pgEnum("thread_type", [
+  "meeting_notes",
+  "brainstorm",
+  "planning",
+  "debug",
+  "freeform",
+]);
 
 export const messageRoleEnum = pgEnum("message_role", [
   "user",
@@ -32,7 +41,10 @@ export const thread = pgTable(
     projectId: uuid("project_id").references(() => project.id, {
       onDelete: "set null",
     }),
+    type: threadTypeEnum("type").notNull().default("freeform"),
     status: threadStatusEnum("status").notNull().default("active"),
+    messageCount: integer("message_count").notNull().default(0),
+    lastMessagePreview: text("last_message_preview"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at")
       .notNull()

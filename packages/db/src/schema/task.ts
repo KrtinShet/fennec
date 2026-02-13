@@ -5,6 +5,7 @@ import {
   uuid,
   pgEnum,
   numeric,
+  jsonb,
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -52,6 +53,10 @@ export const task = pgTable(
     }),
     agentModel: text("agent_model"),
     acceptanceCriteria: text("acceptance_criteria"),
+    tags: jsonb("tags").$type<string[]>(),
+    dependencies: jsonb("dependencies").$type<string[]>(),
+    errorMessage: text("error_message"),
+    assignedTo: text("assigned_to"),
     costEstimate: numeric("cost_estimate"),
     actualCost: numeric("actual_cost"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

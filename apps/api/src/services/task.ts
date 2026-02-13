@@ -1,0 +1,134 @@
+import { type DB } from "../lib/db";
+import { task } from "@fennec/db";
+import { eq, and } from "drizzle-orm";
+import { NotFoundError } from "../lib/errors";
+
+export async function getTasksByProject({
+  db,
+  projectId,
+  status,
+  priority,
+}: {
+  db: DB;
+  projectId: string;
+  status?: string;
+  priority?: string;
+}) {
+  const conditions = [eq(task.projectId, projectId)];
+  if (status) conditions.push(eq(task.status, status as any));
+  if (priority) conditions.push(eq(task.priority, priority as any));
+
+  return db
+    .select()
+    .from(task)
+    .where(and(...conditions));
+}
+
+export async function getTaskById({ db, taskId }: { db: DB; taskId: string }) {
+  const [row] = await db.select().from(task).where(eq(task.id, taskId));
+  if (!row) throw new NotFoundError("Task", taskId);
+  return row;
+}
+
+export async function createTask({
+  db,
+  projectId,
+  workspaceId,
+  title,
+  description,
+  priority,
+  tags,
+  assignedTo,
+  sprintId,
+  acceptanceCriteria,
+}: {
+  db: DB;
+  projectId: string;
+  workspaceId: string;
+  title: string;
+  description?: string;
+  priority?: "low" | "medium" | "high" | "critical";
+  tags?: string[];
+  assignedTo?: string;
+  sprintId?: string;
+  acceptanceCriteria?: string;
+}) {
+  const [created] = await db
+    .insert(task)
+    .values({
+      projectId,
+      workspaceId,
+      title,
+      description,
+      priority,
+      tags,
+      assignedTo,
+      sprintId,
+      acceptanceCriteria,
+    })
+    .returning();
+  return created;
+}
+
+export async function updateTask({
+  db,
+  taskId,
+  updates,
+}: {
+  db: DB;
+  taskId: string;
+  updates: Partial<{
+    status: "pending" | "queued" | "running" | "completed" | "failed";
+    priority: "low" | "medium" | "high" | "critical";
+    title: string;
+    description: string;
+    tags: string[];
+    assignedTo: string;
+    errorMessage: string;
+  }>;
+}) {
+  const [updated] = await db
+    .update(task)
+    .set(updates)
+    .where(eq(task.id, taskId))
+    .returning();
+  if (!updated) throw new NotFoundError("Task", taskId);
+  return updated;
+}
+
+export async function deleteTask({ db, taskId }: { db: DB; taskId: string }) {
+  const [deleted] = await db
+    .delete(task)
+    .where(eq(task.id, taskId))
+    .returning();
+  if (!deleted) throw new NotFoundError("Task", taskId);
+  return deleted;
+}
+
+export async function assignTask({
+  db,
+  taskId,
+  userId,
+}: {
+  db: DB;
+  taskId: string;
+  userId: string;
+}) {
+  const [updated] = await db
+    .update(task)
+    .set({ assignedTo: userId })
+    .where(eq(task.id, taskId))
+    .returning();
+  if (!updated) throw new NotFoundError("Task", taskId);
+  return updated;
+}
+
+export async function retryTask({ db, taskId }: { db: DB; taskId: string }) {
+  const [updated] = await db
+    .update(task)
+    .set({ status: "pending", errorMessage: null })
+    .where(eq(task.id, taskId))
+    .returning();
+  if (!updated) throw new NotFoundError("Task", taskId);
+  return updated;
+}

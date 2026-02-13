@@ -28,16 +28,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function getLastMockWs(): MockWebSocket {
-  // The client creates `new WebSocket(url)` — we grab the instance via the constructor spy
-  const calls = (
-    MockWebSocket as unknown as { mock?: { instances: MockWebSocket[] } }
-  ).mock?.instances;
-  if (calls && calls.length) return calls[calls.length - 1];
-  // Fallback: access via private field
-  return undefined as unknown as MockWebSocket;
-}
-
 describe("WebSocketClient", () => {
   it("connect() sets status to connecting, then connected on open", () => {
     const onStatus = vi.fn();

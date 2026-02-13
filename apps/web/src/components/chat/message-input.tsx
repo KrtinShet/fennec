@@ -26,7 +26,7 @@ import {
   X,
   File,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { ModelSelector } from "./model-selector";
 import type { MessageAttachment } from "@/types/chat";
 

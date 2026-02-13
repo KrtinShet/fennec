@@ -32,6 +32,8 @@ export interface ExtendedThread extends Thread {
   lastMessagePreview: string;
 }
 
+// Note: Thread base type now includes status: "active" | "archived"
+
 export interface AgentRun {
   taskId: string;
   agentName: string;
@@ -1164,6 +1166,7 @@ export const MOCK_THREADS: ExtendedThread[] = [
     workspaceId: WS_ACME,
     projectId: PROJ_ACME_FE,
     title: "Baarazify Q1 Review",
+    status: "active",
     type: "meeting_notes",
     createdAt: daysAgo(3),
     updatedAt: hoursAgo(8),
@@ -1176,6 +1179,7 @@ export const MOCK_THREADS: ExtendedThread[] = [
     workspaceId: WS_ACME,
     projectId: PROJ_ACME_FE,
     title: "Notification System Design",
+    status: "active",
     type: "brainstorm",
     createdAt: daysAgo(2),
     updatedAt: hoursAgo(4),
@@ -1187,6 +1191,7 @@ export const MOCK_THREADS: ExtendedThread[] = [
     workspaceId: WS_ACME,
     projectId: PROJ_ACME_FE,
     title: "OAuth Implementation Plan",
+    status: "active",
     type: "planning",
     createdAt: daysAgo(5),
     updatedAt: daysAgo(1),
@@ -1198,6 +1203,7 @@ export const MOCK_THREADS: ExtendedThread[] = [
     workspaceId: WS_ACME,
     projectId: PROJ_ACME_FE,
     title: "Login Bug Investigation",
+    status: "active",
     type: "debug",
     createdAt: daysAgo(2),
     updatedAt: daysAgo(1),
@@ -1210,6 +1216,7 @@ export const MOCK_THREADS: ExtendedThread[] = [
     workspaceId: WS_MYAPP,
     projectId: PROJ_MYAPP_WEB,
     title: "CSV Export Requirements",
+    status: "active",
     type: "meeting_notes",
     createdAt: daysAgo(1),
     updatedAt: hoursAgo(3),
@@ -1222,6 +1229,7 @@ export const MOCK_THREADS: ExtendedThread[] = [
     workspaceId: WS_MYAPP,
     projectId: PROJ_MYAPP_WEB,
     title: "Architecture Discussion",
+    status: "active",
     type: "freeform",
     createdAt: daysAgo(4),
     updatedAt: daysAgo(2),

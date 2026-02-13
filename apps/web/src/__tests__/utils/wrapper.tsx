@@ -12,7 +12,9 @@ export function createTestQueryClient() {
 
 export function createWrapper() {
   const queryClient = createTestQueryClient();
-  return ({ children }: { children: ReactNode }) => (
+  const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+  Wrapper.displayName = "TestQueryWrapper";
+  return Wrapper;
 }

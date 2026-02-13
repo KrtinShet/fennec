@@ -21,7 +21,7 @@ import {
   Hash,
   ArrowRight,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import type { ThreadType, ExtendedThread } from "@/api/mock/data";
 
 // ─── Thread type configuration ───────────────────────────────────────────

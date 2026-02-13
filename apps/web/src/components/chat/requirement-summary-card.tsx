@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ClipboardList, Check } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import type { RequirementSummary, RequirementItem } from "@/types/chat";
 
 const priorityConfig = {

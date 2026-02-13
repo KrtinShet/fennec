@@ -16,7 +16,7 @@ import {
   BarChart3,
   X,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import type { PRDDraft, PRDSection } from "@/types/chat";
 
 const statusConfig = {

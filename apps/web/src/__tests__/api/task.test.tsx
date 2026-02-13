@@ -1,8 +1,16 @@
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
-import { useGetTasks, useCreateTask, useUpdateTask } from "@/api/task";
+import {
+  useGetTasks,
+  useGetTask,
+  useCreateTask,
+  useUpdateTask,
+  useDeleteTask,
+  useAssignTask,
+  useRetryTask,
+} from "@/api/task";
 import { createWrapper } from "../utils/wrapper";
-import { getTasksByProject } from "@/api/mock/store";
+import { getTasksByProject, getTaskById } from "@/api/mock/store";
 
 const PROJ_ACME_FE = "proj_ac01fe";
 const WS_ACME = "ws_a1b2c3d4";
@@ -49,11 +57,12 @@ describe("useCreateTask", () => {
     let taskId: string | undefined;
 
     await act(async () => {
-      taskId = await result.current.mutateAsync({
+      const task = await result.current.mutateAsync({
         title: "Test task from vitest",
         description: "A task created during testing",
         priority: "medium",
       });
+      taskId = task.id;
     });
 
     expect(taskId).toBeDefined();
@@ -78,11 +87,12 @@ describe("useUpdateTask", () => {
 
     let taskId: string | undefined;
     await act(async () => {
-      taskId = await createHook.result.current.mutateAsync({
+      const created = await createHook.result.current.mutateAsync({
         title: "Task to update",
         description: "Will be updated",
         priority: "low",
       });
+      taskId = created.id;
     });
 
     expect(taskId).toBeDefined();
@@ -105,5 +115,143 @@ describe("useUpdateTask", () => {
     expect(updated).toBeDefined();
     expect(updated!.title).toBe("Updated title");
     expect(updated!.priority).toBe("high");
+  });
+});
+
+describe("useGetTask", () => {
+  it("returns a single task by id", async () => {
+    // Create a task first
+    const createHook = renderHook(() => useCreateTask(PROJ_ACME_FE, WS_ACME), {
+      wrapper: createWrapper(),
+    });
+
+    let taskId: string | undefined;
+    await act(async () => {
+      const created = await createHook.result.current.mutateAsync({
+        title: "Single task lookup",
+        description: "For useGetTask test",
+        priority: "high",
+      });
+      taskId = created.id;
+    });
+
+    const { result } = renderHook(() => useGetTask(taskId!), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.taskLoading).toBe(false);
+    });
+
+    expect(result.current.task).toBeDefined();
+    expect(result.current.task!.id).toBe(taskId);
+    expect(result.current.task!.title).toBe("Single task lookup");
+  });
+});
+
+describe("useDeleteTask", () => {
+  it("removes a task from the store", async () => {
+    const createHook = renderHook(() => useCreateTask(PROJ_ACME_FE, WS_ACME), {
+      wrapper: createWrapper(),
+    });
+
+    let taskId: string | undefined;
+    await act(async () => {
+      const created = await createHook.result.current.mutateAsync({
+        title: "Task to delete",
+        description: "Will be deleted",
+        priority: "low",
+      });
+      taskId = created.id;
+    });
+
+    expect(getTaskById(taskId!)).toBeDefined();
+
+    const deleteHook = renderHook(() => useDeleteTask(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await deleteHook.result.current.mutateAsync(taskId!);
+    });
+
+    expect(getTaskById(taskId!)).toBeUndefined();
+  });
+});
+
+describe("useAssignTask", () => {
+  it("assigns a user to a task", async () => {
+    const createHook = renderHook(() => useCreateTask(PROJ_ACME_FE, WS_ACME), {
+      wrapper: createWrapper(),
+    });
+
+    let taskId: string | undefined;
+    await act(async () => {
+      const created = await createHook.result.current.mutateAsync({
+        title: "Task to assign",
+        description: "Will be assigned",
+        priority: "medium",
+      });
+      taskId = created.id;
+    });
+
+    const assignHook = renderHook(() => useAssignTask(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await assignHook.result.current.mutateAsync({
+        id: taskId!,
+        userId: "user_123",
+      });
+    });
+
+    const task = getTaskById(taskId!);
+    expect(task).toBeDefined();
+    expect((task as unknown as Record<string, unknown>).assigned_to).toBe(
+      "user_123",
+    );
+  });
+});
+
+describe("useRetryTask", () => {
+  it("resets a failed task to pending", async () => {
+    const createHook = renderHook(() => useCreateTask(PROJ_ACME_FE, WS_ACME), {
+      wrapper: createWrapper(),
+    });
+
+    let taskId: string | undefined;
+    await act(async () => {
+      const created = await createHook.result.current.mutateAsync({
+        title: "Task to retry",
+        description: "Will fail then retry",
+        priority: "high",
+      });
+      taskId = created.id;
+    });
+
+    // Manually set to failed via update
+    const updateHook = renderHook(() => useUpdateTask(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await updateHook.result.current.mutateAsync({
+        id: taskId!,
+        updates: { status: "failed" },
+      });
+    });
+
+    expect(getTaskById(taskId!)!.status).toBe("failed");
+
+    const retryHook = renderHook(() => useRetryTask(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await retryHook.result.current.mutateAsync(taskId!);
+    });
+
+    expect(getTaskById(taskId!)!.status).toBe("pending");
   });
 });

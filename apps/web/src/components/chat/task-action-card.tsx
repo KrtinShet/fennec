@@ -12,7 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { PullCommandInline } from "@/components/pull-command-card";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useCreateTask } from "@/api/task";
@@ -72,12 +72,12 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
     setCreating(true);
     // Short delay to simulate API call
     await new Promise((r) => setTimeout(r, 500));
-    const taskId = await createTask.mutateAsync({
+    const task = await createTask.mutateAsync({
       title,
       description,
       priority,
     });
-    setCreatedTaskId(taskId);
+    setCreatedTaskId(task.id);
     setCreating(false);
     setCreated(true);
   }, [title, description, priority, createTask]);

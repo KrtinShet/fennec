@@ -4,7 +4,6 @@ import {
   createThread,
   getThreadById,
   getThreadsByProject,
-  getThreads,
   createUserMessage,
   createAssistantMessage,
   getMessagesByThread,
@@ -141,7 +140,7 @@ describe("Sprint Operations", () => {
       workspaceId: "ws_1",
     });
 
-    const sprintId = createSprint({
+    const sprint = createSprint({
       name: "Sprint 1",
       goal: "Ship it",
       workspaceId: "ws_1",
@@ -151,7 +150,7 @@ describe("Sprint Operations", () => {
       endDate: "2025-01-14",
     });
 
-    expect(sprintId).toMatch(/^spr_/);
+    expect(sprint.id).toMatch(/^spr_/);
     const sprints = getSprintsByProject(projId);
     expect(sprints).toHaveLength(1);
     expect(sprints[0].tasks).toHaveLength(1);

@@ -3,10 +3,15 @@
 import { useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@/types/task";
+import { apiClient, USE_REAL_API } from "@/lib/client";
 import {
   getTasksByProject,
+  getTaskById as storeGetTaskById,
   createTask as storeCreateTask,
   updateTask as storeUpdateTask,
+  deleteTask as storeDeleteTask,
+  assignTask as storeAssignTask,
+  retryTask as storeRetryTask,
   storeEmitter,
 } from "@/api/mock/store";
 
@@ -17,7 +22,15 @@ export function useGetTasks(projectId: string, _workspaceId: string) {
 
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
     queryKey: ["tasks", projectId],
-    queryFn: () => getTasksByProject(projectId),
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Task[] }>(
+          `/api/projects/${projectId}/tasks`,
+        );
+        return res.data;
+      }
+      return getTasksByProject(projectId);
+    },
     enabled: !!projectId,
   });
 
@@ -56,7 +69,24 @@ export function useCreateTask(projectId: string, workspaceId: string) {
       model?: string;
       agentHarness?: string;
     }) => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Task }>(
+          `/api/projects/${projectId}/tasks`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              workspaceId,
+              title: data.title,
+              description: data.description,
+              priority: data.priority,
+            }),
+          },
+        );
+        return res.data;
+      }
+
       const id = storeCreateTask({ ...data, projectId, workspaceId });
+      const created = storeGetTaskById(id)!;
 
       // Simulate task lifecycle
       setTimeout(
@@ -86,7 +116,7 @@ export function useCreateTask(projectId: string, workspaceId: string) {
         2000 + Math.random() * 1000,
       );
 
-      return id;
+      return created as Task;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
@@ -109,7 +139,114 @@ export function useUpdateTask() {
         Pick<Task, "status" | "title" | "description" | "priority" | "tags">
       >;
     }) => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Task }>(`/api/tasks/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(updates),
+        });
+        return res.data;
+      }
       storeUpdateTask(id, updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useGetTask(taskId: string) {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["task", taskId],
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Task }>(`/api/tasks/${taskId}`);
+        return res.data;
+      }
+      return storeGetTaskById(taskId);
+    },
+    enabled: !!taskId,
+  });
+
+  useEffect(() => {
+    return storeEmitter.on("tasks", () => {
+      queryClient.invalidateQueries({ queryKey: ["task", taskId] });
+    });
+  }, [taskId, queryClient]);
+
+  const memoizedValue = useMemo(
+    () => ({
+      task: (data as (Task & { workspace_id: string }) | undefined) ?? null,
+      taskLoading: isLoading,
+      taskError: error,
+      taskEmpty: !isLoading && !data,
+    }),
+    [data, error, isLoading],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+export function useDeleteTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (USE_REAL_API) {
+        await apiClient<{ data: null }>(`/api/tasks/${id}`, {
+          method: "DELETE",
+        });
+        return;
+      }
+      storeDeleteTask(id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useAssignTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, userId }: { id: string; userId: string }) => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/assign`, {
+          method: "POST",
+          body: JSON.stringify({ userId }),
+        });
+        return res.data;
+      }
+      storeAssignTask(id, userId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useRetryTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/retry`, {
+          method: "POST",
+        });
+        return res.data;
+      }
+      storeRetryTask(id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });

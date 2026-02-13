@@ -147,3 +147,10 @@ pnpm test:e2e      # Run Playwright E2E tests
 - PRD is at `apps/web/PRD.md`
 - System design docs are at `docs/system-design/`
 - Docker compose: `docker compose up -d` for local PostgreSQL
+
+# NOTES
+
+- ALWAYS USE AGENT TEAMS WHERE EVER POSSIBLE TO PARALLELIZE WORK
+- ALWAYS USE AGENT TEAMS WHERE EVER POSSIBLE TO PARALLELIZE WORK
+- ALWAYS USE AGENT TEAMS WHERE EVER POSSIBLE TO PARALLELIZE WORK
+- ALWAYS USE AGENT TEAMS WHERE EVER POSSIBLE TO PARALLELIZE WORK

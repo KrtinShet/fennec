@@ -1,26 +1,42 @@
 "use client";
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Flow, FlowTemplate, FlowRun } from "@/types/flow";
 import {
-  getFlowsForProject,
-  getFlowTemplates,
-  getFlowRunsForFlow,
-  getPendingApprovals,
-} from "@/api/mock/data";
+  getFlowsByProject,
+  getFlowById as storeGetFlowById,
+  createFlow as storeCreateFlow,
+  updateFlow as storeUpdateFlow,
+  deleteFlow as storeDeleteFlow,
+  triggerFlowRun as storeTriggerFlowRun,
+  getFlowRunsByFlowId,
+  getFlowApprovals as storeGetFlowApprovals,
+  approveFlowRun as storeApproveFlowRun,
+  rejectFlowRun as storeRejectFlowRun,
+  getFlowTemplatesFromStore,
+  storeEmitter,
+} from "@/api/mock/store";
 
 // ----------------------------------------------------------------------
 
 export function useGetFlows(projectId: string) {
+  const queryClient = useQueryClient();
+
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["flows", projectId],
     queryFn: () => ({
-      flows: getFlowsForProject(projectId),
-      templates: getFlowTemplates(),
+      flows: getFlowsByProject(projectId),
+      templates: getFlowTemplatesFromStore(),
     }),
     enabled: !!projectId,
   });
+
+  useEffect(() => {
+    return storeEmitter.on("flows", () => {
+      queryClient.invalidateQueries({ queryKey: ["flows", projectId] });
+    });
+  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -39,12 +55,49 @@ export function useGetFlows(projectId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useGetFlowRuns(flowId: string) {
-  const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["flow-runs", flowId],
-    queryFn: () => getFlowRunsForFlow(flowId),
+export function useGetFlow(flowId: string) {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["flow", flowId],
+    queryFn: () => storeGetFlowById(flowId),
     enabled: !!flowId,
   });
+
+  useEffect(() => {
+    return storeEmitter.on("flows", () => {
+      queryClient.invalidateQueries({ queryKey: ["flow", flowId] });
+    });
+  }, [flowId, queryClient]);
+
+  const memoizedValue = useMemo(
+    () => ({
+      flow: data as Flow | undefined,
+      flowLoading: isLoading,
+      flowError: error,
+    }),
+    [data, error, isLoading],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+export function useGetFlowRuns(flowId: string) {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: ["flow-runs", flowId],
+    queryFn: () => getFlowRunsByFlowId(flowId),
+    enabled: !!flowId,
+  });
+
+  useEffect(() => {
+    return storeEmitter.on("flows", () => {
+      queryClient.invalidateQueries({ queryKey: ["flow-runs", flowId] });
+    });
+  }, [flowId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -63,11 +116,21 @@ export function useGetFlowRuns(flowId: string) {
 // ----------------------------------------------------------------------
 
 export function useGetFlowApprovals(projectId: string) {
+  const queryClient = useQueryClient();
+
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["flow-approvals", projectId],
-    queryFn: () => getPendingApprovals(projectId),
+    queryFn: () => storeGetFlowApprovals(projectId),
     enabled: !!projectId,
   });
+
+  useEffect(() => {
+    return storeEmitter.on("flows", () => {
+      queryClient.invalidateQueries({
+        queryKey: ["flow-approvals", projectId],
+      });
+    });
+  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -81,4 +144,129 @@ export function useGetFlowApprovals(projectId: string) {
   );
 
   return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+export function useCreateFlow(projectId: string, workspaceId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: {
+      name: string;
+      description: string;
+      templateId?: string;
+    }) => {
+      return storeCreateFlow({ ...data, projectId, workspaceId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows", projectId] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useUpdateFlow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      updates,
+    }: {
+      id: string;
+      updates: Partial<
+        Pick<
+          Flow,
+          | "name"
+          | "description"
+          | "status"
+          | "trigger"
+          | "steps"
+          | "approval_gate_enabled"
+        >
+      >;
+    }) => {
+      storeUpdateFlow(id, updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useDeleteFlow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      storeDeleteFlow(id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useTriggerFlow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      flowId,
+      input,
+    }: {
+      flowId: string;
+      input?: Record<string, unknown>;
+    }) => {
+      return storeTriggerFlowRun(flowId, input);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows"] });
+      queryClient.invalidateQueries({ queryKey: ["flow-runs"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useApproveFlow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (runId: string) => {
+      storeApproveFlowRun(runId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows"] });
+      queryClient.invalidateQueries({ queryKey: ["flow-approvals"] });
+    },
+  });
+}
+
+// ----------------------------------------------------------------------
+
+export function useRejectFlow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      runId,
+      comment,
+    }: {
+      runId: string;
+      comment?: string;
+    }) => {
+      storeRejectFlowRun(runId, comment);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows"] });
+      queryClient.invalidateQueries({ queryKey: ["flow-approvals"] });
+    },
+  });
 }

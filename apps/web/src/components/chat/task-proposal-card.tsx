@@ -16,7 +16,7 @@ import {
   ChevronDown,
   DollarSign,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useCreateTask } from "@/api/task";
 import { useProject } from "@/contexts/project-context";

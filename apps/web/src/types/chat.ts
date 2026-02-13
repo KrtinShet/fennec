@@ -30,6 +30,7 @@ export interface Thread {
   workspaceId: string;
   projectId: string;
   title: string;
+  status: "active" | "archived";
   createdAt: string;
   updatedAt: string;
 }

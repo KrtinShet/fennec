@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { TaskProposalCard } from "@/components/chat/task-proposal-card";
 import { Bot, Copy, Check, File } from "lucide-react";
 import type { Message, TaskProposal } from "@/types/chat";

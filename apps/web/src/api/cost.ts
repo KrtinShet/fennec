@@ -1,22 +1,28 @@
 "use client";
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CostSummary } from "@/types/cost";
-import {
-  getCostsForProject,
-  type CostTimeSeriesPoint,
-  type TaskCost,
-} from "@/api/mock/data";
+import type { CostTimeSeriesPoint, TaskCost } from "@/api/mock/data";
+import { getCostsByProject, storeEmitter } from "@/api/mock/store";
 
 // ----------------------------------------------------------------------
 
 export function useGetCosts(projectId: string) {
+  const queryClient = useQueryClient();
+
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["costs", projectId],
-    queryFn: () => getCostsForProject(projectId),
+    queryFn: () => getCostsByProject(projectId),
     enabled: !!projectId,
   });
+
+  // Re-aggregate when tasks change (costs derived from task data)
+  useEffect(() => {
+    return storeEmitter.on("tasks", () => {
+      queryClient.invalidateQueries({ queryKey: ["costs", projectId] });
+    });
+  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({

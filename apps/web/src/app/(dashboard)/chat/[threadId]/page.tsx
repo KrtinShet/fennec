@@ -33,7 +33,7 @@ import {
   ChevronRight,
   Terminal,
 } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
 import { Button } from "@/components/ui/button";
 import type {

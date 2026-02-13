@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { ChatMessage } from "./chat-message";
 import { MessageSquare, ArrowDown, Sparkles } from "lucide-react";
-import { cn } from "@/api/utils";
+import { cn } from "@/lib/utils";
 import type { Message } from "@/types/chat";
 
 interface MessageListProps {

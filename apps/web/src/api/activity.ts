@@ -1,18 +1,30 @@
 "use client";
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ActivityEvent } from "@/types/activity";
-import { getActivityForProject } from "@/api/mock/data";
+import { getActivityByProject, storeEmitter } from "@/api/mock/store";
 
 // ----------------------------------------------------------------------
 
-export function useGetActivity(projectId: string) {
+export function useGetActivity(
+  projectId: string,
+  options?: { limit?: number },
+) {
+  const queryClient = useQueryClient();
+  const limit = options?.limit ?? 50;
+
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["activity", projectId],
-    queryFn: () => getActivityForProject(projectId),
+    queryKey: ["activity", projectId, limit],
+    queryFn: () => getActivityByProject(projectId).slice(0, limit),
     enabled: !!projectId,
   });
+
+  useEffect(() => {
+    return storeEmitter.on("activity", () => {
+      queryClient.invalidateQueries({ queryKey: ["activity", projectId] });
+    });
+  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
