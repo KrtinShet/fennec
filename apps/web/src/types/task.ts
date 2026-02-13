@@ -99,30 +99,40 @@ export function priorityToInt(p: TaskPriority): number {
   }
 }
 
+/** Map DB status "completed" to frontend "done". */
+function normalizeStatus(s: string | undefined | null): TaskStatus {
+  if (!s) return "pending";
+  if (s === "completed") return "done";
+  return s as TaskStatus;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeTask(raw: any): Task {
   const priorityVal = typeof raw.priority === "number" ? raw.priority : 5;
   return {
     id: raw.id,
-    project_id: raw.project_id ?? "",
+    project_id: raw.project_id ?? raw.projectId ?? "",
     title: raw.title ?? "",
     description: raw.description ?? "",
-    status: raw.status ?? "pending",
+    status: normalizeStatus(raw.status),
     priority:
       typeof raw.priority === "string"
-        ? raw.priority
+        ? (raw.priority as TaskPriority)
         : priorityFromInt(priorityVal),
     priority_raw: priorityVal,
     tags: raw.tags ?? [],
     deps: raw.dependencies ?? raw.deps ?? [],
-    criteria: raw.acceptance_criteria ?? raw.criteria ?? [],
-    execution_target: raw.execution_target,
+    criteria:
+      raw.acceptance_criteria ?? raw.acceptanceCriteria ?? raw.criteria ?? [],
+    execution_target: raw.execution_target ?? raw.executionTarget,
     source: raw.source,
-    cost_usd: raw.cost_usd,
-    error_message: raw.error_message,
-    created_at: raw.created_at,
-    completed_at: raw.completed_at,
-    model: raw.model,
+    cost_usd:
+      raw.cost_usd ??
+      (raw.actualCost != null ? Number(raw.actualCost) : undefined),
+    error_message: raw.error_message ?? raw.errorMessage,
+    created_at: raw.created_at ?? raw.createdAt,
+    completed_at: raw.completed_at ?? raw.completedAt,
+    model: raw.model ?? raw.agentModel,
     agentHarness: raw.agentHarness ?? raw.agent_harness,
   };
 }

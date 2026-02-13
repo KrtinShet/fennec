@@ -11,9 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useWorkspace, type Workspace } from "@/contexts/workspace-context";
+import { type Workspace } from "@/contexts/workspace-context";
 import { useToast } from "@/components/ui/toast";
-import { apiClient } from "@/lib/client";
+import { useUpdateWorkspace } from "@/api/workspace";
 
 interface RenameWorkspaceDialogProps {
   open: boolean;
@@ -27,8 +27,7 @@ export function RenameWorkspaceDialog({
   workspace,
 }: RenameWorkspaceDialogProps) {
   const [name, setName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const { refreshWorkspaces } = useWorkspace();
+  const updateMutation = useUpdateWorkspace();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -44,20 +43,18 @@ export function RenameWorkspaceDialog({
   const canSubmit =
     name.length >= 3 &&
     name.length <= 50 &&
-    !submitting &&
+    !updateMutation.isPending &&
     name !== workspace?.name;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit || !workspace) return;
 
-    setSubmitting(true);
     try {
-      await apiClient(`/workspaces/${workspace.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ name }),
+      await updateMutation.mutateAsync({
+        id: workspace.id,
+        updates: { name },
       });
-      await refreshWorkspaces();
       toast({
         title: "Workspace renamed",
         description: `Renamed to "${name}".`,
@@ -65,8 +62,6 @@ export function RenameWorkspaceDialog({
       onOpenChange(false);
     } catch {
       toast({ title: "Failed to rename workspace", variant: "destructive" });
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -104,7 +99,7 @@ export function RenameWorkspaceDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={!canSubmit}>
-              {submitting ? "Saving..." : "Save"}
+              {updateMutation.isPending ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
         </form>

@@ -217,9 +217,9 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
         </div>
 
         {/* Repositories */}
-        {project.repositories.length > 0 && (
+        {(project.repositories ?? []).length > 0 && (
           <div className="space-y-1.5">
-            {project.repositories.map((repo) => (
+            {(project.repositories ?? []).map((repo) => (
               <div key={repo.id} className="space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-mono truncate">
                   <ExternalLink className="h-3 w-3 shrink-0" />
@@ -237,19 +237,23 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
         )}
 
         {/* Last commit */}
-        <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-          <Clock className="h-3 w-3" />
-          <span>{formatRelativeTime(project.last_commit_at)}</span>
-        </div>
+        {project.last_commit_at && (
+          <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Clock className="h-3 w-3" />
+            <span>{formatRelativeTime(project.last_commit_at)}</span>
+          </div>
+        )}
 
         {/* Last commit message */}
-        <p className="text-[11px] text-muted-foreground/80 truncate italic">
-          &ldquo;{project.last_commit_message}&rdquo;
-        </p>
+        {project.last_commit_message && (
+          <p className="text-[11px] text-muted-foreground/80 truncate italic">
+            &ldquo;{project.last_commit_message}&rdquo;
+          </p>
+        )}
 
         {/* Language badges */}
         <div className="flex flex-wrap gap-1.5">
-          {project.languages.map((lang) => (
+          {(project.languages ?? []).map((lang) => (
             <span
               key={lang}
               className={cn(
@@ -289,16 +293,16 @@ function ProjectCardItem({ project }: { project: ExtendedProject }) {
           <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <ListChecks className="h-3 w-3" />
-              {project.task_count}
+              {project.task_count ?? 0}
             </span>
-            {project.running_tasks > 0 && (
+            {(project.running_tasks ?? 0) > 0 && (
               <span className="flex items-center gap-1 text-emerald-400">
                 <Activity className="h-3 w-3" />
                 {project.running_tasks}
               </span>
             )}
             <span className="font-mono tabular-nums">
-              {formatCurrency(project.cost_usd)}
+              {formatCurrency(project.cost_usd ?? 0)}
             </span>
           </div>
         </div>
@@ -421,8 +425,11 @@ export default function ProjectsPage() {
   // Compute stats
   const stats = useMemo(() => {
     const totalProjects = projects.length;
-    const totalTasks = projects.reduce((sum, p) => sum + p.task_count, 0);
-    const totalCost = projects.reduce((sum, p) => sum + p.cost_usd, 0);
+    const totalTasks = projects.reduce(
+      (sum, p) => sum + (p.task_count ?? 0),
+      0,
+    );
+    const totalCost = projects.reduce((sum, p) => sum + (p.cost_usd ?? 0), 0);
     const activeCount = projects.filter((p) => p.status === "active").length;
     return { totalProjects, totalTasks, totalCost, activeCount };
   }, [projects]);
@@ -439,8 +446,8 @@ export default function ProjectsPage() {
         (p) =>
           p.name.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
-          p.languages.some((l) => l.toLowerCase().includes(q)) ||
-          p.repositories.some((r) => r.url.toLowerCase().includes(q)),
+          (p.languages ?? []).some((l) => l.toLowerCase().includes(q)) ||
+          (p.repositories ?? []).some((r) => r.url.toLowerCase().includes(q)),
       );
     }
     return result;

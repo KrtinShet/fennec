@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { handleError } from "./middleware/error-handler";
 import { authMiddleware, type AuthEnv } from "./middleware/auth";
 import { createAuth } from "@fennec/auth";
@@ -12,6 +13,17 @@ import threadRoutes from "./routes/thread";
 import { flowRoutes } from "./routes/flow";
 
 const app = new Hono<AuthEnv>().basePath("/api");
+
+// ─── CORS ────────────────────────────────────────────────────────────────
+app.use(
+  "*",
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:3000",
+    credentials: true,
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization"],
+  }),
+);
 
 // ─── Error Handler ──────────────────────────────────────────────────────
 app.onError(handleError);

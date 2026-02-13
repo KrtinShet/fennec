@@ -21,13 +21,19 @@ app.get("/workspaces", async (c) => {
 app.post("/workspaces", async (c) => {
   try {
     const body = await c.req.json();
+    const slug =
+      body.slug ||
+      body.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
     const data = await workspaceService.createWorkspace({
       db: getDb(),
       userId: c.get("userId"),
       name: body.name,
-      slug: body.slug,
+      slug,
       description: body.description,
-      accentColor: body.accentColor,
+      accentColor: body.accentColor ?? body.accent,
     });
     return c.json({ data, message: "Workspace created" }, 201);
   } catch (err) {

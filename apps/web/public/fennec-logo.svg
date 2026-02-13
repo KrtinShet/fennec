@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FF8247"/>
+      <stop offset="100%" stop-color="#FF6B2B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sleek abstract fox: two sweeping ear strokes converging to a point -->
+  <!-- Left ear/stroke -->
+  <path d="
+    M256 420
+    L152 260
+    L128 72
+    L196 200
+    L256 260
+  " fill="url(#g)"/>
+
+  <!-- Right ear/stroke -->
+  <path d="
+    M256 420
+    L256 260
+    L316 200
+    L384 72
+    L360 260
+  " fill="url(#g)"/>
+
+  <!-- Subtle center seam -->
+  <line x1="256" y1="260" x2="256" y2="420" stroke="white" stroke-width="2" opacity="0.1"/>
+</svg>

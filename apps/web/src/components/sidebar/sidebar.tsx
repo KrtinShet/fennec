@@ -21,8 +21,7 @@ import { ProjectSelector } from "./project-selector";
 import { ThreadList } from "./thread-list";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useSidebar } from "@/contexts/sidebar-context";
-import { MOCK_WORKSPACES } from "@/api/mock/data";
-import type { ExtendedWorkspace } from "@/api/mock/data";
+import { FennecLogo } from "@/components/fennec-logo";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -50,12 +49,11 @@ function hexToOklchTint(hex: string, alpha: number): string {
   return `color-mix(in oklch, ${hex} ${Math.round(alpha * 100)}%, transparent)`;
 }
 
-function getAccentForWorkspace(workspaceId: string | undefined): string | null {
-  if (!workspaceId) return null;
-  const ws = MOCK_WORKSPACES.find((w) => w.id === workspaceId) as
-    | ExtendedWorkspace
-    | undefined;
-  return ws?.accent ?? null;
+function getAccentFromWorkspace(
+  ws: Record<string, unknown> | null,
+): string | null {
+  if (!ws) return null;
+  return (ws.accent ?? ws.accentColor ?? null) as string | null;
 }
 
 // ─── Command Bar Hint ─────────────────────────────────────────────────────
@@ -158,8 +156,8 @@ export function Sidebar() {
   const { currentWorkspace } = useWorkspace();
 
   const accent = useMemo(
-    () => getAccentForWorkspace(currentWorkspace?.id),
-    [currentWorkspace?.id],
+    () => getAccentFromWorkspace(currentWorkspace),
+    [currentWorkspace],
   );
 
   const isNavActive = (href: string) => {
@@ -185,29 +183,40 @@ export function Sidebar() {
           />
         )}
 
-        {/* ── Header: Toggle + New Chat ── */}
+        {/* ── Header: Logo + Toggle + New Chat ── */}
         <div className="relative z-10 flex h-11 items-center gap-1 px-2">
-          <button
-            onClick={toggle}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? (
-              <PanelLeft className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </button>
-          {!collapsed && (
+          {collapsed ? (
+            <button
+              onClick={toggle}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              title="Expand sidebar"
+            >
+              <FennecLogo className="h-5 w-5 text-[#FF6B2B]" />
+            </button>
+          ) : (
             <>
-              <div className="ml-auto" />
-              <button
-                onClick={() => router.push("/chat")}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                title="New chat"
-              >
-                <SquarePen className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <FennecLogo className="h-5 w-5 text-[#FF6B2B]" />
+                <span className="text-sm font-semibold tracking-tight">
+                  Fennec
+                </span>
+              </div>
+              <div className="ml-auto flex items-center gap-0.5">
+                <button
+                  onClick={() => router.push("/chat")}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                  title="New chat"
+                >
+                  <SquarePen className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={toggle}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                  title="Collapse sidebar"
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+              </div>
             </>
           )}
         </div>

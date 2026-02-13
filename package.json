@@ -12,11 +12,16 @@
     "format:check": "prettier --check .",
     "test": "turbo test",
     "test:e2e": "playwright test",
+    "db:push": "dotenv -e .env -- pnpm --filter @fennec/db db:push",
+    "db:generate": "dotenv -e .env -- pnpm --filter @fennec/db db:generate",
+    "db:migrate": "dotenv -e .env -- pnpm --filter @fennec/db db:migrate",
+    "db:studio": "dotenv -e .env -- pnpm --filter @fennec/db db:studio",
     "prepare": "husky"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
     "concurrently": "^9.1.2",
+    "dotenv-cli": "^11.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^15.4.3",
     "prettier": "^3.5.3",

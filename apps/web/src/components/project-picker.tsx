@@ -1,9 +1,11 @@
 "use client";
 
-import { FolderKanban, GitBranch } from "lucide-react";
+import { useState } from "react";
+import { FolderKanban, Plus } from "lucide-react";
 import { useProject } from "@/contexts/project-context";
 import { useWorkspace } from "@/contexts/workspace-context";
-import type { ExtendedProject } from "@/api/mock/data";
+import { CreateProjectDialog } from "@/components/project/create-project-dialog";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const STATUS_DOT: Record<string, string> = {
@@ -12,13 +14,15 @@ const STATUS_DOT: Record<string, string> = {
   error: "bg-red-400",
 };
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 function ProjectCard({
   project,
   onSelect,
 }: {
-  project: ExtendedProject;
+  project: any;
   onSelect: () => void;
 }) {
+  const languages: string[] = project.languages ?? [];
   return (
     <button
       onClick={onSelect}
@@ -40,36 +44,26 @@ function ProjectCard({
               )}
             />
           </div>
-          <span className="truncate text-xs text-muted-foreground">
-            {project.description}
-          </span>
+          {project.description && (
+            <span className="truncate text-xs text-muted-foreground">
+              {project.description}
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {project.languages.map((lang) => (
-          <span
-            key={lang}
-            className="rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-          >
-            {lang}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <GitBranch className="h-3 w-3" />
-          {project.repositories.length}{" "}
-          {project.repositories.length === 1 ? "repo" : "repos"}
-        </span>
-        <span>{project.task_count} tasks</span>
-        {project.running_tasks > 0 && (
-          <span className="text-green-400">
-            {project.running_tasks} running
-          </span>
-        )}
-      </div>
+      {languages.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {languages.map((lang: string) => (
+            <span
+              key={lang}
+              className="rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+            >
+              {lang}
+            </span>
+          ))}
+        </div>
+      )}
     </button>
   );
 }
@@ -77,6 +71,7 @@ function ProjectCard({
 export function ProjectPicker() {
   const { projects, setCurrentProject } = useProject();
   const { currentWorkspace } = useWorkspace();
+  const [createOpen, setCreateOpen] = useState(false);
 
   return (
     <div className="flex flex-1 items-center justify-center p-6">
@@ -94,9 +89,17 @@ export function ProjectPicker() {
         {projects.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border/60 px-12 py-10 text-center">
             <FolderKanban className="mx-auto mb-3 h-8 w-8 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
+            <p className="mb-4 text-sm text-muted-foreground">
               No projects in this workspace yet.
             </p>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              Create Project
+            </Button>
+            <CreateProjectDialog
+              open={createOpen}
+              onOpenChange={setCreateOpen}
+            />
           </div>
         ) : (
           <div className="grid w-full gap-3 sm:grid-cols-2">

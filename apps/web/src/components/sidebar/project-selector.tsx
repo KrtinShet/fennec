@@ -96,7 +96,7 @@ export function ProjectSelector({ collapsed }: ProjectSelectorProps) {
                     {project.name}
                   </span>
                   <span className="truncate text-[10px] text-muted-foreground/50">
-                    {project.languages.join(", ")}
+                    {(project.languages ?? []).join(", ")}
                   </span>
                 </div>
                 {isActive && (

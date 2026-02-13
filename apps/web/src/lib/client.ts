@@ -1,6 +1,7 @@
 import { cachedFetch } from "@/lib/cache";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+// Requests go through Next.js rewrite → API server, so use relative URLs
+const API_URL = "";
 
 /** When true, hooks use the real API backend instead of the in-memory mock store. */
 export const USE_REAL_API =

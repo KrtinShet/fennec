@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGetWorkspaces } from "@/api/workspace";
-import { useGetTasks } from "@/api/task";
+import { useGetTasks, useCreateTask } from "@/api/task";
 import { useProject } from "@/contexts/project-context";
 import { getProjectsForWorkspace, getAgentRunForTask } from "@/api/mock/data";
 import {
@@ -166,6 +166,7 @@ export default function TasksPage() {
     tasksLoading: loading,
     tasksRefetch: refetch,
   } = useGetTasks(projectId, workspaceId);
+  const createTaskMutation = useCreateTask(projectId, workspaceId);
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -230,14 +231,25 @@ export default function TasksPage() {
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    // Mock: just close dialog (no real API)
-    setCreateOpen(false);
-    setNewTitle("");
-    setNewDescription("");
-    setNewPriority("medium");
-    setNewModel("claude-sonnet-4-5");
-    setNewHarness("claude_code");
-    refetch();
+    createTaskMutation.mutate(
+      {
+        title: newTitle.trim(),
+        description: newDescription,
+        priority: newPriority,
+        model: newModel,
+        agentHarness: newHarness,
+      },
+      {
+        onSuccess: () => {
+          setCreateOpen(false);
+          setNewTitle("");
+          setNewDescription("");
+          setNewPriority("medium");
+          setNewModel("claude-sonnet-4-5");
+          setNewHarness("claude_code");
+        },
+      },
+    );
   };
 
   const filteredTasks = useMemo(() => {
@@ -253,8 +265,8 @@ export default function TasksPage() {
       result = result.filter(
         (t) =>
           t.title.toLowerCase().includes(q) ||
-          t.description.toLowerCase().includes(q) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(q)),
+          (t.description ?? "").toLowerCase().includes(q) ||
+          (t.tags ?? []).some((tag) => tag.toLowerCase().includes(q)),
       );
     }
     return result;
@@ -1106,8 +1118,11 @@ export default function TasksPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={!newTitle.trim()}>
-                Create Task
+              <Button
+                type="submit"
+                disabled={!newTitle.trim() || createTaskMutation.isPending}
+              >
+                {createTaskMutation.isPending ? "Creating..." : "Create Task"}
               </Button>
             </DialogFooter>
           </form>

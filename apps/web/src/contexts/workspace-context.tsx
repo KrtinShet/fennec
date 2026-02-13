@@ -7,7 +7,14 @@ import React, {
   useEffect,
   useCallback,
 } from "react";
-import { MOCK_WORKSPACES, type ExtendedWorkspace } from "@/api/mock/data";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetWorkspaces,
+  useCreateWorkspace as useCreateWorkspaceMutation,
+  useDeleteWorkspace as useDeleteWorkspaceMutation,
+} from "@/api/workspace";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export interface Workspace {
   id: string;
@@ -32,9 +39,9 @@ export const WORKSPACE_TYPES: { label: string; value: WorkspaceType }[] = [
 ];
 
 interface WorkspaceContextValue {
-  workspaces: ExtendedWorkspace[];
-  currentWorkspace: ExtendedWorkspace | null;
-  setCurrentWorkspace: (ws: ExtendedWorkspace) => void;
+  workspaces: any[];
+  currentWorkspace: any | null;
+  setCurrentWorkspace: (ws: any) => void;
   loading: boolean;
   refreshWorkspaces: () => Promise<void>;
   createWorkspace: (
@@ -42,13 +49,17 @@ interface WorkspaceContextValue {
     description?: string,
     type?: WorkspaceType,
     accent?: string,
-  ) => Promise<ExtendedWorkspace>;
+  ) => Promise<any>;
   deleteWorkspace: (id: string) => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 const STORAGE_KEY = "fennec-workspace-id";
+
+function getAccent(ws: any): string | null {
+  return ws?.accent ?? ws?.accentColor ?? null;
+}
 
 function applyAccentColor(accent: string | null) {
   if (typeof document === "undefined") return;
@@ -61,85 +72,82 @@ function applyAccentColor(accent: string | null) {
 }
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [workspaces, setWorkspaces] = useState<ExtendedWorkspace[]>([]);
-  const [currentWorkspace, setCurrentWorkspaceState] =
-    useState<ExtendedWorkspace | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { workspaces: fetchedWorkspaces, workspacesLoading } =
+    useGetWorkspaces();
+  const createMutation = useCreateWorkspaceMutation();
+  const deleteMutation = useDeleteWorkspaceMutation();
 
-  const fetchWorkspaces = useCallback(async () => {
-    try {
-      setLoading(true);
-      // Use mock data directly
-      const data = [...MOCK_WORKSPACES];
-      setWorkspaces(data);
-
-      const savedId = localStorage.getItem(STORAGE_KEY);
-      const saved = data.find((w) => w.id === savedId);
-      if (saved) {
-        setCurrentWorkspaceState(saved);
-        applyAccentColor(saved.accent);
-      } else if (data.length > 0) {
-        setCurrentWorkspaceState(data[0]);
-        localStorage.setItem(STORAGE_KEY, data[0].id);
-        applyAccentColor(data[0].accent);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [currentWorkspace, setCurrentWorkspaceState] = useState<any | null>(
+    null,
+  );
 
   useEffect(() => {
-    fetchWorkspaces();
-  }, [fetchWorkspaces]);
+    if (workspacesLoading || fetchedWorkspaces.length === 0) return;
 
-  const setCurrentWorkspace = useCallback((ws: ExtendedWorkspace) => {
+    const savedId = localStorage.getItem(STORAGE_KEY);
+    const saved = fetchedWorkspaces.find((w: any) => w.id === savedId);
+    if (saved) {
+      setCurrentWorkspaceState(saved);
+      applyAccentColor(getAccent(saved));
+    } else {
+      setCurrentWorkspaceState(fetchedWorkspaces[0]);
+      localStorage.setItem(STORAGE_KEY, fetchedWorkspaces[0].id);
+      applyAccentColor(getAccent(fetchedWorkspaces[0]));
+    }
+  }, [fetchedWorkspaces, workspacesLoading]);
+
+  const setCurrentWorkspace = useCallback((ws: any) => {
     setCurrentWorkspaceState(ws);
     localStorage.setItem(STORAGE_KEY, ws.id);
-    applyAccentColor(ws.accent);
+    applyAccentColor(getAccent(ws));
   }, []);
 
   const createWorkspace = useCallback(
     async (
       name: string,
       description?: string,
-      type?: WorkspaceType,
+      _type?: WorkspaceType,
       accent?: string,
-    ): Promise<ExtendedWorkspace> => {
-      const ws: ExtendedWorkspace = {
-        id: `ws_${Date.now().toString(36)}`,
+    ): Promise<any> => {
+      const created = await createMutation.mutateAsync({
         name,
-        description,
-        type: type ?? "product",
-        accent: accent ?? ACCENT_COLORS[0].value,
-      };
-      setWorkspaces((prev) => [...prev, ws]);
-      setCurrentWorkspace(ws);
-      return ws;
+        description: description ?? "",
+        accent,
+      });
+      if (created) {
+        setCurrentWorkspace(created);
+      }
+      return created;
     },
-    [setCurrentWorkspace],
+    [createMutation, setCurrentWorkspace],
   );
 
   const deleteWorkspace = useCallback(
     async (id: string) => {
-      setWorkspaces((prev) => {
-        const remaining = prev.filter((w) => w.id !== id);
-        if (currentWorkspace?.id === id && remaining.length > 0) {
+      await deleteMutation.mutateAsync(id);
+      if (currentWorkspace?.id === id && fetchedWorkspaces.length > 1) {
+        const remaining = fetchedWorkspaces.filter((w: any) => w.id !== id);
+        if (remaining.length > 0) {
           setCurrentWorkspace(remaining[0]);
         }
-        return remaining;
-      });
+      }
     },
-    [setCurrentWorkspace, currentWorkspace],
+    [deleteMutation, currentWorkspace, fetchedWorkspaces, setCurrentWorkspace],
   );
+
+  const refreshWorkspaces = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+  }, [queryClient]);
 
   return (
     <WorkspaceContext.Provider
       value={{
-        workspaces,
+        workspaces: fetchedWorkspaces,
         currentWorkspace,
         setCurrentWorkspace,
-        loading,
-        refreshWorkspaces: fetchWorkspaces,
+        loading: workspacesLoading,
+        refreshWorkspaces,
         createWorkspace,
         deleteWorkspace,
       }}

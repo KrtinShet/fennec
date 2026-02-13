@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/sheet";
 import { WorkspaceSelector } from "./workspace-selector";
 import { ThreadList } from "./thread-list";
+import { FennecLogo } from "@/components/fennec-logo";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -59,7 +60,8 @@ export function MobileSidebar() {
       </SheetTrigger>
       <SheetContent side="left" className="w-72 p-0">
         <SheetHeader className="flex h-12 flex-row items-center justify-between border-b border-sidebar-border px-3">
-          <SheetTitle className="text-base font-semibold tracking-tight">
+          <SheetTitle className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
+            <FennecLogo className="h-5 w-5 text-[#FF6B2B]" />
             Fennec
           </SheetTitle>
           <Button

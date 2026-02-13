@@ -3,6 +3,7 @@
 import { useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@/types/task";
+import { normalizeTask } from "@/types/task";
 import { apiClient, USE_REAL_API } from "@/lib/client";
 import {
   getTasksByProject,
@@ -24,10 +25,10 @@ export function useGetTasks(projectId: string, _workspaceId: string) {
     queryKey: ["tasks", projectId],
     queryFn: async () => {
       if (USE_REAL_API) {
-        const res = await apiClient<{ data: Task[] }>(
+        const res = await apiClient<{ data: unknown[] }>(
           `/api/projects/${projectId}/tasks`,
         );
-        return res.data;
+        return res.data.map(normalizeTask);
       }
       return getTasksByProject(projectId);
     },
@@ -70,7 +71,7 @@ export function useCreateTask(projectId: string, workspaceId: string) {
       agentHarness?: string;
     }) => {
       if (USE_REAL_API) {
-        const res = await apiClient<{ data: Task }>(
+        const res = await apiClient<{ data: unknown }>(
           `/api/projects/${projectId}/tasks`,
           {
             method: "POST",
@@ -82,7 +83,7 @@ export function useCreateTask(projectId: string, workspaceId: string) {
             }),
           },
         );
-        return res.data;
+        return normalizeTask(res.data);
       }
 
       const id = storeCreateTask({ ...data, projectId, workspaceId });
@@ -140,11 +141,11 @@ export function useUpdateTask() {
       >;
     }) => {
       if (USE_REAL_API) {
-        const res = await apiClient<{ data: Task }>(`/api/tasks/${id}`, {
+        const res = await apiClient<{ data: unknown }>(`/api/tasks/${id}`, {
           method: "PUT",
           body: JSON.stringify(updates),
         });
-        return res.data;
+        return normalizeTask(res.data);
       }
       storeUpdateTask(id, updates);
     },
@@ -163,8 +164,8 @@ export function useGetTask(taskId: string) {
     queryKey: ["task", taskId],
     queryFn: async () => {
       if (USE_REAL_API) {
-        const res = await apiClient<{ data: Task }>(`/api/tasks/${taskId}`);
-        return res.data;
+        const res = await apiClient<{ data: unknown }>(`/api/tasks/${taskId}`);
+        return normalizeTask(res.data);
       }
       return storeGetTaskById(taskId);
     },

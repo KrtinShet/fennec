@@ -44,7 +44,7 @@ export function CreateProjectDialog({
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { currentWorkspace } = useWorkspace();
-  const { refreshProjects } = useProject();
+  const { refreshProjects, setCurrentProject } = useProject();
   const createProject = useCreateProject(currentWorkspace?.id ?? "");
   const { toast } = useToast();
 
@@ -76,12 +76,13 @@ export function CreateProjectDialog({
 
     setSubmitting(true);
     try {
-      await createProject.mutateAsync({
+      const created = await createProject.mutateAsync({
         name,
         repoUrl: mode === "link" ? repoUrl : "",
         language,
       });
       await refreshProjects();
+      setCurrentProject(created);
       toast({
         title: "Project created",
         description: `"${name}" is ready to use.`,

@@ -15,7 +15,6 @@ import {
 import { CreateWorkspaceDialog } from "@/components/workspace/create-workspace-dialog";
 import { RenameWorkspaceDialog } from "@/components/workspace/rename-workspace-dialog";
 import { DeleteWorkspaceDialog } from "@/components/workspace/delete-workspace-dialog";
-import type { ExtendedWorkspace } from "@/api/mock/data";
 import type { Workspace } from "@/contexts/workspace-context";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +57,8 @@ export function WorkspaceSelector({ collapsed }: WorkspaceSelectorProps) {
     );
   }
 
-  const currentAccent = (currentWorkspace as ExtendedWorkspace | null)?.accent;
+  const currentAccent =
+    currentWorkspace?.accent ?? currentWorkspace?.accentColor ?? null;
 
   return (
     <div className="px-0 py-1">
@@ -93,7 +93,7 @@ export function WorkspaceSelector({ collapsed }: WorkspaceSelectorProps) {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {workspaces.map((ws) => {
-            const extended = ws as ExtendedWorkspace;
+            const wsAccent = ws.accent ?? ws.accentColor ?? "#6B7280";
             const isActive = currentWorkspace?.id === ws.id;
             return (
               <DropdownMenuItem
@@ -107,7 +107,7 @@ export function WorkspaceSelector({ collapsed }: WorkspaceSelectorProps) {
                 {/* Accent dot */}
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/10"
-                  style={{ backgroundColor: extended.accent }}
+                  style={{ backgroundColor: wsAccent }}
                 />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[13px] font-medium">
