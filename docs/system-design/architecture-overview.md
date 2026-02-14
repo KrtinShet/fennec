@@ -1,7 +1,7 @@
 # Architecture Overview
 
 > Fennec v2 — AI-native development operating system.
-> Last updated: 2026-02-13
+> Last updated: 2026-02-14
 
 ---
 
@@ -81,14 +81,22 @@ NOT YET CONNECTED:
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │                         USER / BROWSER                               │
-│  Next.js Web App (apps/web)  ←──WebSocket──→  Realtime Server       │
-│  Port 3000                                    (PartyKit/custom)      │
-└──────────┬───────────────────────────────────────────┬───────────────┘
-           │ HTTP REST                                 │ WS: thread status,
-           │                                           │ terminal PTY,
-           │                                           │ agent messages
-┌──────────▼───────────────────────────────────────────▼───────────────┐
-│                      HONO API SERVER (apps/api)                      │
+│  Next.js Web App (apps/web)                                          │
+│  Port 3000                                                           │
+│                                                                      │
+│  ┌──────────────────────┐  ┌──────────────────────────────────────┐ │
+│  │ Chat Panel            │  │ Terminal Panel (xterm.js)            │ │
+│  │ - Agent output stream │  │ - Full PTY access to sandbox shell  │ │
+│  │ - Tool call rendering │  │ - Runs independently of agent       │ │
+│  │ - Follow-up messages  │  │ - Extends sandbox lifetime on use   │ │
+│  └──────────┬───────────┘  └───────────────────┬──────────────────┘ │
+│             │                                   │                    │
+│        WS: thread:<id>                    WS: sandbox:<id>:<provider>│
+└─────────────┬───────────────────────────────────┬────────────────────┘
+              │                                   │
+              ▼                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│               HONO API SERVER + REALTIME (apps/api)                  │
 │                                                                      │
 │  ┌─────────────┐  ┌──────────────┐  ┌─────────────────────────────┐ │
 │  │ Better Auth  │  │ REST Routes  │  │ Webhook Routes              │ │
@@ -98,9 +106,17 @@ NOT YET CONNECTED:
 │  └─────────────┘  └──────────────┘  └─────────────────────────────┘ │
 │                                                                      │
 │  ┌─────────────┐  ┌──────────────┐  ┌─────────────────────────────┐ │
-│  │ ORPC CLI    │  │ Thread Queue │  │ Sandbox Manager              │ │
-│  │ Contract    │  │ Processor    │  │ (create, setup, hibernate)   │ │
+│  │ Session      │  │ Thread Queue │  │ Sandbox Manager              │ │
+│  │ Lock Manager │  │ Processor    │  │ (create, setup, hibernate)   │ │
 │  └─────────────┘  └──────────────┘  └─────────────────────────────┘ │
+│                                                                      │
+│  ┌──────────────────────────────────────────────────────────────┐    │
+│  │ Realtime Server (packages/realtime, Hono WS adapter)         │    │
+│  │ Channels: thread:<id>, sandbox:<id>:<provider>, user:<id>    │    │
+│  │ - Broadcasts daemon events to browser                        │    │
+│  │ - Proxies PTY I/O to sandbox                                 │    │
+│  │ - Heartbeat, reconnection, idle cleanup                      │    │
+│  └──────────────────────────────────────────────────────────────┘    │
 │                                                                      │
 │  ┌───────────────────────────────────────────────────────────────┐   │
 │  │                    PostgreSQL (Drizzle ORM)                    │   │
@@ -115,7 +131,9 @@ NOT YET CONNECTED:
 │  │  Fennec Daemon (packages/daemon)                               │  │
 │  │  - Listens on Unix socket /tmp/fennec-daemon.sock              │  │
 │  │  - Spawns AI agent CLIs (Claude Code, Gemini, Codex, etc.)     │  │
+│  │  - Supports --resume <sessionId> for conversation continuity   │  │
 │  │  - Buffers agent output → POSTs to /api/daemon-event           │  │
+│  │  - Captures session_id from agent output for resume            │  │
 │  │  - Retry with exponential backoff                              │  │
 │  └────────────────────────────────────────────────────────────────┘  │
 │                                                                      │
@@ -126,11 +144,16 @@ NOT YET CONNECTED:
 │                                                                      │
 │  ┌──────────────┐  ┌──────────────────────────────────────────┐      │
 │  │ MCP Server   │  │ Git repo clone + branch management       │      │
-│  │ (fennec-mcp) │  └──────────────────────────────────────────┘      │
-│  └──────────────┘                                                    │
+│  │ (fennec-mcp) │  │ PTY access via sandbox provider SDK      │      │
+│  └──────────────┘  └──────────────────────────────────────────┘      │
 └──────────────────────────────────────────────────────────────────────┘
 
-CLI (apps/cli) ──ORPC──→ API Server
+CLI (apps/cli):
+  fennec thread/task/sprint  ──ORPC──→  API Server
+  fennec session pull/push   ──REST──→  API Server
+    └── Pulls branch + transcript to local
+    └── User runs: claude --resume <sessionId>
+    └── Push syncs git + transcript back to cloud
 ```
 
 ---
@@ -197,9 +220,40 @@ Threads are where conversations become structured work:
 
 - Thread creation -> sandbox boot -> daemon start -> agent spawn -> message streaming -> completion
 - Multiple messages within a thread share the same sandbox and git branch
-- Thread status machine: `draft -> queued -> booting -> working -> complete/failed`
+- Thread status machine:
 
-### 6. Brain + Worker Agent Model (Fennec-specific)
+```
+draft → queued → booting → working → awaiting_input → working → ... → complete/failed
+                                          │                ▲
+                                          │                │
+                                     agent finishes    user sends
+                                     its turn          follow-up
+                                          │
+                                          └──→ locked (local CLI session)
+```
+
+Status values: `draft`, `queued`, `booting`, `working`, `awaiting_input`, `locked`, `complete`, `failed`
+
+### 6. Session Continuity via `--resume`
+
+Agents maintain conversation context across turns within a thread:
+
+- Daemon captures `session_id` from agent stream-json output
+- Stored on thread record in DB
+- Subsequent messages spawn agent with `claude --resume <sessionId>`
+- Full context preserved — agent remembers previous turns, file edits, decisions
+- Session ID may change across turns (Claude Code manages this internally)
+
+### 7. Session Locking for Cloud/Local Isolation
+
+A thread can be worked on from the cloud (web app) or locally (CLI pull), but never both simultaneously:
+
+- `local` lock: acquired by `fennec session pull`, released by `fennec session push`
+- `cloud` lock: acquired by queue processor when dispatching to daemon, released on turn complete
+- Stale lock timeout: 24 hours with no activity → auto-expires
+- Prevents conflicts between local git changes and sandbox git state
+
+### 8. Brain + Worker Agent Model (Fennec-specific)
 
 For complex missions:
 
@@ -214,14 +268,22 @@ For complex missions:
 This is the critical path that connects threads to agent execution:
 
 ```
-User sends message in thread
+User sends message in thread (web or CLI)
         │
         ▼
 ┌─────────────────┐
 │ API: Create      │
 │ threadMessage    │
-│ Set thread       │
+│ If agent working │──→ Queue message (status=queued), wait for turn
+│ else set thread  │
 │ status=queued    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Check lock       │  ← Fail if lockedBy is set (local CLI session active)
+│ Acquire cloud    │
+│ lock             │
 └────────┬────────┘
          │
          ▼
@@ -242,9 +304,10 @@ User sends message in thread
          │              └──────────────────────────┘
          ▼
 ┌─────────────────┐
-│ Send message to  │  ← Write to Unix socket /tmp/fennec-daemon.sock
-│ daemon via Unix  │
-│ socket           │
+│ Send message to  │  ← If thread.sessionId exists:
+│ daemon via Unix  │      claude --resume <sessionId> -p
+│ socket           │    Else:
+│                  │      claude -p (new session)
 └────────┬────────┘
          │
          ▼
@@ -252,15 +315,23 @@ User sends message in thread
 │ Daemon spawns    │  ← claude/gemini/codex CLI process
 │ agent CLI        │
 │ Buffers output   │
+│ Captures         │
+│ session_id       │
 │ POSTs to API     │──→ POST /api/daemon-event
 └────────┬────────┘
          │
          ▼
 ┌─────────────────┐
-│ API receives     │
-│ daemon events    │──→ Broadcast via WebSocket to frontend
-│ Stores messages  │
-│ Updates status   │
+│ API receives     │──→ Store as threadMessages (source="cloud")
+│ daemon events    │──→ Update thread.sessionId from agent output
+│                  │──→ Broadcast via WebSocket to frontend
+│ On turn complete:│
+│ - status →       │
+│   awaiting_input │
+│ - Release cloud  │
+│   lock           │
+│ - Check queued   │──→ If queued message exists, dispatch immediately
+│   messages       │
 └─────────────────┘
 ```
 
@@ -382,33 +453,118 @@ Wire remaining mock-only hooks to real API:
 - `dashboard.ts` — Aggregate endpoint + hook wiring
 - `flow.ts` — API routes exist, hook wiring needed
 
-### Phase 5: CLI + Supporting Infrastructure
+### Phase 5: Session Continuity & Web Agent Interaction
 
-**5.1 CLI (`apps/cli`)**
+> Full design: `docs/plans/2026-02-14-session-sync-and-web-agent-interaction-design.md`
+
+**5.1 Session Continuity**
+
+- Daemon captures `session_id` from agent stream-json output
+- Store `sessionId`, `sandboxId`, `sandboxProvider` on thread record
+- Daemon sends `--resume <sessionId>` on follow-up messages
+- Thread status machine gains `awaiting_input` state between agent turns
+
+**5.2 Web-Based Agent Interaction**
+
+Conversational turn model matching Claude Code UX:
+
+- User sends message → daemon spawns `claude --resume` → output streams via WebSocket → agent finishes → user sends follow-up
+- Messages sent during agent turn are queued, dispatched when turn completes
+- Agent output events: `system`, `assistant`, `tool_use`, `tool_result`, `result`
+- User can stop agent mid-turn (daemon kills process), then redirect
+
+**5.3 Sandbox Terminal (Web)**
+
+Browser-based terminal access to sandbox shell via xterm.js:
+
+- WebSocket PTY proxy: `sandbox-pty-connect`, `sandbox-pty-input`, `sandbox-pty-resize`
+- Lifted from Terragon's PartyKit sandbox pattern (`apps/broadcast/src/sandbox.ts`)
+- Uses sandbox provider SDK for PTY lifecycle (E2B: `sandbox.pty.create/sendInput/resize/kill`)
+- Extends sandbox timeout on terminal activity
+- Runs independently of agent — user can explore sandbox while agent works
+
+**5.4 Realtime Server (`packages/realtime`)**
+
+WebSocket channel manager running inside Hono API server:
+
+- Channels: `thread:<id>`, `sandbox:<id>:<provider>`, `user:<id>`
+- Thread channel: broadcasts daemon events, status changes, turn completion
+- Sandbox channel: proxies PTY I/O between browser and sandbox
+- User channel: notifications (thread status updates, etc.)
+- Heartbeat ping/pong every 30s, 5min idle cleanup for sandbox channels
+- Hono WS adapter initially; PartyKit adapter available for horizontal scale
+
+**5.5 Session Lock & Daemon Event Endpoints**
+
+New API routes for session management:
+
+- `POST /api/threads/:id/lock` — acquire local/cloud lock
+- `DELETE /api/threads/:id/lock` — release lock
+- `GET /api/threads/:id/session` — fetch full session data (for CLI pull)
+- `POST /api/threads/:id/messages/sync` — upload local transcript entries
+- `POST /api/daemon-event` — receive buffered agent output from daemon
+- `POST /api/sandbox/:id/keepalive` — extend sandbox timeout
+
+**5.6 DB Schema Additions**
+
+Thread table:
+
+- `sessionId`, `sandboxId`, `sandboxProvider` — session continuity
+- `lockedBy`, `lockType`, `lockedAt` — session locking
+
+New `sessionSync` table — audit trail for CLI pull/push operations.
+
+ThreadMessage table:
+
+- `source` — "web" | "cloud" | "local" | "system"
+- `agentSessionId` — which Claude Code session produced the message
+
+### Phase 6: CLI Session Sync & Supporting Infrastructure
+
+> Full design: `docs/plans/2026-02-14-session-sync-and-web-agent-interaction-design.md`
+
+**6.1 CLI Session Sync (`apps/cli`)**
+
+Pull cloud sessions to local, work with native Claude Code, push back:
+
+```
+fennec session pull <thread-id>   # Clone branch + download transcript + acquire lock
+fennec session push               # Git push + upload new transcript entries + release lock
+fennec session status             # Show sync state, uncommitted changes, lock info
+fennec session end                # Push + set thread to awaiting_input or complete
+```
+
+Pull flow: acquire lock → fetch session metadata → clone/checkout branch → write `.jsonl` transcript to `~/.claude/projects/` → write manifest → user runs `claude --resume <sessionId>` natively.
+
+Push flow: commit + push git changes → parse new `.jsonl` entries → `POST /api/threads/:id/messages/sync` → release lock.
+
+Local directory: `~/.fennec/sessions/<thread-id>/` (manifest + repo clone).
+
+**6.2 CLI Core Commands**
 
 - ORPC contract (lift pattern from terragon `packages/cli-api-contract`)
 - Commands: `fennec thread create`, `fennec thread list`, `fennec task list`, `fennec status`
-- Auth via API key
+- Auth: `fennec auth login` (browser OAuth) or `fennec auth login --token <key>`
 
-**5.2 MCP Server**
+**6.3 MCP Server**
 
 - Built-in MCP server for agent tool use within sandbox
 - Tools: file read/write, terminal exec, web search, status update
 - Lift pattern from terragon `packages/mcp-server`
 
-**5.3 Environment Management**
+**6.4 Environment Management**
 
 - Per-repository environment variables (encrypted at rest)
 - Setup scripts (`fennec-setup.sh` in repo root)
 - Credential injection into sandbox
 
-**5.4 Agent Configuration**
+**6.5 Agent Configuration**
 
 - Multi-agent definitions (which CLI, which model, which credentials)
 - Custom system prompts per project/thread
 - Credential management (encrypted storage, injection into sandbox)
 
-### Phase 6: Fennec-Specific Features (not in terragon)
+### Phase 7: Fennec-Specific Features (not in terragon)
 
 - **Cost intelligence**: Track token usage, compute time, cost per thread/task/project
 - **Flow builder**: Visual automation pipelines (trigger -> action chains)
@@ -429,13 +585,16 @@ Wire remaining mock-only hooks to real API:
 | Sandbox orchestration  | **Lift**      | `packages/sandbox/src/sandbox.ts`, `setup.ts`, `daemon.ts`            | Create, clone, install, boot sequence.                              |
 | Git commands           | **Lift**      | `packages/sandbox/src/commands/`                                      | All git operations within sandbox.                                  |
 | MCP config             | **Lift**      | `packages/sandbox/src/mcp-config.ts`                                  | Agent MCP server setup.                                             |
-| PartyKit broadcast     | **Lift**      | `apps/broadcast/`                                                     | WebSocket rooms pattern.                                            |
+| PTY terminal proxy     | **Lift**      | `apps/broadcast/src/sandbox.ts`                                       | SandboxParty PTY lifecycle, I/O proxy, idle cleanup.                |
+| xterm.js terminal UI   | **Lift**      | `apps/www/src/components/terminal/`                                   | `sandbox-terminal-embedded.tsx`, `xterm-terminal.tsx`.              |
+| PartyKit broadcast     | **Adapt**     | `apps/broadcast/`                                                     | Adapt room pattern to Hono WS adapter. PartyKit for scale later.    |
 | ORPC contract          | **Lift**      | `packages/cli-api-contract/`                                          | CLI-server contract pattern.                                        |
 | Retry/backoff          | **Lift**      | `packages/daemon/src/retry.ts`                                        | Generic retry with exponential backoff.                             |
 | Encryption utils       | **Lift**      | `packages/utils/` (terragon)                                          | Token encryption at rest.                                           |
 | Thread state machine   | **Adapt**     | terragon uses xstate                                                  | Fennec: simpler status enum initially, migrate to xstate if needed. |
 | Queue processor        | **Adapt**     | `process-queued-thread` pattern in terragon server actions            | Adapt to Hono API route + background worker.                        |
-| Daemon event handler   | **Adapt**     | `/api/daemon-event` route in terragon                                 | Port to Hono route in `apps/api`.                                   |
+| Daemon event handler   | **Adapt**     | `/api/daemon-event` route in terragon                                 | Port to Hono route. Add sessionId capture + WS broadcast.           |
+| Session ID capture     | **Adapt**     | `packages/daemon/src/claude.ts` (`--resume` flag)                     | Already supports sessionId. Add capture + POST to API.              |
 | GitHub integration     | **Adapt**     | terragon GitHub App + webhook handlers                                | Adapt to Fennec's repository model (many-to-one with projects).     |
 | Environment management | **Adapt**     | `packages/sandbox/src/env.ts`                                         | Add workspace-level encrypted env vars.                             |
 | Workspace hierarchy    | **Build new** | N/A                                                                   | Fennec-specific: Workspace > Project > Repository.                  |
@@ -443,21 +602,41 @@ Wire remaining mock-only hooks to real API:
 | Flow builder           | **Build new** | N/A                                                                   | Fennec-specific: automation pipelines.                              |
 | Brain agent            | **Build new** | N/A                                                                   | Fennec-specific: mission decomposition.                             |
 | Sprint management      | **Build new** | N/A                                                                   | Fennec-specific: time-boxed task groups.                            |
+| CLI session sync       | **Build new** | N/A                                                                   | Fennec-specific: pull/push sessions, transcript sync, locking.      |
+| Realtime server        | **Build new** | N/A (adapts PartyKit pattern)                                         | Hono WS adapter, channel manager, thread/sandbox/user channels.     |
+| Session locking        | **Build new** | N/A                                                                   | Thread lock for cloud/local isolation, stale timeout.               |
 
 ---
 
 ## Deployment Topology (target)
 
 ```
-Host / VPS ──── apps/api (Hono, port 3001)
-  │              apps/web (Next.js, port 3000)
+Host / VPS
+  ├─── apps/api (Hono, port 3001)
+  │      ├── REST API routes
+  │      ├── WebSocket server (packages/realtime via Hono WS adapter)
+  │      │     ├── thread:<id> channels (agent chat streaming)
+  │      │     ├── sandbox:<id>:<provider> channels (PTY terminal proxy)
+  │      │     └── user:<id> channels (notifications)
+  │      └── Daemon event handler (receives agent output, broadcasts via WS)
+  │
+  ├─── apps/web (Next.js, port 3000)
+  │      ├── Chat panel (subscribes to thread:<id> WebSocket channel)
+  │      └── Terminal panel (xterm.js, subscribes to sandbox:<id> channel)
   │
   ├─── PostgreSQL (local docker-compose or Neon/Supabase)
-  ├─── Redis (optional, for queue processing)
-  └─── PartyKit or custom WS server (realtime)
+  └─── Redis (optional, for queue processing)
 
-E2B / Docker ──── Sandboxes (per-thread)
-  └─── Fennec Daemon + Agent CLI processes
+E2B / Docker ──── Sandboxes (per-thread, persistent across turns)
+  ├─── Fennec Daemon (Unix socket, spawns agents, buffers output)
+  ├─── Agent CLI processes (Claude Code, Gemini, etc.)
+  ├─── PTY access via sandbox provider SDK (for web terminal)
+  └─── Git repo clone + branch (syncs with local CLI sessions)
+
+CLI (local machine)
+  ├─── fennec auth login (OAuth / API key)
+  ├─── fennec session pull/push (git + transcript sync with locking)
+  └─── claude --resume <sessionId> (native agent CLI interaction)
 ```
 
 For local development: `docker-compose up -d` gives PostgreSQL. Apps run via `pnpm dev` (turborepo). Sandboxes use Docker provider locally, E2B in production.

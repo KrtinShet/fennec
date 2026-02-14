@@ -1,6 +1,9 @@
 # Fennec v2 Implementation Plan
 
 > The definitive build guide for fennec-v2. Covers what is done, what to build next, and exactly how to build it.
+> Last updated: 2026-02-14
+>
+> **Detailed project management:** [`docs/project-management/`](./project-management/README.md) — epics, stories, tasks, acceptance criteria, sprint plans.
 
 ---
 
@@ -22,10 +25,10 @@ Everything below is built and working. Do not rebuild these.
 
 ### Backend API (Hono)
 
-- `apps/api/src/routes/` -- workspace, project, repository, thread, task, sprint, flow
-- `apps/api/src/services/` -- matching service layer for each route
-- `apps/api/src/middleware/` -- auth, error-handler
-- `apps/api/src/lib/` -- db connection, error classes
+- `apps/api/src/routes/` — workspace, project, repository, thread, task, sprint, flow
+- `apps/api/src/services/` — matching service layer for each route
+- `apps/api/src/middleware/` — auth, error-handler
+- `apps/api/src/lib/` — db connection, error classes
 - CORS configured, running on port 3001
 
 ### Frontend (Next.js)
@@ -39,12 +42,12 @@ Everything below is built and working. Do not rebuild these.
 
 ### Shared Packages
 
-- `packages/types/` -- workspace, project, repository, thread, task, sprint, agent, message
-- `packages/db/` -- full Drizzle schema with relations
-- `packages/auth/` -- server + client exports
-- `packages/sandbox/` -- stub with provider interfaces (e2b, daytona, docker)
-- `packages/realtime/` -- stub index
-- `packages/utils/` -- stub index
+- `packages/types/` — workspace, project, repository, thread, task, sprint, agent, message
+- `packages/db/` — full Drizzle schema with relations
+- `packages/auth/` — server + client exports
+- `packages/sandbox/` — stub with provider interfaces (e2b, daytona, docker)
+- `packages/realtime/` — stub index
+- `packages/utils/` — stub index
 
 ### Testing
 
@@ -53,354 +56,297 @@ Everything below is built and working. Do not rebuild these.
 
 ---
 
-## What to Build Next
+## Roadmap Overview
 
 ### Dependency Graph
 
 ```
-Phase 1: Sandbox + Daemon (sequential, critical path)
-  |
-  +---> Phase 2: Agent Execution Pipeline (depends on Phase 1)
-  |       |
-  |       +---> Phase 3: Queue + Daemon Events (depends on Phase 2)
-  |
-  +---> Phase 4: Real-time System (can start after Phase 1)
-  |
-  +---> Phase 5: GitHub Integration (can start after Phase 1)
-
-Phase 6: Frontend Real API Migration (independent, can start now)
-
-Phase 7: Multi-Agent + Environment (depends on Phase 3)
-
-Phase 8: CLI + Terminal PTY (depends on Phase 3 + 4)
-
-Phase 9: Billing, Automations, Advanced (depends on all above)
+Phase 1: Core Execution Pipeline (critical path)
+  │
+  ├──→ Phase 2: Realtime & Streaming (depends on Phase 1)
+  │       │
+  │       ├──→ Phase 4: Session Continuity + Web Interaction (depends on 1+2)
+  │       │       │
+  │       │       ├──→ Phase 5: CLI & Session Sync (depends on 1+4)
+  │       │       │
+  │       │       └──→ Phase 8: Intelligence & Automation (depends on 1-4)
+  │       │               │
+  │       │               └──→ Phase 9: Production Readiness (depends on all)
+  │       │
+  │       └──→ Phase 7: Frontend Completion (depends on 2+3)
+  │
+  ├──→ Phase 3: GitHub Integration (parallel with Phase 2)
+  │
+  └──→ Phase 6: Multi-Agent & Environment (depends on Phase 1 only)
 ```
 
-**Parallel tracks:**
+### Parallel Tracks
 
-- Track A (critical): Phases 1 -> 2 -> 3
-- Track B: Phase 4 (real-time) -- start anytime after Phase 1
-- Track C: Phase 5 (GitHub) -- start anytime after Phase 1
-- Track D: Phase 6 (API migration) -- start immediately
+- **Track A (Critical Path):** Phase 1 → 2 → 4 → 5
+- **Track B (GitHub):** Phase 3 (parallel with Phase 2)
+- **Track C (Agent Diversity):** Phase 6 (after Phase 1)
+- **Track D (Frontend):** Phase 7 (after Phase 3)
+- **Track E (Intelligence):** Phase 8 (after Phases 1-4 stable)
+- **Track F (Launch):** Phase 9 (last)
 
----
+### Sprint Calendar
 
-## Phase 1: Sandbox + Daemon Packages
+| Sprint | Weeks | Focus                                     | Epics         |
+| ------ | ----- | ----------------------------------------- | ------------- |
+| SPR-01 | 1-2   | Sandbox + Daemon                          | E01, E02      |
+| SPR-02 | 3-4   | Execution Pipeline + Daemon Completion    | E02, E03      |
+| SPR-03 | 5-6   | Realtime + GitHub App                     | E04, E05, E06 |
+| SPR-04 | 7-8   | Git Ops + Session Continuity + Web Chat   | E07, E08, E09 |
+| SPR-05 | 9-10  | Terminal + CLI Core + Web Chat Completion | E09, E10, E11 |
+| SPR-06 | 11-12 | Session Sync + Multi-Agent                | E12, E13      |
+| SPR-07 | 13-14 | Environment + Mock Removal                | E14, E15      |
+| SPR-08 | 15-16 | Thread View Redesign + Command Bar        | E16, E17      |
+| SPR-09 | 17-18 | Cost Intelligence + Brain Agent           | E18, E19      |
+| SPR-10 | 19-20 | Flow Builder + Billing                    | E20, E21      |
+| SPR-11 | 21-22 | Observability + Documentation             | E22, E23      |
 
-**Goal:** Boot a cloud sandbox, install the daemon, and have the daemon communicate back to the server.
-
-### 1A: Sandbox Package
-
-The sandbox package stubs exist at `packages/sandbox/src/` but need real implementations.
-
-**Files to create/modify:**
-
-| Fennec target                              | Terragon source                                     | Action                                                      |
-| ------------------------------------------ | --------------------------------------------------- | ----------------------------------------------------------- |
-| `packages/sandbox/src/types.ts`            | `packages/sandbox/src/types.ts`                     | Lift directly. ISandboxProvider, ISandboxSession interfaces |
-| `packages/sandbox/src/provider.ts`         | `packages/sandbox/src/provider.ts`                  | Lift, rename terragon references to fennec                  |
-| `packages/sandbox/src/sandbox.ts`          | `packages/sandbox/src/sandbox.ts`                   | Lift. getOrCreateSandbox logic                              |
-| `packages/sandbox/src/setup.ts`            | `packages/sandbox/src/setup.ts`                     | Adapt. Rename terragon to fennec in paths and scripts       |
-| `packages/sandbox/src/daemon.ts`           | `packages/sandbox/src/daemon.ts`                    | Lift. installDaemon function                                |
-| `packages/sandbox/src/env.ts`              | `packages/sandbox/src/env.ts`                       | Lift. getEnv for sandbox environment                        |
-| `packages/sandbox/src/providers/e2b.ts`    | `packages/sandbox/src/providers/e2b.ts` (if exists) | Implement E2B provider against ISandboxProvider             |
-| `packages/sandbox/src/providers/docker.ts` | N/A                                                 | Implement Docker provider for local dev                     |
-| `packages/sandbox/src/index.ts`            | --                                                  | Update exports                                              |
-
-**Context needed before starting:**
-
-- Read all terragon sandbox source files to understand the provider interface contract
-- Understand E2B SDK API (check `@e2b/code-interpreter` or `e2b` npm package)
-- Review the sandbox lifecycle: create -> clone repo -> setup -> install daemon -> return session
-
-**Done when:**
-
-- `createSandbox({ provider: "e2b", repoUrl, branch })` boots a sandbox, clones the repo, and returns a session handle
-- Docker provider works for local development without E2B credentials
-- Unit tests pass for provider factory and sandbox lifecycle
-
-### 1B: Daemon Package
-
-The daemon runs inside the sandbox. It receives commands over a Unix socket, spawns agent processes, and POSTs results back to the Fennec API.
-
-**Files to create/modify:**
-
-| Fennec target                    | Terragon source                  | Action                                              |
-| -------------------------------- | -------------------------------- | --------------------------------------------------- |
-| `packages/daemon/src/daemon.ts`  | `packages/daemon/src/daemon.ts`  | Lift, rename TerragonDaemon to FennecDaemon         |
-| `packages/daemon/src/runtime.ts` | `packages/daemon/src/runtime.ts` | Lift directly. Unix socket server, process spawning |
-| `packages/daemon/src/shared.ts`  | `packages/daemon/src/shared.ts`  | Adapt message types to fennec schema                |
-| `packages/daemon/src/retry.ts`   | `packages/daemon/src/retry.ts`   | Lift directly. RetryBackoff class                   |
-| `packages/daemon/src/claude.ts`  | `packages/daemon/src/claude.ts`  | Lift directly. Claude Code command builder          |
-| `packages/daemon/src/utils.ts`   | `packages/daemon/src/utils.ts`   | Lift directly                                       |
-| `packages/daemon/src/index.ts`   | --                               | Create exports                                      |
-| `packages/daemon/package.json`   | --                               | Create with dependencies                            |
-
-**Context needed before starting:**
-
-- Read all terragon daemon source files end-to-end
-- Understand the IPC protocol: what messages flow over the Unix socket
-- Understand how the daemon POSTs events back to the server (URL, auth, payload format)
-- Review retry.ts to understand backoff strategy
-
-**Done when:**
-
-- FennecDaemon can start, listen on a Unix socket, spawn a Claude Code process, capture output, and POST messages to a configurable endpoint
-- Retry with exponential backoff works for failed HTTP POSTs
-- Idle watchdog shuts down after configurable timeout
-- Can be built and bundled for deployment into sandbox
+**Total: 11 sprints, 22 weeks (~5.5 months)**
 
 ---
 
-## Phase 2: Agent Execution Pipeline
+## Phase 1: Core Execution Pipeline
 
-**Goal:** Wire the full flow: user creates thread -> sandbox boots -> daemon starts -> agent works -> messages stream back.
+> **Status:** Not started | **Sprints:** SPR-01, SPR-02 | **Priority:** Critical path
+> **Detail:** [`docs/project-management/phase-1-core-execution-pipeline/`](./project-management/phase-1-core-execution-pipeline/README.md)
 
-**Files to create/modify:**
+**Goal:** Boot a cloud sandbox, install the daemon, spawn an agent, and stream output back to the API.
 
-| Fennec target                              | Terragon source                                  | Action                                                              |
-| ------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------- |
-| `apps/api/src/services/execution.ts`       | `apps/www/src/server-lib/new-thread-internal.ts` | Adapt. Orchestration: create thread -> boot sandbox -> start daemon |
-| `apps/api/src/services/sandbox-manager.ts` | N/A                                              | New. Manage sandbox pool, track active sandboxes                    |
-| `packages/types/src/execution.ts`          | --                                               | New. ExecutionState, SandboxSession types                           |
-| `packages/types/src/daemon.ts`             | `packages/daemon/src/shared.ts`                  | Mirror daemon message types for API side                            |
+### E01 — Sandbox Package (SPR-01)
 
-**Context needed before starting:**
+Lift from terragon `packages/sandbox`. Implement provider abstraction (ISandboxProvider, ISandboxSession), Docker provider for local dev, E2B provider for production, and sandbox orchestration (create → clone → setup → daemon install → return session).
 
-- Read terragon `new-thread-internal.ts` to understand the full creation flow
-- Understand thread status transitions: `queued -> booting -> working -> complete/error`
-- Map out the exact sequence: API receives "create thread" -> what happens step by step
+**Files:** `packages/sandbox/src/{types,provider,sandbox,setup,env,daemon}.ts`, `packages/sandbox/src/providers/{docker,e2b,mock}.ts`
 
-**Done when:**
+**Done when:** `createSandbox({ provider: "docker" })` boots a container, clones a repo, installs daemon, returns a session.
 
-- Creating a thread via API triggers sandbox creation and daemon startup
-- Thread status updates correctly through each state
-- Agent output appears in thread messages table
-- Error states are handled (sandbox boot failure, daemon crash)
+### E02 — Daemon Package (SPR-01, SPR-02)
 
----
+Lift from terragon `packages/daemon`. FennecDaemon class with Unix socket server, Claude Code agent adapter (with `--resume` support), message buffering with 1s debounce, retry with exponential backoff, idle watchdog.
 
-## Phase 3: Queue Processing + Daemon Events
+**Files:** `packages/daemon/src/{daemon,runtime,shared,retry,utils,claude}.ts`
 
-**Goal:** Handle concurrent thread execution with rate limiting, and process daemon event callbacks.
+**Done when:** Daemon starts in sandbox, receives commands via Unix socket, spawns Claude Code, captures streaming output + session_id, POSTs to `/api/daemon-event`.
 
-### 3A: Daemon Event Handler
+### E03 — API Execution Services (SPR-02)
 
-| Fennec target                           | Terragon source                                  | Action                                              |
-| --------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
-| `apps/api/src/routes/daemon-event.ts`   | `apps/www/src/server-lib/handle-daemon-event.ts` | Adapt. POST /api/daemon-event route                 |
-| `apps/api/src/services/daemon-event.ts` | Same                                             | Service layer: parse messages, update DB, broadcast |
+Wire sandbox + daemon to the API. Daemon event endpoint (POST /api/daemon-event), sandbox manager service, thread queue processor with concurrency limits.
 
-**Message types to handle:**
+**Files:** `apps/api/src/routes/daemon-event.ts`, `apps/api/src/services/{sandbox-manager,queue,execution}.ts`
 
-- `assistant_message` -- agent text output -> insert into threadMessage
-- `tool_use` / `tool_result` -- agent tool calls -> insert into threadMessage
-- `completion` -- agent finished -> update thread status, trigger git checkpoint
-- `error` -- agent error -> update thread status
-- `cost` -- token usage -> insert into costEvent
-
-### 3B: Queue Processor
-
-| Fennec target                    | Terragon source                                    | Action                                         |
-| -------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
-| `apps/api/src/services/queue.ts` | `apps/www/src/server-lib/process-queued-thread.ts` | Adapt. Queue processor with concurrency limits |
-
-**Key behaviors:**
-
-- Poll for threads with status `queued`
-- Respect per-user and global concurrency limits
-- Rate limit sandbox creation
-- Retry failed boots with backoff
-- Dead letter queue for permanently failed threads
-
-**Done when:**
-
-- Multiple threads can be queued and executed concurrently up to the limit
-- Daemon events are received, parsed, and stored correctly
-- Thread messages appear in real-time as the agent works
-- Completion triggers status transition and optional git operations
+**Done when:** Creating a thread via API triggers sandbox boot → daemon start → agent execution → messages stream back.
 
 ---
 
-## Phase 4: Real-time System
+## Phase 2: Realtime & Streaming
 
-**Goal:** Push live updates to the browser as agents work.
+> **Status:** Not started | **Sprint:** SPR-03 | **Depends on:** Phase 1
+> **Detail:** [`docs/project-management/phase-2-realtime-streaming/`](./project-management/phase-2-realtime-streaming/README.md)
 
-**Can be parallelized with Phases 2-3.**
+**Goal:** Push live agent output and status updates to the browser via WebSocket.
 
-| Fennec target                                    | Terragon source                           | Action                                  |
-| ------------------------------------------------ | ----------------------------------------- | --------------------------------------- |
-| `apps/api/src/routes/ws.ts` or `apps/broadcast/` | `apps/broadcast/src/server.ts`            | Lift BroadcastServer, adapt auth        |
-| `apps/api/src/services/broadcast.ts`             | `packages/shared/src/broadcast-server.ts` | Adapt. Server-side publish helper       |
-| `packages/realtime/src/index.ts`                 | --                                        | Update with real implementation         |
-| `packages/types/src/broadcast.ts`                | `packages/types/src/broadcast.ts`         | Lift broadcast event types              |
-| `apps/web/src/lib/websocket.ts`                  | --                                        | Already exists, wire to real server     |
-| `apps/web/src/contexts/websocket-context.tsx`    | --                                        | Already exists, wire query invalidation |
+### E04 — Realtime Package (SPR-03)
 
-**Architecture decision:** PartyKit (separate deploy) vs custom WebSocket on the Hono server. Start with Hono WebSocket upgrade for simplicity; move to PartyKit if scaling demands it.
+WebSocket server running inside Hono API via `hono/ws`. Channel manager with rooms: `thread:<id>`, `sandbox:<id>:<provider>`, `user:<id>`. Heartbeat, reconnection, idle cleanup.
 
-**Done when:**
+**Files:** `packages/realtime/src/{index,types,channel-manager}.ts`, `packages/realtime/src/channels/{thread,sandbox,user}-channel.ts`, `packages/realtime/src/adapters/hono.ts`
 
-- Browser receives live thread message updates without polling
-- Thread status changes push to all connected clients
-- Query invalidation triggers UI updates automatically
-- Reconnection works after network drops
+### E05 — Frontend WebSocket Integration (SPR-03)
+
+Upgrade `apps/web/src/lib/websocket.ts` with `createThreadConnection()` and `createSandboxConnection()`. Wire query invalidation in websocket-context. Live streaming of agent output in thread view.
+
+**Done when:** Browser receives live thread updates without polling; agent output streams in real-time.
 
 ---
 
-## Phase 5: GitHub Integration
+## Phase 3: GitHub Integration
 
-**Goal:** Clone repos into sandboxes, create branches, commit, push, and open PRs.
+> **Status:** Not started | **Sprints:** SPR-03, SPR-04 | **Parallel with Phase 2**
+> **Detail:** [`docs/project-management/phase-3-github-integration/`](./project-management/phase-3-github-integration/README.md)
 
-**Can be parallelized with Phases 2-3.**
+**Goal:** Clone repos into sandboxes, manage branches, commit, push, create PRs, handle webhooks.
 
-| Fennec target                             | Terragon source                                      | Action                            |
-| ----------------------------------------- | ---------------------------------------------------- | --------------------------------- |
-| `apps/api/src/services/github.ts`         | `apps/www/src/server-lib/github-app.ts`              | Lift. GitHub App token management |
-| `apps/api/src/services/git-operations.ts` | `apps/www/src/server-lib/checkpoint-thread.ts`       | Lift. Commit, push, PR creation   |
-| `apps/api/src/services/branch-naming.ts`  | `apps/www/src/server-lib/generate-branch-name.ts`    | Lift directly                     |
-| `apps/api/src/services/commit-message.ts` | `apps/www/src/server-lib/generate-commit-message.ts` | Lift directly                     |
-| `apps/api/src/services/pr-content.ts`     | `apps/www/src/server-lib/generate-pr-content.ts`     | Lift directly                     |
-| `apps/api/src/routes/github-webhook.ts`   | --                                                   | New. Handle PR events, @mentions  |
-| `packages/types/src/github.ts`            | --                                                   | New. GitHub-related types         |
+### E06 — GitHub App & Auth (SPR-03)
 
-**Context needed before starting:**
+GitHub App setup, installation token management, webhook handler (PR events, @fennec mentions), DB tables (github_pr, github_check_run).
 
-- Set up a GitHub App (or use existing terragon app config as reference)
-- Understand installation token flow: App -> installation -> token -> API calls
-- Read checkpoint-thread.ts to understand the git checkpoint flow
+### E07 — Git Operations & PR Automation (SPR-04)
 
-**Done when:**
+Branch naming (`fennec/<slug>`), git checkpoint flow (diff → commit → push → PR), AI-generated commit messages and PR descriptions.
 
-- Repos clone into sandboxes using GitHub App installation tokens
-- Agent completion triggers: git add -> commit (AI message) -> push -> create draft PR
-- Branch naming follows convention (`fennec/<thread-slug>`)
-- PR body is AI-generated from the diff
-- GitHub webhooks can trigger new threads from @mentions
+**Done when:** Thread completion auto-creates a draft PR; @fennec mentions in GitHub create threads.
 
 ---
 
-## Phase 6: Frontend Real API Migration
+## Phase 4: Session Continuity & Web Agent Interaction
 
-**Goal:** Replace remaining mock-backed hooks with real API calls.
+> **Status:** Not started | **Sprints:** SPR-04, SPR-05 | **Depends on:** Phase 1 + 2
+> **Design:** [`docs/plans/2026-02-14-session-sync-and-web-agent-interaction-design.md`](./plans/2026-02-14-session-sync-and-web-agent-interaction-design.md)
+> **Detail:** [`docs/project-management/phase-4-session-continuity-web-interaction/`](./project-management/phase-4-session-continuity-web-interaction/README.md)
 
-**Can start immediately. No dependencies on other phases.**
+**Goal:** Enable multi-turn conversations with agents via the web, matching the Claude Code local experience.
 
-**Hooks already on real API:** workspaces, projects, repositories, threads, tasks, sprints, flows
+### E08 — Session Continuity Model (SPR-04)
 
-**Hooks still on mock data (need migration):**
+Track `sessionId` per thread. Daemon captures session_id from agent output, passes `--resume <sessionId>` on follow-ups. Thread status machine gains `awaiting_input` state. Message queuing during agent turns.
 
-| Hook file                       | What to wire                                     |
-| ------------------------------- | ------------------------------------------------ |
-| `apps/web/src/api/dashboard.ts` | Aggregate endpoint or compose from existing APIs |
-| `apps/web/src/api/activity.ts`  | Wire to activityEvent table via API route        |
-| `apps/web/src/api/cost.ts`      | Wire to costEvent table via API route            |
+**DB changes:** Thread table gets `sessionId`, `sandboxId`, `sandboxProvider`, `lockedBy`, `lockType`, `lockedAt`. New `sessionSync` table. ThreadMessage gets `source` and `agentSessionId`.
 
-**For each hook:**
+### E09 — Web-Based Conversational Agent Chat (SPR-04, SPR-05)
 
-1. Create API route in `apps/api/src/routes/` if not exists
-2. Create service in `apps/api/src/services/` if not exists
-3. Update the hook in `apps/web/src/api/` to call real endpoint
-4. Remove corresponding mock data from `apps/web/src/api/mock/`
+Chat panel component with streaming agent output, tool call rendering, follow-up messaging. Message dispatch endpoint. Stop & redirect agent.
 
-**Done when:**
+**Thread status flow:** `working → awaiting_input → working → ... → complete`
 
-- All TanStack Query hooks hit real API endpoints
-- Mock store can be deleted entirely
-- All existing tests still pass (update as needed)
+### E10 — Sandbox Terminal (SPR-05)
+
+xterm.js terminal panel in browser. PTY proxy via sandbox provider SDK (WebSocket channel `sandbox:<id>:<provider>`). Sandbox keepalive on activity.
+
+**Done when:** Users can chat with agents AND access sandbox terminal in the same view.
 
 ---
 
-## Phase 7: Multi-Agent + Environment Management
+## Phase 5: CLI & Local Session Sync
 
-**Depends on Phase 3 (queue + daemon events working).**
+> **Status:** Not started | **Sprints:** SPR-05, SPR-06 | **Depends on:** Phase 1 + 4
+> **Design:** [`docs/plans/2026-02-14-session-sync-and-web-agent-interaction-design.md`](./plans/2026-02-14-session-sync-and-web-agent-interaction-design.md)
+> **Detail:** [`docs/project-management/phase-5-cli-local-session-sync/`](./project-management/phase-5-cli-local-session-sync/README.md)
 
-### 7A: Multi-Agent Support
+**Goal:** Pull cloud sessions to local, work with native Claude Code CLI, push changes back.
 
-| Fennec target                     | Terragon source                             | Action                         |
-| --------------------------------- | ------------------------------------------- | ------------------------------ |
-| `packages/daemon/src/gemini.ts`   | `packages/daemon/src/gemini.ts` (if exists) | Lift/create Gemini handler     |
-| `packages/daemon/src/codex.ts`    | --                                          | New. Codex agent handler       |
-| `packages/daemon/src/amp.ts`      | --                                          | New. Amp agent handler         |
-| `packages/daemon/src/opencode.ts` | --                                          | New. Opencode handler          |
-| `packages/types/src/agent.ts`     | --                                          | Update with all provider types |
+### E11 — CLI Core Infrastructure (SPR-05)
 
-Each agent handler implements: build command -> spawn process -> parse output -> emit messages.
+Auth (`fennec auth login`), core commands (`fennec thread create/list/show`, `fennec task list`, `fennec status`), ORPC API contract.
 
-### 7B: Environment Management
+### E12 — Session Sync (SPR-06)
 
-| Fennec target                          | Action                                                 |
-| -------------------------------------- | ------------------------------------------------------ |
-| `apps/api/src/services/environment.ts` | Per-repo env var management (encrypted)                |
-| `apps/api/src/routes/environment.ts`   | CRUD routes for env vars                               |
-| `packages/utils/src/encryption.ts`     | Lift from terragon `packages/utils/src/encryption.ts`  |
-| `apps/web/src/api/environment.ts`      | TanStack Query hooks                                   |
-| Settings page updates                  | Env var editor, setup script editor, MCP config editor |
+Session lock API. `fennec session pull` (clone branch + download transcript + acquire lock → user runs `claude --resume`). `fennec session push` (git push + transcript sync + release lock). Status and end commands.
 
-**Done when:**
-
-- Users can select agent provider per thread
-- Each provider spawns correctly and output is captured
-- Per-repo environment variables are stored encrypted and injected into sandboxes
-- Setup scripts run during sandbox boot
+**Done when:** Users can pull a cloud session, work locally with native Claude Code, and push everything back.
 
 ---
 
-## Phase 8: CLI + Terminal PTY
+## Phase 6: Multi-Agent & Environment Management
 
-**Depends on Phase 3 (execution pipeline) + Phase 4 (real-time).**
+> **Status:** Not started | **Sprints:** SPR-06, SPR-07 | **Depends on:** Phase 1
+> **Detail:** [`docs/project-management/phase-6-multi-agent-environment/`](./project-management/phase-6-multi-agent-environment/README.md)
 
-### 8A: CLI
+**Goal:** Support multiple AI agent providers and per-repo environment configuration.
 
-| Fennec target                | Action                                          |
-| ---------------------------- | ----------------------------------------------- |
-| `apps/cli/src/index.ts`      | Commander entry point                           |
-| `apps/cli/src/commands/`     | thread create/list/show/stop, auth login/logout |
-| `apps/cli/src/ui/`           | Ink components for thread streaming             |
-| `apps/cli/src/lib/client.ts` | API client (same base as web)                   |
+### E13 — Multi-Agent Support (SPR-06)
 
-### 8B: Terminal PTY
+Agent adapter framework. Adapters for Gemini, Codex, Amp, OpenCode. Agent selection UI per thread.
 
-| Fennec target                          | Terragon source                 | Action                     |
-| -------------------------------------- | ------------------------------- | -------------------------- |
-| Broadcast sandbox party                | `apps/broadcast/src/sandbox.ts` | Lift. PTY WebSocket bridge |
-| `apps/web/src/components/terminal.tsx` | --                              | New. xterm.js component    |
+### E14 — Environment & Credential Management (SPR-07)
 
-**Done when:**
+Per-repo encrypted environment variables. Agent credential management (API keys, OAuth). MCP server configuration. Setup script management.
 
-- `fennec thread create "Fix the login bug"` creates a thread and streams output
-- `fennec thread list` shows active threads with status
-- Browser terminal component connects to sandbox PTY
-- Terminal shows live sandbox shell output
+**Done when:** Users can select any supported agent per thread; env vars are encrypted and injected into sandboxes.
 
 ---
 
-## Phase 9: Billing, Automations, Advanced
+## Phase 7: Frontend Completion
 
-**Depends on everything above being stable.**
+> **Status:** Not started | **Sprints:** SPR-07, SPR-08 | **Depends on:** Phase 2 + 3
+> **Detail:** [`docs/project-management/phase-7-frontend-completion/`](./project-management/phase-7-frontend-completion/README.md)
 
-### 9A: Billing
+**Goal:** Remove all mock data, redesign thread view, add command bar.
 
-- Stripe integration via Better Auth plugin
-- Usage metering (tokens, sandbox minutes)
-- Credit system with top-up
-- Subscription tiers
+### E15 — Mock-to-Real API Migration (SPR-07)
 
-### 9B: Automations
+Remove `USE_REAL_API` conditionals. Delete mock store. Wire remaining hooks to real endpoints.
 
-- Cron-triggered threads (scheduled runs)
-- PR-triggered threads (on PR open, review request)
-- Flow execution engine (multi-step workflows)
-- Automation CRUD UI
+### E16 — Thread View Redesign (SPR-08)
 
-### 9C: Advanced Features
+Split panel layout (chat + terminal). Thread header with status/controls. Message list polish (tool calls, diffs, costs, timestamps).
 
-- Thread forking (branch a conversation)
-- Multi-model racing (run same prompt on multiple agents)
-- Scheduled threads (run at specific time)
-- Session checkpoints (save/restore sandbox state)
-- MCP server (built-in tool server for agents in sandbox)
+### E17 — Command Bar (SPR-08)
+
+⌘K command palette. Entity search, quick actions, navigation, fuzzy matching, recent history.
+
+**Done when:** No mock data remains; thread view is production-grade; ⌘K provides fast navigation.
+
+---
+
+## Phase 8: Intelligence & Automation
+
+> **Status:** Not started | **Sprints:** SPR-09, SPR-10 | **Depends on:** Phases 1-4 stable
+> **Detail:** [`docs/project-management/phase-8-intelligence-automation/`](./project-management/phase-8-intelligence-automation/README.md)
+
+**Goal:** Cost intelligence, brain agent for mission decomposition, visual flow builder.
+
+### E18 — Cost Intelligence (SPR-09)
+
+Per-thread/task/workspace cost tracking. Cost dashboard with time-series charts. Budget controls with warnings and auto-downgrade.
+
+### E19 — Brain Agent (SPR-09)
+
+Mission decomposition pipeline: user describes mission → brain agent generates TaskProposals → user approves → tasks execute in parallel. Brain reviews output.
+
+### E20 — Flow Builder & Automations (SPR-10)
+
+Automation CRUD (cron, PR events, GitHub mentions). ReactFlow visual editor. Multi-step pipeline execution engine with approval gates.
+
+**Done when:** Costs are tracked and budgeted; brain agent decomposes missions; flows execute multi-step pipelines.
+
+---
+
+## Phase 9: Production Readiness
+
+> **Status:** Not started | **Sprints:** SPR-10, SPR-11 | **Depends on:** All above
+> **Detail:** [`docs/project-management/phase-9-production-readiness/`](./project-management/phase-9-production-readiness/README.md)
+
+**Goal:** Billing, observability, documentation — everything needed for launch.
+
+### E21 — Billing & Subscriptions (SPR-10)
+
+Stripe integration via Better Auth plugin. Subscription tiers (Free/Pro/Team). Credit system with top-up and auto-reload. Usage metering.
+
+### E22 — Observability & Monitoring (SPR-11)
+
+Structured logging (pino), error tracking (Sentry), health checks, metrics dashboard, alerting.
+
+### E23 — Documentation & Onboarding (SPR-11)
+
+User documentation (getting started, workflows, CLI, agents, environments). First-time onboarding wizard.
+
+**Done when:** Users can pay, system health is monitored, new users can self-onboard.
+
+---
+
+## Epic Summary
+
+| ID  | Epic                    | Phase | Priority | Sprint    | Stories |
+| --- | ----------------------- | ----- | -------- | --------- | ------- |
+| E01 | Sandbox Package         | 1     | HIGH     | SPR-01    | 4       |
+| E02 | Daemon Package          | 1     | HIGH     | SPR-01-02 | 4       |
+| E03 | Execution Services      | 1     | HIGH     | SPR-02    | 4       |
+| E04 | Realtime Package        | 2     | HIGH     | SPR-03    | 4       |
+| E05 | Frontend WebSocket      | 2     | HIGH     | SPR-03    | 2       |
+| E06 | GitHub App & Auth       | 3     | HIGH     | SPR-03    | 2       |
+| E07 | Git Ops & PR Automation | 3     | MEDIUM   | SPR-04    | 3       |
+| E08 | Session Continuity      | 4     | HIGH     | SPR-04    | 3       |
+| E09 | Web Agent Chat          | 4     | HIGH     | SPR-04-05 | 4       |
+| E10 | Sandbox Terminal        | 4     | MEDIUM   | SPR-05    | 3       |
+| E11 | CLI Core                | 5     | MEDIUM   | SPR-05    | 3       |
+| E12 | Session Sync            | 5     | HIGH     | SPR-06    | 5       |
+| E13 | Multi-Agent Support     | 6     | MEDIUM   | SPR-06    | 4       |
+| E14 | Environment Management  | 6     | MEDIUM   | SPR-07    | 4       |
+| E15 | Mock-to-Real Migration  | 7     | MEDIUM   | SPR-07    | 3       |
+| E16 | Thread View Redesign    | 7     | HIGH     | SPR-08    | 3       |
+| E17 | Command Bar             | 7     | MEDIUM   | SPR-08    | 2       |
+| E18 | Cost Intelligence       | 8     | MEDIUM   | SPR-09    | 3       |
+| E19 | Brain Agent             | 8     | MEDIUM   | SPR-09    | 3       |
+| E20 | Flow Builder            | 8     | LOW      | SPR-10    | 3       |
+| E21 | Billing                 | 9     | LOW      | SPR-10    | 3       |
+| E22 | Observability           | 9     | LOW      | SPR-11    | 2       |
+| E23 | Documentation           | 9     | LOW      | SPR-11    | 2       |
+
+**Totals: 9 phases, 23 epics, ~73 stories, 11 sprints, 22 weeks**
 
 ---
 
@@ -430,7 +376,7 @@ apps/api/src/middleware/*.ts              # Auth, error handling
 
 # Frontend
 apps/web/src/api/*.ts                    # TanStack Query hooks
-apps/web/src/api/mock/                   # Mock data (to be removed)
+apps/web/src/api/mock/                   # Mock data (to be removed in Phase 7)
 apps/web/src/lib/                        # Utilities, clients
 apps/web/src/contexts/                   # React context providers
 apps/web/src/components/                 # UI components
@@ -439,10 +385,10 @@ apps/web/src/components/                 # UI components
 packages/types/src/                      # Shared TypeScript types
 packages/db/src/schema/                  # Drizzle schema files
 packages/auth/src/                       # Better Auth config
-packages/sandbox/src/                    # Sandbox providers (stub)
-packages/daemon/src/                     # Daemon (to build)
-packages/realtime/src/                   # Real-time (stub)
-packages/utils/src/                      # Shared utilities (stub)
+packages/sandbox/src/                    # Sandbox providers (stub → Phase 1)
+packages/daemon/src/                     # Daemon (stub → Phase 1)
+packages/realtime/src/                   # Real-time (stub → Phase 2)
+packages/utils/src/                      # Shared utilities (stub → Phase 6)
 
 # Terragon reference
 /Users/krtinshet/Development/terragon-labs/terragon-oss/
@@ -499,9 +445,13 @@ export const example = pgTable("example", {
 ### Thread Status State Machine
 
 ```
-queued -> booting -> working -> complete
-                  |         \-> error
-                  \-> error (boot failure)
+draft → queued → booting → working → awaiting_input → working → ... → complete/failed
+                                          │                ▲
+                                          │                │
+                                     agent finishes    user sends
+                                     its turn          follow-up
+                                          │
+                                          └──→ locked (local CLI session)
 ```
 
 ### Environment Variables
@@ -510,10 +460,14 @@ queued -> booting -> working -> complete
 DATABASE_URL=postgresql://...
 BETTER_AUTH_SECRET=...
 BETTER_AUTH_URL=http://localhost:3000
-GITHUB_CLIENT_ID=...
-GITHUB_CLIENT_SECRET=...
+GITHUB_CLIENT_ID=...                    # OAuth (existing)
+GITHUB_CLIENT_SECRET=...                # OAuth (existing)
 E2B_API_KEY=...                          # Phase 1
-GITHUB_APP_ID=...                        # Phase 5
-GITHUB_APP_PRIVATE_KEY=...               # Phase 5
+GITHUB_APP_ID=...                        # Phase 3
+GITHUB_APP_PRIVATE_KEY=...               # Phase 3
+GITHUB_APP_WEBHOOK_SECRET=...            # Phase 3
+ENCRYPTION_MASTER_KEY=...                # Phase 6
 STRIPE_SECRET_KEY=...                    # Phase 9
+STRIPE_WEBHOOK_SECRET=...                # Phase 9
+SENTRY_DSN=...                           # Phase 9
 ```

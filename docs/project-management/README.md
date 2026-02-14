@@ -1,0 +1,124 @@
+# Fennec v2 -- Project Management
+
+> Complete implementation roadmap for Fennec v2: AI-native development operating system.
+> Last updated: 2026-02-14
+
+---
+
+## Project Overview
+
+Fennec v2 collapses the entire software delivery lifecycle -- from conversation to requirements to task execution to deployment -- into a single, continuous flow. Threads are the universal entry point where conversations become structured work executed by autonomous agents in cloud sandboxes.
+
+## Build Status
+
+| Phase | Name                                                                                           | Epics   | Status  | Sprint Coverage  |
+| ----- | ---------------------------------------------------------------------------------------------- | ------- | ------- | ---------------- |
+| 1     | [Core Execution Pipeline](./phase-1-core-execution-pipeline/README.md)                         | E01-E03 | Planned | SPR-01 -- SPR-02 |
+| 2     | [Realtime & Streaming](./phase-2-realtime-streaming/README.md)                                 | E04-E05 | Planned | SPR-03           |
+| 3     | [GitHub Integration](./phase-3-github-integration/README.md)                                   | E06-E07 | Planned | SPR-03 -- SPR-04 |
+| 4     | [Session Continuity & Web Interaction](./phase-4-session-continuity-web-interaction/README.md) | E08-E10 | Planned | SPR-04 -- SPR-05 |
+| 5     | [CLI & Local Session Sync](./phase-5-cli-local-session-sync/README.md)                         | E11-E12 | Planned | SPR-05 -- SPR-06 |
+| 6     | [Multi-Agent & Environment](./phase-6-multi-agent-environment/README.md)                       | E13-E14 | Planned | SPR-06 -- SPR-07 |
+| 7     | [Frontend Completion](./phase-7-frontend-completion/README.md)                                 | E15-E17 | Planned | SPR-07 -- SPR-08 |
+| 8     | [Intelligence & Automation](./phase-8-intelligence-automation/README.md)                       | E18-E20 | Planned | SPR-09 -- SPR-10 |
+| 9     | [Production Readiness](./phase-9-production-readiness/README.md)                               | E21-E23 | Planned | SPR-10 -- SPR-11 |
+
+## Completed Work (Foundation)
+
+Everything below is built and working. Do not rebuild:
+
+- Monorepo scaffold (pnpm + Turborepo)
+- PostgreSQL + Drizzle ORM (26 tables)
+- Better Auth (email/password + GitHub OAuth)
+- Hono API server (CRUD routes for all domains)
+- Next.js frontend (all pages, TanStack Query hooks, mock + real API)
+- 51 unit tests + 5 E2E tests
+
+## Dependency Graph
+
+```
+Phase 1: Core Execution Pipeline (critical path)
+  |
+  |---> Phase 2: Realtime (depends on Phase 1)
+  |       |
+  |       |---> Phase 4: Session Continuity + Web Interaction (depends on 1+2)
+  |       |       |
+  |       |       |---> Phase 5: CLI Session Sync (depends on 1+4)
+  |       |       |
+  |       |       \---> Phase 8: Intelligence (depends on 1-4)
+  |       |               |
+  |       |               \---> Phase 9: Production (depends on all)
+  |       |
+  |       \---> Phase 7: Frontend Completion (depends on 2+3)
+  |
+  |---> Phase 3: GitHub Integration (parallel with Phase 2)
+  |
+  \---> Phase 6: Multi-Agent (depends on Phase 1 only)
+```
+
+## Sprint Calendar
+
+| Sprint | Weeks      | Focus                                     | Epics         |
+| ------ | ---------- | ----------------------------------------- | ------------- |
+| SPR-01 | Week 1-2   | Sandbox + Daemon                          | E01, E02      |
+| SPR-02 | Week 3-4   | Execution Pipeline + Daemon Completion    | E02, E03      |
+| SPR-03 | Week 5-6   | Realtime + GitHub App                     | E04, E05, E06 |
+| SPR-04 | Week 7-8   | Git Ops + Session Continuity + Web Chat   | E07, E08, E09 |
+| SPR-05 | Week 9-10  | Terminal + CLI Core + Web Chat Completion | E09, E10, E11 |
+| SPR-06 | Week 11-12 | Session Sync + Multi-Agent                | E12, E13      |
+| SPR-07 | Week 13-14 | Environment + Mock Removal                | E14, E15      |
+| SPR-08 | Week 15-16 | Thread View Redesign + Command Bar        | E16, E17      |
+| SPR-09 | Week 17-18 | Cost Intelligence + Brain Agent           | E18, E19      |
+| SPR-10 | Week 19-20 | Flow Builder + Billing                    | E20, E21      |
+| SPR-11 | Week 21-22 | Observability + Documentation             | E22, E23      |
+
+Total: 11 sprints, 22 weeks (~5.5 months)
+
+## Parallel Tracks
+
+- **Track A (Critical Path):** Phase 1 -> Phase 2 -> Phase 4 -> Phase 5
+- **Track B (GitHub):** Phase 3 (can run parallel with Phase 2)
+- **Track C (Agent Diversity):** Phase 6 (can start after Phase 1)
+- **Track D (Frontend):** Phase 7 (can start after Phase 3)
+- **Track E (Intelligence):** Phase 8 (needs Phase 1-4 stable)
+- **Track F (Launch):** Phase 9 (last)
+
+## Epic Index
+
+| ID  | Epic                    | Phase | Priority | Sprint         |
+| --- | ----------------------- | ----- | -------- | -------------- |
+| E01 | Sandbox Package         | 1     | HIGH     | SPR-01         |
+| E02 | Daemon Package          | 1     | HIGH     | SPR-01, SPR-02 |
+| E03 | Execution Services      | 1     | HIGH     | SPR-02         |
+| E04 | Realtime Package        | 2     | HIGH     | SPR-03         |
+| E05 | Frontend WebSocket      | 2     | HIGH     | SPR-03         |
+| E06 | GitHub App & Auth       | 3     | HIGH     | SPR-03         |
+| E07 | Git Ops & PR Automation | 3     | MEDIUM   | SPR-04         |
+| E08 | Session Continuity      | 4     | HIGH     | SPR-04         |
+| E09 | Web Agent Chat          | 4     | HIGH     | SPR-04, SPR-05 |
+| E10 | Sandbox Terminal        | 4     | MEDIUM   | SPR-05         |
+| E11 | CLI Core                | 5     | MEDIUM   | SPR-05         |
+| E12 | Session Sync            | 5     | HIGH     | SPR-06         |
+| E13 | Multi-Agent Support     | 6     | MEDIUM   | SPR-06         |
+| E14 | Environment Management  | 6     | MEDIUM   | SPR-07         |
+| E15 | Mock-to-Real Migration  | 7     | MEDIUM   | SPR-07         |
+| E16 | Thread View Redesign    | 7     | HIGH     | SPR-08         |
+| E17 | Command Bar             | 7     | MEDIUM   | SPR-08         |
+| E18 | Cost Intelligence       | 8     | MEDIUM   | SPR-09         |
+| E19 | Brain Agent             | 8     | MEDIUM   | SPR-09         |
+| E20 | Flow Builder            | 8     | LOW      | SPR-10         |
+| E21 | Billing                 | 9     | LOW      | SPR-10         |
+| E22 | Observability           | 9     | LOW      | SPR-11         |
+| E23 | Documentation           | 9     | LOW      | SPR-11         |
+
+## Key Reference Documents
+
+- [Architecture Overview](../system-design/architecture-overview.md)
+- [Session Sync & Web Agent Interaction Design](../plans/2026-02-14-session-sync-and-web-agent-interaction-design.md)
+- [API Contracts](../system-design/api-contracts.md)
+- [Data Flow](../system-design/data-flow.md)
+- [Database Schema](../system-design/database-schema.md)
+- [Sandbox Lifecycle](../system-design/sandbox-lifecycle.md)
+- [Agent Pipeline](../system-design/agent-pipeline.md)
+- [Realtime Communication](../system-design/realtime-communication.md)
+- [Auth Flow](../system-design/auth-flow.md)

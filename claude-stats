@@ -1,0 +1,482 @@
+#!/usr/bin/env node
+
+const fs = require("fs");
+const path = require("path");
+
+const CLAUDE_DIR = path.join(process.env.HOME, ".claude");
+const STATS_FILE = path.join(CLAUDE_DIR, "stats-cache.json");
+const PROJECTS_DIR = path.join(CLAUDE_DIR, "projects");
+
+const data = JSON.parse(fs.readFileSync(STATS_FILE, "utf8"));
+
+const ORANGE = "\x1b[38;5;208m";
+const CYAN = "\x1b[36m";
+const GREEN = "\x1b[32m";
+const DIM = "\x1b[2m";
+const BOLD = "\x1b[1m";
+const RESET = "\x1b[0m";
+const WHITE = "\x1b[37m";
+const YELLOW = "\x1b[33m";
+const MAGENTA = "\x1b[35m";
+
+const arg = process.argv[2];
+
+function bar(value, max, width = 40) {
+  const filled = Math.round((value / max) * width);
+  return ORANGE + "█".repeat(filled) + DIM + "░".repeat(width - filled) + RESET;
+}
+
+function sparkline(values) {
+  const chars = "▁▂▃▄▅▆▇█";
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const range = max - min || 1;
+  return values
+    .map((v) => ORANGE + chars[Math.round(((v - min) / range) * 7)] + RESET)
+    .join("");
+}
+
+function formatNum(n) {
+  return n.toLocaleString();
+}
+
+function formatDuration(ms) {
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return `${h}h ${m}m`;
+}
+
+function shortModel(name) {
+  if (name.includes("opus-4-6")) return "Opus 4.6";
+  if (name.includes("opus-4-5")) return "Opus 4.5";
+  if (name.includes("sonnet-4-5")) return "Sonnet 4.5";
+  if (name.includes("haiku-4-5")) return "Haiku 4.5";
+  return name;
+}
+
+function showOverview() {
+  const days = data.dailyActivity.length;
+  const first = new Date(data.firstSessionDate);
+  const totalTools = data.dailyActivity.reduce(
+    (s, d) => s + d.toolCallCount,
+    0,
+  );
+
+  console.log();
+  console.log(`${BOLD}${ORANGE}  Claude Code Stats${RESET}`);
+  console.log(`${DIM}  ─────────────────────────────────────────${RESET}`);
+  console.log(
+    `  ${WHITE}Sessions${RESET}     ${BOLD}${formatNum(data.totalSessions)}${RESET}    ${DIM}since ${first.toLocaleDateString()}${RESET}`,
+  );
+  console.log(
+    `  ${WHITE}Messages${RESET}     ${BOLD}${formatNum(data.totalMessages)}${RESET}    ${DIM}across ${days} active days${RESET}`,
+  );
+  console.log(
+    `  ${WHITE}Tool Calls${RESET}   ${BOLD}${formatNum(totalTools)}${RESET}`,
+  );
+  console.log(
+    `  ${WHITE}Longest${RESET}      ${BOLD}${formatDuration(data.longestSession.duration)}${RESET}    ${DIM}${data.longestSession.messageCount} messages${RESET}`,
+  );
+  console.log(
+    `  ${WHITE}Avg/day${RESET}      ${BOLD}${Math.round(data.totalMessages / days)}${RESET} msgs  ${BOLD}${Math.round(data.totalSessions / days)}${RESET} sessions`,
+  );
+  console.log();
+}
+
+function showActivity() {
+  const activity = data.dailyActivity;
+  const maxMsg = Math.max(...activity.map((d) => d.messageCount));
+
+  console.log(`\n${BOLD}  Daily Activity${RESET}\n`);
+
+  // Show last 14 days
+  const recent = activity.slice(-14);
+  for (const day of recent) {
+    const date = day.date.slice(5); // MM-DD
+    const dow = new Date(day.date + "T12:00:00")
+      .toLocaleDateString("en", { weekday: "short" })
+      .slice(0, 2);
+    console.log(
+      `  ${DIM}${dow}${RESET} ${CYAN}${date}${RESET} ${bar(day.messageCount, maxMsg, 30)} ${WHITE}${String(day.messageCount).padStart(6)}${RESET} msgs  ${DIM}${day.sessionCount} sess${RESET}`,
+    );
+  }
+
+  console.log(
+    `\n  ${DIM}Sparkline (msgs):${RESET} ${sparkline(activity.map((d) => d.messageCount))}`,
+  );
+  console.log();
+}
+
+function showModels() {
+  console.log(`\n${BOLD}  Model Usage${RESET}\n`);
+
+  const models = Object.entries(data.modelUsage).filter(
+    ([, v]) => v.outputTokens > 0,
+  );
+  models.sort((a, b) => b[1].outputTokens - a[1].outputTokens);
+
+  const maxOut = Math.max(...models.map(([, v]) => v.outputTokens));
+
+  for (const [name, usage] of models) {
+    const totalCache =
+      usage.cacheReadInputTokens + usage.cacheCreationInputTokens;
+    console.log(`  ${BOLD}${shortModel(name)}${RESET}`);
+    console.log(
+      `    Output   ${bar(usage.outputTokens, maxOut, 25)} ${formatNum(usage.outputTokens)} tokens`,
+    );
+    console.log(`    Input    ${formatNum(usage.inputTokens)} tokens`);
+    console.log(
+      `    Cache    ${DIM}${formatNum(Math.round(totalCache / 1e6))}M tokens${RESET}`,
+    );
+    console.log();
+  }
+}
+
+function showHours() {
+  console.log(`\n${BOLD}  Sessions by Hour${RESET}\n`);
+
+  const hours = data.hourCounts;
+  const maxH = Math.max(...Object.values(hours));
+
+  for (let h = 0; h < 24; h++) {
+    const count = hours[String(h)] || 0;
+    const label = String(h).padStart(2, "0") + ":00";
+    console.log(
+      `  ${DIM}${label}${RESET} ${bar(count, maxH, 25)} ${WHITE}${String(count).padStart(3)}${RESET}`,
+    );
+  }
+  console.log();
+}
+
+function showTokens() {
+  console.log(`\n${BOLD}  Daily Token Output by Model${RESET}\n`);
+
+  const recent = data.dailyModelTokens.slice(-14);
+  for (const day of recent) {
+    const date = day.date.slice(5);
+    const parts = Object.entries(day.tokensByModel)
+      .sort((a, b) => b[1] - a[1])
+      .map(
+        ([m, t]) =>
+          `${DIM}${shortModel(m)}${RESET}:${BOLD}${formatNum(t)}${RESET}`,
+      )
+      .join("  ");
+    console.log(`  ${CYAN}${date}${RESET}  ${parts}`);
+  }
+  console.log();
+}
+
+// ── Chat sessions ──────────────────────────────────────────
+
+function getAllSessions() {
+  const sessions = [];
+  if (!fs.existsSync(PROJECTS_DIR)) return sessions;
+
+  for (const projDir of fs.readdirSync(PROJECTS_DIR)) {
+    const projPath = path.join(PROJECTS_DIR, projDir);
+    if (!fs.statSync(projPath).isDirectory()) continue;
+
+    const jsonlFiles = fs
+      .readdirSync(projPath)
+      .filter((f) => f.endsWith(".jsonl"));
+    for (const file of jsonlFiles) {
+      const filePath = path.join(projPath, file);
+      const sessionId = file.replace(".jsonl", "");
+      try {
+        const lines = fs
+          .readFileSync(filePath, "utf8")
+          .split("\n")
+          .filter(Boolean);
+        if (lines.length === 0) continue;
+
+        let firstTs = null;
+        let lastTs = null;
+        let userMsgCount = 0;
+        let assistantMsgCount = 0;
+        let firstUserMsg = "";
+        let teamName = "";
+        let agentName = "";
+        let gitBranch = "";
+
+        for (const line of lines) {
+          try {
+            const obj = JSON.parse(line);
+            const ts = obj.timestamp ? new Date(obj.timestamp) : null;
+            if (ts) {
+              if (!firstTs || ts < firstTs) firstTs = ts;
+              if (!lastTs || ts > lastTs) lastTs = ts;
+            }
+            if (!teamName && obj.teamName) teamName = obj.teamName;
+            if (!agentName && obj.agentName) agentName = obj.agentName;
+            if (!gitBranch && obj.gitBranch) gitBranch = obj.gitBranch;
+
+            if (obj.type === "user" && obj.message?.role === "user") {
+              userMsgCount++;
+              if (!firstUserMsg) {
+                const content = obj.message.content;
+                if (typeof content === "string") {
+                  firstUserMsg = content;
+                } else if (Array.isArray(content)) {
+                  const textBlock = content.find((b) => b.type === "text");
+                  if (textBlock) firstUserMsg = textBlock.text;
+                }
+              }
+            }
+            if (obj.type === "assistant") assistantMsgCount++;
+          } catch {}
+        }
+
+        // Clean up first message - strip teammate-message tags
+        firstUserMsg = firstUserMsg
+          .replace(/<teammate-message[^>]*>/g, "")
+          .replace(/<\/teammate-message>/g, "")
+          .trim();
+        // Truncate
+        if (firstUserMsg.length > 120)
+          firstUserMsg = firstUserMsg.slice(0, 117) + "...";
+
+        const durationMs = firstTs && lastTs ? lastTs - firstTs : 0;
+
+        sessions.push({
+          sessionId,
+          project: projDir,
+          firstTs,
+          lastTs,
+          durationMs,
+          userMsgCount,
+          assistantMsgCount,
+          totalLines: lines.length,
+          firstUserMsg,
+          teamName,
+          agentName,
+          gitBranch,
+        });
+      } catch {}
+    }
+  }
+
+  sessions.sort((a, b) => (b.firstTs || 0) - (a.firstTs || 0));
+  return sessions;
+}
+
+function shortProject(name) {
+  // -Users-krtinshet-Development-Fennec-fennec-v2 → Fennec/fennec-v2
+  return name.replace(/^-Users-krtinshet-Development-/, "").replace(/-/g, "/");
+}
+
+function showChats(filterArg) {
+  console.log(
+    `\n${BOLD}  Chat Sessions${RESET}  ${DIM}(scanning project dirs...)${RESET}\n`,
+  );
+
+  let sessions = getAllSessions();
+
+  // Filter by search term
+  if (filterArg) {
+    const q = filterArg.toLowerCase();
+    sessions = sessions.filter(
+      (s) =>
+        s.firstUserMsg.toLowerCase().includes(q) ||
+        s.project.toLowerCase().includes(q) ||
+        (s.teamName && s.teamName.toLowerCase().includes(q)) ||
+        (s.agentName && s.agentName.toLowerCase().includes(q)),
+    );
+  }
+
+  // Show count
+  console.log(
+    `  ${WHITE}${sessions.length} sessions found${RESET}${filterArg ? ` matching "${filterArg}"` : ""}\n`,
+  );
+
+  // Show last 25
+  const show = sessions.slice(0, 25);
+
+  for (const s of show) {
+    const date = s.firstTs
+      ? s.firstTs.toLocaleDateString("en", { month: "short", day: "numeric" })
+      : "???";
+    const time = s.firstTs
+      ? s.firstTs.toLocaleTimeString("en", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      : "";
+    const dur =
+      s.durationMs > 60000
+        ? formatDuration(s.durationMs)
+        : s.durationMs > 0
+          ? "<1m"
+          : "";
+    const team = s.teamName
+      ? `${MAGENTA}[${s.teamName}${s.agentName ? ":" + s.agentName : ""}]${RESET} `
+      : "";
+    const proj = `${DIM}${shortProject(s.project)}${RESET}`;
+    const msgs = `${s.userMsgCount}↑ ${s.assistantMsgCount}↓`;
+
+    console.log(
+      `  ${CYAN}${date} ${time}${RESET}  ${dur.padEnd(7)} ${WHITE}${msgs.padEnd(10)}${RESET} ${team}${proj}`,
+    );
+    if (s.firstUserMsg) {
+      console.log(`  ${DIM}  └ ${s.firstUserMsg}${RESET}`);
+    }
+    console.log();
+  }
+
+  if (sessions.length > 25) {
+    console.log(
+      `  ${DIM}... and ${sessions.length - 25} more. Use "./claude-stats chats <search>" to filter.${RESET}\n`,
+    );
+  }
+}
+
+function showChat(sessionId) {
+  // Find the session file
+  let filePath = null;
+  if (fs.existsSync(PROJECTS_DIR)) {
+    for (const projDir of fs.readdirSync(PROJECTS_DIR)) {
+      const candidate = path.join(PROJECTS_DIR, projDir, sessionId + ".jsonl");
+      if (fs.existsSync(candidate)) {
+        filePath = candidate;
+        break;
+      }
+    }
+  }
+
+  if (!filePath) {
+    console.log(`\n  ${ORANGE}Session not found:${RESET} ${sessionId}\n`);
+    return;
+  }
+
+  const lines = fs.readFileSync(filePath, "utf8").split("\n").filter(Boolean);
+
+  console.log(`\n${BOLD}  Session ${sessionId.slice(0, 8)}...${RESET}\n`);
+
+  let msgNum = 0;
+  for (const line of lines) {
+    try {
+      const obj = JSON.parse(line);
+
+      if (obj.type === "user" && obj.message?.role === "user") {
+        msgNum++;
+        let content = obj.message.content;
+        if (typeof content !== "string") {
+          const textBlock =
+            Array.isArray(content) && content.find((b) => b.type === "text");
+          content = textBlock ? textBlock.text : JSON.stringify(content);
+        }
+        content = content
+          .replace(/<teammate-message[^>]*>/g, "")
+          .replace(/<\/teammate-message>/g, "")
+          .trim();
+        if (content.length > 300) content = content.slice(0, 297) + "...";
+        const ts = obj.timestamp
+          ? new Date(obj.timestamp).toLocaleTimeString("en", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            })
+          : "";
+        console.log(`  ${CYAN}${ts}${RESET} ${GREEN}You:${RESET} ${content}`);
+        console.log();
+      }
+
+      if (obj.type === "assistant" && obj.message?.role === "assistant") {
+        let content = obj.message.content;
+        if (typeof content !== "string") {
+          // Extract text blocks only
+          if (Array.isArray(content)) {
+            const texts = content
+              .filter((b) => b.type === "text")
+              .map((b) => b.text);
+            content = texts.join("\n") || "(tool use only)";
+          } else {
+            content = JSON.stringify(content);
+          }
+        }
+        content = content.trim();
+        if (content.length > 300) content = content.slice(0, 297) + "...";
+        if (content) {
+          const ts = obj.timestamp
+            ? new Date(obj.timestamp).toLocaleTimeString("en", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              })
+            : "";
+          console.log(
+            `  ${CYAN}${ts}${RESET} ${ORANGE}Claude:${RESET} ${content}`,
+          );
+          console.log();
+        }
+      }
+    } catch {}
+  }
+
+  console.log(
+    `  ${DIM}── end of session (${lines.length} events) ──${RESET}\n`,
+  );
+}
+
+function showHelp() {
+  console.log(`
+${BOLD}${ORANGE}claude-stats${RESET} — Visualize your Claude Code session data
+
+${BOLD}Usage:${RESET}  ./claude-stats [command]
+
+${BOLD}Commands:${RESET}
+  ${GREEN}(none)${RESET}     Overview + activity + models
+  ${GREEN}activity${RESET}   Daily activity bars & sparkline
+  ${GREEN}models${RESET}    Model usage breakdown
+  ${GREEN}hours${RESET}     Sessions by hour of day
+  ${GREEN}tokens${RESET}    Daily token usage by model
+  ${GREEN}chats${RESET}     List recent chat sessions (all projects)
+  ${GREEN}chats <q>${RESET}  Search chats by keyword
+  ${GREEN}chat <id>${RESET}  View a specific session transcript
+  ${GREEN}all${RESET}       Show everything
+`);
+}
+
+const arg2 = process.argv[3];
+
+switch (arg) {
+  case "activity":
+    showActivity();
+    break;
+  case "models":
+    showModels();
+    break;
+  case "hours":
+    showHours();
+    break;
+  case "tokens":
+    showTokens();
+    break;
+  case "chats":
+    showChats(arg2);
+    break;
+  case "chat":
+    if (!arg2) {
+      console.log(`\n  Usage: ./claude-stats chat <session-id>\n`);
+    } else {
+      showChat(arg2);
+    }
+    break;
+  case "all":
+    showOverview();
+    showActivity();
+    showModels();
+    showHours();
+    showTokens();
+    break;
+  case "help":
+  case "--help":
+  case "-h":
+    showHelp();
+    break;
+  default:
+    showOverview();
+    showActivity();
+    showModels();
+    break;
+}
