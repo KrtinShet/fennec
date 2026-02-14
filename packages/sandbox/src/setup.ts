@@ -39,12 +39,10 @@ export async function setupSandboxOneTime(
       )
     : options.repoUrl;
 
-  const cloneResult = await session.runCommand(
+  await cloneWithRetry(
+    session,
     `git clone --filter=blob:none --no-recurse-submodules ${cloneUrl} ${session.repoDir}`,
   );
-  if (cloneResult.exitCode !== 0) {
-    throw new Error(`Git clone failed: ${cloneResult.stderr}`);
-  }
 
   // Git config
   emit("provisioning", "Configuring git...");
@@ -106,6 +104,55 @@ export async function setupSandboxEveryTime(
   }
 
   emit("running", "Every-time setup complete");
+}
+
+/** Retry a git clone up to maxRetries times on network-like errors. */
+async function cloneWithRetry(
+  session: ISandboxSession,
+  cloneCommand: string,
+  maxRetries = 3,
+): Promise<void> {
+  const delays = [2000, 5000, 10000];
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const result = await session.runCommand(cloneCommand);
+
+    if (result.exitCode === 0) return;
+
+    const isNetworkError = isRetryableCloneError(result.stderr);
+
+    if (!isNetworkError || attempt === maxRetries) {
+      throw new Error(`Git clone failed: ${result.stderr}`);
+    }
+
+    const delay = delays[attempt] ?? delays[delays.length - 1]!;
+    console.log(
+      `[sandbox-setup] Clone attempt ${attempt + 1} failed (network error), retrying in ${delay}ms...`,
+    );
+    await sleep(delay);
+  }
+}
+
+function isRetryableCloneError(stderr: string): boolean {
+  const retryablePatterns = [
+    "Could not resolve host",
+    "Connection timed out",
+    "Connection refused",
+    "SSL",
+    "unable to access",
+    "Failed to connect",
+    "network",
+    "timeout",
+    "ETIMEDOUT",
+    "ECONNRESET",
+    "ECONNREFUSED",
+  ];
+  const lower = stderr.toLowerCase();
+  return retryablePatterns.some((p) => lower.includes(p.toLowerCase()));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function makeEmitter(session: ISandboxSession, cb?: StatusUpdateCallback) {

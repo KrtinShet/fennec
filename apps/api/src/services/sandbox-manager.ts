@@ -262,3 +262,33 @@ export async function cleanupStaleSandboxes({
 
   return { cleaned };
 }
+
+let _cleanupTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Start the periodic stale sandbox cleanup (every 15 minutes). */
+export function startCleanupSchedule(db: DB): void {
+  if (_cleanupTimer) return;
+  const CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+  console.log("[sandbox-manager] Starting cleanup schedule (every 15 min)");
+  _cleanupTimer = setInterval(async () => {
+    try {
+      const result = await cleanupStaleSandboxes({ db });
+      if (result.cleaned > 0) {
+        console.log(
+          `[sandbox-manager] Cleaned up ${result.cleaned} stale sandboxes`,
+        );
+      }
+    } catch (err) {
+      console.error("[sandbox-manager] Cleanup error:", err);
+    }
+  }, CLEANUP_INTERVAL_MS);
+}
+
+/** Stop the periodic cleanup. */
+export function stopCleanupSchedule(): void {
+  if (_cleanupTimer) {
+    clearInterval(_cleanupTimer);
+    _cleanupTimer = null;
+    console.log("[sandbox-manager] Cleanup schedule stopped");
+  }
+}

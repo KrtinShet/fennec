@@ -56,6 +56,7 @@ export const task = pgTable(
     tags: jsonb("tags").$type<string[]>(),
     dependencies: jsonb("dependencies").$type<string[]>(),
     errorMessage: text("error_message"),
+    failedAt: timestamp("failed_at"),
     assignedTo: text("assigned_to"),
     costEstimate: numeric("cost_estimate"),
     actualCost: numeric("actual_cost"),

@@ -1,12 +1,54 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { thread, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
 import { toThreadMessageInsert } from "./daemon-event.utils";
+import { createHash } from "crypto";
+
+type SandboxStatus =
+  | "provisioning"
+  | "booting"
+  | "running"
+  | "paused"
+  | "hibernated"
+  | "stopped"
+  | "error";
+
+const TERMINAL_STATUSES: SandboxStatus[] = ["stopped", "error"];
+const WORKING_STATUSES: SandboxStatus[] = ["running", "booting"];
+
+/**
+ * Check if a sandbox status transition is valid.
+ * Prevents stale events from moving terminal states back to working states.
+ */
+function isValidSandboxTransition(
+  current: SandboxStatus | null,
+  next: SandboxStatus,
+): boolean {
+  if (!current) return true;
+  if (TERMINAL_STATUSES.includes(current) && WORKING_STATUSES.includes(next)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Generate a dedup key from threadId + role + content.
+ */
+function generateDedupKey(
+  threadId: string,
+  role: string,
+  content: string,
+): string {
+  return createHash("sha256")
+    .update(`${threadId}:${role}:${content}`)
+    .digest("hex")
+    .slice(0, 32);
+}
 
 /**
  * Process a batch of daemon event messages:
- * 1. Insert messages into thread_message table
+ * 1. Insert messages into thread_message table (with deduplication)
  * 2. Update thread status based on terminal events
  * 3. Capture session_id from result events
  */
@@ -19,7 +61,7 @@ export async function handleDaemonEvent({
 }): Promise<{ success: boolean; insertedCount: number }> {
   const { messages, threadId, threadChatId } = body;
 
-  // Parse messages into DB inserts
+  // Parse messages into DB inserts and add dedupKeys
   const inserts = messages
     .map((msg) => toThreadMessageInsert(threadId, msg))
     .filter(
@@ -31,12 +73,24 @@ export async function handleDaemonEvent({
         content: string;
         metadata: Record<string, unknown>;
       } => v !== null,
-    );
+    )
+    .map((insert) => ({
+      ...insert,
+      metadata: {
+        ...insert.metadata,
+        dedupKey: generateDedupKey(
+          insert.threadId,
+          insert.role,
+          insert.content,
+        ),
+      },
+    }));
 
   // Extract session_id and terminal state from messages
   let sessionId: string | null = null;
   let isTerminal = false;
   let isError = false;
+  let errorMessage: string | null = null;
 
   for (const message of messages) {
     // Capture session_id from assistant/user messages (these are persisted by Claude)
@@ -59,35 +113,103 @@ export async function handleDaemonEvent({
     }
     if (message.type === "custom-error") {
       isError = true;
+      errorMessage = message.error_info ?? "Agent encountered an error";
     }
     if (message.type === "result" && message.is_error) {
       isError = true;
+      errorMessage =
+        "error" in message
+          ? (message.error as string)
+          : "result" in message
+            ? (message.result as string)
+            : "Agent finished with error";
+    }
+  }
+
+  // Deduplication: filter out inserts whose dedupKey already exists in recent messages
+  let filteredInserts = inserts;
+  if (inserts.length > 0) {
+    const thirtySecondsAgo = new Date(Date.now() - 30_000);
+    const recentMessages = await db
+      .select({ metadata: threadMessage.metadata })
+      .from(threadMessage)
+      .where(
+        and(
+          eq(threadMessage.threadId, threadId),
+          gte(threadMessage.createdAt, thirtySecondsAgo),
+        ),
+      );
+
+    const existingDedupKeys = new Set(
+      recentMessages
+        .map((m) => {
+          const meta = m.metadata as Record<string, unknown> | null;
+          return meta?.dedupKey as string | undefined;
+        })
+        .filter(Boolean),
+    );
+
+    if (existingDedupKeys.size > 0) {
+      filteredInserts = inserts.filter(
+        (insert) => !existingDedupKeys.has(insert.metadata.dedupKey as string),
+      );
     }
   }
 
   // Batch insert messages
-  if (inserts.length > 0) {
-    await db.insert(threadMessage).values(inserts);
+  if (filteredInserts.length > 0) {
+    await db.insert(threadMessage).values(filteredInserts);
   }
 
+  // Fetch current thread state for status transition validation
+  const [currentThread] = await db
+    .select({ sandboxStatus: thread.sandboxStatus })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  const currentSandboxStatus =
+    currentThread?.sandboxStatus as SandboxStatus | null;
+
   // Update thread: increment message count, update preview, set status
-  const lastInsert = inserts[inserts.length - 1];
+  const lastInsert = filteredInserts[filteredInserts.length - 1];
   const threadUpdates: Record<string, unknown> = {};
 
-  if (inserts.length > 0 && lastInsert) {
-    threadUpdates.messageCount = sql`${thread.messageCount} + ${inserts.length}`;
+  if (filteredInserts.length > 0 && lastInsert) {
+    threadUpdates.messageCount = sql`${thread.messageCount} + ${filteredInserts.length}`;
     threadUpdates.lastMessagePreview = lastInsert.content.slice(0, 200);
   }
 
-  // On terminal events, thread becomes "active" (awaiting user input)
-  // The thread stays "active" since we only have active/archived status
+  // Persist sessionId for --resume on subsequent messages
+  if (sessionId) {
+    threadUpdates.sessionId = sessionId;
+    console.log(`[daemon-event] Captured sessionId for thread ${threadId}`);
+  }
+
+  // On terminal events, update sandboxStatus
   if (isTerminal) {
+    console.log(
+      `[daemon-event] Terminal event for thread ${threadId}: ${isError ? "error" : "complete"}`,
+    );
+
     threadUpdates.status = "active";
+
+    const nextSandboxStatus: SandboxStatus = isError ? "error" : "stopped";
+
+    if (isValidSandboxTransition(currentSandboxStatus, nextSandboxStatus)) {
+      threadUpdates.sandboxStatus = nextSandboxStatus;
+      if (isError && errorMessage) {
+        threadUpdates.bootingSubstatus = errorMessage;
+      }
+    } else {
+      console.log(
+        `[daemon-event] Skipping invalid transition for thread ${threadId}: ${currentSandboxStatus} -> ${nextSandboxStatus}`,
+      );
+    }
   }
 
   if (Object.keys(threadUpdates).length > 0) {
     await db.update(thread).set(threadUpdates).where(eq(thread.id, threadId));
   }
 
-  return { success: true, insertedCount: inserts.length };
+  return { success: true, insertedCount: filteredInserts.length };
 }

@@ -19,6 +19,7 @@ import { daemonEventRoutes } from "./routes/daemon-event";
 import sandboxRoutes from "./routes/sandbox";
 import { threadQueueRoutes } from "./routes/thread-queue";
 import { getQueueProcessor } from "./services/queue";
+import { startCleanupSchedule } from "./services/sandbox-manager";
 
 const app = new Hono<AuthEnv>().basePath("/api");
 
@@ -78,5 +79,8 @@ serve(
     // Start the thread queue processor
     const processor = getQueueProcessor(getDb());
     processor.start();
+
+    // Start sandbox cleanup schedule
+    startCleanupSchedule(getDb());
   },
 );

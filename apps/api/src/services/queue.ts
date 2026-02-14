@@ -330,6 +330,7 @@ export class ThreadQueueProcessor {
       .set({
         status: "failed",
         errorMessage,
+        failedAt: new Date(),
       })
       .where(eq(task.id, taskId));
   }
@@ -406,6 +407,7 @@ export class ThreadQueueProcessor {
       .set({
         status: "queued",
         errorMessage: null,
+        failedAt: null,
       })
       .where(and(eq(task.id, taskId), eq(task.status, "failed")))
       .returning();
