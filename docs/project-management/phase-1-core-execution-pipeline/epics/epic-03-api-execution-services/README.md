@@ -15,12 +15,12 @@ HIGH -- Critical path. This is where the execution pipeline comes together.
 
 ## Stories
 
-| ID      | Story                                                                            | Estimate       | Status      |
-| ------- | -------------------------------------------------------------------------------- | -------------- | ----------- |
-| E03-S01 | [Daemon Event Endpoint](./stories/story-e03-s01-daemon-event-endpoint/README.md) | Week 3 Day 1-2 | Not Started |
-| E03-S02 | [Sandbox Manager Service](./stories/story-e03-s02-sandbox-manager/README.md)     | Week 3 Day 2-3 | Not Started |
-| E03-S03 | [Thread Queue Processor](./stories/story-e03-s03-thread-queue/README.md)         | Week 3 Day 3-5 | Not Started |
-| E03-S04 | [Execution Integration Test](./stories/story-e03-s04-integration-test/README.md) | Week 3 Day 5   | Not Started |
+| ID      | Story                                                                            | Estimate       | Status |
+| ------- | -------------------------------------------------------------------------------- | -------------- | ------ |
+| E03-S01 | [Daemon Event Endpoint](./stories/story-e03-s01-daemon-event-endpoint/README.md) | Week 3 Day 1-2 | Done   |
+| E03-S02 | [Sandbox Manager Service](./stories/story-e03-s02-sandbox-manager/README.md)     | Week 3 Day 2-3 | Done   |
+| E03-S03 | [Thread Queue Processor](./stories/story-e03-s03-thread-queue/README.md)         | Week 3 Day 3-5 | Done   |
+| E03-S04 | [Execution Integration Test](./stories/story-e03-s04-integration-test/README.md) | Week 3 Day 5   | Done   |
 
 ## Technical Notes
 

@@ -14,12 +14,12 @@ HIGH -- Critical path. The daemon is the bridge between agent execution and the 
 
 ## Stories
 
-| ID      | Story                                                                               | Estimate       | Status      |
-| ------- | ----------------------------------------------------------------------------------- | -------------- | ----------- |
-| E02-S01 | [Daemon Core & Unix Socket Server](./stories/story-e02-s01-daemon-core/README.md)   | Week 2 Day 1-3 | Not Started |
-| E02-S02 | [Claude Code Agent Adapter](./stories/story-e02-s02-claude-adapter/README.md)       | Week 2 Day 3-4 | Not Started |
-| E02-S03 | [Message Buffering & Delivery](./stories/story-e02-s03-message-buffering/README.md) | Week 2 Day 4-5 | Not Started |
-| E02-S04 | [Daemon Build & Bundle](./stories/story-e02-s04-build-bundle/README.md)             | Week 2 Day 5   | Not Started |
+| ID      | Story                                                                               | Estimate       | Status |
+| ------- | ----------------------------------------------------------------------------------- | -------------- | ------ |
+| E02-S01 | [Daemon Core & Unix Socket Server](./stories/story-e02-s01-daemon-core/README.md)   | Week 2 Day 1-3 | Done   |
+| E02-S02 | [Claude Code Agent Adapter](./stories/story-e02-s02-claude-adapter/README.md)       | Week 2 Day 3-4 | Done   |
+| E02-S03 | [Message Buffering & Delivery](./stories/story-e02-s03-message-buffering/README.md) | Week 2 Day 4-5 | Done   |
+| E02-S04 | [Daemon Build & Bundle](./stories/story-e02-s04-build-bundle/README.md)             | Week 2 Day 5   | Done   |
 
 ## Technical Notes
 

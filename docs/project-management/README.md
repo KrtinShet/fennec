@@ -13,7 +13,7 @@ Fennec v2 collapses the entire software delivery lifecycle -- from conversation 
 
 | Phase | Name                                                                                           | Epics   | Status  | Sprint Coverage  |
 | ----- | ---------------------------------------------------------------------------------------------- | ------- | ------- | ---------------- |
-| 1     | [Core Execution Pipeline](./phase-1-core-execution-pipeline/README.md)                         | E01-E03 | Planned | SPR-01 -- SPR-02 |
+| 1     | [Core Execution Pipeline](./phase-1-core-execution-pipeline/README.md)                         | E01-E03 | Done    | SPR-01 -- SPR-02 |
 | 2     | [Realtime & Streaming](./phase-2-realtime-streaming/README.md)                                 | E04-E05 | Planned | SPR-03           |
 | 3     | [GitHub Integration](./phase-3-github-integration/README.md)                                   | E06-E07 | Planned | SPR-03 -- SPR-04 |
 | 4     | [Session Continuity & Web Interaction](./phase-4-session-continuity-web-interaction/README.md) | E08-E10 | Planned | SPR-04 -- SPR-05 |

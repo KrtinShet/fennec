@@ -28,9 +28,9 @@ This is the **critical path** -- all subsequent phases depend on these component
 
 ## Success Criteria
 
-- [ ] Docker sandbox boots locally, clones a repo, executes commands
-- [ ] E2B sandbox provisions in production, supports hibernate/resume
-- [ ] Daemon spawns Claude Code, streams output as structured messages
-- [ ] API ingests daemon events, stores messages, updates thread status
-- [ ] Thread queue processor respects concurrency limits and handles failures
-- [ ] End-to-end test passes: message -> queue -> sandbox -> agent -> results
+- [x] Docker sandbox boots locally, clones a repo, executes commands
+- [x] E2B sandbox provisions in production, supports hibernate/resume
+- [x] Daemon spawns Claude Code, streams output as structured messages
+- [x] API ingests daemon events, stores messages, updates thread status
+- [x] Thread queue processor respects concurrency limits and handles failures
+- [x] End-to-end test passes: message -> queue -> sandbox -> agent -> results

@@ -2,49 +2,49 @@
 
 ## T1: Implement DockerProvider class against ISandboxProvider
 
-- [ ] Create `packages/sandbox/src/providers/docker.ts`
-- [ ] Implement `DockerProvider` class that implements `ISandboxProvider`
-- [ ] Use `dockerode` or `execa` for Docker API interaction
-- [ ] Implement `createSandbox()` -- pull image, create and start container
-- [ ] Implement `getSandbox()` -- inspect container by ID
-- [ ] Implement `deleteSandbox()` -- stop and remove container
+- [x] Create `packages/sandbox/src/providers/docker.ts`
+- [x] Implement `DockerProvider` class that implements `ISandboxProvider`
+- [x] Use `dockerode` or `execa` for Docker API interaction
+- [x] Implement `createSandbox()` -- pull image, create and start container
+- [x] Implement `getSandbox()` -- inspect container by ID
+- [x] Implement `deleteSandbox()` -- stop and remove container
 - [ ] Implement `listSandboxes()` -- list containers with Fennec label filter
-- [ ] Add Fennec-specific labels to containers for identification
+- [x] Add Fennec-specific labels to containers for identification
 
 ## T2: Implement DockerSandboxSession with runCommand, readTextFile, writeTextFile
 
-- [ ] Create `DockerSandboxSession` class implementing `ISandboxSession`
-- [ ] Implement `runCommand(command, options)` -- exec into container, capture stdout/stderr/exitCode
-- [ ] Implement `readTextFile(path)` -- read file from container filesystem
-- [ ] Implement `writeTextFile(path, content)` -- write file to container filesystem
-- [ ] Implement `uploadFile(localPath, remotePath)` -- copy file into container
-- [ ] Implement `downloadFile(remotePath)` -- copy file out of container
-- [ ] Handle command timeouts (default 5 minutes)
+- [x] Create `DockerSandboxSession` class implementing `ISandboxSession`
+- [x] Implement `runCommand(command, options)` -- exec into container, capture stdout/stderr/exitCode
+- [x] Implement `readTextFile(path)` -- read file from container filesystem
+- [x] Implement `writeTextFile(path, content)` -- write file to container filesystem
+- [x] Implement `uploadFile(localPath, remotePath)` -- copy file into container
+- [x] Implement `downloadFile(remotePath)` -- copy file out of container
+- [x] Handle command timeouts (default 5 minutes)
 
 ## T3: Create Docker container template in `containers/base/Dockerfile`
 
-- [ ] Create `containers/base/Dockerfile` based on `node:20-slim`
-- [ ] Install git, curl, and essential build tools
+- [x] Create `containers/base/Dockerfile` based on `node:20-slim`
+- [x] Install git, curl, and essential build tools
 - [ ] Install Claude CLI (or placeholder for installation)
-- [ ] Create `/workspace` directory as default working directory
-- [ ] Set up non-root user for security
+- [x] Create `/workspace` directory as default working directory
+- [x] Set up non-root user for security
 - [ ] Add healthcheck command
-- [ ] Keep image size minimal (< 500MB)
+- [x] Keep image size minimal (< 500MB)
 
 ## T4: Add docker-compose service for sandbox containers
 
-- [ ] Add `sandbox-base` build target to `docker-compose.yml`
+- [x] Add `sandbox-base` build target to `docker-compose.yml`
 - [ ] Configure sandbox network bridge
 - [ ] Set resource limits (CPU, memory) for sandbox containers
-- [ ] Add volume mount for local development workspace
+- [x] Add volume mount for local development workspace
 - [ ] Document how to build and run sandbox containers locally
 
 ## T5: Unit tests for DockerProvider
 
-- [ ] Create `packages/sandbox/src/__tests__/docker-provider.test.ts`
-- [ ] Test `createSandbox()` creates a container with correct config
-- [ ] Test `runCommand()` returns correct stdout/stderr/exitCode
-- [ ] Test `readTextFile()` and `writeTextFile()` round-trip
-- [ ] Test `deleteSandbox()` removes container
-- [ ] Test error handling for Docker daemon not running
-- [ ] Mock Docker API calls for unit test isolation
+- [x] Create `packages/sandbox/src/__tests__/docker-provider.test.ts`
+- [x] Test `createSandbox()` creates a container with correct config
+- [x] Test `runCommand()` returns correct stdout/stderr/exitCode
+- [x] Test `readTextFile()` and `writeTextFile()` round-trip
+- [x] Test `deleteSandbox()` removes container
+- [x] Test error handling for Docker daemon not running
+- [x] Mock Docker API calls for unit test isolation

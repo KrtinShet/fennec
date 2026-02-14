@@ -14,12 +14,12 @@ None. This is the foundational package.
 
 ## Stories
 
-| ID      | Story                                                                                        | Estimate       | Status      |
-| ------- | -------------------------------------------------------------------------------------------- | -------------- | ----------- |
-| E01-S01 | [Sandbox Provider Interfaces & Types](./stories/story-e01-s01-provider-interfaces/README.md) | Week 1 Day 1-2 | Not Started |
-| E01-S02 | [Docker Provider (Local Dev)](./stories/story-e01-s02-docker-provider/README.md)             | Week 1 Day 2-3 | Not Started |
-| E01-S03 | [E2B Provider (Production)](./stories/story-e01-s03-e2b-provider/README.md)                  | Week 1 Day 3-5 | Not Started |
-| E01-S04 | [Sandbox Orchestration](./stories/story-e01-s04-sandbox-orchestration/README.md)             | Week 2 Day 1-2 | Not Started |
+| ID      | Story                                                                                        | Estimate       | Status |
+| ------- | -------------------------------------------------------------------------------------------- | -------------- | ------ |
+| E01-S01 | [Sandbox Provider Interfaces & Types](./stories/story-e01-s01-provider-interfaces/README.md) | Week 1 Day 1-2 | Done   |
+| E01-S02 | [Docker Provider (Local Dev)](./stories/story-e01-s02-docker-provider/README.md)             | Week 1 Day 2-3 | Done   |
+| E01-S03 | [E2B Provider (Production)](./stories/story-e01-s03-e2b-provider/README.md)                  | Week 1 Day 3-5 | Done   |
+| E01-S04 | [Sandbox Orchestration](./stories/story-e01-s04-sandbox-orchestration/README.md)             | Week 2 Day 1-2 | Done   |
 
 ## Technical Notes
 
