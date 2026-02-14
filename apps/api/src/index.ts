@@ -15,6 +15,10 @@ import { flowRoutes } from "./routes/flow";
 import activityRoutes from "./routes/activity";
 import { costRoutes } from "./routes/cost";
 import { dashboardRoutes } from "./routes/dashboard";
+import { daemonEventRoutes } from "./routes/daemon-event";
+import sandboxRoutes from "./routes/sandbox";
+import { threadQueueRoutes } from "./routes/thread-queue";
+import { getQueueProcessor } from "./services/queue";
 
 const app = new Hono<AuthEnv>().basePath("/api");
 
@@ -25,7 +29,7 @@ app.use(
     origin: process.env.CORS_ORIGIN || "http://localhost:3000",
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Daemon-Token"],
   }),
 );
 
@@ -43,6 +47,9 @@ app.on(["POST", "GET"], "/auth/**", (c) => {
   return auth.handler(c.req.raw);
 });
 
+// ─── Daemon Event Route (Daemon Token Auth, no user session) ────────────
+app.route("/", daemonEventRoutes);
+
 // ─── Auth Middleware ────────────────────────────────────────────────────
 app.use("*", authMiddleware);
 
@@ -53,10 +60,12 @@ app.route("/", repositoryRoutes);
 app.route("/", taskRoutes);
 app.route("/", sprintRoutes);
 app.route("/", threadRoutes);
+app.route("/", sandboxRoutes);
 app.route("/", flowRoutes);
 app.route("/", activityRoutes);
 app.route("/", costRoutes);
 app.route("/", dashboardRoutes);
+app.route("/", threadQueueRoutes);
 
 serve(
   {
@@ -65,5 +74,9 @@ serve(
   },
   (info) => {
     console.log(`API server running on http://localhost:${info.port}`);
+
+    // Start the thread queue processor
+    const processor = getQueueProcessor(getDb());
+    processor.start();
   },
 );

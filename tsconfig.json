@@ -18,7 +18,8 @@
       "@fennec/sandbox": ["./packages/sandbox/src"],
       "@fennec/auth": ["./packages/auth/src"],
       "@fennec/realtime": ["./packages/realtime/src"],
-      "@fennec/utils": ["./packages/utils/src"]
+      "@fennec/utils": ["./packages/utils/src"],
+      "@fennec/daemon": ["./packages/daemon/src"]
     }
   }
 }

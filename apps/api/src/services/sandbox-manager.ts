@@ -1,0 +1,264 @@
+import { eq, and, inArray, lt } from "drizzle-orm";
+import { thread } from "@fennec/db";
+import type { DB } from "../lib/db";
+import type {
+  SandboxProvider,
+  SandboxStatus,
+  ISandboxSession,
+} from "@fennec/sandbox";
+import {
+  getOrCreateSandbox,
+  hibernateSandbox,
+  extendSandboxLife,
+  getSandboxEnv,
+  setupSandboxOneTime,
+  setupSandboxEveryTime,
+} from "@fennec/sandbox";
+import { NotFoundError } from "../lib/errors";
+import type {
+  GetOrCreateSandboxForThreadOptions,
+  GetOrCreateSandboxResult,
+} from "./types";
+
+/** Get or create a sandbox for a thread, tracking state in the DB. */
+export async function getOrCreateSandboxForThread(
+  options: GetOrCreateSandboxForThreadOptions,
+): Promise<GetOrCreateSandboxResult> {
+  const {
+    db,
+    threadId,
+    provider = "docker",
+    repositoryUrl,
+    branch,
+    githubToken,
+    agentCredentials,
+    envVars: userEnvVars,
+    onStatusUpdate,
+  } = options;
+
+  // Check if thread already has a sandbox
+  const [row] = await db.select().from(thread).where(eq(thread.id, threadId));
+  if (!row) throw new NotFoundError("Thread", threadId);
+
+  const existingSandboxId = row.sandboxId;
+  const isNew = !existingSandboxId;
+
+  // Update status to provisioning
+  await updateSandboxStatus({ db, threadId, sandboxStatus: "provisioning" });
+  onStatusUpdate?.("provisioning", "Starting sandbox...");
+
+  // Build environment
+  const sandboxEnv = getSandboxEnv({
+    ghToken: githubToken,
+    userEnvVars,
+    agentCredentials,
+  });
+
+  // Get or create the sandbox session
+  const session = await getOrCreateSandbox({
+    provider,
+    sandboxId: existingSandboxId ?? undefined,
+    envVars: sandboxEnv,
+    onStatusUpdate: (update) => {
+      onStatusUpdate?.(update.status, update.message);
+    },
+  });
+
+  // Persist sandbox info to thread
+  await db
+    .update(thread)
+    .set({
+      sandboxId: session.sandboxId,
+      sandboxProvider: provider,
+      sandboxStatus: "running",
+      sessionId: session.sandboxId,
+    })
+    .where(eq(thread.id, threadId));
+
+  // Run setup
+  if (isNew && repositoryUrl) {
+    await updateSandboxStatus({
+      db,
+      threadId,
+      sandboxStatus: "booting",
+      bootingSubstatus: "Cloning repository...",
+    });
+    await setupSandboxOneTime(session, {
+      repoUrl: repositoryUrl,
+      branch,
+      threadId,
+      ghToken: githubToken,
+      onStatusUpdate: (update) => {
+        onStatusUpdate?.(update.status, update.message);
+      },
+    });
+  } else if (repositoryUrl) {
+    await updateSandboxStatus({
+      db,
+      threadId,
+      sandboxStatus: "booting",
+      bootingSubstatus: "Refreshing credentials...",
+    });
+    await setupSandboxEveryTime(session, {
+      repoUrl: repositoryUrl,
+      threadId,
+      ghToken: githubToken,
+      onStatusUpdate: (update) => {
+        onStatusUpdate?.(update.status, update.message);
+      },
+    });
+  }
+
+  await updateSandboxStatus({ db, threadId, sandboxStatus: "running" });
+  onStatusUpdate?.("running", "Sandbox ready");
+
+  return { session, sandboxId: session.sandboxId, isNew };
+}
+
+/** Update sandbox status in DB with optional booting substatus. */
+export async function updateSandboxStatus({
+  db,
+  threadId,
+  sandboxStatus,
+  bootingSubstatus,
+}: {
+  db: DB;
+  threadId: string;
+  sandboxStatus: SandboxStatus;
+  bootingSubstatus?: string;
+}): Promise<void> {
+  await db
+    .update(thread)
+    .set({
+      sandboxStatus,
+      bootingSubstatus: bootingSubstatus ?? null,
+    })
+    .where(eq(thread.id, threadId));
+}
+
+/** Hibernate the sandbox for a thread (e.g., on thread completion). */
+export async function hibernateThreadSandbox({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<void> {
+  const [row] = await db
+    .select({
+      sandboxId: thread.sandboxId,
+      sandboxProvider: thread.sandboxProvider,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!row?.sandboxId || !row.sandboxProvider) return;
+
+  await hibernateSandbox({
+    sandboxProvider: row.sandboxProvider,
+    sandboxId: row.sandboxId,
+  });
+
+  await updateSandboxStatus({ db, threadId, sandboxStatus: "hibernated" });
+}
+
+/** Extend the life of a thread's sandbox. */
+export async function extendThreadSandboxLife({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<void> {
+  const [row] = await db
+    .select({
+      sandboxId: thread.sandboxId,
+      sandboxProvider: thread.sandboxProvider,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!row?.sandboxId || !row.sandboxProvider) return;
+
+  await extendSandboxLife({
+    sandboxProvider: row.sandboxProvider,
+    sandboxId: row.sandboxId,
+  });
+}
+
+/** Get the current sandbox status for a thread. */
+export async function getThreadSandboxStatus({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<{
+  sandboxId: string | null;
+  sandboxProvider: SandboxProvider | null;
+  sandboxStatus: SandboxStatus | null;
+  bootingSubstatus: string | null;
+  sessionId: string | null;
+}> {
+  const [row] = await db
+    .select({
+      sandboxId: thread.sandboxId,
+      sandboxProvider: thread.sandboxProvider,
+      sandboxStatus: thread.sandboxStatus,
+      bootingSubstatus: thread.bootingSubstatus,
+      sessionId: thread.sessionId,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!row) throw new NotFoundError("Thread", threadId);
+  return row;
+}
+
+/** Clean up stale sandboxes that have been running too long without activity. */
+export async function cleanupStaleSandboxes({
+  db,
+}: {
+  db: DB;
+}): Promise<{ cleaned: number }> {
+  const staleThreshold = new Date(Date.now() - 60 * 60 * 1000); // 1 hour
+
+  const staleThreads = await db
+    .select({
+      id: thread.id,
+      sandboxId: thread.sandboxId,
+      sandboxProvider: thread.sandboxProvider,
+    })
+    .from(thread)
+    .where(
+      and(
+        inArray(thread.sandboxStatus, ["running", "paused"]),
+        lt(thread.updatedAt, staleThreshold),
+      ),
+    );
+
+  let cleaned = 0;
+  for (const row of staleThreads) {
+    if (!row.sandboxId || !row.sandboxProvider) continue;
+    try {
+      await hibernateSandbox({
+        sandboxProvider: row.sandboxProvider,
+        sandboxId: row.sandboxId,
+      });
+      await updateSandboxStatus({
+        db,
+        threadId: row.id,
+        sandboxStatus: "hibernated",
+      });
+      cleaned++;
+    } catch {
+      await updateSandboxStatus({
+        db,
+        threadId: row.id,
+        sandboxStatus: "error",
+      });
+    }
+  }
+
+  return { cleaned };
+}

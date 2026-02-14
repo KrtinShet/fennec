@@ -14,6 +14,23 @@ import { project } from "./project";
 
 export const threadStatusEnum = pgEnum("thread_status", ["active", "archived"]);
 
+export const sandboxStatusEnum = pgEnum("sandbox_status", [
+  "provisioning",
+  "booting",
+  "running",
+  "paused",
+  "hibernated",
+  "stopped",
+  "error",
+]);
+
+export const sandboxProviderEnum = pgEnum("sandbox_provider", [
+  "e2b",
+  "docker",
+  "daytona",
+  "mock",
+]);
+
 export const threadTypeEnum = pgEnum("thread_type", [
   "meeting_notes",
   "brainstorm",
@@ -45,6 +62,12 @@ export const thread = pgTable(
     status: threadStatusEnum("status").notNull().default("active"),
     messageCount: integer("message_count").notNull().default(0),
     lastMessagePreview: text("last_message_preview"),
+    sandboxId: text("sandbox_id"),
+    sandboxProvider: sandboxProviderEnum("sandbox_provider"),
+    sandboxStatus: sandboxStatusEnum("sandbox_status"),
+    bootingSubstatus: text("booting_substatus"),
+    sessionId: text("session_id"),
+    daemonToken: text("daemon_token"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at")
       .notNull()

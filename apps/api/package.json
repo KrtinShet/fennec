@@ -5,19 +5,24 @@
   "scripts": {
     "dev": "tsx watch --env-file=.env src/index.ts",
     "build": "tsup src/index.ts --format esm --dts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fennec/auth": "workspace:*",
+    "@fennec/daemon": "workspace:*",
     "@fennec/db": "workspace:*",
+    "@fennec/sandbox": "workspace:*",
     "@hono/node-server": "^1.19.9",
     "drizzle-orm": "^0.43.1",
-    "hono": "^4.7.0"
+    "hono": "^4.7.0",
+    "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsup": "^8.0.0",
     "tsx": "^4.20.0",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.4"
   }
 }

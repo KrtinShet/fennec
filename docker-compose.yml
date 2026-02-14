@@ -15,5 +15,15 @@ services:
     ports:
       - "6381:6379"
 
+  sandbox:
+    build:
+      context: ./containers/base
+      dockerfile: Dockerfile
+    image: fennec-sandbox:latest
+    profiles:
+      - sandbox
+    stdin_open: true
+    tty: true
+
 volumes:
   pgdata:
