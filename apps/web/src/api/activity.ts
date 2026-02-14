@@ -4,6 +4,7 @@ import { useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ActivityEvent } from "@/types/activity";
 import { getActivityByProject, storeEmitter } from "@/api/mock/store";
+import { apiClient, USE_REAL_API } from "@/lib/client";
 
 // ----------------------------------------------------------------------
 
@@ -16,7 +17,15 @@ export function useGetActivity(
 
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["activity", projectId, limit],
-    queryFn: () => getActivityByProject(projectId).slice(0, limit),
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: ActivityEvent[] }>(
+          `/api/projects/${projectId}/activity?limit=${limit}`,
+        );
+        return res.data;
+      }
+      return getActivityByProject(projectId).slice(0, limit);
+    },
     enabled: !!projectId,
   });
 

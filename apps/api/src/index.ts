@@ -12,6 +12,9 @@ import { taskRoutes } from "./routes/task";
 import sprintRoutes from "./routes/sprint";
 import threadRoutes from "./routes/thread";
 import { flowRoutes } from "./routes/flow";
+import activityRoutes from "./routes/activity";
+import { costRoutes } from "./routes/cost";
+import { dashboardRoutes } from "./routes/dashboard";
 
 const app = new Hono<AuthEnv>().basePath("/api");
 
@@ -51,6 +54,9 @@ app.route("/", taskRoutes);
 app.route("/", sprintRoutes);
 app.route("/", threadRoutes);
 app.route("/", flowRoutes);
+app.route("/", activityRoutes);
+app.route("/", costRoutes);
+app.route("/", dashboardRoutes);
 
 serve(
   {

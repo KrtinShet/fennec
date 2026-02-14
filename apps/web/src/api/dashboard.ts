@@ -7,6 +7,7 @@ import type { SprintWithTasks } from "@/types/sprint";
 import type { ActivityEvent } from "@/types/activity";
 import type { CostSummary } from "@/types/cost";
 import type { AgentRun } from "@/api/mock/data";
+import { apiClient, USE_REAL_API } from "@/lib/client";
 import {
   getRunningTasksByProject,
   getAgentRunForTask,
@@ -23,7 +24,31 @@ export function useGetDashboard(projectId: string) {
 
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["dashboard", projectId],
-    queryFn: () => {
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{
+          data: {
+            runningTasks: (Task & {
+              workspace_id: string;
+              agentRun?: AgentRun;
+            })[];
+            sprintProgress: {
+              active: SprintWithTasks | null;
+              completedCount: number;
+              totalCount: number;
+              percentage: number;
+            };
+            costBurn: {
+              summary: CostSummary | null;
+              todayCost: number;
+              budgetLimit: number;
+              budgetUsedPercent: number;
+            };
+            recentActivity: ActivityEvent[];
+          };
+        }>(`/api/projects/${projectId}/dashboard`);
+        return res.data;
+      }
       // Running tasks with agent runs
       const running = getRunningTasksByProject(projectId).map(
         (t: Task & { workspace_id: string }) => ({

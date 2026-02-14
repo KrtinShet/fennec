@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CostSummary } from "@/types/cost";
 import type { CostTimeSeriesPoint, TaskCost } from "@/api/mock/data";
 import { getCostsByProject, storeEmitter } from "@/api/mock/store";
+import { apiClient, USE_REAL_API } from "@/lib/client";
 
 // ----------------------------------------------------------------------
 
@@ -13,7 +14,14 @@ export function useGetCosts(projectId: string) {
 
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["costs", projectId],
-    queryFn: () => getCostsByProject(projectId),
+    queryFn: () => {
+      if (USE_REAL_API) {
+        return apiClient<{ data: ReturnType<typeof getCostsByProject> }>(
+          `/api/projects/${projectId}/costs`,
+        ).then((res) => res.data);
+      }
+      return getCostsByProject(projectId);
+    },
     enabled: !!projectId,
   });
 

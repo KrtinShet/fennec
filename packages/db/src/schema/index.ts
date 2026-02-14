@@ -6,3 +6,5 @@ export * from "./thread";
 export * from "./task";
 export * from "./sprint";
 export * from "./flow";
+export * from "./activity";
+export * from "./cost";

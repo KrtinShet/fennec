@@ -4,6 +4,7 @@ import { useMemo, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Message, MessageAttachment } from "@/types/chat";
 import type { ExtendedThread, ThreadType } from "@/api/mock/data";
+import { apiClient, USE_REAL_API } from "@/lib/client";
 import {
   getThreadsByProject,
   getThreadById,
@@ -29,7 +30,15 @@ export function useGetThreads(projectId: string, _workspaceId: string) {
 
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["threads", projectId],
-    queryFn: () => getThreadsByProject(projectId),
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: ExtendedThread[] }>(
+          `/api/projects/${projectId}/threads`,
+        );
+        return res.data;
+      }
+      return getThreadsByProject(projectId);
+    },
     enabled: !!projectId,
   });
 
@@ -59,7 +68,15 @@ export function useGetThreads(projectId: string, _workspaceId: string) {
 export function useGetThread(threadId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["thread", threadId],
-    queryFn: () => getThreadById(threadId),
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: ExtendedThread }>(
+          `/api/threads/${threadId}`,
+        );
+        return res.data;
+      }
+      return getThreadById(threadId);
+    },
     enabled: !!threadId,
   });
 
@@ -91,6 +108,24 @@ export function useCreateThread(workspaceId: string, projectId: string) {
       type: ThreadType;
       initialMessage?: string;
     }) => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: ExtendedThread }>(
+          `/api/projects/${projectId}/threads`,
+          {
+            method: "POST",
+            body: JSON.stringify({ title, type, workspaceId }),
+          },
+        );
+        const thread = res.data;
+        if (initialMessage) {
+          await apiClient(`/api/threads/${thread.id}/messages`, {
+            method: "POST",
+            body: JSON.stringify({ content: initialMessage, role: "user" }),
+          });
+        }
+        return thread.id;
+      }
+
       const threadId = storeCreateThread(title, type, workspaceId, projectId);
 
       if (initialMessage) {
@@ -119,7 +154,15 @@ export function useGetMessages(threadId: string) {
 
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["messages", threadId],
-    queryFn: () => getMessagesByThread(threadId),
+    queryFn: async () => {
+      if (USE_REAL_API) {
+        const res = await apiClient<{ data: Message[] }>(
+          `/api/threads/${threadId}/messages`,
+        );
+        return res.data;
+      }
+      return getMessagesByThread(threadId);
+    },
     enabled: !!threadId,
   });
 
@@ -167,6 +210,21 @@ export function useSendMessage(threadId: string) {
       attachments?: MessageAttachment[];
       threadType?: ThreadType;
     }) => {
+      if (USE_REAL_API) {
+        await apiClient<{ data: Message }>(
+          `/api/threads/${threadId}/messages`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              content,
+              role: "user",
+              attachments,
+            }),
+          },
+        );
+        return;
+      }
+
       createUserMessage(threadId, content, attachments);
 
       const type = threadType ?? threadTypeRef.current;
@@ -312,6 +370,13 @@ export function useUpdateThread(projectId: string) {
       title?: string;
       type?: ThreadType;
     }) => {
+      if (USE_REAL_API) {
+        await apiClient(`/api/threads/${threadId}`, {
+          method: "PUT",
+          body: JSON.stringify({ title, type }),
+        });
+        return;
+      }
       storeUpdateThread(threadId, { title, type });
     },
     onSuccess: () => {
@@ -327,6 +392,10 @@ export function useDeleteThread(projectId: string) {
 
   return useMutation({
     mutationFn: async (threadId: string) => {
+      if (USE_REAL_API) {
+        await apiClient(`/api/threads/${threadId}`, { method: "DELETE" });
+        return;
+      }
       storeDeleteThread(threadId);
     },
     onSuccess: () => {
@@ -342,6 +411,12 @@ export function useArchiveThread(projectId: string) {
 
   return useMutation({
     mutationFn: async (threadId: string) => {
+      if (USE_REAL_API) {
+        await apiClient(`/api/threads/${threadId}/archive`, {
+          method: "POST",
+        });
+        return;
+      }
       storeArchiveThread(threadId);
     },
     onSuccess: () => {
