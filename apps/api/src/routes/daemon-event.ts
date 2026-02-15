@@ -5,6 +5,12 @@ import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
 import { AppError } from "../lib/errors";
 import * as daemonEventService from "../services/daemon-event";
+import { getChannelManager } from "../lib/realtime";
+import {
+  broadcastAgentOutput,
+  broadcastStatusChange,
+  broadcastTurnComplete,
+} from "@fennec/realtime";
 
 /**
  * Daemon event routes.
@@ -45,6 +51,22 @@ function getDaemonToken(headers: Headers): string | null {
   return null;
 }
 
+/** Extract text from Claude CLI message content blocks. */
+function extractTextContent(content: unknown[]): string {
+  const parts: string[] = [];
+  for (const block of content) {
+    if (typeof block === "string") {
+      parts.push(block);
+    } else if (typeof block === "object" && block !== null && "type" in block) {
+      const b = block as Record<string, unknown>;
+      if (b.type === "text" && typeof b.text === "string") {
+        parts.push(b.text);
+      }
+    }
+  }
+  return parts.join("");
+}
+
 router.post("/daemon-event", async (c) => {
   try {
     // Authenticate via daemon token
@@ -75,10 +97,73 @@ router.post("/daemon-event", async (c) => {
     }
 
     const db = getDb();
+    const { threadId, messages } = parseResult.data;
     const result = await daemonEventService.handleDaemonEvent({
       db,
       body: parseResult.data as any,
     });
+
+    // Fire-and-forget: broadcast realtime events after DB commit
+    try {
+      const channelManager = getChannelManager();
+      let sessionId: string | undefined;
+
+      for (const msg of messages) {
+        const m = msg as Record<string, unknown>;
+        const type = m.type as string;
+
+        // Extract session_id from messages that carry it
+        if (!sessionId && typeof m.session_id === "string") {
+          sessionId = m.session_id;
+        }
+
+        if (type === "assistant") {
+          const message = m.message as {
+            content: unknown[];
+          };
+          const text = extractTextContent(message.content);
+          if (text) {
+            broadcastAgentOutput(channelManager, threadId, text, "assistant", {
+              sessionId: m.session_id as string | undefined,
+              parentToolUseId: m.parent_tool_use_id as string | null,
+            });
+          }
+        } else if (type === "user") {
+          const message = m.message as {
+            content: unknown[];
+          };
+          const text = extractTextContent(message.content);
+          if (text) {
+            broadcastAgentOutput(
+              channelManager,
+              threadId,
+              text,
+              "tool_result",
+              {
+                sessionId: m.session_id as string | undefined,
+                parentToolUseId: m.parent_tool_use_id as string | null,
+              },
+            );
+          }
+        } else if (
+          type === "result" ||
+          type === "custom-stop" ||
+          type === "custom-error"
+        ) {
+          const sid = sessionId ?? (m.session_id as string) ?? "";
+          broadcastTurnComplete(channelManager, threadId, sid);
+
+          const toStatus =
+            type === "custom-error" || (m.is_error as boolean)
+              ? "error"
+              : "stopped";
+          broadcastStatusChange(channelManager, threadId, "running", toStatus);
+        }
+        // type "system" init — not broadcast (internal only)
+      }
+    } catch (err) {
+      console.error("[daemon-event] broadcast error (non-fatal):", err);
+    }
 
     return c.json(result);
   } catch (err) {

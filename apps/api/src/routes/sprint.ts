@@ -3,6 +3,8 @@ import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
 import * as sprintService from "../services/sprint";
+import { broadcastSprintUpdate } from "@fennec/realtime";
+import { getChannelManager } from "../lib/realtime";
 
 const app = new Hono<AuthEnv>();
 
@@ -31,6 +33,15 @@ app.post("/projects/:projectId/sprints", async (c) => {
       startDate: body.startDate ? new Date(body.startDate) : undefined,
       endDate: body.endDate ? new Date(body.endDate) : undefined,
     });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastSprintUpdate(cm, userId, data.id, "created", body.name);
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data, message: "Sprint created" }, 201);
   } catch (err) {
     return handleError(err as Error, c);
@@ -57,6 +68,20 @@ app.put("/sprints/:id", async (c) => {
       sprintId: c.req.param("id"),
       updates: body,
     });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastSprintUpdate(
+        cm,
+        userId,
+        c.req.param("id"),
+        body.status ?? "updated",
+      );
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data, message: "Sprint updated" });
   } catch (err) {
     return handleError(err as Error, c);
@@ -81,6 +106,15 @@ app.post("/sprints/:id/start", async (c) => {
       db: getDb(),
       sprintId: c.req.param("id"),
     });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastSprintUpdate(cm, userId, c.req.param("id"), "started");
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data, message: "Sprint started" });
   } catch (err) {
     return handleError(err as Error, c);
@@ -93,6 +127,15 @@ app.post("/sprints/:id/complete", async (c) => {
       db: getDb(),
       sprintId: c.req.param("id"),
     });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastSprintUpdate(cm, userId, c.req.param("id"), "completed");
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data, message: "Sprint completed" });
   } catch (err) {
     return handleError(err as Error, c);

@@ -8,9 +8,15 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "typescript": "^5.8.2"
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.8.2",
+    "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "ws": "^8.19.0"
   }
 }

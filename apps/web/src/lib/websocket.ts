@@ -1,59 +1,71 @@
 /**
- * WebSocket client with automatic reconnection, exponential backoff,
- * and offline message queuing.
+ * Channel-aware WebSocket client with automatic reconnection,
+ * exponential backoff, typed event subscriptions, and ping/pong.
  */
+
+import type { RealtimeMessage, RealtimeEvent } from "@fennec/realtime";
+
+// ─── Types ───────────────────────────────────────────────────
 
 export type ConnectionStatus =
   | "connecting"
   | "connected"
   | "disconnected"
-  | "reconnecting";
+  | "reconnecting"
+  | "error";
 
-export interface WebSocketClientOptions {
-  /** WebSocket URL. Defaults to ws://localhost:8000/ws */
-  url?: string;
-  /** Max reconnection delay in ms. Default 30000 (30s). */
-  maxReconnectDelay?: number;
-  /** Base reconnection delay in ms. Default 1000 (1s). */
-  baseReconnectDelay?: number;
-  /** Called when connection status changes. */
-  onStatusChange?: (status: ConnectionStatus) => void;
-  /** Called when a message is received. */
-  onMessage?: (data: unknown) => void;
+export type EventCallback<T = RealtimeEvent> = (event: T) => void;
+export type StatusCallback = (status: ConnectionStatus) => void;
+
+export interface RealtimeConnection {
+  readonly status: ConnectionStatus;
+  subscribe<T extends RealtimeEvent = RealtimeEvent>(
+    eventType: string,
+    callback: EventCallback<T>,
+  ): () => void;
+  onStatusChange(callback: StatusCallback): () => void;
+  close(): void;
 }
 
-const DEFAULT_URL = (() => {
-  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9090";
-  return api.replace(/^http/, "ws") + "/ws";
-})();
+// ─── Helpers ─────────────────────────────────────────────────
 
-export class WebSocketClient {
+const MAX_RECONNECT_ATTEMPTS = 10;
+const BASE_DELAY_MS = 1_000;
+const MAX_DELAY_MS = 30_000;
+
+export function getWsBaseUrl(): string {
+  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+  return api.replace(/^http/, "ws");
+}
+
+function backoffDelay(attempt: number): number {
+  const base = Math.min(BASE_DELAY_MS * Math.pow(2, attempt), MAX_DELAY_MS);
+  // Add random jitter (±25%)
+  const jitter = base * 0.25 * (Math.random() * 2 - 1);
+  return Math.max(0, base + jitter);
+}
+
+// ─── Connection Implementation ───────────────────────────────
+
+class RealtimeConnectionImpl implements RealtimeConnection {
   private ws: WebSocket | null = null;
   private _status: ConnectionStatus = "disconnected";
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private messageQueue: string[] = [];
   private destroyed = false;
 
-  private readonly url: string;
-  private readonly maxDelay: number;
-  private readonly baseDelay: number;
-  private readonly onStatusChange?: (status: ConnectionStatus) => void;
-  private readonly onMessage?: (data: unknown) => void;
+  /** event type → set of callbacks */
+  private subscribers = new Map<string, Set<EventCallback<never>>>();
+  /** wildcard subscribers that receive all events */
+  private wildcardSubscribers = new Set<EventCallback<never>>();
+  private statusSubscribers = new Set<StatusCallback>();
 
-  constructor(options: WebSocketClientOptions = {}) {
-    this.url = options.url || DEFAULT_URL;
-    this.maxDelay = options.maxReconnectDelay ?? 30_000;
-    this.baseDelay = options.baseReconnectDelay ?? 1_000;
-    this.onStatusChange = options.onStatusChange;
-    this.onMessage = options.onMessage;
-  }
+  constructor(private readonly url: string) {}
 
   get status(): ConnectionStatus {
     return this._status;
   }
 
-  /** Connect (or reconnect) to the WebSocket server. */
   connect(): void {
     if (this.destroyed) return;
     this.cleanup();
@@ -69,16 +81,25 @@ export class WebSocketClient {
     this.ws.onopen = () => {
       this.reconnectAttempt = 0;
       this.setStatus("connected");
-      this.flushQueue();
     };
 
     this.ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        this.onMessage?.(data);
+
+        // Respond to server pings
+        if (data.type === "ping") {
+          this.ws?.send(JSON.stringify({ type: "pong" }));
+          return;
+        }
+
+        // Parse as RealtimeMessage
+        const msg = data as RealtimeMessage;
+        if (msg.event) {
+          this.dispatch(msg.event);
+        }
       } catch {
-        // Non-JSON message — pass raw
-        this.onMessage?.(event.data);
+        // Ignore non-JSON messages
       }
     };
 
@@ -90,23 +111,37 @@ export class WebSocketClient {
     };
 
     this.ws.onerror = () => {
-      // onclose will fire after onerror, so reconnect is handled there
+      // onclose fires after onerror
     };
   }
 
-  /** Send a message. If disconnected, the message is queued for later. */
-  send(data: unknown): void {
-    const payload = typeof data === "string" ? data : JSON.stringify(data);
-
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(payload);
-    } else {
-      this.messageQueue.push(payload);
+  subscribe<T extends RealtimeEvent = RealtimeEvent>(
+    eventType: string,
+    callback: EventCallback<T>,
+  ): () => void {
+    const cb = callback as EventCallback<never>;
+    if (eventType === "*") {
+      this.wildcardSubscribers.add(cb);
+      return () => this.wildcardSubscribers.delete(cb);
     }
+    let set = this.subscribers.get(eventType);
+    if (!set) {
+      set = new Set();
+      this.subscribers.set(eventType, set);
+    }
+    set.add(cb);
+    return () => {
+      set!.delete(cb);
+      if (set!.size === 0) this.subscribers.delete(eventType);
+    };
   }
 
-  /** Permanently close the connection and stop reconnecting. */
-  destroy(): void {
+  onStatusChange(callback: StatusCallback): () => void {
+    this.statusSubscribers.add(callback);
+    return () => this.statusSubscribers.delete(callback);
+  }
+
+  close(): void {
     this.destroyed = true;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -116,18 +151,26 @@ export class WebSocketClient {
     this.setStatus("disconnected");
   }
 
-  // ── Internal ──────────────────────────────────────────────────────
+  // ── Internal ────────────────────────────────────────────────
 
   private setStatus(status: ConnectionStatus): void {
     if (this._status !== status) {
       this._status = status;
-      this.onStatusChange?.(status);
+      this.statusSubscribers.forEach((cb) => cb(status));
     }
+  }
+
+  private dispatch(event: RealtimeEvent): void {
+    const type = (event as { type?: string }).type;
+    if (type) {
+      const set = this.subscribers.get(type);
+      set?.forEach((cb) => cb(event as never));
+    }
+    this.wildcardSubscribers.forEach((cb) => cb(event as never));
   }
 
   private cleanup(): void {
     if (this.ws) {
-      // Remove handlers before closing to prevent triggering reconnect
       this.ws.onopen = null;
       this.ws.onmessage = null;
       this.ws.onclose = null;
@@ -145,11 +188,12 @@ export class WebSocketClient {
   private scheduleReconnect(): void {
     if (this.destroyed) return;
 
-    // Exponential backoff: 1s, 2s, 4s, 8s, ... capped at maxDelay
-    const delay = Math.min(
-      this.baseDelay * Math.pow(2, this.reconnectAttempt),
-      this.maxDelay,
-    );
+    if (this.reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
+      this.setStatus("error");
+      return;
+    }
+
+    const delay = backoffDelay(this.reconnectAttempt);
     this.reconnectAttempt++;
 
     this.reconnectTimer = setTimeout(() => {
@@ -157,17 +201,23 @@ export class WebSocketClient {
       this.connect();
     }, delay);
   }
+}
 
-  private flushQueue(): void {
-    while (this.messageQueue.length > 0) {
-      const msg = this.messageQueue.shift()!;
-      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-        this.ws.send(msg);
-      } else {
-        // Put it back and stop — connection dropped again
-        this.messageQueue.unshift(msg);
-        break;
-      }
-    }
-  }
+// ─── Factory Functions ───────────────────────────────────────
+
+export function createThreadConnection(
+  threadId: string,
+  token: string,
+): RealtimeConnection {
+  const url = `${getWsBaseUrl()}/ws/thread/${threadId}?token=${encodeURIComponent(token)}`;
+  const conn = new RealtimeConnectionImpl(url);
+  conn.connect();
+  return conn;
+}
+
+export function createUserConnection(token: string): RealtimeConnection {
+  const url = `${getWsBaseUrl()}/ws/user?token=${encodeURIComponent(token)}`;
+  const conn = new RealtimeConnectionImpl(url);
+  conn.connect();
+  return conn;
 }

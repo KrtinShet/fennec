@@ -2,10 +2,10 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                     | Stories | Priority | Status      |
-| --- | ------------------------------------------------------------------------ | ------- | -------- | ----------- |
-| E04 | [Realtime Package](./epic-04-realtime-package/README.md)                 | 4       | HIGH     | Not Started |
-| E05 | [Frontend WebSocket Integration](./epic-05-frontend-websocket/README.md) | 2       | HIGH     | Not Started |
+| ID  | Epic                                                                     | Stories | Priority | Status |
+| --- | ------------------------------------------------------------------------ | ------- | -------- | ------ |
+| E04 | [Realtime Package](./epic-04-realtime-package/README.md)                 | 4       | HIGH     | Done   |
+| E05 | [Frontend WebSocket Integration](./epic-05-frontend-websocket/README.md) | 2       | HIGH     | Done   |
 
 ## Dependency Graph
 

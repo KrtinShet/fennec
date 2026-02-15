@@ -24,10 +24,10 @@ Phase 2 delivers the realtime infrastructure that enables live agent output stre
 
 ## Success Criteria
 
-- [ ] WebSocket server accepts connections with auth validation
-- [ ] Channel manager handles room lifecycle with heartbeat
-- [ ] Daemon events broadcast to thread channels in real-time
-- [ ] User-level notifications broadcast for entity changes
-- [ ] Frontend connects via WebSocket with auto-reconnect
-- [ ] Thread view renders agent output incrementally as it streams
-- [ ] Tool use/result events display with appropriate UI treatment
+- [x] WebSocket server accepts connections with auth validation
+- [x] Channel manager handles room lifecycle with heartbeat
+- [x] Daemon events broadcast to thread channels in real-time
+- [x] User-level notifications broadcast for entity changes
+- [x] Frontend connects via WebSocket with auto-reconnect
+- [x] Thread view renders agent output incrementally as it streams
+- [x] Tool use/result events display with appropriate UI treatment

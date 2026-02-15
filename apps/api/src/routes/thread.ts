@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { asc, eq } from "drizzle-orm";
 import { threadTurn } from "@fennec/db";
+import { broadcastThreadUpdate } from "@fennec/realtime";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
+import { getChannelManager } from "../lib/realtime";
 import { handleError } from "../middleware/error-handler";
 import * as threadService from "../services/thread";
 
@@ -29,6 +31,17 @@ router.post("/projects/:projectId/threads", async (c) => {
       projectId,
       ...body,
     });
+
+    // Fire-and-forget: notify the user about the new thread
+    const userId = c.get("userId");
+    broadcastThreadUpdate(
+      getChannelManager(),
+      userId,
+      data.id,
+      { status: "created" },
+      data.title ?? undefined,
+    );
+
     return c.json({ data }, 201);
   } catch (err) {
     return handleError(err as Error, c);
@@ -56,6 +69,17 @@ router.put("/threads/:id", async (c) => {
       threadId: id,
       updates: body,
     });
+
+    // Fire-and-forget: notify the user about the update
+    const userId = c.get("userId");
+    broadcastThreadUpdate(
+      getChannelManager(),
+      userId,
+      id,
+      body,
+      data.title ?? undefined,
+    );
+
     return c.json({ data });
   } catch (err) {
     return handleError(err as Error, c);
@@ -67,6 +91,17 @@ router.delete("/threads/:id", async (c) => {
     const db = getDb();
     const { id } = c.req.param();
     const data = await threadService.deleteThread({ db, threadId: id });
+
+    // Fire-and-forget: notify the user about deletion
+    const userId = c.get("userId");
+    broadcastThreadUpdate(
+      getChannelManager(),
+      userId,
+      id,
+      { status: "deleted" },
+      data.title ?? undefined,
+    );
+
     return c.json({ data });
   } catch (err) {
     return handleError(err as Error, c);
@@ -78,6 +113,17 @@ router.post("/threads/:id/archive", async (c) => {
     const db = getDb();
     const { id } = c.req.param();
     const data = await threadService.archiveThread({ db, threadId: id });
+
+    // Fire-and-forget: notify the user about archival
+    const userId = c.get("userId");
+    broadcastThreadUpdate(
+      getChannelManager(),
+      userId,
+      id,
+      { status: "archived" },
+      data.title ?? undefined,
+    );
+
     return c.json({ data });
   } catch (err) {
     return handleError(err as Error, c);

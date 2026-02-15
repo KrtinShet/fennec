@@ -21,6 +21,7 @@ import { threadQueueRoutes } from "./routes/thread-queue";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
+import { getRealtimeHandler, getChannelManager } from "./lib/realtime";
 
 const app = new Hono<AuthEnv>().basePath("/api");
 
@@ -49,6 +50,22 @@ app.on(["POST", "GET"], "/auth/**", (c) => {
   return auth.handler(c.req.raw);
 });
 
+// ─── WebSocket Health Check (Public) ────────────────────────────────────
+app.get("/ws/health", (c) => {
+  const cm = getChannelManager();
+  return c.json({
+    connections: cm.getConnectionCount(),
+    channels: cm.getChannels(),
+  });
+});
+
+// ─── WebSocket 426 catch-all (Public) ───────────────────────────────────
+// Non-WebSocket requests to /ws/* get 426 Upgrade Required.
+// Actual WS upgrades are handled via the Node.js `upgrade` event, not Hono.
+app.all("/ws/*", (c) => {
+  return c.text("Upgrade Required", 426);
+});
+
 // ─── Daemon Event Route (Daemon Token Auth, no user session) ────────────
 app.route("/", daemonEventRoutes);
 
@@ -69,13 +86,20 @@ app.route("/", costRoutes);
 app.route("/", dashboardRoutes);
 app.route("/", threadQueueRoutes);
 
-serve(
+const server = serve(
   {
     fetch: app.fetch,
     port: 3001,
   },
   (info) => {
     console.log(`API server running on http://localhost:${info.port}`);
+
+    // ─── WebSocket ────────────────────────────────────────────────
+    const rt = getRealtimeHandler();
+    rt.injectWebSocket(server);
+    rt.channelManager.startHeartbeat();
+    rt.channelManager.startIdleCleanup();
+    console.log("WebSocket server ready on /api/ws/*");
 
     // Start the thread queue processor (async task execution)
     const processor = getQueueProcessor(getDb());

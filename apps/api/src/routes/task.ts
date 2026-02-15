@@ -11,6 +11,8 @@ import {
   assignTask,
   retryTask,
 } from "../services/task";
+import { broadcastTaskUpdate } from "@fennec/realtime";
+import { getChannelManager } from "../lib/realtime";
 
 const taskRoutes = new Hono<AuthEnv>();
 
@@ -46,6 +48,15 @@ taskRoutes.post("/projects/:projectId/tasks", async (c) => {
       sprintId: body.sprintId,
       acceptanceCriteria: body.acceptanceCriteria,
     });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastTaskUpdate(cm, userId, created.id, "created");
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data: created }, 201);
   } catch (err) {
     return handleError(err as Error, c);
@@ -71,6 +82,16 @@ taskRoutes.put("/tasks/:id", async (c) => {
     const body = await c.req.json();
     const db = getDb();
     const updated = await updateTask({ db, taskId: id, updates: body });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      const fieldChanged = Object.keys(body).join(",");
+      broadcastTaskUpdate(cm, userId, id, fieldChanged);
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data: updated });
   } catch (err) {
     return handleError(err as Error, c);
@@ -83,6 +104,15 @@ taskRoutes.delete("/tasks/:id", async (c) => {
     const { id } = c.req.param();
     const db = getDb();
     const deleted = await deleteTask({ db, taskId: id });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastTaskUpdate(cm, userId, id, "deleted");
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data: deleted });
   } catch (err) {
     return handleError(err as Error, c);
@@ -96,6 +126,18 @@ taskRoutes.post("/tasks/:id/assign", async (c) => {
     const body = await c.req.json();
     const db = getDb();
     const updated = await assignTask({ db, taskId: id, userId: body.userId });
+
+    try {
+      const cm = getChannelManager();
+      const userId = c.get("userId");
+      broadcastTaskUpdate(cm, userId, id, "assigned");
+      if (body.userId && body.userId !== userId) {
+        broadcastTaskUpdate(cm, body.userId, id, "assigned");
+      }
+    } catch {
+      // fire-and-forget
+    }
+
     return c.json({ data: updated });
   } catch (err) {
     return handleError(err as Error, c);

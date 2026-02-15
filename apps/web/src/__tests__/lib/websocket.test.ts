@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { WebSocketClient } from "@/lib/websocket";
+import {
+  createThreadConnection,
+  createUserConnection,
+  getWsBaseUrl,
+} from "@/lib/websocket";
 
 class MockWebSocket {
   static CONNECTING = 0;
@@ -15,11 +19,19 @@ class MockWebSocket {
   send = vi.fn();
   close = vi.fn();
 
-  constructor(public url: string) {}
+  constructor(public url: string) {
+    MockWebSocket.instances.push(this);
+  }
+
+  static instances: MockWebSocket[] = [];
+  static reset() {
+    MockWebSocket.instances = [];
+  }
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
+  MockWebSocket.reset();
   vi.stubGlobal("WebSocket", MockWebSocket);
 });
 
@@ -28,120 +40,148 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("WebSocketClient", () => {
-  it("connect() sets status to connecting, then connected on open", () => {
-    const onStatus = vi.fn();
-    const client = new WebSocketClient({
-      url: "ws://test",
-      onStatusChange: onStatus,
+describe("getWsBaseUrl", () => {
+  it("replaces http with ws", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:3001");
+    expect(getWsBaseUrl()).toBe("ws://localhost:3001");
+  });
+
+  it("replaces https with wss", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.com");
+    expect(getWsBaseUrl()).toBe("wss://api.example.com");
+  });
+});
+
+describe("createThreadConnection", () => {
+  it("connects to the correct URL with token", () => {
+    const conn = createThreadConnection("thread-1", "my-token");
+    expect(MockWebSocket.instances).toHaveLength(1);
+    expect(MockWebSocket.instances[0].url).toContain("/ws/thread/thread-1");
+    expect(MockWebSocket.instances[0].url).toContain("token=my-token");
+    expect(conn.status).toBe("connecting");
+    conn.close();
+  });
+
+  it("transitions to connected on open", () => {
+    const conn = createThreadConnection("t1", "tok");
+    const ws = MockWebSocket.instances[0];
+    ws.readyState = MockWebSocket.OPEN;
+    ws.onopen?.();
+    expect(conn.status).toBe("connected");
+    conn.close();
+  });
+});
+
+describe("createUserConnection", () => {
+  it("connects to the correct URL", () => {
+    const conn = createUserConnection("my-token");
+    expect(MockWebSocket.instances[0].url).toContain("/ws/user?token=my-token");
+    conn.close();
+  });
+});
+
+describe("RealtimeConnection", () => {
+  it("dispatches typed events to subscribers", () => {
+    const conn = createThreadConnection("t1", "tok");
+    const ws = MockWebSocket.instances[0];
+    ws.readyState = MockWebSocket.OPEN;
+    ws.onopen?.();
+
+    const handler = vi.fn();
+    const unsub = conn.subscribe("agent_output", handler);
+
+    ws.onmessage?.({
+      data: JSON.stringify({
+        channel: "thread:t1",
+        event: {
+          type: "agent_output",
+          content: "hello",
+          messageType: "assistant",
+          timestamp: "now",
+        },
+        timestamp: "now",
+      }),
     });
 
-    client.connect();
-    expect(client.status).toBe("connecting");
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "agent_output", content: "hello" }),
+    );
 
-    // Grab the underlying mock WS and simulate open
-    const ws = (client as unknown as { ws: MockWebSocket }).ws!;
-    ws.readyState = MockWebSocket.OPEN;
-    ws.onopen?.();
-
-    expect(client.status).toBe("connected");
-    expect(onStatus).toHaveBeenCalledWith("connecting");
-    expect(onStatus).toHaveBeenCalledWith("connected");
-  });
-
-  it("send() queues messages when disconnected, sends when OPEN", () => {
-    const client = new WebSocketClient({ url: "ws://test" });
-    // Send before connect — should queue
-    client.send({ hello: "world" });
-
-    client.connect();
-    const ws = (client as unknown as { ws: MockWebSocket }).ws!;
-    expect(ws.send).not.toHaveBeenCalled();
-
-    // Simulate open — should flush
-    ws.readyState = MockWebSocket.OPEN;
-    ws.onopen?.();
-    expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ hello: "world" }));
-  });
-
-  it("flushes queued messages on reconnect", () => {
-    const client = new WebSocketClient({ url: "ws://test" });
-    client.send("queued-msg");
-
-    client.connect();
-    const ws = (client as unknown as { ws: MockWebSocket }).ws!;
-    ws.readyState = MockWebSocket.OPEN;
-    ws.onopen?.();
-
-    expect(ws.send).toHaveBeenCalledWith("queued-msg");
-  });
-
-  it("destroy() stops reconnection and sets disconnected", () => {
-    const onStatus = vi.fn();
-    const client = new WebSocketClient({
-      url: "ws://test",
-      onStatusChange: onStatus,
+    unsub();
+    ws.onmessage?.({
+      data: JSON.stringify({
+        channel: "thread:t1",
+        event: {
+          type: "agent_output",
+          content: "again",
+          messageType: "assistant",
+          timestamp: "now",
+        },
+        timestamp: "now",
+      }),
     });
+    expect(handler).toHaveBeenCalledTimes(1);
+    conn.close();
+  });
 
-    client.connect();
-    const ws = (client as unknown as { ws: MockWebSocket }).ws!;
+  it("responds to server pings", () => {
+    const conn = createThreadConnection("t1", "tok");
+    const ws = MockWebSocket.instances[0];
+    ws.readyState = MockWebSocket.OPEN;
+    ws.onopen?.();
 
-    // Simulate close to trigger reconnect scheduling
+    ws.onmessage?.({ data: JSON.stringify({ type: "ping" }) });
+    expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: "pong" }));
+    conn.close();
+  });
+
+  it("stops reconnecting after 10 failures and sets error status", () => {
+    const conn = createThreadConnection("t1", "tok");
+    const statusCb = vi.fn();
+    conn.onStatusChange(statusCb);
+
+    // Simulate 10 consecutive close events
+    for (let i = 0; i < 10; i++) {
+      const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1];
+      ws.onclose?.();
+      // Advance past max backoff to trigger reconnect
+      vi.advanceTimersByTime(60_000);
+    }
+
+    // After 10 failures, the 11th close should set error
+    const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1];
     ws.onclose?.();
-    expect(client.status).toBe("reconnecting");
-
-    client.destroy();
-    expect(client.status).toBe("disconnected");
-
-    // Advancing timers should NOT trigger a new connect
     vi.advanceTimersByTime(60_000);
-    expect(client.status).toBe("disconnected");
+
+    expect(conn.status).toBe("error");
+    conn.close();
   });
 
-  it("scheduleReconnect uses exponential backoff capped at maxDelay", () => {
-    const client = new WebSocketClient({
-      url: "ws://test",
-      baseReconnectDelay: 100,
-      maxReconnectDelay: 500,
-    });
+  it("close() stops reconnection", () => {
+    const conn = createThreadConnection("t1", "tok");
+    const ws = MockWebSocket.instances[0];
+    ws.onclose?.();
+    expect(conn.status).toBe("reconnecting");
 
-    // We'll track connect calls by counting WebSocket constructor calls
-    const constructorSpy = vi.fn(MockWebSocket);
-    vi.stubGlobal("WebSocket", constructorSpy);
+    conn.close();
+    expect(conn.status).toBe("disconnected");
 
-    client.connect(); // attempt 0
-    expect(constructorSpy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+    expect(conn.status).toBe("disconnected");
+  });
 
-    // Simulate close → schedules reconnect at 100ms (100 * 2^0)
-    const ws1 = (client as unknown as { ws: MockWebSocket }).ws!;
-    ws1.onclose?.();
+  it("onStatusChange notifies subscribers", () => {
+    const conn = createThreadConnection("t1", "tok");
+    const cb = vi.fn();
+    const unsub = conn.onStatusChange(cb);
 
-    vi.advanceTimersByTime(99);
-    expect(constructorSpy).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1); // 100ms total
-    expect(constructorSpy).toHaveBeenCalledTimes(2);
+    const ws = MockWebSocket.instances[0];
+    ws.readyState = MockWebSocket.OPEN;
+    ws.onopen?.();
 
-    // Simulate close again → 200ms (100 * 2^1)
-    const ws2 = (client as unknown as { ws: MockWebSocket }).ws!;
-    ws2.onclose?.();
-
-    vi.advanceTimersByTime(199);
-    expect(constructorSpy).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(1); // 200ms
-    expect(constructorSpy).toHaveBeenCalledTimes(3);
-
-    // Simulate close again → 400ms (100 * 2^2)
-    const ws3 = (client as unknown as { ws: MockWebSocket }).ws!;
-    ws3.onclose?.();
-    vi.advanceTimersByTime(400);
-    expect(constructorSpy).toHaveBeenCalledTimes(4);
-
-    // Simulate close again → capped at 500ms (100 * 2^3 = 800, capped to 500)
-    const ws4 = (client as unknown as { ws: MockWebSocket }).ws!;
-    ws4.onclose?.();
-    vi.advanceTimersByTime(499);
-    expect(constructorSpy).toHaveBeenCalledTimes(4);
-    vi.advanceTimersByTime(1); // 500ms
-    expect(constructorSpy).toHaveBeenCalledTimes(5);
+    expect(cb).toHaveBeenCalledWith("connected");
+    unsub();
+    conn.close();
   });
 });

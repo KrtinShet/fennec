@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo, use } from "react";
-import Link from "next/link";
 import { MessageInput } from "@/components/chat/message-input";
 import { ThinkingIndicator } from "@/components/chat/thinking-indicator";
 import { TaskProposalCard } from "@/components/chat/task-proposal-card";
@@ -12,30 +11,17 @@ import { SprintActionCard } from "@/components/chat/sprint-action-card";
 import { PRDCard } from "@/components/chat/prd-card";
 import { SprintPlanCard } from "@/components/chat/sprint-plan-card";
 import { ChatMessage } from "@/components/chat/chat-message";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGetMessages, useGetThreads, useSendMessage } from "@/api/thread";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
-import {
-  FileText,
-  Lightbulb,
-  Map,
-  Bug,
-  MessageSquare,
-  ClipboardList,
-  Pencil,
-  Check,
-  X,
-  Clock,
-  Hash,
-  FolderOpen,
-  ChevronRight,
-  Terminal,
-} from "lucide-react";
+import { Pencil, Check, X, Terminal, ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ModelSelector } from "@/components/model-selector";
 import { Button } from "@/components/ui/button";
+import { useThreadStream } from "@/hooks/use-thread-stream";
+import { StreamingMessages } from "@/components/chat/streaming-message";
+import { ConnectionIndicator } from "@/components/chat/connection-indicator";
+import { ThreadStatusBadge } from "@/components/chat/thread-status-badge";
 import type {
   Message,
   MessageAttachment,
@@ -47,65 +33,8 @@ import type {
   PRDDraft,
   SprintPlan,
 } from "@/types/chat";
-import type { ThreadType } from "@/api/mock/data";
-
-// ─── Thread type configuration ───────────────────────────────────────────
-
-const THREAD_TYPE_CONFIG: Record<
-  ThreadType,
-  { icon: React.ElementType; label: string; color: string; bg: string }
-> = {
-  meeting_notes: {
-    icon: FileText,
-    label: "Meeting Notes",
-    color: "text-amber-400",
-    bg: "bg-amber-500/10 border-amber-500/20",
-  },
-  brainstorm: {
-    icon: Lightbulb,
-    label: "Brainstorm",
-    color: "text-yellow-400",
-    bg: "bg-yellow-500/10 border-yellow-500/20",
-  },
-  planning: {
-    icon: Map,
-    label: "Planning",
-    color: "text-blue-400",
-    bg: "bg-blue-500/10 border-blue-500/20",
-  },
-  debug: {
-    icon: Bug,
-    label: "Debug",
-    color: "text-red-400",
-    bg: "bg-red-500/10 border-red-500/20",
-  },
-  freeform: {
-    icon: MessageSquare,
-    label: "Freeform",
-    color: "text-purple-400",
-    bg: "bg-purple-500/10 border-purple-500/20",
-  },
-};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
-
-function formatRelativeTime(dateStr: string): string {
-  try {
-    const d = new Date(dateStr);
-    const now = Date.now();
-    const diffMs = now - d.getTime();
-    const diffMin = Math.floor(diffMs / 60000);
-    const diffHrs = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-    if (diffMin < 1) return "just now";
-    if (diffMin < 60) return `${diffMin}m ago`;
-    if (diffHrs < 24) return `${diffHrs}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  } catch {
-    return "";
-  }
-}
 
 function tryParseTaskProposal(content: string): TaskProposal | null {
   try {
@@ -227,7 +156,7 @@ function HeaderSkeleton() {
 
 function MessagesSkeleton() {
   return (
-    <div className="mx-auto max-w-3xl flex flex-col gap-6 p-6 flex-1">
+    <div className="mx-auto max-w-[48rem] flex flex-col gap-6 p-6 flex-1">
       {[0, 1, 2, 3].map((i) => (
         <div
           key={i}
@@ -264,69 +193,6 @@ function MessagesSkeleton() {
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-// ─── Meeting notes banner ─────────────────────────────────────────────────
-
-function MeetingNotesBanner() {
-  return (
-    <div className="mx-auto max-w-3xl w-full px-4 pt-4">
-      <div className="flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 mt-0.5">
-          <ClipboardList className="h-4 w-4 text-amber-400" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-amber-300">Meeting Notes</p>
-          <p className="text-xs text-amber-400/70 mt-0.5 leading-relaxed">
-            Paste your meeting notes and I&apos;ll extract action items,
-            decisions, and requirements
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Thread type badge ────────────────────────────────────────────────────
-
-function ThreadTypeBadge({ type }: { type: ThreadType }) {
-  const config = THREAD_TYPE_CONFIG[type];
-  const Icon = config.icon;
-  return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "text-[11px] font-medium gap-1.5 px-2 py-0.5 border",
-        config.bg,
-        config.color,
-      )}
-    >
-      <Icon className="h-3 w-3" />
-      {config.label}
-    </Badge>
-  );
-}
-
-// ─── Thread context bar ───────────────────────────────────────────────────
-
-function ThreadContextBar({
-  workspaceName,
-  threadType,
-}: {
-  workspaceName: string;
-  threadType: ThreadType;
-}) {
-  const config = THREAD_TYPE_CONFIG[threadType];
-  return (
-    <div className="mx-auto max-w-3xl w-full px-4 pt-4 pb-1">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground/50">
-        <FolderOpen className="h-3 w-3" />
-        <span>{workspaceName}</span>
-        <span className="text-muted-foreground/30">/</span>
-        <span className={config.color}>{config.label}</span>
-      </div>
     </div>
   );
 }
@@ -430,14 +296,8 @@ function EnhancedMessage({
       const proposal = tryParseTaskProposal(message.content);
       if (proposal) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <TaskProposalCard proposal={proposal} threadId={threadId} />
             </div>
           </div>
@@ -449,14 +309,8 @@ function EnhancedMessage({
       const reqSummary = tryParseRequirementSummary(message.content);
       if (reqSummary) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <RequirementSummaryCard data={reqSummary} />
             </div>
           </div>
@@ -468,14 +322,8 @@ function EnhancedMessage({
       const decLog = tryParseDecisionLog(message.content);
       if (decLog) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <DecisionLogCard data={decLog} />
             </div>
           </div>
@@ -487,14 +335,8 @@ function EnhancedMessage({
       const taskAction = tryParseTaskAction(message.content);
       if (taskAction) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <TaskActionCard data={taskAction} />
             </div>
           </div>
@@ -506,14 +348,8 @@ function EnhancedMessage({
       const sprintAction = tryParseSprintAction(message.content);
       if (sprintAction) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <SprintActionCard data={sprintAction} />
             </div>
           </div>
@@ -525,14 +361,8 @@ function EnhancedMessage({
       const sprintPlan = tryParseSprintPlan(message.content);
       if (sprintPlan) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <SprintPlanCard plan={sprintPlan} />
             </div>
           </div>
@@ -544,14 +374,8 @@ function EnhancedMessage({
       const prd = tryParsePRDDraft(message.content);
       if (prd) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <PRDCard
                 prd={prd}
                 onApprove={() =>
@@ -575,14 +399,8 @@ function EnhancedMessage({
       const proposal = tryParseTaskProposal(message.content);
       if (proposal) {
         return (
-          <div className="flex gap-3.5 px-4 py-4 animate-slide-in-left">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-              <span className="text-xs font-bold">F</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-sm text-foreground mb-2">
-                Fennec
-              </div>
+          <div className="px-4 py-2 animate-slide-in-left">
+            <div className="min-w-0">
               <TaskProposalCard proposal={proposal} threadId={threadId} />
             </div>
           </div>
@@ -615,6 +433,10 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const { messages, messagesLoading } = useGetMessages(threadId);
   const sendMessage = useSendMessage(threadId);
 
+  // ── Thread streaming (real-time agent output) ─────────────────────
+  const { streamingMessages, threadStatus, connectionStatus, isStreaming } =
+    useThreadStream(threadId);
+
   // ── Resolve the current thread from mock data ───────────────────────
   const currentThread = useMemo(() => {
     return threads.find((t) => t.id === threadId) || null;
@@ -626,7 +448,11 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [streamDetail, setStreamDetail] = useState<string>("");
   const [threadTitle, setThreadTitle] = useState("");
-  const [threadModel, setThreadModel] = useState<string>("claude-sonnet-4-5");
+  const [hasNewMessages, setHasNewMessages] = useState(false);
+  const [userScrolledUp, setUserScrolledUp] = useState(false);
+  const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(
+    null,
+  );
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -650,19 +476,68 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   }, [currentThread]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // ── Auto-scroll to bottom on new messages ───────────────────────────
+  // ── Scroll event listener to detect user scrolling up ────────────────
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
+    const handleScroll = () => {
+      const threshold = 150;
+      const isNearBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight <
+        threshold;
+      if (isNearBottom) {
+        setUserScrolledUp(false);
+        setHasNewMessages(false);
+      } else {
+        setUserScrolledUp(true);
+      }
+    };
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
+  }, [loading]);
+
+  // ── Auto-scroll to bottom on new messages ───────────────────────────
+  /* eslint-disable react-hooks/set-state-in-effect -- notification flag synced from scroll/message state */
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (userScrolledUp) {
+      if (messages.length > prevMessageCountRef.current) {
+        setHasNewMessages(true);
+      }
+      prevMessageCountRef.current = messages.length;
+      return;
+    }
     const threshold = 150;
     const isNearBottom =
       container.scrollHeight - container.scrollTop - container.clientHeight <
       threshold;
     if (isNearBottom || messages.length > prevMessageCountRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      });
     }
     prevMessageCountRef.current = messages.length;
-  }, [messages.length]);
+  }, [messages.length, userScrolledUp]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || !isStreaming) return;
+    if (userScrolledUp) {
+      setHasNewMessages(true);
+      return;
+    }
+    const threshold = 150;
+    const isNearBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight <
+      threshold;
+    if (isNearBottom) {
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      });
+    }
+  }, [streamingMessages.length, isStreaming, userScrolledUp]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // ── Scroll to bottom on initial load ────────────────────────────────
   useEffect(() => {
@@ -686,14 +561,49 @@ export default function ThreadPage({ params }: ThreadPageProps) {
       }
     }
   }, [messages, sending]);
+
+  // ── Clear pending user message once it appears in the real list ────
+  useEffect(() => {
+    if (pendingUserMessage && messages.length > 0) {
+      // Check last few messages for a matching user message
+      for (
+        let i = messages.length - 1;
+        i >= Math.max(0, messages.length - 3);
+        i--
+      ) {
+        if (
+          messages[i].role === "user" &&
+          messages[i].content === pendingUserMessage
+        ) {
+          setPendingUserMessage(null);
+          break;
+        }
+      }
+    }
+  }, [messages, pendingUserMessage]);
+
+  // ── Clear thinking indicator when streaming starts ─────────────────
+  useEffect(() => {
+    if (isStreaming) {
+      setStreamStatus(null);
+      setStreamDetail("");
+      setSending(false);
+      setPendingUserMessage(null);
+    }
+  }, [isStreaming]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // ── Send handler ──────────────────────────────────────────────────
   const handleSend = useCallback(
     (content: string, attachments?: MessageAttachment[]) => {
+      setPendingUserMessage(content);
       setSending(true);
       setStreamStatus("thinking");
       sendMessage.mutate({ content, attachments });
+      // Scroll to bottom immediately
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      });
     },
     [sendMessage],
   );
@@ -705,10 +615,6 @@ export default function ThreadPage({ params }: ThreadPageProps) {
 
   // ── Thread metadata ─────────────────────────────────────────────────
   const threadType = currentThread?.type || "freeform";
-  const messageCount = messages.length;
-  const lastUpdated = currentThread?.updatedAt
-    ? formatRelativeTime(currentThread.updatedAt)
-    : "";
 
   // ── Build message elements with date separators ─────────────────────
   const messageElements = useMemo(() => {
@@ -754,42 +660,19 @@ export default function ThreadPage({ params }: ThreadPageProps) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      {/* ── Breadcrumb ─────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1.5 text-sm text-muted-foreground px-6 pt-3 pb-1">
-        <Link href="/chat" className="hover:text-foreground transition-colors">
-          Threads
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <span className="text-foreground truncate max-w-[300px]">
-          {threadTitle || "Thread"}
-        </span>
-      </div>
-
-      {/* ── Header Bar ─────────────────────────────────────────────── */}
+      {/* ── Minimal Header ───────────────────────────────────────── */}
       {threadsLoading || !currentThread ? (
         <HeaderSkeleton />
       ) : (
-        <div className="flex items-center gap-3 border-b border-border/50 bg-card/50 backdrop-blur-sm px-6 py-3">
-          {/* Title */}
+        <div className="flex items-center gap-3 px-6 py-2.5 border-b border-border/30">
           <EditableTitle title={threadTitle} onSave={handleTitleSave} />
-
-          {/* Thread type badge */}
-          <ThreadTypeBadge type={threadType} />
-
+          <ThreadStatusBadge status={threadStatus} />
+          <ConnectionIndicator status={connectionStatus} />
           <div className="flex-1" />
-
-          {/* Model selector */}
-          <ModelSelector
-            value={threadModel}
-            onChange={setThreadModel}
-            variant="compact"
-          />
-
-          {/* Open in Terminal */}
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground h-7"
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent("fennec:open-terminal", {
@@ -801,20 +684,6 @@ export default function ThreadPage({ params }: ThreadPageProps) {
             <Terminal className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Terminal</span>
           </Button>
-
-          {/* Metadata */}
-          <div className="flex items-center gap-4 text-xs text-muted-foreground/60">
-            <div className="flex items-center gap-1.5">
-              <Hash className="h-3 w-3" />
-              <span>{messageCount} messages</span>
-            </div>
-            {lastUpdated && (
-              <div className="flex items-center gap-1.5">
-                <Clock className="h-3 w-3" />
-                <span>{lastUpdated}</span>
-              </div>
-            )}
-          </div>
         </div>
       )}
 
@@ -826,57 +695,51 @@ export default function ThreadPage({ params }: ThreadPageProps) {
           ref={scrollContainerRef}
           className="flex flex-1 flex-col overflow-y-auto scroll-smooth"
         >
-          {/* Thread context bar */}
-          {currentWorkspace && (
-            <ThreadContextBar
-              workspaceName={currentWorkspace.name}
-              threadType={threadType}
-            />
-          )}
-
-          {/* Meeting notes banner (only for meeting_notes threads) */}
-          {threadType === "meeting_notes" && <MeetingNotesBanner />}
-
           {/* Empty state */}
-          {messages.length === 0 && (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center px-4 animate-fade-in">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/60 border border-border/50">
-                {(() => {
-                  const Icon = THREAD_TYPE_CONFIG[threadType].icon;
-                  return (
-                    <Icon
-                      className={cn(
-                        "h-6 w-6",
-                        THREAD_TYPE_CONFIG[threadType].color,
-                      )}
-                    />
-                  );
-                })()}
-              </div>
-              <div>
-                <p className="text-base font-semibold tracking-tight">
-                  Start your{" "}
-                  {THREAD_TYPE_CONFIG[threadType].label.toLowerCase()} thread
-                </p>
-                <p className="text-sm text-muted-foreground/60 mt-1 max-w-xs leading-relaxed">
-                  {threadType === "meeting_notes"
-                    ? "Paste your meeting notes to extract action items and decisions."
-                    : threadType === "brainstorm"
-                      ? "Share your ideas and explore possibilities."
-                      : threadType === "planning"
-                        ? "Outline goals, scope, and implementation plans."
-                        : threadType === "debug"
-                          ? "Describe the bug and let's investigate together."
-                          : "Ask Fennec anything."}
-                </p>
-              </div>
+          {messages.length === 0 && !pendingUserMessage && (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center px-4 animate-fade-in">
+              <p className="text-base font-semibold tracking-tight">
+                How can I help?
+              </p>
+              <p className="text-sm text-muted-foreground/60 max-w-sm leading-relaxed">
+                {threadType === "meeting_notes"
+                  ? "Paste your meeting notes to extract action items and decisions."
+                  : threadType === "brainstorm"
+                    ? "Share your ideas and explore possibilities."
+                    : threadType === "planning"
+                      ? "Outline goals, scope, and implementation plans."
+                      : threadType === "debug"
+                        ? "Describe the bug and let's investigate together."
+                        : "Ask Fennec anything."}
+              </p>
             </div>
           )}
 
           {/* Messages */}
-          {messages.length > 0 && (
-            <div className="mx-auto flex w-full max-w-3xl flex-col py-4">
+          {(messages.length > 0 || pendingUserMessage) && (
+            <div className="mx-auto flex w-full max-w-[48rem] flex-col py-4">
               {messageElements}
+
+              {/* Optimistic pending user message */}
+              {pendingUserMessage && (
+                <div className="flex justify-end px-4 py-1 animate-slide-in-right">
+                  <div className="max-w-[80%]">
+                    <div className="rounded-2xl bg-primary px-4 py-2.5">
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap text-primary-foreground">
+                        {pendingUserMessage}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Live streaming messages from agent */}
+              {isStreaming && (
+                <div className="px-4 py-2 animate-fade-in">
+                  <StreamingMessages messages={streamingMessages} />
+                </div>
+              )}
+
               <div ref={bottomRef} />
             </div>
           )}
@@ -884,14 +747,44 @@ export default function ThreadPage({ params }: ThreadPageProps) {
       )}
 
       {/* ── Thinking Indicator ─────────────────────────────────────── */}
-      {streamStatus && (
-        <div className="mx-auto w-full max-w-3xl">
-          <ThinkingIndicator status={streamStatus} detail={streamDetail} />
+      {(streamStatus || threadStatus === "booting") && (
+        <div className="mx-auto w-full max-w-[48rem]">
+          <ThinkingIndicator
+            status={
+              streamStatus ||
+              (threadStatus === "booting" ? "booting" : "thinking")
+            }
+            detail={
+              streamDetail ||
+              (threadStatus === "booting" ? "Setting up environment..." : "")
+            }
+          />
         </div>
       )}
 
+      {/* ── New messages floating button ────────────────────────── */}
+      {hasNewMessages && (
+        <button
+          onClick={() => {
+            bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+            setHasNewMessages(false);
+            setUserScrolledUp(false);
+          }}
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-[#FF6B2B] px-4 py-2 text-xs font-medium text-white shadow-lg hover:bg-[#FF6B2B]/90 transition-all animate-slide-in-bottom"
+        >
+          <ArrowDown className="h-3 w-3" />
+          New messages
+        </button>
+      )}
+
       {/* ── Message Input ──────────────────────────────────────────── */}
-      <MessageInput onSend={handleSend} disabled={sending} showQuickActions />
+      <MessageInput
+        onSend={handleSend}
+        disabled={
+          sending ||
+          (threadStatus !== "idle" && threadStatus !== "awaiting_input")
+        }
+      />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { cn } from "@/lib/utils";
 import { TaskProposalCard } from "@/components/chat/task-proposal-card";
 import { Copy, Check, File } from "lucide-react";
 import type { Message, TaskProposal } from "@/types/chat";
@@ -62,7 +61,7 @@ function CopyButton({ text }: { text: string }) {
 }
 
 /* ── Markdown renderer ───────────────────────────────────────────── */
-function renderMarkdown(text: string) {
+export function renderMarkdown(text: string) {
   const lines = text.split("\n");
   const result: React.ReactNode[] = [];
   let inCodeBlock = false;
@@ -109,6 +108,74 @@ function renderMarkdown(text: string) {
     if (line.trim() === "") {
       result.push(<div key={i} className="h-3" />);
       continue;
+    }
+
+    if (/^[-*_]{3,}$/.test(line.trim())) {
+      result.push(<hr key={i} className="my-4 border-border/40" />);
+      continue;
+    }
+
+    // ── Table detection ──────────────────────────────────────
+    if (line.trimStart().startsWith("|")) {
+      const tableLines: string[] = [line];
+      let j = i + 1;
+      while (j < lines.length && lines[j].trimStart().startsWith("|")) {
+        tableLines.push(lines[j]);
+        j++;
+      }
+      if (tableLines.length >= 2) {
+        const parseRow = (row: string) =>
+          row
+            .split("|")
+            .slice(1, -1)
+            .map((c) => c.trim());
+        const headerCells = parseRow(tableLines[0]);
+        // Skip separator row (|---|---|)
+        const isSep = (r: string) => /^\|[\s:*-|]+\|$/.test(r.trim());
+        const dataStart = isSep(tableLines[1]) ? 2 : 1;
+        const bodyRows = tableLines.slice(dataStart).filter((r) => !isSep(r));
+
+        result.push(
+          <div
+            key={i}
+            className="my-3 overflow-x-auto rounded-lg border border-border/50"
+          >
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/30">
+                  {headerCells.map((cell, ci) => (
+                    <th
+                      key={ci}
+                      className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground"
+                    >
+                      {renderInline(cell)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {bodyRows.map((row, ri) => {
+                  const cells = parseRow(row);
+                  return (
+                    <tr
+                      key={ri}
+                      className="border-b border-border/30 last:border-0"
+                    >
+                      {cells.map((cell, ci) => (
+                        <td key={ci} className="px-3 py-2 text-foreground/90">
+                          {renderInline(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>,
+        );
+        i = j - 1;
+        continue;
+      }
     }
 
     const headerMatch = line.match(/^(#{1,3})\s+(.*)$/);

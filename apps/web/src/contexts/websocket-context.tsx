@@ -7,54 +7,99 @@ import {
   useRef,
   useState,
   useCallback,
+  useMemo,
 } from "react";
-import { WebSocketClient, ConnectionStatus } from "@/lib/websocket";
+import { useQueryClient } from "@tanstack/react-query";
+import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
+import {
+  createThreadConnection as createThreadConn,
+  createUserConnection as createUserConn,
+} from "@/lib/websocket";
+import { useSession } from "@/api/auth";
 
-type Callback = (data: unknown) => void;
+// ─── Types ───────────────────────────────────────────────────
 
 interface WebSocketContextValue {
-  status: ConnectionStatus;
-  subscribe: (cb: Callback) => void;
-  unsubscribe: (cb: Callback) => void;
+  createThreadConnection: (threadId: string) => RealtimeConnection;
+  createUserConnection: () => RealtimeConnection;
+  userConnectionStatus: ConnectionStatus;
 }
+
+// ─── Context ─────────────────────────────────────────────────
 
 const WebSocketContext = createContext<WebSocketContextValue | null>(null);
 
-export function WebSocketProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = useState<ConnectionStatus>("disconnected");
-  const subscribersRef = useRef<Set<Callback>>(new Set());
-  const clientRef = useRef<WebSocketClient | null>(null);
+// ─── Provider ────────────────────────────────────────────────
 
+export function WebSocketProvider({ children }: { children: React.ReactNode }) {
+  const { data: session } = useSession();
+  const token = session?.session?.token ?? "";
+  const queryClient = useQueryClient();
+
+  const [userConnectionStatus, setUserConnectionStatus] =
+    useState<ConnectionStatus>("disconnected");
+  const userConnRef = useRef<RealtimeConnection | null>(null);
+
+  // Manage persistent user connection
   useEffect(() => {
-    const client = new WebSocketClient({
-      onStatusChange: setStatus,
-      onMessage: (data) => {
-        subscribersRef.current.forEach((cb) => cb(data));
-      },
+    if (!token) return;
+
+    const conn = createUserConn(token);
+    userConnRef.current = conn;
+
+    const unsubStatus = conn.onStatusChange(setUserConnectionStatus);
+
+    // React Query invalidation on user-level events
+    const unsubThread = conn.subscribe("thread_update", () => {
+      queryClient.invalidateQueries({ queryKey: ["threads"] });
     });
-    clientRef.current = client;
-    client.connect();
+    const unsubTask = conn.subscribe("task_update", () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    });
+    const unsubSprint = conn.subscribe("sprint_update", () => {
+      queryClient.invalidateQueries({ queryKey: ["sprints"] });
+    });
 
     return () => {
-      client.destroy();
-      clientRef.current = null;
+      unsubStatus();
+      unsubThread();
+      unsubTask();
+      unsubSprint();
+      conn.close();
+      userConnRef.current = null;
     };
-  }, []);
+  }, [token, queryClient]);
 
-  const subscribe = useCallback((cb: Callback) => {
-    subscribersRef.current.add(cb);
-  }, []);
+  // Factory: thread connections (caller manages lifecycle)
+  const createThreadConnection = useCallback(
+    (threadId: string): RealtimeConnection => {
+      return createThreadConn(threadId, token);
+    },
+    [token],
+  );
 
-  const unsubscribe = useCallback((cb: Callback) => {
-    subscribersRef.current.delete(cb);
-  }, []);
+  // Factory: user connections (for additional user connections if needed)
+  const createUserConnection = useCallback((): RealtimeConnection => {
+    return createUserConn(token);
+  }, [token]);
+
+  const value = useMemo<WebSocketContextValue>(
+    () => ({
+      createThreadConnection,
+      createUserConnection,
+      userConnectionStatus,
+    }),
+    [createThreadConnection, createUserConnection, userConnectionStatus],
+  );
 
   return (
-    <WebSocketContext.Provider value={{ status, subscribe, unsubscribe }}>
+    <WebSocketContext.Provider value={value}>
       {children}
     </WebSocketContext.Provider>
   );
 }
+
+// ─── Hook ────────────────────────────────────────────────────
 
 export function useWebSocket() {
   const ctx = useContext(WebSocketContext);

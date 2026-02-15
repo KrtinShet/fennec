@@ -22,7 +22,6 @@ import {
   ListTodo,
   Zap,
   HelpCircle,
-  Plus,
   X,
   File,
 } from "lucide-react";
@@ -108,7 +107,6 @@ export interface MessageInputHandle {
 interface MessageInputProps {
   onSend: (content: string, attachments?: MessageAttachment[]) => void;
   disabled?: boolean;
-  showQuickActions?: boolean;
 }
 
 function formatFileSize(bytes: number): string {
@@ -121,7 +119,7 @@ const ACCEPTED_TYPES = ".txt,.pdf,.md,.docx,.csv";
 const TEXT_EXTENSIONS = [".txt", ".md", ".csv"];
 
 export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(
-  function MessageInput({ onSend, disabled, showQuickActions }, ref) {
+  function MessageInput({ onSend, disabled }, ref) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [charCount, setCharCount] = useState(0);
@@ -332,33 +330,8 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(
     useImperativeHandle(ref, () => ({ insertCommand }), [insertCommand]);
 
     return (
-      <div className="shrink-0 p-4 pb-6">
-        <div className="mx-auto max-w-3xl">
-          {/* Quick action toolbar */}
-          {showQuickActions && (
-            <div className="flex items-center gap-1.5 mb-2 px-1">
-              <button
-                type="button"
-                onClick={() => insertCommand("/task")}
-                disabled={disabled}
-                className="flex items-center gap-1.5 rounded-lg border border-border/40 bg-card/60 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground hover:border-border/60 disabled:opacity-40"
-              >
-                <Plus className="h-3 w-3" />
-                <ListTodo className="h-3 w-3 text-orange-400" />
-                <span>Task</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertCommand("/sprint")}
-                disabled={disabled}
-                className="flex items-center gap-1.5 rounded-lg border border-border/40 bg-card/60 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground hover:border-border/60 disabled:opacity-40"
-              >
-                <Plus className="h-3 w-3" />
-                <Zap className="h-3 w-3 text-cyan-400" />
-                <span>Sprint</span>
-              </button>
-            </div>
-          )}
+      <div className="shrink-0 px-4 pb-4 pt-2">
+        <div className="mx-auto max-w-[48rem]">
           <div className="relative">
             {/* Slash command menu */}
             {showSlashMenu && filteredCommands.length > 0 && (
@@ -592,9 +565,6 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(
                 </div>
               </div>
             </div>
-            <p className="mt-2 text-center text-[11px] text-muted-foreground/50">
-              Fennec can make mistakes. Review important outputs carefully.
-            </p>
           </div>
         </div>
       </div>
