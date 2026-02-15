@@ -1,5 +1,13 @@
 import { eq, and, lte } from "drizzle-orm";
-import { automation, flow, flowRun, flowRunStep } from "@fennec/db";
+import {
+  automation,
+  flow,
+  flowRun,
+  flowRunStep,
+  thread,
+  threadMessage,
+  task,
+} from "@fennec/db";
 import type { DB } from "../lib/db";
 
 interface FlowNode {
@@ -122,7 +130,7 @@ async function executeNode({
     .returning();
 
   try {
-    const output = await dispatchAction(node, input);
+    const output = await dispatchAction(db, node, input);
 
     // Mark step as completed
     await db
@@ -178,6 +186,7 @@ async function executeNode({
 }
 
 async function dispatchAction(
+  db: DB,
   node: FlowNode,
   input: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
@@ -187,40 +196,100 @@ async function dispatchAction(
     case "manual":
       return { triggered: true, timestamp: new Date().toISOString() };
 
-    case "create_thread":
-      // TODO: Wire to thread creation service
+    case "create_thread": {
+      const projectId = node.data.projectId as string;
+      const message =
+        (node.data.message as string) ?? "Automated thread from flow";
+
+      const [newThread] = await db
+        .insert(thread)
+        .values({
+          title: message.slice(0, 100),
+          projectId,
+          workspaceId: (input.workspaceId as string) ?? projectId,
+          status: "active",
+        })
+        .returning();
+
+      // Insert the initial message
+      await db.insert(threadMessage).values({
+        threadId: newThread.id,
+        role: "user",
+        content: message,
+        source: "system",
+      });
+
       return {
         action: "create_thread",
-        projectId: node.data.projectId,
-        repositoryId: node.data.repositoryId,
-        message: node.data.message,
+        threadId: newThread.id,
         dispatched: true,
       };
+    }
 
-    case "run_task":
-      // TODO: Wire to task execution service
+    case "run_task": {
+      const taskTitle = (node.data.title as string) ?? "Flow-triggered task";
+      const taskDescription = (node.data.description as string) ?? "";
+      const workspaceId = input.workspaceId as string;
+      const threadId = input.threadId as string | undefined;
+      const projectId = input.projectId as string | undefined;
+
+      const [newTask] = await db
+        .insert(task)
+        .values({
+          title: taskTitle,
+          description: taskDescription,
+          status: "queued",
+          priority: "medium",
+          workspaceId,
+          threadId: threadId ?? null,
+          projectId: projectId ?? null,
+        })
+        .returning();
+
       return {
         action: "run_task",
-        taskTemplateId: node.data.taskTemplateId,
+        taskId: newTask.id,
         dispatched: true,
       };
+    }
 
-    case "send_notification":
-      // TODO: Wire to notification service
+    case "send_notification": {
+      const channel = (node.data.channel as string) ?? "default";
+      const notifMessage = (node.data.message as string) ?? "Flow notification";
+      const userId = input.userId as string | undefined;
+
+      if (userId) {
+        try {
+          const { getChannelManager } = await import("../lib/realtime");
+          const { broadcastNotification } = await import("@fennec/realtime");
+          const channelManager = getChannelManager();
+          broadcastNotification(channelManager, userId, {
+            title: "Flow Notification",
+            message: notifMessage,
+            level: "info",
+            metadata: { channel, source: "flow" },
+          });
+        } catch {
+          // Realtime not available — notification still "sent" for flow purposes
+        }
+      }
+
       return {
         action: "send_notification",
-        channel: node.data.channel,
-        message: node.data.message,
+        channel,
+        message: notifMessage,
         dispatched: true,
       };
+    }
 
     case "condition":
       // Evaluate simple conditions
       return evaluateCondition(node.data, input);
 
     case "approval_gate":
-      // TODO: Pause execution and create approval record
-      return { action: "approval_gate", paused: true };
+      // Pause the flow run — the caller will see "paused" status
+      // A future approval endpoint will resume execution
+      return { action: "approval_gate", paused: true, requiresApproval: true };
 
     default:
       return { skipped: true, reason: `Unknown node type: ${node.type}` };

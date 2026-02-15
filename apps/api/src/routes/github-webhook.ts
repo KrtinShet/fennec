@@ -5,6 +5,7 @@ import {
   handlePullRequestEvent,
   handleCommentEvent,
   handleCheckRunEvent,
+  createThreadFromMention,
 } from "../services/github-webhook";
 
 const router = new Hono();
@@ -56,11 +57,7 @@ async function processEvent(
     case "pull_request_review_comment": {
       const mention = handleCommentEvent({ payload });
       if (mention) {
-        // TODO: Create a thread from the @fennec mention
-        // This will be wired up when thread creation from external sources is implemented
-        console.log(
-          `[github-webhook] @fennec mention detected: "${mention.message}" on ${mention.repoFullName}#${mention.prNumber}`,
-        );
+        await createThreadFromMention({ db, mention });
       }
       break;
     }

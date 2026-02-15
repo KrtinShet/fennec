@@ -1,7 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
-import type { Notification } from "@/types/notification";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+} from "react";
+import type { Notification, NotificationType } from "@/types/notification";
+import { useWebSocket } from "@/contexts/websocket-context";
 
 interface NotificationContextValue {
   notifications: Notification[];
@@ -62,7 +69,25 @@ export function NotificationProvider({
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  // TODO: Subscribe to real WebSocket events for notifications
+  // Subscribe to real WebSocket events for notifications
+  const { createUserConnection } = useWebSocket();
+
+  useEffect(() => {
+    const conn = createUserConnection();
+
+    const unsub = conn.subscribe("notification", (event: any) => {
+      addNotification({
+        type: mapNotificationType(event.level, event.metadata),
+        title: event.title ?? "Notification",
+        description: event.message ?? "",
+      });
+    });
+
+    return () => {
+      unsub();
+      conn.close();
+    };
+  }, [createUserConnection, addNotification]);
 
   return (
     <NotificationContext.Provider
@@ -78,6 +103,18 @@ export function NotificationProvider({
       {children}
     </NotificationContext.Provider>
   );
+}
+
+function mapNotificationType(
+  level: string | undefined,
+  metadata?: Record<string, unknown>,
+): NotificationType {
+  if (metadata?.type === "task_completed") return "task_completed";
+  if (metadata?.type === "task_failed") return "task_failed";
+  if (metadata?.type === "budget_alert") return "budget_alert";
+  if (metadata?.type === "sprint_completed") return "sprint_completed";
+  if (level === "error") return "task_failed";
+  return "agent_message";
 }
 
 export function useNotifications() {

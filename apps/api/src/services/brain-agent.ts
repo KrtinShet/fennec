@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { eq, and, inArray } from "drizzle-orm";
 import { task, threadMessage } from "@fennec/db";
 // Re-defined locally to avoid @fennec/types module resolution issue in monorepo.
@@ -401,14 +402,29 @@ function isAcyclicGraph(proposals: TaskProposal[]): boolean {
 }
 
 /**
- * Placeholder for AI model call. Will be replaced with actual LLM service integration.
+ * Call the Anthropic API to generate a response for the given prompt.
+ * Creates a new client per call to respect env var changes at runtime.
  */
 async function callModel(prompt: string): Promise<string> {
-  // TODO: Wire up to actual LLM service (Claude API via @fennec/ai or similar)
-  console.log(
-    `[brain-agent] Model call placeholder (prompt length: ${prompt.length})`,
-  );
-  throw new Error(
-    "LLM service not yet configured. Wire up callModel() to your AI provider.",
-  );
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "ANTHROPIC_API_KEY is not set. Configure it to enable brain agent features.",
+    );
+  }
+
+  const client = new Anthropic({ apiKey });
+
+  const response = await client.messages.create({
+    model: process.env.BRAIN_AGENT_MODEL || "claude-sonnet-4-5-20250929",
+    max_tokens: 4096,
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock || textBlock.type !== "text") {
+    throw new Error("No text content in model response");
+  }
+
+  return textBlock.text;
 }

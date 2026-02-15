@@ -1,0 +1,11 @@
+node_modules
+.git
+.github
+.next
+dist
+*.md
+e2e
+docs
+containers
+.env*
+!.env.example

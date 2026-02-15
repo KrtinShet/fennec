@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.74.0",
     "@fennec/auth": "workspace:*",
     "@fennec/cli-api-contract": "workspace:*",
     "@fennec/daemon": "workspace:*",

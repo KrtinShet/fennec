@@ -1,5 +1,12 @@
 import { eq, and } from "drizzle-orm";
-import { githubPr, githubCheckRun, thread } from "@fennec/db";
+import {
+  githubPr,
+  githubCheckRun,
+  thread,
+  threadMessage,
+  repository,
+  project,
+} from "@fennec/db";
 import type { DB } from "../lib/db";
 
 // ─── @fennec Mention Detection ──────────────────────────────────────────────
@@ -244,6 +251,75 @@ export async function handleCheckRunEvent({
       console.log(`[github-webhook] Unhandled check_run action: ${action}`);
       return null;
   }
+}
+
+// ─── Thread Creation from @fennec Mentions ─────────────────────────────────
+
+export async function createThreadFromMention({
+  db,
+  mention,
+}: {
+  db: DB;
+  mention: FennecMentionResult;
+}): Promise<{ threadId: string } | null> {
+  // Parse owner/name from repoFullName (e.g. "octocat/hello-world")
+  const [owner, name] = mention.repoFullName.split("/");
+
+  // Find the repository by owner + name, joined with project for workspaceId
+  const [repo] = await db
+    .select({
+      id: repository.id,
+      projectId: repository.projectId,
+      workspaceId: project.workspaceId,
+    })
+    .from(repository)
+    .innerJoin(project, eq(repository.projectId, project.id))
+    .where(and(eq(repository.owner, owner), eq(repository.name, name)))
+    .limit(1);
+
+  if (!repo) {
+    console.warn(
+      `[github-webhook] No repository found for ${mention.repoFullName}, skipping thread creation`,
+    );
+    return null;
+  }
+
+  const title = mention.message
+    ? mention.message.slice(0, 120)
+    : `Fix request from PR #${mention.prNumber}`;
+
+  const [newThread] = await db
+    .insert(thread)
+    .values({
+      title,
+      projectId: repo.projectId,
+      workspaceId: repo.workspaceId,
+      status: "active",
+    })
+    .returning();
+
+  await db.insert(threadMessage).values({
+    threadId: newThread.id,
+    role: "user",
+    content:
+      mention.message ||
+      `@fennec mentioned on PR #${mention.prNumber}: ${mention.prTitle}`,
+    source: "system",
+    metadata: {
+      origin: "github_comment",
+      commentUrl: mention.commentUrl,
+      prNumber: mention.prNumber,
+      prTitle: mention.prTitle,
+      repoFullName: mention.repoFullName,
+      installationId: mention.installationId,
+    },
+  });
+
+  console.log(
+    `[github-webhook] Created thread ${newThread.id} from @fennec mention on ${mention.repoFullName}#${mention.prNumber}`,
+  );
+
+  return { threadId: newThread.id };
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
