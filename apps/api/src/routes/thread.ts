@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { asc, eq } from "drizzle-orm";
+import { threadTurn } from "@fennec/db";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
@@ -104,6 +106,21 @@ router.post("/threads/:threadId/messages", async (c) => {
       ...body,
     });
     return c.json({ data }, 201);
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.get("/threads/:threadId/turns", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    const data = await db
+      .select()
+      .from(threadTurn)
+      .where(eq(threadTurn.threadId, threadId))
+      .orderBy(asc(threadTurn.createdAt));
+    return c.json({ data });
   } catch (err) {
     return handleError(err as Error, c);
   }

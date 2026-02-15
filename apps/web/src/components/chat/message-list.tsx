@@ -109,12 +109,12 @@ function isSameDay(a: string, b: string): boolean {
 
 function DateSeparator({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <div className="flex-1 h-px bg-border/40" />
-      <span className="text-[11px] font-medium text-muted-foreground/60 uppercase tracking-wider">
+    <div className="flex items-center gap-3 px-4 py-2">
+      <div className="flex-1 h-px bg-border/30" />
+      <span className="text-[10px] font-medium text-muted-foreground/50 uppercase tracking-wider">
         {label}
       </span>
-      <div className="flex-1 h-px bg-border/40" />
+      <div className="flex-1 h-px bg-border/30" />
     </div>
   );
 }

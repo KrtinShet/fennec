@@ -7,8 +7,10 @@ import type { IDaemonRuntime } from "./runtime.js";
 /**
  * Check for Anthropic API key - first from Claude CLI credentials, then env var.
  */
-export function getAnthropicApiKeyOrNull(runtime: IDaemonRuntime): string {
-  const fallbackApiKey = process.env.ANTHROPIC_API_KEY ?? "";
+export function getAnthropicApiKeyOrNull(
+  runtime: IDaemonRuntime,
+): string | null {
+  const fallbackApiKey = process.env.ANTHROPIC_API_KEY || null;
   const homeDir = process.env.HOME ?? "";
   const credPath = `${homeDir}/.claude/.credentials.json`;
 
@@ -21,8 +23,10 @@ export function getAnthropicApiKeyOrNull(runtime: IDaemonRuntime): string {
       runtime.logger.info("Using anthropicApiKey from credentials file.");
       return credentialsJSON.anthropicApiKey;
     }
-    runtime.logger.info("Not setting ANTHROPIC_API_KEY.");
-    return "";
+    runtime.logger.info(
+      "No anthropicApiKey in credentials file, falling back to env.",
+    );
+    return fallbackApiKey;
   } catch {
     return fallbackApiKey;
   }

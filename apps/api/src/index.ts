@@ -19,6 +19,7 @@ import { daemonEventRoutes } from "./routes/daemon-event";
 import sandboxRoutes from "./routes/sandbox";
 import { threadQueueRoutes } from "./routes/thread-queue";
 import { getQueueProcessor } from "./services/queue";
+import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
 
 const app = new Hono<AuthEnv>().basePath("/api");
@@ -76,9 +77,13 @@ serve(
   (info) => {
     console.log(`API server running on http://localhost:${info.port}`);
 
-    // Start the thread queue processor
+    // Start the thread queue processor (async task execution)
     const processor = getQueueProcessor(getDb());
     processor.start();
+
+    // Start the turn processor (real-time chat)
+    const turnProcessor = getTurnProcessor(getDb());
+    turnProcessor.start();
 
     // Start sandbox cleanup schedule
     startCleanupSchedule(getDb());

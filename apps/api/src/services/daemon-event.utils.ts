@@ -41,28 +41,10 @@ export function toThreadMessageInsert(
       };
     }
     case "result": {
-      const resultText =
-        "result" in message
-          ? message.result
-          : "error" in message
-            ? message.error
-            : `Agent finished (${message.subtype})`;
-      return {
-        threadId,
-        role: "system",
-        content: resultText,
-        metadata: {
-          type: "result",
-          subtype: message.subtype,
-          is_error: message.is_error,
-          duration_ms: message.duration_ms,
-          session_id: message.session_id,
-          ...("total_cost_usd" in message
-            ? { total_cost_usd: message.total_cost_usd }
-            : {}),
-          ...("num_turns" in message ? { num_turns: message.num_turns } : {}),
-        },
-      };
+      // Result events are terminal metadata (cost, duration, etc.)
+      // Don't store as a visible message — the assistant message already has the content.
+      // The daemon-event handler still uses the raw message for status updates.
+      return null;
     }
     case "custom-stop": {
       return {

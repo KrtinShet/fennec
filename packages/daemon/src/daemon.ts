@@ -479,7 +479,9 @@ export class FennecDaemon {
         permissionMode: input.permissionMode,
       }),
       env: {
-        ANTHROPIC_API_KEY: getAnthropicApiKeyOrNull(this.runtime),
+        ...(getAnthropicApiKeyOrNull(this.runtime)
+          ? { ANTHROPIC_API_KEY: getAnthropicApiKeyOrNull(this.runtime)! }
+          : {}),
         BASH_MAX_TIMEOUT_MS: (60 * 1000).toString(),
       },
       onStdoutLine: (line) => {

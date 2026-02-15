@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { TaskProposalCard } from "@/components/chat/task-proposal-card";
-import { Bot, Copy, Check, File } from "lucide-react";
+import { Copy, Check, File } from "lucide-react";
 import type { Message, TaskProposal } from "@/types/chat";
 
 function parseTaskProposals(content: string): {
@@ -208,22 +208,6 @@ function renderInline(text: string) {
   return parts.length === 1 ? parts[0] : parts;
 }
 
-/* ── Timestamp formatter ─────────────────────────────────────────── */
-function formatTimestamp(dateStr: string) {
-  try {
-    const d = new Date(dateStr);
-    return d.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
-  } catch {
-    return "";
-  }
-}
-
 /* ── File size formatter ──────────────────────────────────────────── */
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -238,49 +222,31 @@ interface ChatMessageProps {
 }
 
 export function ChatMessage({ message, threadId }: ChatMessageProps) {
-  const [showTimestamp, setShowTimestamp] = useState(false);
   const isUser = message.role === "user";
   const { text, proposals } = isUser
     ? { text: message.content, proposals: [] }
     : parseTaskProposals(message.content);
 
-  const timestamp = formatTimestamp(message.createdAt);
-
-  /* ── User bubble ─────────────────────────────────────────────── */
+  /* ── User message ──────────────────────────────────────────── */
   if (isUser) {
     return (
-      <div
-        className="flex justify-end px-4 py-2 animate-slide-in-right"
-        onMouseEnter={() => setShowTimestamp(true)}
-        onMouseLeave={() => setShowTimestamp(false)}
-      >
-        <div className="relative max-w-[80%] group">
-          {/* Timestamp tooltip */}
-          <div
-            className={cn(
-              "absolute -left-2 top-1/2 -translate-x-full -translate-y-1/2 rounded-lg bg-popover/95 backdrop-blur-sm border border-border/50 px-2.5 py-1 text-[11px] text-muted-foreground shadow-lg whitespace-nowrap transition-all duration-200 pointer-events-none z-10",
-              showTimestamp ? "opacity-100 scale-100" : "opacity-0 scale-95",
-            )}
-          >
-            {timestamp}
-          </div>
-          <div className="rounded-2xl rounded-br-md bg-primary px-4 py-3 shadow-sm border border-primary/20">
-            {message.attachments && message.attachments.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {message.attachments.map((att) => (
-                  <div
-                    key={att.id}
-                    className="flex items-center gap-1.5 rounded-md bg-primary-foreground/10 px-2 py-0.5 text-[11px] text-primary-foreground/80"
-                  >
-                    <File className="h-3 w-3" />
-                    <span className="max-w-[100px] truncate">{att.name}</span>
-                    <span className="opacity-60">
-                      {formatFileSize(att.size)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
+      <div className="flex justify-end px-4 py-1 animate-slide-in-right">
+        <div className="max-w-[80%]">
+          {message.attachments && message.attachments.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-1.5 justify-end">
+              {message.attachments.map((att) => (
+                <div
+                  key={att.id}
+                  className="flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
+                >
+                  <File className="h-3 w-3" />
+                  <span className="max-w-[100px] truncate">{att.name}</span>
+                  <span className="opacity-60">{formatFileSize(att.size)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="rounded-xl bg-primary px-3.5 py-2.5">
             <p className="text-sm leading-relaxed whitespace-pre-wrap text-primary-foreground">
               {text}
             </p>
@@ -290,37 +256,17 @@ export function ChatMessage({ message, threadId }: ChatMessageProps) {
     );
   }
 
-  /* ── Assistant bubble ────────────────────────────────────────── */
+  /* ── Assistant message ─────────────────────────────────────── */
   return (
-    <div
-      className="flex gap-3.5 px-4 py-4 animate-slide-in-left"
-      onMouseEnter={() => setShowTimestamp(true)}
-      onMouseLeave={() => setShowTimestamp(false)}
-    >
-      <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-foreground to-foreground/80 text-background mt-0.5 shadow-sm">
-        <Bot className="h-4 w-4" />
-      </div>
-      <div className="flex-1 min-w-0 space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-sm text-foreground">Fennec</span>
-          <span
-            className={cn(
-              "text-[11px] text-muted-foreground/60 transition-opacity duration-200",
-              showTimestamp ? "opacity-100" : "opacity-0",
-            )}
-          >
-            {timestamp}
-          </span>
-        </div>
-        <div className="mt-1">{renderMarkdown(text)}</div>
-        {proposals.map((p, i) => (
-          <TaskProposalCard
-            key={i}
-            proposal={p}
-            threadId={threadId || message.threadId}
-          />
-        ))}
-      </div>
+    <div className="px-4 py-2 animate-slide-in-left">
+      <div>{renderMarkdown(text)}</div>
+      {proposals.map((p, i) => (
+        <TaskProposalCard
+          key={i}
+          proposal={p}
+          threadId={threadId || message.threadId}
+        />
+      ))}
     </div>
   );
 }

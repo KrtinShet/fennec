@@ -1,5 +1,5 @@
 import { and, eq, gte, sql } from "drizzle-orm";
-import { thread, threadMessage } from "@fennec/db";
+import { thread, threadMessage, threadTurn } from "@fennec/db";
 import type { DB } from "../lib/db";
 import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
 import { toThreadMessageInsert } from "./daemon-event.utils";
@@ -209,6 +209,22 @@ export async function handleDaemonEvent({
 
   if (Object.keys(threadUpdates).length > 0) {
     await db.update(thread).set(threadUpdates).where(eq(thread.id, threadId));
+  }
+
+  // Mark turn as completed/failed on terminal events
+  // threadChatId is the turn ID for chat turns; for task execution it won't match any row (safe no-op)
+  if (isTerminal) {
+    const turnStatus = isError ? "failed" : "completed";
+    await db
+      .update(threadTurn)
+      .set({
+        status: turnStatus,
+        ...(isError && errorMessage
+          ? { errorMessage, failedAt: new Date() }
+          : {}),
+      })
+      .where(eq(threadTurn.id, threadChatId));
+    console.log(`[daemon-event] Turn ${threadChatId} marked ${turnStatus}`);
   }
 
   return { success: true, insertedCount: filteredInserts.length };

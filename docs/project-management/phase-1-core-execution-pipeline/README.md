@@ -15,16 +15,18 @@ This is the **critical path** -- all subsequent phases depend on these component
 
 ## Epics
 
-| ID  | Epic                                                                        | Priority | Dependencies | Sprint         |
-| --- | --------------------------------------------------------------------------- | -------- | ------------ | -------------- |
-| E01 | [Sandbox Package Implementation](./epics/epic-01-sandbox-package/README.md) | HIGH     | None         | SPR-01         |
-| E02 | [Daemon Package Implementation](./epics/epic-02-daemon-package/README.md)   | HIGH     | E01          | SPR-01, SPR-02 |
-| E03 | [API Execution Services](./epics/epic-03-api-execution-services/README.md)  | HIGH     | E01, E02     | SPR-02         |
+| ID  | Epic                                                                        | Priority | Dependencies  | Sprint         |
+| --- | --------------------------------------------------------------------------- | -------- | ------------- | -------------- |
+| E01 | [Sandbox Package Implementation](./epics/epic-01-sandbox-package/README.md) | HIGH     | None          | SPR-01         |
+| E02 | [Daemon Package Implementation](./epics/epic-02-daemon-package/README.md)   | HIGH     | E01           | SPR-01, SPR-02 |
+| E03 | [API Execution Services](./epics/epic-03-api-execution-services/README.md)  | HIGH     | E01, E02      | SPR-02         |
+| E04 | [Thread Turn Chat Architecture](./epics/epic-04-thread-turn-chat/README.md) | HIGH     | E01, E02, E03 | SPR-03         |
 
 ## Timeline
 
 - **SPR-01** (Week 1-2): Sandbox package + Daemon core
 - **SPR-02** (Week 3): API execution services + Integration testing
+- **SPR-03** (Week 4): Thread turn chat architecture — wiring chat into the execution pipeline
 
 ## Success Criteria
 

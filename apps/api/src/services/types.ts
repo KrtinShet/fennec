@@ -40,6 +40,19 @@ export interface QueueProcessorConfig {
   socketPath: string;
 }
 
+// ─── Turn Processor Types ───────────────────────────────────────────────────
+
+export type TurnStatus = "pending" | "processing" | "completed" | "failed";
+export type PermissionMode = "plan" | "full";
+
+export interface TurnProcessorConfig {
+  pollIntervalMs: number;
+  maxConcurrentPerWorkspace: number;
+  daemonToken: string;
+  defaultModel: string;
+  socketPath: string;
+}
+
 // ─── Daemon Event Types ──────────────────────────────────────────────────────
 
 export interface ThreadMessageInsert {
