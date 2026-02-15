@@ -14,12 +14,12 @@ HIGH -- Needed for live agent output streaming to the browser.
 
 ## Stories
 
-| ID      | Story                                                                             | Estimate       | Status      |
-| ------- | --------------------------------------------------------------------------------- | -------------- | ----------- |
-| E04-S01 | [Channel Manager & Types](./stories/story-e04-s01-channel-manager/README.md)      | Week 5 Day 1-2 | Not Started |
-| E04-S02 | [Hono WebSocket Adapter](./stories/story-e04-s02-hono-adapter/README.md)          | Week 5 Day 2-3 | Not Started |
-| E04-S03 | [Thread Channel Implementation](./stories/story-e04-s03-thread-channel/README.md) | Week 5 Day 3-4 | Not Started |
-| E04-S04 | [User Channel Implementation](./stories/story-e04-s04-user-channel/README.md)     | Week 5 Day 4-5 | Not Started |
+| ID      | Story                                                                             | Estimate       | Status |
+| ------- | --------------------------------------------------------------------------------- | -------------- | ------ |
+| E04-S01 | [Channel Manager & Types](./stories/story-e04-s01-channel-manager/README.md)      | Week 5 Day 1-2 | Done   |
+| E04-S02 | [Hono WebSocket Adapter](./stories/story-e04-s02-hono-adapter/README.md)          | Week 5 Day 2-3 | Done   |
+| E04-S03 | [Thread Channel Implementation](./stories/story-e04-s03-thread-channel/README.md) | Week 5 Day 3-4 | Done   |
+| E04-S04 | [User Channel Implementation](./stories/story-e04-s04-user-channel/README.md)     | Week 5 Day 4-5 | Done   |
 
 ## Technical Notes
 

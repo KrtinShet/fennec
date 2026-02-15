@@ -14,10 +14,10 @@ HIGH -- Completes the user-facing realtime experience.
 
 ## Stories
 
-| ID      | Story                                                                                 | Estimate       | Status      |
-| ------- | ------------------------------------------------------------------------------------- | -------------- | ----------- |
-| E05-S01 | [WebSocket Client Upgrade](./stories/story-e05-s01-websocket-client/README.md)        | Week 5 Day 3-5 | Not Started |
-| E05-S02 | [Thread View Live Streaming](./stories/story-e05-s02-thread-live-streaming/README.md) | Week 6 Day 1-2 | Not Started |
+| ID      | Story                                                                                 | Estimate       | Status |
+| ------- | ------------------------------------------------------------------------------------- | -------------- | ------ |
+| E05-S01 | [WebSocket Client Upgrade](./stories/story-e05-s01-websocket-client/README.md)        | Week 5 Day 3-5 | Done   |
+| E05-S02 | [Thread View Live Streaming](./stories/story-e05-s02-thread-live-streaming/README.md) | Week 6 Day 1-2 | Done   |
 
 ## Technical Notes
 
