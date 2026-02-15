@@ -6,47 +6,52 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
+
+import Image from "next/image";
 
 // Agent logo components using actual brand logos
 const ClaudeIcon = () => (
-  <img
+  <Image
     src="https://claude.ai/favicon.ico"
     alt="Claude"
     width={14}
     height={14}
     className="shrink-0"
+    unoptimized
   />
 );
 
 const GeminiIcon = () => (
-  <img
+  <Image
     src="https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg"
     alt="Gemini"
     width={14}
     height={14}
     className="shrink-0"
+    unoptimized
   />
 );
 
 const CodexIcon = () => (
-  <img
+  <Image
     src="https://openai.com/favicon.ico"
     alt="OpenAI"
     width={14}
     height={14}
     className="shrink-0"
+    unoptimized
   />
 );
 
 const AmpIcon = () => (
-  <img
+  <Image
     src="https://sourcegraph.com/.assets/img/sourcegraph-mark.svg"
     alt="Sourcegraph"
     width={14}
     height={14}
     className="shrink-0"
+    unoptimized
   />
 );
 

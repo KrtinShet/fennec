@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import {
   DollarSign,
   AlertTriangle,
@@ -177,29 +177,18 @@ export function BudgetSettings({ workspaceId }: BudgetSettingsProps) {
   const { budget, budgetLoading, budgetError } = useGetBudget(workspaceId);
   const updateBudget = useUpdateBudget();
 
-  // Local state for editing
-  const [dailyLimit, setDailyLimit] = useState<string>("");
-  const [weeklyLimit, setWeeklyLimit] = useState<string>("");
-  const [monthlyLimit, setMonthlyLimit] = useState<string>("");
+  // Local state for editing — initialized from budget data via defaultValue pattern
+  const [dailyLimit, setDailyLimit] = useState<string>(
+    budget?.daily.limit != null ? budget.daily.limit.toString() : "",
+  );
+  const [weeklyLimit, setWeeklyLimit] = useState<string>(
+    budget?.weekly.limit != null ? budget.weekly.limit.toString() : "",
+  );
+  const [monthlyLimit, setMonthlyLimit] = useState<string>(
+    budget?.monthly.limit != null ? budget.monthly.limit.toString() : "",
+  );
   const [hardStop, setHardStop] = useState(false);
   const [autoDowngrade, setAutoDowngrade] = useState(false);
-
-  // Initialize form state from budget data
-  useEffect(() => {
-    if (budget) {
-      setDailyLimit(
-        budget.daily.limit !== null ? budget.daily.limit.toString() : "",
-      );
-      setWeeklyLimit(
-        budget.weekly.limit !== null ? budget.weekly.limit.toString() : "",
-      );
-      setMonthlyLimit(
-        budget.monthly.limit !== null ? budget.monthly.limit.toString() : "",
-      );
-      // Note: hardStop and autoDowngrade are not in budget response, only utilization
-      // They would need to be added to the API response or fetched separately
-    }
-  }, [budget]);
 
   const hasChanges = useMemo(() => {
     if (!budget) return false;

@@ -620,7 +620,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const modelInfo = useMemo(() => {
     if (!currentThread?.agentModel) return null;
     return { name: currentThread.agentModel };
-  }, [currentThread?.agentModel]);
+  }, [currentThread]);
 
   // ═════════════════════════════════════════════════════════════════════
   // RENDER — Left panel: chat messages + input
