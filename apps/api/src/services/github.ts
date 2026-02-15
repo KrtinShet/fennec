@@ -1,6 +1,18 @@
-import { App } from "@octokit/app";
-import { Octokit } from "@octokit/rest";
 import { timingSafeEqual, createHmac } from "node:crypto";
+
+// Lazy imports for ESM-only packages
+let _AppModule: typeof import("@octokit/app") | null = null;
+let _OctokitModule: typeof import("@octokit/rest") | null = null;
+
+async function getAppModule() {
+  if (!_AppModule) _AppModule = await import("@octokit/app");
+  return _AppModule;
+}
+
+async function getOctokitModule() {
+  if (!_OctokitModule) _OctokitModule = await import("@octokit/rest");
+  return _OctokitModule;
+}
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -38,10 +50,11 @@ function loadConfig(): GitHubAppConfig {
 
 // ─── App Singleton ──────────────────────────────────────────────────────────
 
-let _app: App | null = null;
+let _app: InstanceType<(typeof import("@octokit/app"))["App"]> | null = null;
 
-function getApp(): App {
+async function getApp() {
   if (_app) return _app;
+  const { App } = await getAppModule();
   const config = loadConfig();
   _app = new App({
     appId: config.appId,
@@ -113,7 +126,7 @@ export async function getInstallationToken(
   }
 
   try {
-    const app = getApp();
+    const app = await getApp();
     const octokit = await app.getInstallationOctokit(installationId);
     const { data } = await octokit.request(
       "POST /app/installations/{installation_id}/access_tokens",
@@ -138,9 +151,11 @@ export async function getInstallationToken(
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getInstallationOctokit(
   installationId: number,
-): Promise<InstanceType<typeof Octokit>> {
+): Promise<any> {
+  const { Octokit } = await getOctokitModule();
   const { token } = await getInstallationToken(installationId);
   return new Octokit({ auth: token });
 }

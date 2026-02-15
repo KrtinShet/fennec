@@ -43,7 +43,46 @@ interface GitHubInstallation {
   repositoryCount: number;
 }
 
+export interface GitHubRepoItem {
+  fullName: string;
+  name: string;
+  description: string | null;
+  language: string | null;
+  isPrivate: boolean;
+  defaultBranch: string;
+  htmlUrl: string;
+  updatedAt: string;
+  owner: string;
+  ownerAvatar: string;
+}
+
 // ─── Hooks ──────────────────────────────────────────────────────────────────
+
+export function useGitHubRepos() {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["github", "repos"],
+    queryFn: async () => {
+      const res = await apiClient<{
+        data: GitHubRepoItem[] | null;
+        error?: string;
+      }>("/api/github/repos");
+      return res;
+    },
+  });
+
+  return useMemo(
+    () => ({
+      repos: (data?.data as GitHubRepoItem[]) ?? [],
+      reposLoading: isLoading,
+      reposError: error,
+      githubNotConnected: data?.error === "github_not_connected",
+      tokenExpired: data?.error === "token_expired",
+    }),
+    [data, error, isLoading],
+  );
+}
+
+// ----------------------------------------------------------------------
 
 export function useGetPRsForThread(threadId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({

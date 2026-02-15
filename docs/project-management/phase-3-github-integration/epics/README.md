@@ -2,10 +2,10 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                               | Stories | Priority | Status      |
-| --- | ---------------------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E06 | [GitHub App & Auth](./epic-06-github-app-auth/README.md)                           | 2       | HIGH     | Not Started |
-| E07 | [Git Operations & PR Automation](./epic-07-git-operations-pr-automation/README.md) | 3       | MEDIUM   | Not Started |
+| ID  | Epic                                                                               | Stories | Priority | Status |
+| --- | ---------------------------------------------------------------------------------- | ------- | -------- | ------ |
+| E06 | [GitHub App & Auth](./epic-06-github-app-auth/README.md)                           | 2       | HIGH     | Done   |
+| E07 | [Git Operations & PR Automation](./epic-07-git-operations-pr-automation/README.md) | 3       | MEDIUM   | Done   |
 
 ## Dependency Graph
 

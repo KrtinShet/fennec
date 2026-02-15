@@ -15,11 +15,11 @@ MEDIUM -- Depends on E06 (GitHub App auth) and E01 (sandbox package).
 
 ## Stories
 
-| ID      | Story                                                                                     | Estimate       | Status      |
-| ------- | ----------------------------------------------------------------------------------------- | -------------- | ----------- |
-| E07-S01 | [Branch Management & Git Operations](./stories/story-e07-s01-branch-management/README.md) | Week 7 Day 1-2 | Not Started |
-| E07-S02 | [PR Creation & Management](./stories/story-e07-s02-pr-creation-management/README.md)      | Week 7 Day 2-4 | Not Started |
-| E07-S03 | [Git Checkpoint Flow](./stories/story-e07-s03-git-checkpoint-flow/README.md)              | Week 7 Day 4-5 | Not Started |
+| ID      | Story                                                                                     | Estimate       | Status |
+| ------- | ----------------------------------------------------------------------------------------- | -------------- | ------ |
+| E07-S01 | [Branch Management & Git Operations](./stories/story-e07-s01-branch-management/README.md) | Week 7 Day 1-2 | Done   |
+| E07-S02 | [PR Creation & Management](./stories/story-e07-s02-pr-creation-management/README.md)      | Week 7 Day 2-4 | Done   |
+| E07-S03 | [Git Checkpoint Flow](./stories/story-e07-s03-git-checkpoint-flow/README.md)              | Week 7 Day 4-5 | Done   |
 
 ## Technical Notes
 

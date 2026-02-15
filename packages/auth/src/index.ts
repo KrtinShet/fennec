@@ -21,6 +21,7 @@ export function createAuth(db: DB) {
       github: {
         clientId: process.env.GITHUB_CLIENT_ID!,
         clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+        scope: ["user:email", "read:user", "repo"],
       },
     },
     plugins: [bearer()],

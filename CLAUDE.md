@@ -66,6 +66,7 @@ fennec-v2/
 
 ## Conventions
 
+- **Git commits**: Do NOT include `Co-Authored-By` lines in commit messages
 - Use `@fennec/*` package naming
 - Exports via `src/index.ts` in each package
 - Strict TypeScript (`strict: true`)
@@ -284,6 +285,15 @@ Lead (coordinator)
 Project plans live in `docs/project-management/`. When completing tasks:
 
 1. **After finishing any task**, update the corresponding `tasks.md` file — check off completed items (`- [ ]` to `- [x]`).
-2. **After finishing all stories in an epic**, update the epic's status to "Done" in the phase README.
-3. **After finishing all epics in a phase**, update the phase status to "Done" in `docs/project-management/README.md`.
-4. **Agents and teammates** must update project management docs as part of task completion — never leave checkboxes unchecked for delivered work.
+2. **After finishing a story**, update the story's status to "Done" in **ALL** locations where it appears:
+   - The story's own README (if it has a status field)
+   - The epic-level `stories/README.md` index table
+   - The epic README's story table
+3. **After finishing all stories in an epic**, update the epic's status to "Done" in **ALL** locations:
+   - The epic's own README
+   - The phase-level `epics/README.md` index table
+4. **After finishing all epics in a phase**, update:
+   - The phase-level `sprints/README.md` sprint statuses to "Done"
+   - The phase README success criteria checkboxes
+   - The top-level `docs/project-management/README.md` phase status to "Done"
+5. **Agents and teammates** must update project management docs as part of task completion — never leave checkboxes unchecked or status tables saying "Not Started" for delivered work. Use `grep -r "Not Started" docs/project-management/<phase-dir>/` to catch any missed statuses.

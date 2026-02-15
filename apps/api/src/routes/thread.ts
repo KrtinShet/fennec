@@ -1,6 +1,13 @@
 import { Hono } from "hono";
 import { asc, eq, and } from "drizzle-orm";
-import { threadTurn, threadMessage, sessionSync } from "@fennec/db";
+import {
+  threadTurn,
+  threadMessage,
+  sessionSync,
+  githubPr,
+  githubCheckRun,
+  thread as threadTable,
+} from "@fennec/db";
 import { broadcastThreadUpdate } from "@fennec/realtime";
 import crypto from "node:crypto";
 import type { AuthEnv } from "../middleware/auth";
@@ -256,6 +263,83 @@ router.post("/threads/:id/reopen", async (c) => {
     const { id } = c.req.param();
     await threadStatusService.reopenThread({ db, threadId: id });
     return c.json({ data: { status: "awaiting_input" } });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+// ─── GitHub PR / Check Run Routes (Phase 3) ──────────────────────────────
+
+router.get("/threads/:id/pr", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+
+    const [row] = await db
+      .select({
+        prNumber: githubPr.prNumber,
+        title: githubPr.title,
+        state: githubPr.state,
+        htmlUrl: githubPr.htmlUrl,
+        draft: githubPr.draft,
+        diffFilesChanged: threadTable.diffFilesChanged,
+        diffInsertions: threadTable.diffInsertions,
+        diffDeletions: threadTable.diffDeletions,
+      })
+      .from(githubPr)
+      .leftJoin(threadTable, eq(githubPr.threadId, threadTable.id))
+      .where(eq(githubPr.threadId, id))
+      .limit(1);
+
+    if (!row) {
+      return c.json({ data: null });
+    }
+
+    return c.json({
+      data: {
+        prNumber: row.prNumber,
+        title: row.title,
+        state: row.state,
+        htmlUrl: row.htmlUrl,
+        draft: row.draft,
+        diffStats:
+          row.diffFilesChanged != null
+            ? {
+                filesChanged: row.diffFilesChanged,
+                insertions: row.diffInsertions ?? 0,
+                deletions: row.diffDeletions ?? 0,
+              }
+            : undefined,
+      },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.get("/threads/:threadId/prs", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    const data = await db
+      .select()
+      .from(githubPr)
+      .where(eq(githubPr.threadId, threadId));
+    return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.get("/threads/:threadId/check-runs", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    const data = await db
+      .select()
+      .from(githubCheckRun)
+      .where(eq(githubCheckRun.threadId, threadId));
+    return c.json({ data });
   } catch (err) {
     return handleError(err as Error, c);
   }

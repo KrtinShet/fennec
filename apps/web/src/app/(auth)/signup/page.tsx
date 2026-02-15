@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { authClient } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -52,10 +53,14 @@ export default function SignUpPage() {
 
   return (
     <div className="animate-fade-in">
-      <div className="mb-8 flex flex-col items-center gap-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--fennec-orange)]">
-          <span className="text-lg font-bold text-white">F</span>
-        </div>
+      <div className="mb-8 flex flex-col items-center gap-3">
+        <Image
+          src="/fennec-logo.svg"
+          alt="Fennec"
+          width={64}
+          height={64}
+          className="h-16 w-16"
+        />
         <h1 className="text-xl font-semibold tracking-tight">
           Create an account
         </h1>

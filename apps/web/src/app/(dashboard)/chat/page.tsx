@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ThreadType, AgentType, ExtendedThread } from "@/types/chat";
-import { AgentSelector } from "@/components/thread/agent-selector";
 
 // ─── Thread type configuration ───────────────────────────────────────────
 
@@ -326,17 +325,11 @@ export default function ChatPage() {
       </div>
 
       {/* Input always visible at bottom */}
-      <div className="shrink-0 px-4 pb-1 flex items-center gap-2 max-w-2xl mx-auto w-full">
-        <span className="text-[10px] text-muted-foreground/50">Agent:</span>
-        <AgentSelector
-          value={selectedAgent}
-          onValueChange={setSelectedAgent}
-          className="h-7 text-[11px] w-[120px] border-border/30"
-        />
-      </div>
       <MessageInput
         onSend={(content) => handleSend(content)}
         disabled={sending}
+        selectedAgent={selectedAgent}
+        onAgentChange={setSelectedAgent}
       />
     </div>
   );

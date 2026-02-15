@@ -188,8 +188,6 @@ export function CommandBar() {
   const { sprints, sprintsLoading } = useGetSprints(projectId);
   const { projects, projectsLoading } = useGetProjects(wsId);
 
-  const _isLoading = threadsLoading || tasksLoading || sprintsLoading;
-
   // ─── Actions ──────────────────────────────────────────────────────────
 
   const runCommand = useCallback(
@@ -596,7 +594,11 @@ export function CommandBar() {
               <Command.Item
                 key={project.id}
                 value={`project ${project.id} ${project.name}`}
-                keywords={[project.id, project.name, ...project.languages]}
+                keywords={[
+                  project.id,
+                  project.name,
+                  ...(project.languages ?? []),
+                ]}
                 onSelect={() =>
                   navigateWithRecent(`/projects/${project.id}`, {
                     id: project.id,

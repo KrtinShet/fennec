@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ModelSelector } from "./model-selector";
-import type { MessageAttachment } from "@/types/chat";
+import { AgentSelector } from "../thread/agent-selector";
+import type { MessageAttachment, AgentType } from "@/types/chat";
 
 // ─── Slash commands ──────────────────────────────────────────────────────────
 
@@ -107,6 +108,8 @@ export interface MessageInputHandle {
 interface MessageInputProps {
   onSend: (content: string, attachments?: MessageAttachment[]) => void;
   disabled?: boolean;
+  selectedAgent?: AgentType;
+  onAgentChange?: (agent: AgentType) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -119,7 +122,10 @@ const ACCEPTED_TYPES = ".txt,.pdf,.md,.docx,.csv";
 const TEXT_EXTENSIONS = [".txt", ".md", ".csv"];
 
 export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(
-  function MessageInput({ onSend, disabled }, ref) {
+  function MessageInput(
+    { onSend, disabled, selectedAgent, onAgentChange },
+    ref,
+  ) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [charCount, setCharCount] = useState(0);
@@ -512,6 +518,18 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(
                     </div>
                   </button>
                   <div className="h-4 w-px bg-border/40 mx-0.5" />
+                  {/* Agent selector */}
+                  {selectedAgent && onAgentChange && (
+                    <>
+                      <AgentSelector
+                        value={selectedAgent}
+                        onValueChange={onAgentChange}
+                        disabled={disabled}
+                        className="h-7 text-[11px] w-[140px] border-border/30"
+                      />
+                      <div className="h-4 w-px bg-border/40 mx-0.5" />
+                    </>
+                  )}
                   <ModelSelector />
                 </div>
                 <div className="flex items-center gap-2.5">

@@ -286,3 +286,43 @@ export function useReopenThread() {
     },
   });
 }
+
+// ----------------------------------------------------------------------
+
+interface PullRequest {
+  prNumber: number;
+  title: string;
+  state: "open" | "closed" | "merged";
+  htmlUrl: string;
+  draft?: boolean;
+  diffStats?: {
+    filesChanged: number;
+    insertions: number;
+    deletions: number;
+  };
+}
+
+export function useGetPRForThread(threadId: string) {
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: ["thread-pr", threadId],
+    queryFn: async () => {
+      const res = await apiClient<{ data: PullRequest | null }>(
+        `/api/threads/${threadId}/pr`,
+      );
+      return res.data;
+    },
+    enabled: !!threadId,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      pr: data ?? null,
+      prLoading: isLoading,
+      prError: error,
+      prValidating: isRefetching,
+    }),
+    [data, error, isLoading, isRefetching],
+  );
+
+  return memoizedValue;
+}

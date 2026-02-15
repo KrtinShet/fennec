@@ -28,6 +28,7 @@ import { adminRoutes } from "./routes/admin";
 import { onboardingRoutes } from "./routes/onboarding";
 import automationRoutes from "./routes/automation";
 import { budgetRoutes } from "./routes/budget";
+import { githubReposRouter } from "./routes/github-repos";
 import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
@@ -144,6 +145,7 @@ app.route("/", onboardingRoutes);
 app.route("/", automationRoutes);
 app.route("/", budgetRoutes);
 app.route("/", billingRoutes);
+app.route("/", githubReposRouter);
 
 const server = serve(
   {

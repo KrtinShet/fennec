@@ -20,6 +20,8 @@ import {
 import { ThreadStatusIndicator } from "./thread-status-indicator";
 import { ThreadActions } from "./thread-actions";
 import { AgentSelector, AGENT_OPTIONS } from "./agent-selector";
+import { PrLink, NoPrLink } from "./pr-link";
+import { useGetPRForThread } from "@/api/thread";
 import type { ThreadStatus } from "@/hooks/use-thread-stream";
 import type { ConnectionStatus } from "@/lib/websocket";
 import type { AgentType } from "@/types/chat";
@@ -157,6 +159,8 @@ export function ThreadHeader({
     onStop?.();
   }, [onStop]);
 
+  const { pr, prLoading } = useGetPRForThread(threadId);
+
   return (
     <TooltipProvider delayDuration={300}>
       <div
@@ -168,6 +172,21 @@ export function ThreadHeader({
         {/* ── Left: Title + Status ──────────────────────────────────── */}
         <EditableTitle title={title} onSave={onTitleSave} />
         <ThreadStatusIndicator status={threadStatus} />
+
+        {/* ── PR Link ───────────────────────────────────────────────── */}
+        {!prLoading &&
+          (pr ? (
+            <PrLink
+              prNumber={pr.prNumber}
+              title={pr.title}
+              htmlUrl={pr.htmlUrl}
+              state={pr.state}
+              draft={pr.draft}
+              diffStats={pr.diffStats}
+            />
+          ) : (
+            <NoPrLink />
+          ))}
 
         {/* ── Lock indicator ─────────────────────────────────────────── */}
         {lockInfo && (

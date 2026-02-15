@@ -93,10 +93,9 @@ export async function checkpointThread({
   await db
     .update(thread)
     .set({
-      // These columns will be added by T4
-      // diffFilesChanged: finalStats.filesChanged,
-      // diffInsertions: finalStats.insertions,
-      // diffDeletions: finalStats.deletions,
+      diffFilesChanged: finalStats.filesChanged,
+      diffInsertions: finalStats.insertions,
+      diffDeletions: finalStats.deletions,
     })
     .where(eq(thread.id, threadId));
 

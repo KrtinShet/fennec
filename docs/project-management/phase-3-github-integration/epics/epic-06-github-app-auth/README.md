@@ -14,10 +14,10 @@ E01 (Sandbox Package) -- sandbox environments need git access via installation t
 
 ## Stories
 
-| ID      | Story                                                                                     | Estimate       | Status      |
-| ------- | ----------------------------------------------------------------------------------------- | -------------- | ----------- |
-| E06-S01 | [GitHub App Setup & Token Management](./stories/story-e06-s01-github-app-setup/README.md) | Week 5 Day 1-3 | Not Started |
-| E06-S02 | [GitHub Webhook Handler](./stories/story-e06-s02-github-webhook-handler/README.md)        | Week 5 Day 3-5 | Not Started |
+| ID      | Story                                                                                     | Estimate       | Status |
+| ------- | ----------------------------------------------------------------------------------------- | -------------- | ------ |
+| E06-S01 | [GitHub App Setup & Token Management](./stories/story-e06-s01-github-app-setup/README.md) | Week 5 Day 1-3 | Done   |
+| E06-S02 | [GitHub Webhook Handler](./stories/story-e06-s02-github-webhook-handler/README.md)        | Week 5 Day 3-5 | Done   |
 
 ## Technical Notes
 

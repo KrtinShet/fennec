@@ -28,12 +28,12 @@ This phase **can be parallelized with Phase 2** (Realtime Streaming) as the depe
 
 ## Success Criteria
 
-- [ ] GitHub App generates installation tokens for authorized repos
-- [ ] Webhook signatures validate correctly; events are processed reliably
-- [ ] @fennec mentions in GitHub issues/PRs create threads in Fennec
-- [ ] PR events (opened, closed, merged) update DB records
-- [ ] Branches follow consistent naming: `fennec/<thread-slug>-<hash>`
-- [ ] Blobless clone and upstream sync work within sandboxes
-- [ ] Thread completion auto-creates a draft PR with AI-generated description
-- [ ] Checkpoint flow: agent completes turn -> commit -> push -> PR
-- [ ] Merge conflicts are detected and reported to the user
+- [x] GitHub App generates installation tokens for authorized repos
+- [x] Webhook signatures validate correctly; events are processed reliably
+- [ ] @fennec mentions in GitHub issues/PRs create threads in Fennec (deferred — requires external thread creation)
+- [x] PR events (opened, closed, merged) update DB records
+- [x] Branches follow consistent naming: `fennec/<thread-slug>-<hash>`
+- [x] Blobless clone and upstream sync work within sandboxes
+- [x] Thread completion auto-creates a draft PR with AI-generated description
+- [x] Checkpoint flow: agent completes turn -> commit -> push -> PR
+- [x] Merge conflicts are detected and reported to the user

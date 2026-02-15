@@ -105,6 +105,9 @@ export const thread = pgTable(
     }),
     lockType: lockTypeEnum("lock_type"),
     lockedAt: timestamp("locked_at"),
+    diffFilesChanged: integer("diff_files_changed"),
+    diffInsertions: integer("diff_insertions"),
+    diffDeletions: integer("diff_deletions"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at")
       .notNull()
