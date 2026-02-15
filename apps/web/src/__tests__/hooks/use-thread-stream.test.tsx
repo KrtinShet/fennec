@@ -361,7 +361,7 @@ describe("useThreadStream", () => {
     );
   });
 
-  it("debounced invalidation on agent_output", () => {
+  it("does not invalidate messages on agent_output (only on turn_complete)", () => {
     const { Wrapper, queryClient } = createWrapper();
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
@@ -378,17 +378,12 @@ describe("useThreadStream", () => {
       });
     });
 
-    // Not called yet (debounced at 100ms)
-    expect(invalidateSpy).not.toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: ["messages", "thread-1"] }),
-    );
-
-    // Advance past the debounce
     act(() => {
-      vi.advanceTimersByTime(150);
+      vi.advanceTimersByTime(500);
     });
 
-    expect(invalidateSpy).toHaveBeenCalledWith(
+    // Should NOT invalidate messages during streaming
+    expect(invalidateSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ["messages", "thread-1"] }),
     );
   });

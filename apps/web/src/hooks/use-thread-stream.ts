@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWebSocket } from "@/contexts/websocket-context";
 import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
@@ -61,22 +61,6 @@ export function useThreadStream(
 
   const connRef = useRef<RealtimeConnection | null>(null);
 
-  // Debounce timer for query invalidation
-  const invalidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const debouncedInvalidateMessages = useCallback(
-    (tid: string) => {
-      if (invalidateTimerRef.current) {
-        clearTimeout(invalidateTimerRef.current);
-      }
-      invalidateTimerRef.current = setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ["messages", tid] });
-        invalidateTimerRef.current = null;
-      }, 100);
-    },
-    [queryClient],
-  );
-
   useEffect(() => {
     if (!threadId || !enabled) {
       setConnectionStatus("disconnected");
@@ -103,9 +87,6 @@ export function useThreadStream(
         };
         setStreamingMessages((prev) => [...prev, msg]);
         setThreadStatus("working");
-
-        // Debounced invalidation so React Query picks up persisted messages
-        debouncedInvalidateMessages(threadId);
       },
     );
 
@@ -153,17 +134,8 @@ export function useThreadStream(
       unsubTurnComplete();
       conn.close();
       connRef.current = null;
-      if (invalidateTimerRef.current) {
-        clearTimeout(invalidateTimerRef.current);
-      }
     };
-  }, [
-    threadId,
-    enabled,
-    createThreadConnection,
-    queryClient,
-    debouncedInvalidateMessages,
-  ]);
+  }, [threadId, enabled, createThreadConnection, queryClient]);
 
   return {
     streamingMessages,
