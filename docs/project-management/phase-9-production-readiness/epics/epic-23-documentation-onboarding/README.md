@@ -14,10 +14,10 @@ LOW -- Needed for launch to reduce support burden and improve user activation.
 
 ## Stories
 
-| ID      | Story                                                                      | Estimate        | Status      |
-| ------- | -------------------------------------------------------------------------- | --------------- | ----------- |
-| E23-S01 | [User Documentation](./stories/story-e23-s01-user-documentation/README.md) | Week 21 Day 1-3 | Not Started |
-| E23-S02 | [Onboarding Flow](./stories/story-e23-s02-onboarding-flow/README.md)       | Week 21 Day 3-5 | Not Started |
+| ID      | Story                                                                      | Estimate        | Status |
+| ------- | -------------------------------------------------------------------------- | --------------- | ------ |
+| E23-S01 | [User Documentation](./stories/story-e23-s01-user-documentation/README.md) | Week 21 Day 1-3 | Done   |
+| E23-S02 | [Onboarding Flow](./stories/story-e23-s02-onboarding-flow/README.md)       | Week 21 Day 3-5 | Done   |
 
 ## Technical Notes
 

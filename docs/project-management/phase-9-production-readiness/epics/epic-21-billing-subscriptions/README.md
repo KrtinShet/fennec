@@ -14,11 +14,11 @@ LOW -- Needed for launch but not for core functionality.
 
 ## Stories
 
-| ID      | Story                                                                      | Estimate        | Status      |
-| ------- | -------------------------------------------------------------------------- | --------------- | ----------- |
-| E21-S01 | [Stripe Integration](./stories/story-e21-s01-stripe-integration/README.md) | Week 19 Day 1-3 | Not Started |
-| E21-S02 | [Credit System](./stories/story-e21-s02-credit-system/README.md)           | Week 19 Day 3-5 | Not Started |
-| E21-S03 | [Usage Metering](./stories/story-e21-s03-usage-metering/README.md)         | Week 20 Day 1-2 | Not Started |
+| ID      | Story                                                                      | Estimate        | Status |
+| ------- | -------------------------------------------------------------------------- | --------------- | ------ |
+| E21-S01 | [Stripe Integration](./stories/story-e21-s01-stripe-integration/README.md) | Week 19 Day 1-3 | Done   |
+| E21-S02 | [Credit System](./stories/story-e21-s02-credit-system/README.md)           | Week 19 Day 3-5 | Done   |
+| E21-S03 | [Usage Metering](./stories/story-e21-s03-usage-metering/README.md)         | Week 20 Day 1-2 | Done   |
 
 ## Technical Notes
 

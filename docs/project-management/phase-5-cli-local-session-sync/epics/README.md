@@ -2,10 +2,10 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                   | Stories | Priority | Status      |
-| --- | ---------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E11 | [CLI Core Infrastructure](./epic-11-cli-core-infrastructure/README.md) | 3       | MEDIUM   | Not Started |
-| E12 | [Session Sync (Pull/Push)](./epic-12-session-sync/README.md)           | 5       | HIGH     | Not Started |
+| ID  | Epic                                                                   | Stories | Priority | Status |
+| --- | ---------------------------------------------------------------------- | ------- | -------- | ------ |
+| E11 | [CLI Core Infrastructure](./epic-11-cli-core-infrastructure/README.md) | 3       | MEDIUM   | Done   |
+| E12 | [Session Sync (Pull/Push)](./epic-12-session-sync/README.md)           | 5       | HIGH     | Done   |
 
 ## Dependency Graph
 

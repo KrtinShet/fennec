@@ -258,12 +258,17 @@ export const cliRouter = os.router({
 
 const cliRoutes = new Hono<AuthEnv>();
 
-// The ORPC handler is mounted at /cli/*
-// For now, expose the router as a JSON-RPC-style endpoint
+// The ORPC handler will be mounted at /cli/* when the Hono adapter is available.
+// CLI commands currently use standard REST routes (threads, tasks, etc.) directly.
 cliRoutes.all("/cli/*", async (c) => {
-  // TODO: Wire @orpc/server Hono adapter when available
-  // For now, CLI commands use standard REST routes
-  return c.json({ error: "Use REST endpoints directly" }, 501);
+  return c.json(
+    {
+      error:
+        "ORPC endpoint not yet available. CLI commands use REST routes directly.",
+      docs: "/api/health",
+    },
+    501,
+  );
 });
 
 export { cliRoutes };

@@ -2,10 +2,10 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                                         | Stories | Priority | Status      |
-| --- | -------------------------------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E13 | [Multi-Agent Support](./epic-13-multi-agent-support/README.md)                               | 4       | MEDIUM   | Not Started |
-| E14 | [Environment & Credential Management](./epic-14-environment-credential-management/README.md) | 4       | MEDIUM   | Not Started |
+| ID  | Epic                                                                                         | Stories | Priority | Status |
+| --- | -------------------------------------------------------------------------------------------- | ------- | -------- | ------ |
+| E13 | [Multi-Agent Support](./epic-13-multi-agent-support/README.md)                               | 4       | MEDIUM   | Done   |
+| E14 | [Environment & Credential Management](./epic-14-environment-credential-management/README.md) | 4       | MEDIUM   | Done   |
 
 ## Dependency Graph
 

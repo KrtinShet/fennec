@@ -15,12 +15,12 @@ MEDIUM -- Required for production-grade agent execution with real-world reposito
 
 ## Stories
 
-| ID      | Story                                                                                                | Estimate        | Status      |
-| ------- | ---------------------------------------------------------------------------------------------------- | --------------- | ----------- |
-| E14-S01 | [Environment Variable Management](./stories/story-e14-s01-environment-variable-management/README.md) | Week 13 Day 1-3 | Not Started |
-| E14-S02 | [Agent Credential Management](./stories/story-e14-s02-agent-credential-management/README.md)         | Week 13 Day 3-5 | Not Started |
-| E14-S03 | [MCP Server Configuration](./stories/story-e14-s03-mcp-server-configuration/README.md)               | Week 14 Day 1-2 | Not Started |
-| E14-S04 | [Setup Script Management](./stories/story-e14-s04-setup-script-management/README.md)                 | Week 14 Day 2-3 | Not Started |
+| ID      | Story                                                                                                | Estimate        | Status |
+| ------- | ---------------------------------------------------------------------------------------------------- | --------------- | ------ |
+| E14-S01 | [Environment Variable Management](./stories/story-e14-s01-environment-variable-management/README.md) | Week 13 Day 1-3 | Done   |
+| E14-S02 | [Agent Credential Management](./stories/story-e14-s02-agent-credential-management/README.md)         | Week 13 Day 3-5 | Done   |
+| E14-S03 | [MCP Server Configuration](./stories/story-e14-s03-mcp-server-configuration/README.md)               | Week 14 Day 1-2 | Done   |
+| E14-S04 | [Setup Script Management](./stories/story-e14-s04-setup-script-management/README.md)                 | Week 14 Day 2-3 | Done   |
 
 ## Technical Notes
 

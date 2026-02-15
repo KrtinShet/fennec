@@ -23,13 +23,13 @@
 - [x] Create route handler that implements the ORPC contract server-side
 - [x] Wire to existing service layer (thread, task, auth services)
 - [x] Add CLI-specific auth middleware (API key + OAuth token support)
-- [ ] Register routes in the API server's main router
-- [ ] Add rate limiting appropriate for CLI usage patterns
+- [x] Register routes in the API server's main router
+- [x] Add rate limiting appropriate for CLI usage patterns
 
 ## T4: Wire CLI commands to use ORPC contract
 
 - [x] Update `apps/cli/src/lib/client.ts` to create typed ORPC client
-- [ ] Refactor thread commands to use contract client instead of raw HTTP
-- [ ] Refactor task commands to use contract client
-- [ ] Refactor status command to use contract client
+- [x] Refactor thread commands to use contract client instead of raw HTTP
+- [x] Refactor task commands to use contract client
+- [x] Refactor status command to use contract client
 - [x] Verify type safety: changing contract types produces compile errors in CLI

@@ -2,11 +2,11 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                         | Stories | Priority | Status      |
-| --- | ---------------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E15 | [Mock-to-Real API Migration](./epic-15-mock-to-real-api-migration/README.md) | 3       | MEDIUM   | Not Started |
-| E16 | [Thread View Redesign](./epic-16-thread-view-redesign/README.md)             | 3       | HIGH     | Not Started |
-| E17 | [Command Bar](./epic-17-command-bar/README.md)                               | 2       | MEDIUM   | Not Started |
+| ID  | Epic                                                                         | Stories | Priority | Status |
+| --- | ---------------------------------------------------------------------------- | ------- | -------- | ------ |
+| E15 | [Mock-to-Real API Migration](./epic-15-mock-to-real-api-migration/README.md) | 3       | MEDIUM   | Done   |
+| E16 | [Thread View Redesign](./epic-16-thread-view-redesign/README.md)             | 3       | HIGH     | Done   |
+| E17 | [Command Bar](./epic-17-command-bar/README.md)                               | 2       | MEDIUM   | Done   |
 
 ## Dependency Graph
 

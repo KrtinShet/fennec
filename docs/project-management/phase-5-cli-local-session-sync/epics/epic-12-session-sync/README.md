@@ -17,13 +17,13 @@ HIGH -- Key differentiating feature for Fennec.
 
 ## Stories
 
-| ID      | Story                                                                                          | Estimate        | Status      |
-| ------- | ---------------------------------------------------------------------------------------------- | --------------- | ----------- |
-| E12-S01 | [Session Lock API](./stories/story-e12-s01-session-lock-api/README.md)                         | Week 11 Day 1-2 | Not Started |
-| E12-S02 | [Session Pull Command](./stories/story-e12-s02-session-pull-command/README.md)                 | Week 11 Day 2-4 | Not Started |
-| E12-S03 | [Session Push Command](./stories/story-e12-s03-session-push-command/README.md)                 | Week 11 Day 4-5 | Not Started |
-| E12-S04 | [Session Status & End Commands](./stories/story-e12-s04-session-status-end-commands/README.md) | Week 12 Day 1-2 | Not Started |
-| E12-S05 | [Transcript Sync API](./stories/story-e12-s05-transcript-sync-api/README.md)                   | Week 12 Day 2-3 | Not Started |
+| ID      | Story                                                                                          | Estimate        | Status |
+| ------- | ---------------------------------------------------------------------------------------------- | --------------- | ------ |
+| E12-S01 | [Session Lock API](./stories/story-e12-s01-session-lock-api/README.md)                         | Week 11 Day 1-2 | Done   |
+| E12-S02 | [Session Pull Command](./stories/story-e12-s02-session-pull-command/README.md)                 | Week 11 Day 2-4 | Done   |
+| E12-S03 | [Session Push Command](./stories/story-e12-s03-session-push-command/README.md)                 | Week 11 Day 4-5 | Done   |
+| E12-S04 | [Session Status & End Commands](./stories/story-e12-s04-session-status-end-commands/README.md) | Week 12 Day 1-2 | Done   |
+| E12-S05 | [Transcript Sync API](./stories/story-e12-s05-transcript-sync-api/README.md)                   | Week 12 Day 2-3 | Done   |
 
 ## Technical Notes
 

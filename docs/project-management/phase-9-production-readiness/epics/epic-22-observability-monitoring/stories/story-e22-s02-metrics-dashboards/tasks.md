@@ -31,6 +31,6 @@
 
 - [x] Create `GET /api/admin/health` route returning system-wide health summary
 - [x] Include: active sandboxes, pending tasks, error rate (last hour), avg latency
-- [ ] Build admin panel page with system health cards and sparkline charts
-- [ ] Show recent alerts and their resolution status
+- [x] Build admin panel page with system health cards and sparkline charts
+- [x] Show recent alerts and their resolution status
 - [x] Restrict admin panel access to admin users only

@@ -14,11 +14,11 @@ E03 (API Execution Services) -- real API endpoints must exist before hooks can b
 
 ## Stories
 
-| ID      | Story                                                                                    | Estimate        | Status      |
-| ------- | ---------------------------------------------------------------------------------------- | --------------- | ----------- |
-| E15-S01 | [Remove Mock Data Store](./stories/story-e15-s01-remove-mock-data-store/README.md)       | Week 13 Day 1-2 | Not Started |
-| E15-S02 | [Activity & Cost API Wiring](./stories/story-e15-s02-activity-cost-api-wiring/README.md) | Week 13 Day 2-3 | Not Started |
-| E15-S03 | [Flow API Wiring](./stories/story-e15-s03-flow-api-wiring/README.md)                     | Week 13 Day 3-4 | Not Started |
+| ID      | Story                                                                                    | Estimate        | Status |
+| ------- | ---------------------------------------------------------------------------------------- | --------------- | ------ |
+| E15-S01 | [Remove Mock Data Store](./stories/story-e15-s01-remove-mock-data-store/README.md)       | Week 13 Day 1-2 | Done   |
+| E15-S02 | [Activity & Cost API Wiring](./stories/story-e15-s02-activity-cost-api-wiring/README.md) | Week 13 Day 2-3 | Done   |
+| E15-S03 | [Flow API Wiring](./stories/story-e15-s03-flow-api-wiring/README.md)                     | Week 13 Day 3-4 | Done   |
 
 ## Technical Notes
 

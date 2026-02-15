@@ -33,13 +33,13 @@ The CLI provides authentication, thread/task management, and the session pull/pu
 
 ## Success Criteria
 
-- [ ] `fennec auth login` authenticates via browser OAuth and stores token
-- [ ] `fennec auth login --token <key>` authenticates via API key for CI/headless
-- [ ] `fennec thread create/list/show` and `fennec task list` work against real API
-- [ ] `fennec session pull <thread-id>` downloads branch, transcript, acquires lock
-- [ ] User can immediately run `claude --resume <sessionId>` after pull
-- [ ] `fennec session push` syncs git changes + transcript + releases lock
-- [ ] `fennec session status` shows full local/remote sync state
-- [ ] `fennec session end` pushes and transitions thread to awaiting_input
-- [ ] Locking prevents cloud agent from running while session is locally checked out
-- [ ] Stale locks auto-expire after 24 hours
+- [x] `fennec auth login` authenticates via browser OAuth and stores token
+- [x] `fennec auth login --token <key>` authenticates via API key for CI/headless
+- [x] `fennec thread create/list/show` and `fennec task list` work against real API
+- [x] `fennec session pull <thread-id>` downloads branch, transcript, acquires lock
+- [x] User can immediately run `claude --resume <sessionId>` after pull
+- [x] `fennec session push` syncs git changes + transcript + releases lock
+- [x] `fennec session status` shows full local/remote sync state
+- [x] `fennec session end` pushes and transitions thread to awaiting_input
+- [x] Locking prevents cloud agent from running while session is locally checked out
+- [x] Stale locks auto-expire after 24 hours

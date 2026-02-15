@@ -14,10 +14,10 @@ LOW -- Essential for production operations but not for feature development.
 
 ## Stories
 
-| ID      | Story                                                                                | Estimate        | Status      |
-| ------- | ------------------------------------------------------------------------------------ | --------------- | ----------- |
-| E22-S01 | [Logging & Error Tracking](./stories/story-e22-s01-logging-error-tracking/README.md) | Week 21 Day 1-2 | Not Started |
-| E22-S02 | [Metrics & Dashboards](./stories/story-e22-s02-metrics-dashboards/README.md)         | Week 21 Day 2-4 | Not Started |
+| ID      | Story                                                                                | Estimate        | Status |
+| ------- | ------------------------------------------------------------------------------------ | --------------- | ------ |
+| E22-S01 | [Logging & Error Tracking](./stories/story-e22-s01-logging-error-tracking/README.md) | Week 21 Day 1-2 | Done   |
+| E22-S02 | [Metrics & Dashboards](./stories/story-e22-s02-metrics-dashboards/README.md)         | Week 21 Day 2-4 | Done   |
 
 ## Technical Notes
 

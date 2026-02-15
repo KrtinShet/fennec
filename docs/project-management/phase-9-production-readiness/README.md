@@ -29,12 +29,12 @@ This is the **final phase** -- it depends on all prior phases being stable.
 
 ## Success Criteria
 
-- [ ] Users can subscribe to Free, Pro, or Team plans via Stripe checkout
-- [ ] Subscription status is accurately displayed and enforced
-- [ ] Credits deduct on agent execution; users can purchase more credits
-- [ ] Usage is metered and billed for Pro tier via Stripe metered billing
-- [ ] Structured logs and error tracking capture all production events
-- [ ] Metrics dashboard displays key system health indicators
-- [ ] Alerts fire on error rate spikes, sandbox failures, and API latency issues
-- [ ] New users can onboard via documentation or guided wizard
-- [ ] All major features are documented with getting started guides
+- [x] Users can subscribe to Free, Pro, or Team plans via Stripe checkout
+- [x] Subscription status is accurately displayed and enforced
+- [x] Credits deduct on agent execution; users can purchase more credits
+- [x] Usage is metered and billed for Pro tier via Stripe metered billing
+- [x] Structured logs and error tracking capture all production events
+- [x] Metrics dashboard displays key system health indicators
+- [x] Alerts fire on error rate spikes, sandbox failures, and API latency issues
+- [x] New users can onboard via documentation or guided wizard
+- [x] All major features are documented with getting started guides

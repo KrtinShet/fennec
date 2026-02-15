@@ -2,11 +2,11 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                       | Stories | Priority | Status      |
-| --- | -------------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E21 | [Billing & Subscriptions](./epic-21-billing-subscriptions/README.md)       | 3       | LOW      | Not Started |
-| E22 | [Observability & Monitoring](./epic-22-observability-monitoring/README.md) | 2       | LOW      | Not Started |
-| E23 | [Documentation & Onboarding](./epic-23-documentation-onboarding/README.md) | 2       | LOW      | Not Started |
+| ID  | Epic                                                                       | Stories | Priority | Status |
+| --- | -------------------------------------------------------------------------- | ------- | -------- | ------ |
+| E21 | [Billing & Subscriptions](./epic-21-billing-subscriptions/README.md)       | 3       | LOW      | Done   |
+| E22 | [Observability & Monitoring](./epic-22-observability-monitoring/README.md) | 2       | LOW      | Done   |
+| E23 | [Documentation & Onboarding](./epic-23-documentation-onboarding/README.md) | 2       | LOW      | Done   |
 
 ## Dependency Graph
 

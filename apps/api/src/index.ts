@@ -2,9 +2,14 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleError } from "./middleware/error-handler";
+import { requestMetrics } from "./middleware/request-metrics";
 import { authMiddleware, type AuthEnv } from "./middleware/auth";
 import { createAuth } from "@fennec/auth";
 import { getDb } from "./lib/db";
+import { initSentry } from "./lib/sentry";
+
+// Initialize Sentry early (no-op if SENTRY_DSN is not set)
+initSentry();
 import workspaceRoutes from "./routes/workspace";
 import projectRoutes from "./routes/project";
 import repositoryRoutes from "./routes/repository";
@@ -30,6 +35,8 @@ import automationRoutes from "./routes/automation";
 import { budgetRoutes } from "./routes/budget";
 import { githubReposRouter } from "./routes/github-repos";
 import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
+import { brainRoutes } from "./routes/brain";
+import { cliRoutes } from "./routes/cli";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
@@ -47,6 +54,9 @@ app.use(
     allowHeaders: ["Content-Type", "Authorization", "X-Daemon-Token"],
   }),
 );
+
+// ─── Request Metrics ──────────────────────────────────────────────────
+app.use("*", requestMetrics);
 
 // ─── Error Handler ──────────────────────────────────────────────────────
 app.onError(handleError);
@@ -146,6 +156,8 @@ app.route("/", automationRoutes);
 app.route("/", budgetRoutes);
 app.route("/", billingRoutes);
 app.route("/", githubReposRouter);
+app.route("/", brainRoutes);
+app.route("/", cliRoutes);
 
 const server = serve(
   {

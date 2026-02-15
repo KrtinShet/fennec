@@ -14,11 +14,11 @@ E03 (API Execution Services) -- CLI needs API endpoints to communicate with.
 
 ## Stories
 
-| ID      | Story                                                                                | Estimate       | Status      |
-| ------- | ------------------------------------------------------------------------------------ | -------------- | ----------- |
-| E11-S01 | [CLI Auth & Configuration](./stories/story-e11-s01-cli-auth-configuration/README.md) | Week 9 Day 1-2 | Not Started |
-| E11-S02 | [CLI Core Commands](./stories/story-e11-s02-cli-core-commands/README.md)             | Week 9 Day 2-4 | Not Started |
-| E11-S03 | [CLI API Contract](./stories/story-e11-s03-cli-api-contract/README.md)               | Week 9 Day 4-5 | Not Started |
+| ID      | Story                                                                                | Estimate       | Status |
+| ------- | ------------------------------------------------------------------------------------ | -------------- | ------ |
+| E11-S01 | [CLI Auth & Configuration](./stories/story-e11-s01-cli-auth-configuration/README.md) | Week 9 Day 1-2 | Done   |
+| E11-S02 | [CLI Core Commands](./stories/story-e11-s02-cli-core-commands/README.md)             | Week 9 Day 2-4 | Done   |
+| E11-S03 | [CLI API Contract](./stories/story-e11-s03-cli-api-contract/README.md)               | Week 9 Day 4-5 | Done   |
 
 ## Technical Notes
 

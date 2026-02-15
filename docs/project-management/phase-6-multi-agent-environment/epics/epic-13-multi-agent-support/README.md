@@ -14,12 +14,12 @@ E02 (Daemon Package) -- The existing Claude adapter must be refactored into the 
 
 ## Stories
 
-| ID      | Story                                                                                           | Estimate        | Status      |
-| ------- | ----------------------------------------------------------------------------------------------- | --------------- | ----------- |
-| E13-S01 | [Agent Adapter Framework](./stories/story-e13-s01-agent-adapter-framework/README.md)            | Week 11 Day 1-2 | Not Started |
-| E13-S02 | [Gemini Agent Adapter](./stories/story-e13-s02-gemini-agent-adapter/README.md)                  | Week 11 Day 2-3 | Not Started |
-| E13-S03 | [Codex, Amp & OpenCode Adapters](./stories/story-e13-s03-codex-amp-opencode-adapters/README.md) | Week 11 Day 3-4 | Not Started |
-| E13-S04 | [Agent Selection UI](./stories/story-e13-s04-agent-selection-ui/README.md)                      | Week 11 Day 4-5 | Not Started |
+| ID      | Story                                                                                           | Estimate        | Status |
+| ------- | ----------------------------------------------------------------------------------------------- | --------------- | ------ |
+| E13-S01 | [Agent Adapter Framework](./stories/story-e13-s01-agent-adapter-framework/README.md)            | Week 11 Day 1-2 | Done   |
+| E13-S02 | [Gemini Agent Adapter](./stories/story-e13-s02-gemini-agent-adapter/README.md)                  | Week 11 Day 2-3 | Done   |
+| E13-S03 | [Codex, Amp & OpenCode Adapters](./stories/story-e13-s03-codex-amp-opencode-adapters/README.md) | Week 11 Day 3-4 | Done   |
+| E13-S04 | [Agent Selection UI](./stories/story-e13-s04-agent-selection-ui/README.md)                      | Week 11 Day 4-5 | Done   |
 
 ## Technical Notes
 

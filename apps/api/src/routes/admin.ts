@@ -37,4 +37,55 @@ adminRoutes.get("/admin/health", async (c) => {
   }
 });
 
+// GET /admin/dashboard — aggregated metrics for admin UI
+adminRoutes.get("/admin/dashboard", async (c) => {
+  try {
+    const db = getDb();
+    const metrics = getMetrics();
+    const summary = metrics.getSummary();
+
+    // DB health probe
+    let dbLatencyMs = 0;
+    let dbStatus: "ok" | "error" = "ok";
+    try {
+      const start = Date.now();
+      await db.execute("SELECT 1");
+      dbLatencyMs = Date.now() - start;
+    } catch {
+      dbStatus = "error";
+    }
+
+    const mem = process.memoryUsage();
+
+    return c.json({
+      data: {
+        system: {
+          uptime: process.uptime(),
+          memoryMb: {
+            rss: Math.round(mem.rss / 1024 / 1024),
+            heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+            heapTotal: Math.round(mem.heapTotal / 1024 / 1024),
+          },
+          nodeVersion: process.version,
+        },
+        database: { status: dbStatus, latencyMs: dbLatencyMs },
+        api: {
+          totalRequests:
+            (summary.fennec_api_requests_total as { value?: number })?.value ??
+            0,
+          totalErrors:
+            (summary.fennec_api_errors_total as { value?: number })?.value ?? 0,
+          activeRequests:
+            (summary.fennec_api_active_requests as { value?: number })?.value ??
+            0,
+          requestDuration: summary.fennec_api_request_duration_seconds ?? null,
+        },
+        metrics: summary,
+      },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
 export { adminRoutes };

@@ -38,6 +38,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { CostPeriod, CostGroupBy } from "@/types/cost";
+import { BudgetSettings } from "@/components/cost/budget-settings";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -1136,6 +1137,9 @@ export default function CostsPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Budget Settings */}
+        <BudgetSettings workspaceId={workspaceId} />
       </div>
     </div>
   );

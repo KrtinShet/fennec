@@ -64,6 +64,13 @@ export async function acquireLock({
     throw new ConflictError(check.reason!);
   }
 
+  // Log stale lock expiration if we're replacing an expired lock
+  if (row.lockedBy && row.lockedAt && isLockStale(row.lockedAt)) {
+    console.log(
+      `[lock] Stale lock expired for thread ${threadId} (was held by ${row.lockedBy} since ${row.lockedAt.toISOString()})`,
+    );
+  }
+
   const now = new Date();
   const expiresAt = new Date(now.getTime() + LOCK_TIMEOUT_MS);
 

@@ -31,10 +31,10 @@ Phase 6 extends Fennec beyond Claude Code to support multiple AI agent backends 
 
 ## Success Criteria
 
-- [ ] Daemon can spawn Claude, Gemini, Codex, Amp, and OpenCode agents through a unified interface
-- [ ] All agent outputs are normalized to a common message format
-- [ ] Users can select which agent to use per thread from the UI
-- [ ] Environment variables are encrypted at rest and injected into sandboxes
-- [ ] Agent credentials (API keys, OAuth tokens) are securely stored and injected
-- [ ] MCP server configurations merge built-in tools with user-defined tools
-- [ ] Custom setup scripts execute during sandbox boot with output logged
+- [x] Daemon can spawn Claude, Gemini, Codex, Amp, and OpenCode agents through a unified interface
+- [x] All agent outputs are normalized to a common message format
+- [x] Users can select which agent to use per thread from the UI
+- [x] Environment variables are encrypted at rest and injected into sandboxes
+- [x] Agent credentials (API keys, OAuth tokens) are securely stored and injected
+- [x] MCP server configurations merge built-in tools with user-defined tools
+- [x] Custom setup scripts execute during sandbox boot with output logged

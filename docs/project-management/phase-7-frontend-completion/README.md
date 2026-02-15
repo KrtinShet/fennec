@@ -26,9 +26,9 @@ Phase 7 completes the web frontend by migrating all mock data hooks to real API 
 
 ## Success Criteria
 
-- [ ] No mock data remains in the codebase; `apps/web/src/api/mock/` directory is deleted
-- [ ] All hooks call real API endpoints and handle loading/error states correctly
-- [ ] Thread view displays chat and terminal in a resizable split panel layout
-- [ ] Messages render tool calls, diffs, costs, and timestamps beautifully
-- [ ] Cmd+K opens command bar with fuzzy search across all entities
-- [ ] All Vitest and Playwright tests pass after migration
+- [x] No mock data remains in the codebase; `apps/web/src/api/mock/` directory is deleted
+- [x] All hooks call real API endpoints and handle loading/error states correctly
+- [x] Thread view displays chat and terminal in a resizable split panel layout
+- [x] Messages render tool calls, diffs, costs, and timestamps beautifully
+- [x] Cmd+K opens command bar with fuzzy search across all entities
+- [x] All Vitest and Playwright tests pass after migration

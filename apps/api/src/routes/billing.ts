@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
@@ -16,6 +16,17 @@ import {
   getWorkspaceUsage,
   getUsageTimeSeries,
 } from "../services/billing";
+import {
+  getStripe,
+  isStripeConfigured,
+  createCustomer,
+  createCheckoutSession,
+  createCreditCheckoutSession,
+  createPortalSession,
+  retrieveSubscription,
+  constructWebhookEvent,
+} from "../services/stripe";
+
 // Tier configuration (duplicated from @fennec/types to avoid import issues)
 const TIER_CONFIG = {
   free: {
@@ -67,12 +78,6 @@ const CREDIT_PACKAGES = [
   { id: "credits_1000", amount: 1000, priceUsd: 70, label: "1,000 credits" },
 ] as const;
 
-function getStripe() {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("STRIPE_SECRET_KEY not configured");
-  return new Stripe(key);
-}
-
 const billingRoutes = new Hono<AuthEnv>();
 
 // ─── Subscription ───────────────────────────────────────────────────────────
@@ -117,6 +122,10 @@ billingRoutes.get("/billing/subscription", async (c) => {
 // POST /billing/checkout
 billingRoutes.post("/billing/checkout", async (c) => {
   try {
+    if (!isStripeConfigured()) {
+      return c.json({ error: { message: "Stripe is not configured" } }, 503);
+    }
+
     const userId = c.get("userId");
     const { priceId, workspaceId, successUrl, cancelUrl } = await c.req.json();
 
@@ -127,30 +136,27 @@ billingRoutes.post("/billing/checkout", async (c) => {
       );
     }
 
-    const stripe = getStripe();
     const db = getDb();
 
     // Get or create Stripe customer
-    let sub = await getSubscription({ db, workspaceId });
+    const sub = await getSubscription({ db, workspaceId });
     let customerId = sub?.stripeCustomerId;
 
     if (!customerId) {
-      const customer = await stripe.customers.create({
-        metadata: { userId, workspaceId },
-      });
+      const customer = await createCustomer({ userId, workspaceId });
       customerId = customer.id;
     }
 
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      mode: "subscription",
-      line_items: [{ price: priceId, quantity: 1 }],
-      success_url:
+    const session = await createCheckoutSession({
+      customerId,
+      priceId,
+      workspaceId,
+      userId,
+      successUrl:
         successUrl ??
         `${process.env.BETTER_AUTH_URL}/settings?tab=billing&success=true`,
-      cancel_url:
+      cancelUrl:
         cancelUrl ?? `${process.env.BETTER_AUTH_URL}/settings?tab=billing`,
-      metadata: { workspaceId, userId },
     });
 
     return c.json({ data: { url: session.url } });
@@ -162,11 +168,14 @@ billingRoutes.post("/billing/checkout", async (c) => {
 // POST /billing/portal
 billingRoutes.post("/billing/portal", async (c) => {
   try {
+    if (!isStripeConfigured()) {
+      return c.json({ error: { message: "Stripe is not configured" } }, 503);
+    }
+
     const { workspaceId } = await c.req.json();
     if (!workspaceId)
       return c.json({ error: { message: "workspaceId required" } }, 400);
 
-    const stripe = getStripe();
     const db = getDb();
     const sub = await getSubscription({ db, workspaceId });
 
@@ -174,9 +183,9 @@ billingRoutes.post("/billing/portal", async (c) => {
       return c.json({ error: { message: "No active subscription" } }, 400);
     }
 
-    const session = await stripe.billingPortal.sessions.create({
-      customer: sub.stripeCustomerId,
-      return_url: `${process.env.BETTER_AUTH_URL}/settings?tab=billing`,
+    const session = await createPortalSession({
+      customerId: sub.stripeCustomerId,
+      returnUrl: `${process.env.BETTER_AUTH_URL}/settings?tab=billing`,
     });
 
     return c.json({ data: { url: session.url } });
@@ -203,32 +212,27 @@ billingRoutes.get("/credits/balance", async (c) => {
 // POST /credits/purchase
 billingRoutes.post("/credits/purchase", async (c) => {
   try {
+    if (!isStripeConfigured()) {
+      return c.json({ error: { message: "Stripe is not configured" } }, 503);
+    }
+
     const userId = c.get("userId");
     const { packageId, successUrl, cancelUrl } = await c.req.json();
 
     const pkg = CREDIT_PACKAGES.find((p: { id: string }) => p.id === packageId);
     if (!pkg) return c.json({ error: { message: "Invalid package" } }, 400);
 
-    const stripe = getStripe();
-
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      line_items: [
-        {
-          price_data: {
-            currency: "usd",
-            product_data: { name: pkg.label },
-            unit_amount: pkg.priceUsd * 100,
-          },
-          quantity: 1,
-        },
-      ],
-      success_url:
+    const session = await createCreditCheckoutSession({
+      packageLabel: pkg.label,
+      priceUsdCents: pkg.priceUsd * 100,
+      userId,
+      packageId,
+      creditAmount: pkg.amount,
+      successUrl:
         successUrl ??
         `${process.env.BETTER_AUTH_URL}/settings?tab=billing&credits=success`,
-      cancel_url:
+      cancelUrl:
         cancelUrl ?? `${process.env.BETTER_AUTH_URL}/settings?tab=billing`,
-      metadata: { userId, packageId, creditAmount: String(pkg.amount) },
     });
 
     return c.json({ data: { url: session.url } });
@@ -305,7 +309,6 @@ const webhookRoutes = new Hono();
 
 webhookRoutes.post("/billing/webhook", async (c) => {
   try {
-    const stripe = getStripe();
     const sig = c.req.header("stripe-signature");
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -320,7 +323,7 @@ webhookRoutes.post("/billing/webhook", async (c) => {
     let event: Stripe.Event;
 
     try {
-      event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
+      event = constructWebhookEvent(rawBody, sig, webhookSecret);
     } catch {
       return c.json({ error: { message: "Invalid webhook signature" } }, 400);
     }
@@ -344,7 +347,7 @@ webhookRoutes.post("/billing/webhook", async (c) => {
           });
         } else if (workspaceId && userId && session.subscription) {
           // Subscription checkout
-          const stripeSubscription = await stripe.subscriptions.retrieve(
+          const stripeSubscription = await retrieveSubscription(
             session.subscription as string,
           );
           const priceId = stripeSubscription.items.data[0]?.price.id;

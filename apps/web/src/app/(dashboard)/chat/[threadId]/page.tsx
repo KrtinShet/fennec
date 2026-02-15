@@ -12,16 +12,22 @@ import { PRDCard } from "@/components/chat/prd-card";
 import { SprintPlanCard } from "@/components/chat/sprint-plan-card";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useGetMessages, useGetThreads, useSendMessage } from "@/api/thread";
+import {
+  useGetMessages,
+  useGetThreads,
+  useSendMessage,
+  useGetThread,
+  useCompleteThread,
+} from "@/api/thread";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
-import { Pencil, Check, X, Terminal, ArrowDown } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { useThreadStream } from "@/hooks/use-thread-stream";
 import { StreamingMessages } from "@/components/chat/streaming-message";
-import { ConnectionIndicator } from "@/components/chat/connection-indicator";
-import { ThreadStatusBadge } from "@/components/chat/thread-status-badge";
+import { SplitPanelLayout } from "@/components/thread/split-panel-layout";
+import { ThreadHeader } from "@/components/thread/thread-header";
+import { TerminalSidePanel } from "@/components/thread/terminal-side-panel";
 import type {
   Message,
   MessageAttachment,
@@ -138,20 +144,6 @@ function tryParsePRDDraft(content: string): PRDDraft | null {
   return null;
 }
 
-// ─── Loading skeleton for the header ──────────────────────────────────────
-
-function HeaderSkeleton() {
-  return (
-    <div className="flex items-center gap-4 border-b border-border/50 bg-card/50 backdrop-blur-sm px-6 py-3.5">
-      <Skeleton className="h-5 w-48" />
-      <Skeleton className="h-5 w-20 rounded-full" />
-      <div className="flex-1" />
-      <Skeleton className="h-4 w-24" />
-      <Skeleton className="h-4 w-20" />
-    </div>
-  );
-}
-
 // ─── Loading skeleton for the message area ────────────────────────────────
 
 function MessagesSkeleton() {
@@ -194,86 +186,6 @@ function MessagesSkeleton() {
         </div>
       ))}
     </div>
-  );
-}
-
-// ─── Editable title ───────────────────────────────────────────────────────
-
-function EditableTitle({
-  title,
-  onSave,
-}: {
-  title: string;
-  onSave: (newTitle: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(title);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setValue(title);
-  }, [title]);
-
-  useEffect(() => {
-    if (editing && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
-  }, [editing]);
-
-  const handleSave = () => {
-    const trimmed = value.trim();
-    if (trimmed && trimmed !== title) {
-      onSave(trimmed);
-    } else {
-      setValue(title);
-    }
-    setEditing(false);
-  };
-
-  const handleCancel = () => {
-    setValue(title);
-    setEditing(false);
-  };
-
-  if (editing) {
-    return (
-      <div className="flex items-center gap-1.5">
-        <input
-          ref={inputRef}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSave();
-            if (e.key === "Escape") handleCancel();
-          }}
-          onBlur={handleSave}
-          className="bg-muted/50 border border-border/60 rounded-lg px-2 py-1 text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring/40 min-w-[200px]"
-        />
-        <button
-          onClick={handleSave}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-emerald-400 hover:bg-emerald-500/10 transition-colors"
-        >
-          <Check className="h-3.5 w-3.5" />
-        </button>
-        <button
-          onClick={handleCancel}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      onClick={() => setEditing(true)}
-      className="group flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-foreground/80 transition-colors"
-    >
-      <span className="truncate max-w-[300px]">{title}</span>
-      <Pencil className="h-3 w-3 text-muted-foreground/40 opacity-0 group-hover:opacity-100 transition-opacity" />
-    </button>
   );
 }
 
@@ -430,14 +342,16 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id || "";
   const { threads, threadsLoading } = useGetThreads(projectId, workspaceId);
+  const { thread: threadDetail } = useGetThread(threadId);
   const { messages, messagesLoading } = useGetMessages(threadId);
   const sendMessage = useSendMessage(threadId);
+  const completeThread = useCompleteThread();
 
   // ── Thread streaming (real-time agent output) ─────────────────────
   const { streamingMessages, threadStatus, connectionStatus, isStreaming } =
     useThreadStream(threadId);
 
-  // ── Resolve the current thread from mock data ───────────────────────
+  // ── Resolve the current thread ───────────────────────────────────
   const currentThread = useMemo(() => {
     return threads.find((t) => t.id === threadId) || null;
   }, [threads, threadId]);
@@ -453,12 +367,13 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(
     null,
   );
+  const [terminalOpen, setTerminalOpen] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
-  // ── Sync loading state with mock messages ───────────────────────────
+  // ── Sync loading state with messages ───────────────────────────
   /* eslint-disable react-hooks/set-state-in-effect -- syncing derived state from async query */
   useEffect(() => {
     if (!messagesLoading) {
@@ -565,7 +480,6 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   // ── Clear pending user message once it appears in the real list ────
   useEffect(() => {
     if (pendingUserMessage && messages.length > 0) {
-      // Check last few messages for a matching user message
       for (
         let i = messages.length - 1;
         i >= Math.max(0, messages.length - 3);
@@ -595,12 +509,11 @@ export default function ThreadPage({ params }: ThreadPageProps) {
 
   // ── Send handler ──────────────────────────────────────────────────
   const handleSend = useCallback(
-    (content: string, attachments?: MessageAttachment[]) => {
+    (content: string, _attachments?: MessageAttachment[]) => {
       setPendingUserMessage(content);
       setSending(true);
       setStreamStatus("thinking");
-      sendMessage.mutate({ content, attachments });
-      // Scroll to bottom immediately
+      sendMessage.mutate({ content });
       requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
       });
@@ -615,6 +528,13 @@ export default function ThreadPage({ params }: ThreadPageProps) {
 
   // ── Thread metadata ─────────────────────────────────────────────────
   const threadType = currentThread?.type || "freeform";
+
+  // ── Sandbox info from thread detail ────────────────────────────────
+  const sandboxId =
+    (threadDetail as unknown as { sandboxId?: string })?.sandboxId ?? null;
+  const sandboxProvider =
+    (threadDetail as unknown as { sandboxProvider?: string })
+      ?.sandboxProvider ?? null;
 
   // ── Build message elements with date separators ─────────────────────
   const messageElements = useMemo(() => {
@@ -654,39 +574,60 @@ export default function ThreadPage({ params }: ThreadPageProps) {
     return elements;
   }, [messages, threadId, handleSend]);
 
+  // ── Toggle terminal ───────────────────────────────────────────────
+  const handleToggleTerminal = useCallback(() => {
+    setTerminalOpen((prev) => !prev);
+  }, []);
+
+  // ── Mark complete ──────────────────────────────────────────────────
+  const handleMarkComplete = useCallback(() => {
+    completeThread.mutate(threadId);
+  }, [completeThread, threadId]);
+
+  // ── Stop agent ─────────────────────────────────────────────────────
+  const handleStop = useCallback(async () => {
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+      await fetch(`${apiUrl}/api/thread-queue/stop`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ threadId, threadChatId: threadId }),
+      });
+    } catch {
+      // stop failure is non-fatal
+    }
+  }, [threadId]);
+
+  // ── Git info from thread detail ────────────────────────────────────
+  const gitInfo = useMemo(() => {
+    const detail = threadDetail as unknown as {
+      branch?: string;
+      commitHash?: string;
+      commitMessage?: string;
+      repositoryUrl?: string;
+    };
+    if (!detail?.branch) return null;
+    return {
+      branch: detail.branch,
+      commitHash: detail.commitHash,
+      commitMessage: detail.commitMessage,
+      repoUrl: detail.repositoryUrl,
+    };
+  }, [threadDetail]);
+
+  // ── Model info from thread detail ──────────────────────────────────
+  const modelInfo = useMemo(() => {
+    if (!currentThread?.agentModel) return null;
+    return { name: currentThread.agentModel };
+  }, [currentThread?.agentModel]);
+
   // ═════════════════════════════════════════════════════════════════════
-  // RENDER
+  // RENDER — Left panel: chat messages + input
   // ═════════════════════════════════════════════════════════════════════
 
-  return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      {/* ── Minimal Header ───────────────────────────────────────── */}
-      {threadsLoading || !currentThread ? (
-        <HeaderSkeleton />
-      ) : (
-        <div className="flex items-center gap-3 px-6 py-2.5 border-b border-border/30">
-          <EditableTitle title={threadTitle} onSave={handleTitleSave} />
-          <ThreadStatusBadge status={threadStatus} />
-          <ConnectionIndicator status={connectionStatus} />
-          <div className="flex-1" />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground h-7"
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent("fennec:open-terminal", {
-                  detail: { threadId, title: threadTitle },
-                }),
-              );
-            }}
-          >
-            <Terminal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Terminal</span>
-          </Button>
-        </div>
-      )}
-
+  const chatPanel = (
+    <div className="flex h-full flex-col">
       {/* ── Scrollable Message Area ────────────────────────────────── */}
       {loading ? (
         <MessagesSkeleton />
@@ -770,7 +711,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
             setHasNewMessages(false);
             setUserScrolledUp(false);
           }}
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-[#FF6B2B] px-4 py-2 text-xs font-medium text-white shadow-lg hover:bg-[#FF6B2B]/90 transition-all animate-slide-in-bottom"
+          className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-[#FF6B2B] px-4 py-2 text-xs font-medium text-white shadow-lg hover:bg-[#FF6B2B]/90 transition-all animate-slide-in-bottom"
         >
           <ArrowDown className="h-3 w-3" />
           New messages
@@ -784,6 +725,62 @@ export default function ThreadPage({ params }: ThreadPageProps) {
           sending ||
           (threadStatus !== "idle" && threadStatus !== "awaiting_input")
         }
+      />
+    </div>
+  );
+
+  // ═════════════════════════════════════════════════════════════════════
+  // RENDER — Right panel: terminal
+  // ═════════════════════════════════════════════════════════════════════
+
+  const terminalPanel = (
+    <TerminalSidePanel
+      threadId={threadId}
+      sandboxId={sandboxId}
+      sandboxProvider={sandboxProvider}
+      onClose={handleToggleTerminal}
+    />
+  );
+
+  // ═════════════════════════════════════════════════════════════════════
+  // RENDER — Full page
+  // ═════════════════════════════════════════════════════════════════════
+
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden">
+      {/* ── Thread Header ─────────────────────────────────────────── */}
+      {threadsLoading || !currentThread ? (
+        <div className="flex items-center gap-4 border-b border-border/50 bg-card/50 backdrop-blur-sm px-6 py-3.5">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+          <div className="flex-1" />
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ) : (
+        <ThreadHeader
+          threadId={threadId}
+          title={threadTitle}
+          onTitleSave={handleTitleSave}
+          threadStatus={threadStatus}
+          connectionStatus={connectionStatus}
+          gitInfo={gitInfo}
+          modelInfo={modelInfo}
+          agentType={currentThread.agentType}
+          onToggleTerminal={handleToggleTerminal}
+          terminalOpen={terminalOpen}
+          onStop={handleStop}
+          onMarkComplete={handleMarkComplete}
+        />
+      )}
+
+      {/* ── Split Panel: Chat + Terminal ───────────────────────────── */}
+      <SplitPanelLayout
+        leftPanel={chatPanel}
+        rightPanel={terminalPanel}
+        rightPanelCollapsed={!terminalOpen}
+        onCollapsedChange={(collapsed) => setTerminalOpen(!collapsed)}
+        className="flex-1"
       />
     </div>
   );

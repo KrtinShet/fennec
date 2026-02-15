@@ -15,11 +15,11 @@ HIGH -- Critical for web agent interaction. The thread view is the primary inter
 
 ## Stories
 
-| ID      | Story                                                                                        | Estimate        | Status      |
-| ------- | -------------------------------------------------------------------------------------------- | --------------- | ----------- |
-| E16-S01 | [Split Panel Layout (Chat + Terminal)](./stories/story-e16-s01-split-panel-layout/README.md) | Week 15 Day 1-2 | Not Started |
-| E16-S02 | [Thread Header & Controls](./stories/story-e16-s02-thread-header-controls/README.md)         | Week 15 Day 2-3 | Not Started |
-| E16-S03 | [Message List Polish](./stories/story-e16-s03-message-list-polish/README.md)                 | Week 15 Day 3-5 | Not Started |
+| ID      | Story                                                                                        | Estimate        | Status |
+| ------- | -------------------------------------------------------------------------------------------- | --------------- | ------ |
+| E16-S01 | [Split Panel Layout (Chat + Terminal)](./stories/story-e16-s01-split-panel-layout/README.md) | Week 15 Day 1-2 | Done   |
+| E16-S02 | [Thread Header & Controls](./stories/story-e16-s02-thread-header-controls/README.md)         | Week 15 Day 2-3 | Done   |
+| E16-S03 | [Message List Polish](./stories/story-e16-s03-message-list-polish/README.md)                 | Week 15 Day 3-5 | Done   |
 
 ## Technical Notes
 

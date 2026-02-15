@@ -31,7 +31,7 @@
 - [x] Create `isLockStale(lockedAt: Date): boolean` helper
 - [x] On lock acquisition, check if existing lock is stale and auto-expire it
 - [x] Add scheduled cleanup job or check-on-access pattern for stale locks
-- [ ] Log stale lock expirations for debugging
+- [x] Log stale lock expirations for debugging
 
 ## T5: Update queue processor to check lock before dispatching
 
