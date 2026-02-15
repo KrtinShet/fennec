@@ -2,11 +2,11 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                   | Stories | Priority | Status      |
-| --- | ---------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E18 | [Cost Intelligence](./epic-18-cost-intelligence/README.md)             | 3       | MEDIUM   | Not Started |
-| E19 | [Brain Agent (Mission Decomposition)](./epic-19-brain-agent/README.md) | 3       | MEDIUM   | Not Started |
-| E20 | [Flow Builder & Automations](./epic-20-flow-builder/README.md)         | 3       | LOW      | Not Started |
+| ID  | Epic                                                                   | Stories | Priority | Status |
+| --- | ---------------------------------------------------------------------- | ------- | -------- | ------ |
+| E18 | [Cost Intelligence](./epic-18-cost-intelligence/README.md)             | 3       | MEDIUM   | Done   |
+| E19 | [Brain Agent (Mission Decomposition)](./epic-19-brain-agent/README.md) | 3       | MEDIUM   | Done   |
+| E20 | [Flow Builder & Automations](./epic-20-flow-builder/README.md)         | 3       | LOW      | Done   |
 
 ## Dependency Graph
 

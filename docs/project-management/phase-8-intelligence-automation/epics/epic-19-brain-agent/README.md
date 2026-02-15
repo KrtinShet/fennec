@@ -15,11 +15,11 @@ MEDIUM -- Key differentiator for Fennec's autonomous workflow but requires stabl
 
 ## Stories
 
-| ID      | Story                                                                                              | Estimate        | Status      |
-| ------- | -------------------------------------------------------------------------------------------------- | --------------- | ----------- |
-| E19-S01 | [Mission Decomposition Pipeline](./stories/story-e19-s01-mission-decomposition-pipeline/README.md) | Week 17 Day 1-3 | Not Started |
-| E19-S02 | [Task Approval & Execution](./stories/story-e19-s02-task-approval-execution/README.md)             | Week 17 Day 3-5 | Not Started |
-| E19-S03 | [Parallel Worker Execution](./stories/story-e19-s03-parallel-worker-execution/README.md)           | Week 18 Day 1-2 | Not Started |
+| ID      | Story                                                                                              | Estimate        | Status |
+| ------- | -------------------------------------------------------------------------------------------------- | --------------- | ------ |
+| E19-S01 | [Mission Decomposition Pipeline](./stories/story-e19-s01-mission-decomposition-pipeline/README.md) | Week 17 Day 1-3 | Done   |
+| E19-S02 | [Task Approval & Execution](./stories/story-e19-s02-task-approval-execution/README.md)             | Week 17 Day 3-5 | Done   |
+| E19-S03 | [Parallel Worker Execution](./stories/story-e19-s03-parallel-worker-execution/README.md)           | Week 18 Day 1-2 | Done   |
 
 ## Technical Notes
 

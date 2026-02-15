@@ -29,11 +29,11 @@ This phase depends on Phases 1-4 being stable (execution pipeline, realtime stre
 
 ## Success Criteria
 
-- [ ] Every agent execution records accurate cost data (model, tokens, USD)
-- [ ] Cost dashboard shows spend breakdowns by project, model, thread, and time period
-- [ ] Budget limits enforce warnings at 80% and hard stops at 100%
-- [ ] Brain agent decomposes missions into structured task proposals with dependencies
-- [ ] Task proposals can be approved, edited, or dismissed from the thread view
-- [ ] Independent tasks execute in parallel sandboxes
-- [ ] Flow builder allows visual creation of multi-step automation pipelines
-- [ ] Flow execution engine supports triggers, conditions, and approval gates
+- [x] Every agent execution records accurate cost data (model, tokens, USD)
+- [x] Cost dashboard shows spend breakdowns by project, model, thread, and time period
+- [x] Budget limits enforce warnings at 80% and hard stops at 100%
+- [x] Brain agent decomposes missions into structured task proposals with dependencies
+- [x] Task proposals can be approved, edited, or dismissed from the thread view
+- [x] Independent tasks execute in parallel sandboxes
+- [x] Flow builder allows visual creation of multi-step automation pipelines
+- [x] Flow execution engine supports triggers, conditions, and approval gates

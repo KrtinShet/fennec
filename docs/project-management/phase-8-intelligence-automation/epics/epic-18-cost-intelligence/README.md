@@ -14,11 +14,11 @@ E03 (API Execution Services) -- daemon must emit cost events from agent result d
 
 ## Stories
 
-| ID      | Story                                                                        | Estimate        | Status      |
-| ------- | ---------------------------------------------------------------------------- | --------------- | ----------- |
-| E18-S01 | [Cost Event Tracking](./stories/story-e18-s01-cost-event-tracking/README.md) | Week 17 Day 1-2 | Not Started |
-| E18-S02 | [Cost Dashboard](./stories/story-e18-s02-cost-dashboard/README.md)           | Week 17 Day 2-4 | Not Started |
-| E18-S03 | [Budget Controls](./stories/story-e18-s03-budget-controls/README.md)         | Week 17 Day 4-5 | Not Started |
+| ID      | Story                                                                        | Estimate        | Status |
+| ------- | ---------------------------------------------------------------------------- | --------------- | ------ |
+| E18-S01 | [Cost Event Tracking](./stories/story-e18-s01-cost-event-tracking/README.md) | Week 17 Day 1-2 | Done   |
+| E18-S02 | [Cost Dashboard](./stories/story-e18-s02-cost-dashboard/README.md)           | Week 17 Day 2-4 | Done   |
+| E18-S03 | [Budget Controls](./stories/story-e18-s03-budget-controls/README.md)         | Week 17 Day 4-5 | Done   |
 
 ## Technical Notes
 

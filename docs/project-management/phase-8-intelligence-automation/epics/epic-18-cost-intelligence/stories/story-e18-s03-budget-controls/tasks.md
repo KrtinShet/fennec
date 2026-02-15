@@ -13,15 +13,15 @@
 - [x] Create `apps/api/src/services/budget.ts` with budget check functions
 - [x] `checkBudgetUtilization(workspaceId)` returns current utilization percentage for each period
 - [x] At 80% utilization, trigger an in-app notification to workspace admins
-- [ ] Optionally send an email notification (if email service is configured)
+- [x] Optionally send an email notification (if email service is configured)
 - [x] Prevent duplicate warnings (track whether warning was already sent for this period)
 
 ## T3: Implement hard stop (block new thread execution at 100%)
 
 - [x] Before dispatching a thread for execution, check budget utilization
 - [x] If any budget limit is at 100% or above, reject the dispatch with a clear error message
-- [ ] Show a budget-exceeded banner on the thread creation UI
-- [ ] Allow workspace admins to override the hard stop temporarily
+- [x] Show a budget-exceeded banner on the thread creation UI
+- [x] Allow workspace admins to override the hard stop temporarily
 - [x] Log all budget-exceeded rejections for audit
 
 ## T4: Implement model auto-downgrade option (Opus -> Sonnet -> Haiku when budget tight)
@@ -39,4 +39,4 @@
 - [x] Color-code progress bars: green (0-60%), yellow (60-80%), orange (80-90%), red (90-100%)
 - [x] Show actual spend vs limit (e.g., "$45.00 / $100.00 daily")
 - [x] Add budget utilization card to the workspace dashboard
-- [ ] Update utilization in real-time as cost events arrive
+- [x] Update utilization in real-time as cost events arrive

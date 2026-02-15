@@ -15,11 +15,11 @@ LOW -- Advanced feature for Phase 3+. Depends on stable execution and GitHub web
 
 ## Stories
 
-| ID      | Story                                                                            | Estimate        | Status      |
-| ------- | -------------------------------------------------------------------------------- | --------------- | ----------- |
-| E20-S01 | [Automation CRUD](./stories/story-e20-s01-automation-crud/README.md)             | Week 19 Day 1-2 | Not Started |
-| E20-S02 | [Flow Builder UI](./stories/story-e20-s02-flow-builder-ui/README.md)             | Week 19 Day 2-5 | Not Started |
-| E20-S03 | [Flow Execution Engine](./stories/story-e20-s03-flow-execution-engine/README.md) | Week 20 Day 1-3 | Not Started |
+| ID      | Story                                                                            | Estimate        | Status |
+| ------- | -------------------------------------------------------------------------------- | --------------- | ------ |
+| E20-S01 | [Automation CRUD](./stories/story-e20-s01-automation-crud/README.md)             | Week 19 Day 1-2 | Done   |
+| E20-S02 | [Flow Builder UI](./stories/story-e20-s02-flow-builder-ui/README.md)             | Week 19 Day 2-5 | Done   |
+| E20-S03 | [Flow Execution Engine](./stories/story-e20-s03-flow-execution-engine/README.md) | Week 20 Day 1-3 | Done   |
 
 ## Technical Notes
 
