@@ -5,7 +5,7 @@ import { ChevronDown, Globe, Monitor, Smartphone, Tablet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Version } from "@/api/mock/versions";
+import type { Version } from "@/types/version";
 
 // Gradient palettes per version to visually differentiate versions
 const VERSION_GRADIENTS: string[] = [

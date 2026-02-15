@@ -6,9 +6,15 @@ export const defaultUnixSocketPath = "/tmp/fennec-daemon.sock";
 export const DAEMON_VERSION = "1";
 
 /** Supported AI agent types */
-export type AIAgent = "claudeCode";
+export type AIAgent = "claudeCode" | "gemini" | "codex" | "amp" | "opencode";
 
-export const AIAgentSchema = z.enum(["claudeCode"]);
+export const AIAgentSchema = z.enum([
+  "claudeCode",
+  "gemini",
+  "codex",
+  "amp",
+  "opencode",
+]);
 
 // ---------- Incoming daemon message schemas ----------
 

@@ -41,7 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { PullCommandCard } from "@/components/pull-command-card";
 import { VersionTimeline } from "@/components/version-timeline";
 import { VisualPreview } from "@/components/visual-preview";
-import { getSprintVersions } from "@/api/mock/versions";
+import type { Version } from "@/types/version";
 import type { SprintStatus, SprintWithTasks } from "@/types/sprint";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -557,8 +557,8 @@ export default function SprintDetailPage() {
     return sum;
   }, [sprint, taskCostMap]);
 
-  // Sprint versions
-  const sprintVersions = getSprintVersions(sprintId);
+  // Sprint versions (TODO: fetch from API)
+  const sprintVersions: Version[] = [];
 
   // Burndown chart data
   const burndownData = useMemo(() => {

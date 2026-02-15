@@ -19,6 +19,11 @@
       "import": "./src/runtime.ts",
       "require": "./src/runtime.ts",
       "default": "./src/runtime.ts"
+    },
+    "./adapters": {
+      "import": "./src/adapter.types.ts",
+      "require": "./src/adapter.types.ts",
+      "default": "./src/adapter.types.ts"
     }
   },
   "engines": {

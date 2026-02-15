@@ -1,42 +1,21 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiClient, USE_REAL_API } from "@/lib/client";
-import type { ExtendedRepository } from "@/api/mock/data";
-import {
-  getRepositoriesByWorkspace,
-  getRepositoriesByProject,
-  createRepository as storeCreateRepository,
-  updateRepository as storeUpdateRepository,
-  deleteRepository as storeDeleteRepository,
-  storeEmitter,
-} from "@/api/mock/store";
+import { apiClient } from "@/lib/client";
+import type { ExtendedRepository } from "@/types/repository";
 
 export function useGetRepositories(workspaceId: string) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["repositories", workspaceId],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedRepository[] }>(
-          `/api/workspaces/${workspaceId}/repositories`,
-        );
-        return res.data;
-      }
-      return getRepositoriesByWorkspace(workspaceId);
+      const res = await apiClient<{ data: ExtendedRepository[] }>(
+        `/api/workspaces/${workspaceId}/repositories`,
+      );
+      return res.data;
     },
     enabled: !!workspaceId,
   });
-
-  useEffect(() => {
-    return storeEmitter.on("repositories", () => {
-      queryClient.invalidateQueries({
-        queryKey: ["repositories", workspaceId],
-      });
-    });
-  }, [workspaceId, queryClient]);
 
   return useMemo(
     () => ({
@@ -51,29 +30,16 @@ export function useGetRepositories(workspaceId: string) {
 }
 
 export function useGetRepositoriesByProject(projectId: string) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["repositories", "project", projectId],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedRepository[] }>(
-          `/api/projects/${projectId}/repositories`,
-        );
-        return res.data;
-      }
-      return getRepositoriesByProject(projectId);
+      const res = await apiClient<{ data: ExtendedRepository[] }>(
+        `/api/projects/${projectId}/repositories`,
+      );
+      return res.data;
     },
     enabled: !!projectId,
   });
-
-  useEffect(() => {
-    return storeEmitter.on("repositories", () => {
-      queryClient.invalidateQueries({
-        queryKey: ["repositories", "project", projectId],
-      });
-    });
-  }, [projectId, queryClient]);
 
   return useMemo(
     () => ({
@@ -99,17 +65,14 @@ export function useCreateRepository() {
       label?: string;
       languages?: string[];
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedRepository }>(
-          `/api/projects/${data.projectId}/repositories`,
-          {
-            method: "POST",
-            body: JSON.stringify(data),
-          },
-        );
-        return res.data;
-      }
-      return storeCreateRepository(data);
+      const res = await apiClient<{ data: ExtendedRepository }>(
+        `/api/projects/${data.projectId}/repositories`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        },
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["repositories"] });
@@ -130,17 +93,14 @@ export function useUpdateRepository() {
         >
       >;
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedRepository }>(
-          `/api/repositories/${data.id}`,
-          {
-            method: "PUT",
-            body: JSON.stringify(data.updates),
-          },
-        );
-        return res.data;
-      }
-      storeUpdateRepository(data.id, data.updates);
+      const res = await apiClient<{ data: ExtendedRepository }>(
+        `/api/repositories/${data.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(data.updates),
+        },
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["repositories"] });
@@ -153,13 +113,9 @@ export function useDeleteRepository() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (USE_REAL_API) {
-        await apiClient<{ data: null }>(`/api/repositories/${id}`, {
-          method: "DELETE",
-        });
-        return;
-      }
-      storeDeleteRepository(id);
+      await apiClient<{ data: null }>(`/api/repositories/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["repositories"] });

@@ -9,7 +9,7 @@ export interface MessageAttachment {
 export interface Message {
   id: string;
   threadId: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "system";
   content: string;
   createdAt: string;
   /** Discriminator for special message types rendered as cards */
@@ -154,4 +154,23 @@ export interface SprintAction {
   startDate: string;
   endDate: string;
   reasoning: string;
+}
+
+// ─── Extended types (previously in mock/data.ts) ─────────────────────────
+
+export type ThreadType =
+  | "meeting_notes"
+  | "brainstorm"
+  | "planning"
+  | "debug"
+  | "freeform";
+
+export type AgentType = "claude" | "gemini" | "codex" | "amp" | "opencode";
+
+export interface ExtendedThread extends Thread {
+  type: ThreadType;
+  agentType?: AgentType | null;
+  agentModel?: string | null;
+  messageCount: number;
+  lastMessagePreview: string;
 }

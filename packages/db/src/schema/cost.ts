@@ -4,6 +4,7 @@ import {
   timestamp,
   uuid,
   real,
+  integer,
   jsonb,
   index,
 } from "drizzle-orm/pg-core";
@@ -11,6 +12,7 @@ import { sql } from "drizzle-orm";
 import { workspace } from "./workspace";
 import { project } from "./project";
 import { task } from "./task";
+import { thread } from "./thread";
 
 export const costEvent = pgTable(
   "cost_event",
@@ -27,8 +29,13 @@ export const costEvent = pgTable(
     taskId: uuid("task_id").references(() => task.id, {
       onDelete: "set null",
     }),
-    threadId: uuid("thread_id"),
+    threadId: uuid("thread_id").references(() => thread.id, {
+      onDelete: "set null",
+    }),
     type: text("type").notNull(),
+    model: text("model"),
+    inputTokens: integer("input_tokens").default(0),
+    outputTokens: integer("output_tokens").default(0),
     amountUsd: real("amount_usd").notNull(),
     metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -39,5 +46,10 @@ export const costEvent = pgTable(
     index("cost_event_workspace_id_idx").on(table.workspaceId),
     index("cost_event_project_id_idx").on(table.projectId),
     index("cost_event_task_id_idx").on(table.taskId),
+    index("cost_event_thread_id_idx").on(table.threadId),
+    index("cost_event_workspace_created_idx").on(
+      table.workspaceId,
+      table.createdAt,
+    ),
   ],
 );

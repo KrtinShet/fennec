@@ -37,7 +37,7 @@ import {
 } from "@/hooks/use-live-task-stream";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { getProjectsForWorkspace, getFlowById } from "@/api/mock/data";
+import { useGetProjects } from "@/api/project";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -378,11 +378,11 @@ export default function CockpitDashboard() {
 
   const { entries: liveEntries } = useLiveTaskStream({ maxEntries: 8 });
 
+  const { projects: projectsList } = useGetProjects(workspaceId);
+
   const projectMap = useMemo(() => {
-    if (!workspaceId) return new Map<string, string>();
-    const projects = getProjectsForWorkspace(workspaceId);
-    return new Map(projects.map((p) => [p.id, p.name]));
-  }, [workspaceId]);
+    return new Map(projectsList.map((p) => [p.id, p.name]));
+  }, [projectsList]);
 
   const last7Days = useMemo(() => {
     if (!timeSeries.length) return [];
@@ -614,7 +614,7 @@ export default function CockpitDashboard() {
             ) : (
               <div className="space-y-3">
                 {pendingApprovals.map((run) => {
-                  const flow = getFlowById(run.flow_id);
+                  const flow = null as { name: string } | null; // TODO: fetch flow by ID from API
                   return (
                     <ApprovalCard
                       key={run.id}

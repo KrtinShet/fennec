@@ -4,6 +4,7 @@ import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
+import { isThreadLocked } from "./thread";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -222,6 +223,15 @@ export class ThreadQueueProcessor {
 
     if (!threadRow) {
       await this.failTask(taskRecord.id, `Thread ${threadId} not found`);
+      return;
+    }
+
+    // Check if thread is locked — skip dispatch if so
+    if (isThreadLocked(threadRow)) {
+      console.log(
+        `[queue] Thread ${threadId} is locked by ${threadRow.lockedBy}, re-queuing task ${taskRecord.id}`,
+      );
+      await this.requeueTask(taskRecord.id);
       return;
     }
 

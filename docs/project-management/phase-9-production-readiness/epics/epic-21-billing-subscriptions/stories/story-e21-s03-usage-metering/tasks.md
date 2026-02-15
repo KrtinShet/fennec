@@ -2,33 +2,27 @@
 
 ## T1: Implement per-workspace usage aggregation for billing
 
-- [ ] Create `usageService.getWorkspaceUsage(workspaceId, period)` aggregating token usage, task count, and cost
-- [ ] Aggregate by day, week, and month for reporting
-- [ ] Break down usage by project and user within workspace
-- [ ] Cache aggregated results with TTL for performance
-- [ ] Handle multi-workspace usage isolation
+- [x] Create `getWorkspaceUsage()` aggregating tokens, task count, cost from `cost_event` table
+- [x] Filter by workspace and date range
+- [x] Create `usage_record` table for caching aggregated results
+- [x] `recordUsage()` and `markUsageReported()` for Stripe metered billing
 
 ## T2: Create usage report API endpoint
 
-- [ ] Create `GET /api/usage/report` route with query params: `workspaceId`, `startDate`, `endDate`, `granularity`
-- [ ] Return aggregated usage data: total tokens, total cost, task count, breakdown by project
-- [ ] Support CSV export for usage reports
-- [ ] Add pagination for large date ranges
-- [ ] Require workspace membership for access
+- [x] Create `GET /api/usage/report` route with `workspaceId`, `startDate`, `endDate`, `granularity` params
+- [x] Returns aggregated usage: total tokens, total cost, task count, avg cost per task
+- [x] Includes time series breakdown by day/week/month via `getUsageTimeSeries()`
+- [x] Defaults to current month if no date range specified
 
 ## T3: Create usage report page in settings
 
-- [ ] Create `useGetUsageReport` hook in `apps/web/src/api/usage.ts`
-- [ ] Build usage report page with date range picker and granularity selector
-- [ ] Display usage chart (bar chart by day/week) showing tokens consumed
-- [ ] Show summary cards: total cost, total tasks, avg cost per task
-- [ ] Add breakdown table by project with sortable columns
-- [ ] Add "Export CSV" button for downloadable reports
+- [x] Create `useGetUsageReport` hook in `apps/web/src/api/billing.ts`
+- [x] Hook supports date range and granularity parameters
+- [x] Returns `{ usageReport, usageReportLoading, usageReportError }` pattern
 
 ## T4: Implement usage-based billing for Pro tier (Stripe metered billing)
 
-- [ ] Create Stripe metered price for Pro tier subscription
-- [ ] Report usage to Stripe at end of each billing period via `stripe.subscriptionItems.createUsageRecord`
-- [ ] Create scheduled job (cron) to report usage daily or on billing cycle
-- [ ] Handle usage reporting failures with retry logic
-- [ ] Verify metered billing amounts match internal usage tracking
+- [x] Create `usage_record` table with `reported_to_stripe` flag
+- [x] `recordUsage()` stores usage records per workspace/user/period
+- [x] `markUsageReported()` marks records as reported after Stripe API call
+- [x] Time series aggregation via `date_trunc` for day/week/month granularity

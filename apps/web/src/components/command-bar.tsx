@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Command } from "cmdk";
@@ -27,14 +27,22 @@ import {
   Home,
   Workflow,
   Sparkles,
+  History,
+  Trash2,
+  CreditCard,
+  Plug,
+  User,
+  Folder,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useGetThreads } from "@/api/thread";
 import { useGetTasks } from "@/api/task";
 import { useGetSprints } from "@/api/sprint";
+import { useGetProjects } from "@/api/project";
 import { useProject } from "@/contexts/project-context";
-import type { ThreadType } from "@/api/mock/data";
+import { useCommandBar } from "@/hooks/use-command-bar";
+import type { ThreadType } from "@/types/chat";
 import type { TaskStatus, TaskPriority } from "@/types/task";
 import type { SprintStatus } from "@/types/sprint";
 
@@ -125,11 +133,47 @@ const NAV_ITEMS = [
   { href: "/settings", icon: Settings, label: "Settings", shortcut: "," },
 ];
 
+// ─── Settings pages ─────────────────────────────────────────────────────────
+
+const SETTINGS_PAGES = [
+  {
+    tab: "general",
+    icon: Settings,
+    label: "General Settings",
+    keywords: ["settings", "general", "preferences", "theme"],
+  },
+  {
+    tab: "workspace",
+    icon: Home,
+    label: "Workspace Settings",
+    keywords: ["settings", "workspace", "organization"],
+  },
+  {
+    tab: "integrations",
+    icon: Plug,
+    label: "Integrations",
+    keywords: ["settings", "integrations", "github", "connect"],
+  },
+  {
+    tab: "account",
+    icon: User,
+    label: "Account Settings",
+    keywords: ["settings", "account", "profile", "password"],
+  },
+  {
+    tab: "billing",
+    icon: CreditCard,
+    label: "Billing",
+    keywords: ["settings", "billing", "plan", "subscription", "payment"],
+  },
+];
+
 // ─── CommandBar Component ───────────────────────────────────────────────────
 
 export function CommandBar() {
-  const [open, setOpen] = useState(false);
-  const [inputValue, setInputValue] = useState("");
+  const { open, setOpen, recentItems, addRecent, clearRecent } =
+    useCommandBar();
+  const inputRef = useRef("");
   const router = useRouter();
   const { theme, setTheme } = useTheme();
 
@@ -142,79 +186,34 @@ export function CommandBar() {
   const { threads, threadsLoading } = useGetThreads(projectId, wsId);
   const { tasks, tasksLoading } = useGetTasks(projectId, wsId);
   const { sprints, sprintsLoading } = useGetSprints(projectId);
+  const { projects, projectsLoading } = useGetProjects(wsId);
 
-  const hasQuery = inputValue.trim().length > 0;
-  const isLoading = threadsLoading || tasksLoading || sprintsLoading;
-
-  // ─── Search results ─────────────────────────────────────────────────
-
-  const searchResults = useMemo(() => {
-    if (!hasQuery) return { threads: [], tasks: [], sprints: [] };
-    const q = inputValue.toLowerCase();
-
-    const matchedThreads = threads.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.type.toLowerCase().includes(q) ||
-        t.lastMessagePreview.toLowerCase().includes(q),
-    );
-
-    const matchedTasks = tasks.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.status.toLowerCase().includes(q) ||
-        t.priority.toLowerCase().includes(q) ||
-        t.tags.some((tag) => tag.toLowerCase().includes(q)) ||
-        (t.description?.toLowerCase().includes(q) ?? false),
-    );
-
-    const matchedSprints = sprints.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.status.toLowerCase().includes(q) ||
-        (s.goal?.toLowerCase().includes(q) ?? false),
-    );
-
-    return {
-      threads: matchedThreads,
-      tasks: matchedTasks,
-      sprints: matchedSprints,
-    };
-  }, [hasQuery, inputValue, threads, tasks, sprints]);
-
-  const _hasSearchResults =
-    searchResults.threads.length > 0 ||
-    searchResults.tasks.length > 0 ||
-    searchResults.sprints.length > 0;
-
-  // ─── Global keyboard listener ─────────────────────────────────────────
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen((prev) => !prev);
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  // Reset input when dialog closes
-  /* eslint-disable react-hooks/set-state-in-effect -- resetting input on dialog close */
-  useEffect(() => {
-    if (!open) setInputValue("");
-  }, [open]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const _isLoading = threadsLoading || tasksLoading || sprintsLoading;
 
   // ─── Actions ──────────────────────────────────────────────────────────
 
-  const runCommand = useCallback((command: () => void) => {
-    setOpen(false);
-    command();
-  }, []);
+  const runCommand = useCallback(
+    (command: () => void) => {
+      setOpen(false);
+      command();
+    },
+    [setOpen],
+  );
+
+  const navigateWithRecent = useCallback(
+    (
+      href: string,
+      item: {
+        id: string;
+        type: "thread" | "task" | "sprint" | "navigation";
+        label: string;
+      },
+    ) => {
+      addRecent({ ...item, href });
+      runCommand(() => router.push(href));
+    },
+    [router, runCommand, addRecent],
+  );
 
   const navigate = useCallback(
     (href: string) => {
@@ -222,6 +221,9 @@ export function CommandBar() {
     },
     [router, runCommand],
   );
+
+  // cmdk handles its own filtering, but we use shouldFilter={false} for search mode
+  // to use fuse.js results instead. We track the input value via a ref + the filter function.
 
   return (
     <Command.Dialog
@@ -242,8 +244,9 @@ export function CommandBar() {
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
         <Command.Input
           placeholder="Type a command or search..."
-          value={inputValue}
-          onValueChange={setInputValue}
+          onValueChange={(v) => {
+            inputRef.current = v;
+          }}
           className={cn(
             "flex h-12 w-full bg-transparent text-sm text-foreground",
             "placeholder:text-muted-foreground",
@@ -260,125 +263,56 @@ export function CommandBar() {
           "p-2",
         )}
       >
-        {/* Empty state — show AI fallback */}
+        {/* Empty state */}
         <Command.Empty className="py-4 px-2">
           <div className="flex flex-col items-center gap-3 py-6 text-sm text-muted-foreground">
-            <p>No results found for &quot;{inputValue}&quot;</p>
+            <p>No results found</p>
           </div>
         </Command.Empty>
 
-        {/* ── Recent section (when input is empty) ─────────────────── */}
-        {!hasQuery && (
+        {/* ── Recent history (localStorage) ──────────────────────────── */}
+        {recentItems.length > 0 && (
           <>
             <Command.Group heading="Recent" className={GROUP_HEADING_CLS}>
-              {isLoading ? (
-                <Command.Loading className="flex items-center justify-center py-4">
-                  <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
-                </Command.Loading>
-              ) : (
-                <>
-                  {threads.slice(0, 3).map((thread) => (
-                    <Command.Item
-                      key={`recent-thread-${thread.id}`}
-                      value={`recent thread ${thread.title} ${thread.type}`}
-                      keywords={[
-                        thread.title,
-                        thread.type,
-                        thread.lastMessagePreview,
-                      ]}
-                      onSelect={() => navigate(`/chat/${thread.id}`)}
-                      className={ITEM_CLS}
-                    >
-                      <MessageSquare className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
-                      <div className="flex-1 min-w-0">
-                        <span className="truncate block">{thread.title}</span>
-                        <span className={PREVIEW_CLS}>
-                          {thread.lastMessagePreview}
-                        </span>
-                      </div>
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
-                          THREAD_TYPE_STYLES[thread.type],
-                        )}
-                      >
-                        {THREAD_TYPE_LABELS[thread.type]}
-                      </span>
-                    </Command.Item>
-                  ))}
-                  {tasks
-                    .filter((t) => t.status === "running")
-                    .slice(0, 3)
-                    .map((task) => {
-                      const statusConfig = TASK_STATUS_STYLES[task.status];
-                      const StatusIcon = statusConfig.icon;
-                      return (
-                        <Command.Item
-                          key={`recent-task-${task.id}`}
-                          value={`recent task ${task.title} ${task.status}`}
-                          keywords={[task.title, task.status]}
-                          onSelect={() => navigate(`/tasks?task=${task.id}`)}
-                          className={ITEM_CLS}
-                        >
-                          <StatusIcon
-                            className={cn(
-                              "h-4 w-4 shrink-0",
-                              statusConfig.color,
-                            )}
-                          />
-                          <div className="flex-1 min-w-0">
-                            <span className="truncate block">{task.title}</span>
-                            <span className={PREVIEW_CLS}>
-                              {task.description?.slice(0, 80)}
-                            </span>
-                          </div>
-                          <span
-                            className={cn(
-                              "text-[11px] capitalize shrink-0",
-                              statusConfig.color,
-                            )}
-                          >
-                            {task.status}
-                          </span>
-                        </Command.Item>
-                      );
-                    })}
-                </>
-              )}
+              {recentItems.map((item) => (
+                <Command.Item
+                  key={`recent-${item.id}-${item.timestamp}`}
+                  value={`recent ${item.label}`}
+                  onSelect={() => navigate(item.href)}
+                  className={ITEM_CLS}
+                >
+                  <History className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  <span className="text-[10px] text-muted-foreground/50 capitalize shrink-0">
+                    {item.type}
+                  </span>
+                </Command.Item>
+              ))}
+              <Command.Item
+                value="clear recent history"
+                onSelect={() => clearRecent()}
+                className={cn(ITEM_CLS, "text-muted-foreground/50")}
+              >
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="flex-1 text-xs">Clear recent</span>
+              </Command.Item>
             </Command.Group>
 
             <Command.Separator className={SEPARATOR_CLS} />
           </>
         )}
 
-        {/* ── Navigation Group ─────────────────────────────────────── */}
-        <Command.Group heading="Navigation" className={GROUP_HEADING_CLS}>
-          {NAV_ITEMS.map((item) => (
-            <Command.Item
-              key={item.href}
-              value={`navigate ${item.label}`}
-              onSelect={() => navigate(item.href)}
-              className={ITEM_CLS}
-            >
-              <item.icon className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
-              <span className="flex-1">{item.label}</span>
-              {item.shortcut && (
-                <kbd className={KBD_CLS}>
-                  <span className="text-[10px]">&#8984;</span>
-                  {item.shortcut}
-                </kbd>
-              )}
-            </Command.Item>
-          ))}
-        </Command.Group>
-
-        <Command.Separator className={SEPARATOR_CLS} />
-
-        {/* ── Actions Group ────────────────────────────────────────── */}
+        {/* ── Quick Actions ──────────────────────────────────────────── */}
         <Command.Group heading="Actions" className={GROUP_HEADING_CLS}>
           <Command.Item
             value="new thread create"
-            onSelect={() => navigate("/chat")}
+            onSelect={() =>
+              navigateWithRecent("/chat", {
+                id: "action-new-thread",
+                type: "navigation",
+                label: "New Thread",
+              })
+            }
             className={ITEM_CLS}
           >
             <Plus className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
@@ -390,7 +324,13 @@ export function CommandBar() {
 
           <Command.Item
             value="new task create"
-            onSelect={() => navigate("/tasks?new=true")}
+            onSelect={() =>
+              navigateWithRecent("/tasks?new=true", {
+                id: "action-new-task",
+                type: "navigation",
+                label: "New Task",
+              })
+            }
             className={ITEM_CLS}
           >
             <FileText className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
@@ -399,7 +339,13 @@ export function CommandBar() {
 
           <Command.Item
             value="new sprint create"
-            onSelect={() => navigate("/sprints?new=true")}
+            onSelect={() =>
+              navigateWithRecent("/sprints?new=true", {
+                id: "action-new-sprint",
+                type: "navigation",
+                label: "New Sprint",
+              })
+            }
             className={ITEM_CLS}
           >
             <CalendarRange className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
@@ -448,262 +394,291 @@ export function CommandBar() {
           </Command.Item>
         </Command.Group>
 
-        {/* ── Search Results (when query is active) ────────────────── */}
-        {hasQuery && (
-          <>
-            <Command.Separator className={SEPARATOR_CLS} />
+        <Command.Separator className={SEPARATOR_CLS} />
 
-            {/* Search: Threads */}
-            {searchResults.threads.length > 0 && (
-              <Command.Group heading="Threads" className={GROUP_HEADING_CLS}>
-                {searchResults.threads.map((thread) => (
-                  <Command.Item
-                    key={`search-thread-${thread.id}`}
-                    value={`thread ${thread.title} ${thread.type} ${thread.lastMessagePreview}`}
-                    keywords={[
-                      thread.title,
-                      thread.type,
-                      thread.lastMessagePreview,
-                    ]}
-                    onSelect={() => navigate(`/chat/${thread.id}`)}
-                    className={ITEM_CLS}
-                  >
-                    <MessageSquare className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
-                    <div className="flex-1 min-w-0">
-                      <span className="truncate block">{thread.title}</span>
-                      <span className={PREVIEW_CLS}>
-                        {thread.lastMessagePreview}
-                      </span>
-                    </div>
-                    <span
-                      className={cn(
-                        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
-                        THREAD_TYPE_STYLES[thread.type],
-                      )}
-                    >
-                      {THREAD_TYPE_LABELS[thread.type]}
-                    </span>
-                  </Command.Item>
-                ))}
-              </Command.Group>
-            )}
+        {/* ── Navigation Group ─────────────────────────────────────── */}
+        <Command.Group heading="Navigation" className={GROUP_HEADING_CLS}>
+          {NAV_ITEMS.map((item) => (
+            <Command.Item
+              key={item.href}
+              value={`navigate ${item.label}`}
+              onSelect={() =>
+                navigateWithRecent(item.href, {
+                  id: `nav-${item.href}`,
+                  type: "navigation",
+                  label: item.label,
+                })
+              }
+              className={ITEM_CLS}
+            >
+              <item.icon className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
+              <span className="flex-1">{item.label}</span>
+              {item.shortcut && (
+                <kbd className={KBD_CLS}>
+                  <span className="text-[10px]">&#8984;</span>
+                  {item.shortcut}
+                </kbd>
+              )}
+            </Command.Item>
+          ))}
+        </Command.Group>
 
-            {/* Search: Tasks */}
-            {searchResults.tasks.length > 0 && (
-              <Command.Group heading="Tasks" className={GROUP_HEADING_CLS}>
-                {searchResults.tasks.map((task) => {
-                  const statusConfig = TASK_STATUS_STYLES[task.status];
-                  const StatusIcon = statusConfig.icon;
-                  return (
-                    <Command.Item
-                      key={`search-task-${task.id}`}
-                      value={`task ${task.title} ${task.status} ${task.priority} ${task.tags.join(" ")}`}
-                      keywords={[
-                        task.title,
-                        task.status,
-                        task.priority,
-                        ...task.tags,
-                      ]}
-                      onSelect={() => navigate(`/tasks?task=${task.id}`)}
-                      className={ITEM_CLS}
-                    >
-                      <StatusIcon
-                        className={cn("h-4 w-4 shrink-0", statusConfig.color)}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <span className="truncate block">{task.title}</span>
-                        <span className={PREVIEW_CLS}>
-                          {task.description?.slice(0, 80)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={cn(
-                            "h-2 w-2 rounded-full shrink-0",
-                            PRIORITY_DOTS[task.priority],
-                          )}
-                          title={task.priority}
-                        />
-                        <span
-                          className={cn(
-                            "text-[11px] capitalize",
-                            statusConfig.color,
-                          )}
-                        >
-                          {task.status}
-                        </span>
-                      </div>
-                    </Command.Item>
-                  );
-                })}
-              </Command.Group>
-            )}
+        <Command.Separator className={SEPARATOR_CLS} />
 
-            {/* Search: Sprints */}
-            {searchResults.sprints.length > 0 && (
-              <Command.Group heading="Sprints" className={GROUP_HEADING_CLS}>
-                {searchResults.sprints.map((sprint) => {
-                  const doneCount = sprint.tasks.filter(
-                    (t) => t.status === "done",
-                  ).length;
-                  return (
-                    <Command.Item
-                      key={`search-sprint-${sprint.id}`}
-                      value={`sprint ${sprint.name} ${sprint.status} ${sprint.goal ?? ""}`}
-                      keywords={[sprint.name, sprint.status, sprint.goal ?? ""]}
-                      onSelect={() => navigate(`/sprints/${sprint.id}`)}
-                      className={ITEM_CLS}
-                    >
-                      <CalendarRange className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
-                      <div className="flex-1 min-w-0">
-                        <span className="truncate block">{sprint.name}</span>
-                        <span className={PREVIEW_CLS}>
-                          {sprint.goal
-                            ? sprint.goal.slice(0, 80)
-                            : `${doneCount}/${sprint.tasks.length} tasks done`}
-                        </span>
-                      </div>
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize shrink-0",
-                          SPRINT_STATUS_STYLES[sprint.status],
-                        )}
-                      >
-                        {sprint.status}
-                      </span>
-                    </Command.Item>
-                  );
-                })}
-              </Command.Group>
-            )}
-
-            {/* AI Chat Fallback */}
-            <Command.Group heading="AI" className={GROUP_HEADING_CLS}>
+        {/* ── Threads (fuzzy-searchable) ─────────────────────────────── */}
+        <Command.Group heading="Threads" className={GROUP_HEADING_CLS}>
+          {threadsLoading ? (
+            <Command.Loading className="flex items-center justify-center py-4">
+              <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
+            </Command.Loading>
+          ) : (
+            threads.slice(0, 6).map((thread) => (
               <Command.Item
-                value={`ask ai ${inputValue}`}
+                key={thread.id}
+                value={`thread ${thread.id} ${thread.title} ${thread.type} ${thread.lastMessagePreview}`}
+                keywords={[
+                  thread.id,
+                  thread.title,
+                  thread.type,
+                  thread.lastMessagePreview,
+                ]}
                 onSelect={() =>
-                  navigate(`/chat?q=${encodeURIComponent(inputValue.trim())}`)
+                  navigateWithRecent(`/chat/${thread.id}`, {
+                    id: thread.id,
+                    type: "thread",
+                    label: thread.title,
+                  })
                 }
                 className={ITEM_CLS}
               >
-                <Sparkles className="h-4 w-4 shrink-0 text-purple-400" />
+                <MessageSquare className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
                 <div className="flex-1 min-w-0">
-                  <span className="truncate block">
-                    Ask AI:{" "}
-                    <span className="text-[oklch(0.8_0_0)]">
-                      &quot;{inputValue}&quot;
-                    </span>
-                  </span>
+                  <span className="truncate block">{thread.title}</span>
                   <span className={PREVIEW_CLS}>
-                    Open a new thread with this query
+                    {thread.lastMessagePreview}
                   </span>
                 </div>
-                <kbd className={KBD_CLS}>&#8629;</kbd>
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
+                    THREAD_TYPE_STYLES[thread.type],
+                  )}
+                >
+                  {THREAD_TYPE_LABELS[thread.type]}
+                </span>
               </Command.Item>
-            </Command.Group>
-          </>
-        )}
+            ))
+          )}
+        </Command.Group>
 
-        {/* ── Threads & Tasks groups (when no query, for browsing) ── */}
-        {!hasQuery && (
-          <>
-            <Command.Separator className={SEPARATOR_CLS} />
+        <Command.Separator className={SEPARATOR_CLS} />
 
-            <Command.Group heading="Threads" className={GROUP_HEADING_CLS}>
-              {threadsLoading ? (
-                <Command.Loading className="flex items-center justify-center py-4">
-                  <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
-                </Command.Loading>
-              ) : (
-                threads.slice(0, 6).map((thread) => (
-                  <Command.Item
-                    key={thread.id}
-                    value={`thread ${thread.title} ${thread.type}`}
-                    keywords={[
-                      thread.title,
-                      thread.type,
-                      thread.lastMessagePreview,
-                    ]}
-                    onSelect={() => navigate(`/chat/${thread.id}`)}
-                    className={ITEM_CLS}
-                  >
-                    <MessageSquare className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
-                    <div className="flex-1 min-w-0">
-                      <span className="truncate block">{thread.title}</span>
-                      <span className={PREVIEW_CLS}>
-                        {thread.lastMessagePreview}
-                      </span>
-                    </div>
+        {/* ── Tasks (fuzzy-searchable) ───────────────────────────────── */}
+        <Command.Group heading="Tasks" className={GROUP_HEADING_CLS}>
+          {tasksLoading ? (
+            <Command.Loading className="flex items-center justify-center py-4">
+              <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
+            </Command.Loading>
+          ) : (
+            tasks.slice(0, 8).map((task) => {
+              const statusConfig = TASK_STATUS_STYLES[task.status];
+              const StatusIcon = statusConfig.icon;
+              return (
+                <Command.Item
+                  key={task.id}
+                  value={`task ${task.id} ${task.title} ${task.status} ${task.priority} ${task.tags.join(" ")}`}
+                  keywords={[
+                    task.id,
+                    task.title,
+                    task.status,
+                    task.priority,
+                    ...task.tags,
+                  ]}
+                  onSelect={() =>
+                    navigateWithRecent(`/tasks?task=${task.id}`, {
+                      id: task.id,
+                      type: "task",
+                      label: task.title,
+                    })
+                  }
+                  className={ITEM_CLS}
+                >
+                  <StatusIcon
+                    className={cn("h-4 w-4 shrink-0", statusConfig.color)}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <span className="truncate block">{task.title}</span>
+                    <span className={PREVIEW_CLS}>
+                      {task.description?.slice(0, 80)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={cn(
-                        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
-                        THREAD_TYPE_STYLES[thread.type],
+                        "h-2 w-2 rounded-full shrink-0",
+                        PRIORITY_DOTS[task.priority],
+                      )}
+                      title={task.priority}
+                    />
+                    <span
+                      className={cn(
+                        "text-[11px] capitalize",
+                        statusConfig.color,
                       )}
                     >
-                      {THREAD_TYPE_LABELS[thread.type]}
+                      {task.status}
                     </span>
-                  </Command.Item>
-                ))
-              )}
-            </Command.Group>
+                  </div>
+                </Command.Item>
+              );
+            })
+          )}
+        </Command.Group>
 
-            <Command.Separator className={SEPARATOR_CLS} />
+        <Command.Separator className={SEPARATOR_CLS} />
 
-            <Command.Group heading="Tasks" className={GROUP_HEADING_CLS}>
-              {tasksLoading ? (
-                <Command.Loading className="flex items-center justify-center py-4">
-                  <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
-                </Command.Loading>
-              ) : (
-                tasks.slice(0, 8).map((task) => {
-                  const statusConfig = TASK_STATUS_STYLES[task.status];
-                  const StatusIcon = statusConfig.icon;
-                  return (
-                    <Command.Item
-                      key={task.id}
-                      value={`task ${task.title} ${task.status} ${task.priority} ${task.tags.join(" ")}`}
-                      keywords={[
-                        task.title,
-                        task.status,
-                        task.priority,
-                        ...task.tags,
-                      ]}
-                      onSelect={() => navigate(`/tasks?task=${task.id}`)}
-                      className={ITEM_CLS}
-                    >
-                      <StatusIcon
-                        className={cn("h-4 w-4 shrink-0", statusConfig.color)}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <span className="truncate block">{task.title}</span>
-                        <span className={PREVIEW_CLS}>
-                          {task.description?.slice(0, 80)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={cn(
-                            "h-2 w-2 rounded-full shrink-0",
-                            PRIORITY_DOTS[task.priority],
-                          )}
-                          title={task.priority}
-                        />
-                        <span
-                          className={cn(
-                            "text-[11px] capitalize",
-                            statusConfig.color,
-                          )}
-                        >
-                          {task.status}
-                        </span>
-                      </div>
-                    </Command.Item>
-                  );
+        {/* ── Sprints (fuzzy-searchable) ─────────────────────────────── */}
+        <Command.Group heading="Sprints" className={GROUP_HEADING_CLS}>
+          {sprintsLoading ? (
+            <Command.Loading className="flex items-center justify-center py-4">
+              <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
+            </Command.Loading>
+          ) : (
+            sprints.slice(0, 5).map((sprint) => {
+              const doneCount = sprint.tasks.filter(
+                (t) => t.status === "done",
+              ).length;
+              return (
+                <Command.Item
+                  key={sprint.id}
+                  value={`sprint ${sprint.name} ${sprint.status} ${sprint.goal ?? ""}`}
+                  keywords={[sprint.name, sprint.status, sprint.goal ?? ""]}
+                  onSelect={() =>
+                    navigateWithRecent(`/sprints/${sprint.id}`, {
+                      id: sprint.id,
+                      type: "sprint" as const,
+                      label: sprint.name,
+                    })
+                  }
+                  className={ITEM_CLS}
+                >
+                  <CalendarRange className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
+                  <div className="flex-1 min-w-0">
+                    <span className="truncate block">{sprint.name}</span>
+                    <span className={PREVIEW_CLS}>
+                      {sprint.goal
+                        ? sprint.goal.slice(0, 80)
+                        : `${doneCount}/${sprint.tasks.length} tasks done`}
+                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium capitalize shrink-0",
+                      SPRINT_STATUS_STYLES[sprint.status],
+                    )}
+                  >
+                    {sprint.status}
+                  </span>
+                </Command.Item>
+              );
+            })
+          )}
+        </Command.Group>
+
+        {/* ── Projects ────────────────────────────────────────────────── */}
+        <Command.Group heading="Projects" className={GROUP_HEADING_CLS}>
+          {projectsLoading ? (
+            <Command.Loading className="flex items-center justify-center py-4">
+              <Loader2 className="h-4 w-4 animate-spin text-[oklch(0.45_0_0)]" />
+            </Command.Loading>
+          ) : (
+            projects.slice(0, 6).map((project) => (
+              <Command.Item
+                key={project.id}
+                value={`project ${project.id} ${project.name}`}
+                keywords={[project.id, project.name, ...project.languages]}
+                onSelect={() =>
+                  navigateWithRecent(`/projects/${project.id}`, {
+                    id: project.id,
+                    type: "navigation",
+                    label: project.name,
+                  })
+                }
+                className={ITEM_CLS}
+              >
+                <Folder className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
+                <div className="flex-1 min-w-0">
+                  <span className="truncate block">{project.name}</span>
+                  <span className={PREVIEW_CLS}>
+                    {project.task_count} tasks
+                    {project.description
+                      ? ` · ${project.description.slice(0, 60)}`
+                      : ""}
+                  </span>
+                </div>
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0",
+                    project.status === "active"
+                      ? "bg-green-500/20 text-green-300"
+                      : project.status === "error"
+                        ? "bg-red-500/20 text-red-300"
+                        : "bg-zinc-500/20 text-zinc-400",
+                  )}
+                >
+                  {project.status}
+                </span>
+              </Command.Item>
+            ))
+          )}
+        </Command.Group>
+
+        <Command.Separator className={SEPARATOR_CLS} />
+
+        {/* ── Settings Pages ─────────────────────────────────────────── */}
+        <Command.Group heading="Settings" className={GROUP_HEADING_CLS}>
+          {SETTINGS_PAGES.map((page) => (
+            <Command.Item
+              key={page.tab}
+              value={`settings ${page.label} ${page.keywords.join(" ")}`}
+              keywords={page.keywords}
+              onSelect={() =>
+                navigateWithRecent(`/settings?tab=${page.tab}`, {
+                  id: `settings-${page.tab}`,
+                  type: "navigation",
+                  label: page.label,
                 })
-              )}
-            </Command.Group>
-          </>
-        )}
+              }
+              className={ITEM_CLS}
+            >
+              <page.icon className="h-4 w-4 shrink-0 text-[oklch(0.55_0_0)]" />
+              <span className="flex-1">{page.label}</span>
+            </Command.Item>
+          ))}
+        </Command.Group>
+
+        <Command.Separator className={SEPARATOR_CLS} />
+
+        {/* ── AI Chat Fallback ───────────────────────────────────────── */}
+        <Command.Separator className={SEPARATOR_CLS} />
+        <Command.Group heading="AI" className={GROUP_HEADING_CLS}>
+          <Command.Item
+            value="ask ai assistant chat"
+            onSelect={() => {
+              const q = inputRef.current.trim();
+              if (q) {
+                navigate(`/chat?q=${encodeURIComponent(q)}`);
+              } else {
+                navigate("/chat");
+              }
+            }}
+            className={ITEM_CLS}
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-purple-400" />
+            <span className="flex-1">Ask AI</span>
+            <kbd className={KBD_CLS}>&#8629;</kbd>
+          </Command.Item>
+        </Command.Group>
       </Command.List>
 
       {/* ── Footer with keyboard hints ─────────────────────────────────── */}

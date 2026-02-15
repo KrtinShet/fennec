@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   DollarSign,
   TrendingUp,
+  TrendingDown,
   Activity,
   Cpu,
   ArrowUpRight,
   ArrowDownRight,
+  Download,
+  BarChart3,
+  PieChart as PieChartIcon,
+  List,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -23,12 +28,16 @@ import {
 } from "recharts";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useGetCosts } from "@/api/cost";
-import { getRunningTasks } from "@/api/mock/data";
+import {
+  useGetCosts,
+  useGetWorkspaceCosts,
+  useGetCostByModel,
+  useGetCostTimeSeries,
+} from "@/api/cost";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { CostPeriod } from "@/types/cost";
+import type { CostPeriod, CostGroupBy } from "@/types/cost";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -39,14 +48,26 @@ const PERIODS: { value: CostPeriod; label: string }[] = [
   { value: "all", label: "All time" },
 ];
 
+const GRANULARITY: { value: CostGroupBy; label: string }[] = [
+  { value: "day", label: "Daily" },
+  { value: "week", label: "Weekly" },
+  { value: "month", label: "Monthly" },
+];
+
 const CHART_COLORS = {
   worker: "#5B8DEF",
   brain: "#2DD4BF",
-  total: "#C4C4C4",
   budgetOk: "#10B981",
   budgetWarn: "#F59E0B",
   budgetDanger: "#EF4444",
 } as const;
+
+const MODEL_COLORS: Record<string, string> = {
+  "claude-opus-4-6": "#5B8DEF",
+  "claude-sonnet-4-5-20250929": "#2DD4BF",
+  o3: "#A78BFA",
+  unknown: "#71717A",
+};
 
 const MODEL_BADGE_STYLES: Record<
   string,
@@ -72,6 +93,8 @@ const MODEL_BADGE_STYLES: Record<
   },
 };
 
+type BreakdownTab = "project" | "model" | "thread";
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function formatCurrency(value: number): string {
@@ -79,7 +102,7 @@ function formatCurrency(value: number): string {
 }
 
 function formatDateShort(dateStr: string): string {
-  const d = new Date(dateStr + "T00:00:00");
+  const d = new Date(dateStr);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
@@ -100,78 +123,55 @@ function getModelBadge(model: string) {
   );
 }
 
+function getModelColor(model: string): string {
+  return MODEL_COLORS[model] ?? "#71717A";
+}
+
+function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
+
+function periodToTimeRange(period: CostPeriod): { from?: string; to?: string } {
+  if (period === "all") return {};
+  const now = new Date();
+  const days = period === "7d" ? 7 : period === "30d" ? 30 : 90;
+  const from = new Date(now.getTime() - days * 86_400_000);
+  return { from: from.toISOString() };
+}
+
 // ─── Loading Skeleton ────────────────────────────────────────────────────────
 
 function CostsSkeleton() {
   return (
     <div className="p-6 space-y-6">
-      {/* Header skeleton */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-9 rounded-lg" />
-          <div className="space-y-1.5">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-3 w-24" />
-          </div>
-        </div>
+        <Skeleton className="h-7 w-40" />
         <Skeleton className="h-9 w-64 rounded-lg" />
       </div>
-
-      {/* Summary cards skeleton */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
             <CardContent className="p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-8 w-8 rounded-lg" />
-              </div>
+              <Skeleton className="h-3 w-20" />
               <Skeleton className="h-8 w-28" />
               <Skeleton className="h-3 w-32" />
             </CardContent>
           </Card>
         ))}
       </div>
-
-      {/* Chart skeleton */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2">
-          <CardContent className="p-6 space-y-4">
-            <Skeleton className="h-5 w-36" />
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6 space-y-4 flex flex-col items-center">
-            <Skeleton className="h-5 w-28 self-start" />
-            <Skeleton className="h-40 w-40 rounded-full" />
-            <Skeleton className="h-4 w-32" />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Bottom row skeleton */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2">
-          <CardContent className="p-6 space-y-3">
-            <Skeleton className="h-5 w-28" />
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6 space-y-4 flex flex-col items-center">
-            <Skeleton className="h-5 w-32 self-start" />
-            <Skeleton className="h-48 w-48 rounded-full" />
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardContent className="p-6 space-y-4">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-64 w-full rounded-lg" />
+        </CardContent>
+      </Card>
     </div>
   );
 }
 
-// ─── Custom Tooltip ──────────────────────────────────────────────────────────
+// ─── Spend Tooltip ───────────────────────────────────────────────────────────
 
 function SpendTooltip({
   active,
@@ -183,62 +183,27 @@ function SpendTooltip({
   label?: string;
 }) {
   if (!active || !payload?.length) return null;
-
-  const worker = payload.find((p) => p.dataKey === "worker_usd");
-  const brain = payload.find((p) => p.dataKey === "brain_usd");
-  const total = (worker?.value ?? 0) + (brain?.value ?? 0);
+  const total = payload.find((p) => p.dataKey === "total_usd");
 
   return (
     <div className="rounded-lg border border-border/50 bg-card px-3.5 py-2.5 shadow-xl backdrop-blur-sm">
-      <p className="text-[11px] text-muted-foreground font-medium mb-2">
+      <p className="text-[11px] text-muted-foreground font-medium mb-1">
         {label ? formatDateShort(label) : ""}
       </p>
-      <div className="space-y-1">
-        {worker && (
-          <div className="flex items-center justify-between gap-6 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: CHART_COLORS.worker }}
-              />
-              <span className="text-muted-foreground">Worker</span>
-            </div>
-            <span className="font-mono font-medium">
-              {formatCurrency(worker.value)}
-            </span>
-          </div>
-        )}
-        {brain && (
-          <div className="flex items-center justify-between gap-6 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: CHART_COLORS.brain }}
-              />
-              <span className="text-muted-foreground">Brain</span>
-            </div>
-            <span className="font-mono font-medium">
-              {formatCurrency(brain.value)}
-            </span>
-          </div>
-        )}
-        <div className="border-t border-border/40 pt-1 mt-1 flex items-center justify-between gap-6 text-xs">
-          <span className="text-muted-foreground font-medium">Total</span>
-          <span className="font-mono font-semibold">
-            {formatCurrency(total)}
-          </span>
-        </div>
-      </div>
+      {total && (
+        <span className="text-xs font-mono font-semibold">
+          {formatCurrency(total.value)}
+        </span>
+      )}
     </div>
   );
 }
 
-// ─── Budget Gauge (SVG Ring) ─────────────────────────────────────────────────
+// ─── Budget Gauge ────────────────────────────────────────────────────────────
 
 function BudgetGauge({ spent, limit }: { spent: number; limit: number }) {
   const percent = limit > 0 ? Math.min((spent / limit) * 100, 100) : 0;
   const color = getBudgetColor(percent);
-
   const size = 160;
   const strokeWidth = 12;
   const radius = (size - strokeWidth) / 2;
@@ -253,7 +218,6 @@ function BudgetGauge({ spent, limit }: { spent: number; limit: number }) {
         viewBox={`0 0 ${size} ${size}`}
         className="-rotate-90"
       >
-        {/* Background ring */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -262,7 +226,6 @@ function BudgetGauge({ spent, limit }: { spent: number; limit: number }) {
           stroke="oklch(0.25 0.005 260)"
           strokeWidth={strokeWidth}
         />
-        {/* Progress ring */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -292,7 +255,7 @@ function BudgetGauge({ spent, limit }: { spent: number; limit: number }) {
   );
 }
 
-// ─── Summary Metric Card ─────────────────────────────────────────────────────
+// ─── Metric Card ─────────────────────────────────────────────────────────────
 
 function MetricCard({
   label,
@@ -357,15 +320,63 @@ function MetricCard({
   );
 }
 
+// ─── Trend Card ──────────────────────────────────────────────────────────────
+
+function TrendCard({
+  label,
+  current,
+  previous,
+}: {
+  label: string;
+  current: number;
+  previous: number;
+}) {
+  const diff = current - previous;
+  const pctChange =
+    previous > 0 ? Math.abs((diff / previous) * 100) : current > 0 ? 100 : 0;
+  const isUp = diff > 0;
+
+  return (
+    <div className="flex items-center justify-between py-2.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-mono font-medium tabular-nums">
+          {formatCurrency(current)}
+        </span>
+        {previous > 0 && (
+          <div
+            className={cn(
+              "flex items-center gap-0.5 text-[10px] font-medium",
+              isUp ? "text-red-400" : "text-emerald-400",
+            )}
+          >
+            {isUp ? (
+              <ArrowUpRight className="h-3 w-3" />
+            ) : (
+              <ArrowDownRight className="h-3 w-3" />
+            )}
+            {pctChange.toFixed(1)}%
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 export default function CostsPage() {
   const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
-  const [period, setPeriod] = useState<CostPeriod>("30d");
-
   const workspaceId = currentWorkspace?.id ?? "";
+
+  const [period, setPeriod] = useState<CostPeriod>("30d");
+  const [granularity, setGranularity] = useState<CostGroupBy>("day");
+  const [breakdownTab, setBreakdownTab] = useState<BreakdownTab>("model");
+
+  const timeRange = useMemo(() => periodToTimeRange(period), [period]);
+
   const {
     summary,
     timeSeries,
@@ -373,14 +384,29 @@ export default function CostsPage() {
     budgetLimit,
     costsLoading: loading,
   } = useGetCosts(projectId);
+  const { workspaceCosts } = useGetWorkspaceCosts(workspaceId, timeRange);
+  const { costByModel } = useGetCostByModel(workspaceId, timeRange);
+  const { costTimeSeries } = useGetCostTimeSeries(
+    workspaceId,
+    granularity,
+    timeRange,
+  );
 
-  // Compute active workers count
-  const activeWorkers = useMemo(() => {
-    if (!workspaceId) return 0;
-    return getRunningTasks(workspaceId).length;
-  }, [workspaceId]);
+  // Previous period for trends
+  const prevTimeRange = useMemo(() => {
+    if (period === "all") return {};
+    const days = period === "7d" ? 7 : period === "30d" ? 30 : 90;
+    const now = new Date();
+    const to = new Date(now.getTime() - days * 86_400_000);
+    const from = new Date(to.getTime() - days * 86_400_000);
+    return { from: from.toISOString(), to: to.toISOString() };
+  }, [period]);
 
-  // Compute spend trend (today vs yesterday)
+  const { workspaceCosts: prevWorkspaceCosts } = useGetWorkspaceCosts(
+    workspaceId,
+    prevTimeRange,
+  );
+
   const spendTrend = useMemo(() => {
     if (timeSeries.length < 2) return null;
     const today = timeSeries[timeSeries.length - 1].total_usd;
@@ -393,26 +419,26 @@ export default function CostsPage() {
     };
   }, [timeSeries]);
 
-  // Format time series for chart with short date labels
-  const chartData = useMemo(() => {
-    return timeSeries.map((point) => ({
-      ...point,
-      label: formatDateShort(point.date),
-    }));
-  }, [timeSeries]);
+  const chartData = useMemo(
+    () => timeSeries.map((p) => ({ ...p, label: formatDateShort(p.date) })),
+    [timeSeries],
+  );
 
-  // Sorted task costs (descending by cost)
-  const sortedTaskCosts = useMemo(() => {
-    return [...taskCosts].sort((a, b) => b.cost_usd - a.cost_usd);
-  }, [taskCosts]);
+  const wsChartData = useMemo(
+    () =>
+      costTimeSeries.map((p) => ({ ...p, label: formatDateShort(p.period) })),
+    [costTimeSeries],
+  );
 
-  // Max task cost for relative bar widths
-  const maxTaskCost = useMemo(() => {
-    if (sortedTaskCosts.length === 0) return 1;
-    return sortedTaskCosts[0].cost_usd;
-  }, [sortedTaskCosts]);
+  const sortedTaskCosts = useMemo(
+    () => [...taskCosts].sort((a, b) => b.cost_usd - a.cost_usd),
+    [taskCosts],
+  );
+  const maxTaskCost = useMemo(
+    () => (sortedTaskCosts.length === 0 ? 1 : sortedTaskCosts[0].cost_usd),
+    [sortedTaskCosts],
+  );
 
-  // Pie chart data
   const pieData = useMemo(() => {
     if (!summary) return [];
     return [
@@ -421,19 +447,50 @@ export default function CostsPage() {
     ];
   }, [summary]);
 
-  // Budget used percentage
+  const modelPieData = useMemo(() => {
+    return costByModel.map((entry) => ({
+      name:
+        entry.model === "unknown"
+          ? "Unknown"
+          : getModelBadge(entry.model).label,
+      value: entry.total_usd,
+      color: getModelColor(entry.model),
+      input_tokens: entry.input_tokens,
+      output_tokens: entry.output_tokens,
+    }));
+  }, [costByModel]);
+
   const budgetPercent = useMemo(() => {
     if (!summary || budgetLimit <= 0) return 0;
     return Math.round((summary.total_usd / budgetLimit) * 100);
   }, [summary, budgetLimit]);
 
-  // Cost per task
   const costPerTask = useMemo(() => {
     if (!summary || summary.task_count === 0) return 0;
     return summary.total_usd / summary.task_count;
   }, [summary]);
 
-  // ── No workspace selected ──────────────────────────────────────────────────
+  const handleExportCsv = useCallback(() => {
+    const rows = [
+      ["Date", "Type", "Model", "Cost (USD)", "Task ID", "Task Title"],
+      ...sortedTaskCosts.map((t) => [
+        new Date().toISOString().slice(0, 10),
+        "worker",
+        t.model,
+        t.cost_usd.toFixed(4),
+        t.taskId,
+        `"${t.taskTitle?.replace(/"/g, '""') ?? ""}"`,
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${currentWorkspace?.name ?? "workspace"}-costs-${period}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [sortedTaskCosts, currentWorkspace, period]);
 
   if (!currentWorkspace) {
     return (
@@ -455,45 +512,44 @@ export default function CostsPage() {
     );
   }
 
-  // ── Loading state ──────────────────────────────────────────────────────────
-
-  if (loading) {
-    return <CostsSkeleton />;
-  }
-
-  // ── Loaded ─────────────────────────────────────────────────────────────────
+  if (loading) return <CostsSkeleton />;
 
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="p-6 space-y-6 animate-fade-in">
-        {/* ── Header ──────────────────────────────────────────────────── */}
+        {/* Header */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-semibold text-foreground">
-              Cost Intelligence
-            </h1>
-          </div>
-
-          {/* Period selector */}
-          <div className="flex gap-1 rounded-lg border border-border/50 p-1 bg-background">
-            {PERIODS.map((p) => (
-              <button
-                key={p.value}
-                onClick={() => setPeriod(p.value)}
-                className={cn(
-                  "px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all",
-                  period === p.value
-                    ? "bg-zinc-700 text-zinc-100 shadow-sm"
-                    : "hover:bg-muted text-muted-foreground",
-                )}
-              >
-                {p.label}
-              </button>
-            ))}
+          <h1 className="text-xl font-semibold text-foreground">
+            Cost Intelligence
+          </h1>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleExportCsv}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium rounded-lg border border-border/50 hover:bg-muted text-muted-foreground transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+            <div className="flex gap-1 rounded-lg border border-border/50 p-1 bg-background">
+              {PERIODS.map((p) => (
+                <button
+                  key={p.value}
+                  onClick={() => setPeriod(p.value)}
+                  className={cn(
+                    "px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all",
+                    period === p.value
+                      ? "bg-zinc-700 text-zinc-100 shadow-sm"
+                      : "hover:bg-muted text-muted-foreground",
+                  )}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* ── Summary Cards ───────────────────────────────────────────── */}
+        {/* Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard
             label="Total Spend"
@@ -523,35 +579,114 @@ export default function CostsPage() {
             iconBg="bg-teal-500/10 text-teal-400"
           />
           <MetricCard
-            label="Active Workers"
-            value={String(activeWorkers)}
-            subtext={
-              activeWorkers > 0 ? "agents running now" : "all agents idle"
-            }
+            label="Tokens Used"
+            value={formatTokens(
+              (workspaceCosts?.input_tokens ?? 0) +
+                (workspaceCosts?.output_tokens ?? 0),
+            )}
+            subtext={`${formatTokens(workspaceCosts?.input_tokens ?? 0)} in / ${formatTokens(workspaceCosts?.output_tokens ?? 0)} out`}
             icon={Activity}
             iconBg="bg-purple-500/10 text-purple-400"
           />
         </div>
 
-        {/* ── Spend Over Time + Budget Gauge ──────────────────────────── */}
+        {/* Cost Trends */}
+        {prevWorkspaceCosts && workspaceCosts && period !== "all" && (
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                {(workspaceCosts.total_usd ?? 0) <=
+                (prevWorkspaceCosts.total_usd ?? 0) ? (
+                  <TrendingDown className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <TrendingUp className="h-4 w-4 text-red-400" />
+                )}
+                <CardTitle className="text-sm font-semibold tracking-tight">
+                  Cost Trends
+                </CardTitle>
+                <span className="text-[10px] text-muted-foreground/60 ml-auto">
+                  vs previous{" "}
+                  {period === "7d"
+                    ? "7 days"
+                    : period === "30d"
+                      ? "30 days"
+                      : "90 days"}
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border/30">
+                <div className="px-4">
+                  <TrendCard
+                    label="Total Cost"
+                    current={workspaceCosts.total_usd}
+                    previous={prevWorkspaceCosts.total_usd}
+                  />
+                </div>
+                <div className="px-4">
+                  <TrendCard
+                    label="Avg Cost per Event"
+                    current={
+                      workspaceCosts.event_count > 0
+                        ? workspaceCosts.total_usd / workspaceCosts.event_count
+                        : 0
+                    }
+                    previous={
+                      prevWorkspaceCosts.event_count > 0
+                        ? prevWorkspaceCosts.total_usd /
+                          prevWorkspaceCosts.event_count
+                        : 0
+                    }
+                  />
+                </div>
+                <div className="px-4">
+                  <TrendCard
+                    label="Total Events"
+                    current={workspaceCosts.event_count}
+                    previous={prevWorkspaceCosts.event_count}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Spend Over Time + Budget */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Area chart */}
           <Card className="lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold tracking-tight">
-                Spend Over Time
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold tracking-tight">
+                  Spend Over Time
+                </CardTitle>
+                <div className="flex gap-1 rounded-md border border-border/40 p-0.5">
+                  {GRANULARITY.map((g) => (
+                    <button
+                      key={g.value}
+                      onClick={() => setGranularity(g.value)}
+                      className={cn(
+                        "px-2 py-1 text-[10px] font-medium rounded transition-all",
+                        granularity === g.value
+                          ? "bg-zinc-700 text-zinc-100"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
-                    data={chartData}
+                    data={wsChartData.length > 0 ? wsChartData : chartData}
                     margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
                   >
                     <defs>
                       <linearGradient
-                        id="gradWorker"
+                        id="gradSpend"
                         x1="0"
                         y1="0"
                         x2="0"
@@ -568,24 +703,6 @@ export default function CostsPage() {
                           stopOpacity={0.02}
                         />
                       </linearGradient>
-                      <linearGradient
-                        id="gradBrain"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor={CHART_COLORS.brain}
-                          stopOpacity={0.25}
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor={CHART_COLORS.brain}
-                          stopOpacity={0.02}
-                        />
-                      </linearGradient>
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -593,7 +710,7 @@ export default function CostsPage() {
                       vertical={false}
                     />
                     <XAxis
-                      dataKey="date"
+                      dataKey={wsChartData.length > 0 ? "period" : "date"}
                       tickFormatter={formatDateShort}
                       tick={{ fontSize: 10, fill: "oklch(0.6 0 0)" }}
                       tickLine={false}
@@ -617,48 +734,18 @@ export default function CostsPage() {
                     />
                     <Area
                       type="monotone"
-                      dataKey="worker_usd"
-                      stackId="1"
+                      dataKey="total_usd"
                       stroke={CHART_COLORS.worker}
                       strokeWidth={2}
-                      fill="url(#gradWorker)"
+                      fill="url(#gradSpend)"
                       animationDuration={1200}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="brain_usd"
-                      stackId="1"
-                      stroke={CHART_COLORS.brain}
-                      strokeWidth={2}
-                      fill="url(#gradBrain)"
-                      animationDuration={1200}
-                      animationBegin={200}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-
-              {/* Legend */}
-              <div className="flex items-center gap-5 mt-3 px-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <div
-                    className="h-2.5 w-2.5 rounded-sm"
-                    style={{ backgroundColor: CHART_COLORS.worker }}
-                  />
-                  Worker
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <div
-                    className="h-2.5 w-2.5 rounded-sm"
-                    style={{ backgroundColor: CHART_COLORS.brain }}
-                  />
-                  Brain
-                </div>
-              </div>
             </CardContent>
           </Card>
 
-          {/* Budget Gauge */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-semibold tracking-tight">
@@ -689,117 +776,214 @@ export default function CostsPage() {
                     )}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Est. days left</span>
-                  <span className="font-mono font-medium">
-                    {(() => {
-                      const dailyAvg =
-                        timeSeries.length > 0
-                          ? (summary?.total_usd ?? 0) / timeSeries.length
-                          : 0;
-                      if (dailyAvg <= 0) return "--";
-                      const remaining = Math.max(
-                        0,
-                        budgetLimit - (summary?.total_usd ?? 0),
-                      );
-                      return `${Math.floor(remaining / dailyAvg)}d`;
-                    })()}
-                  </span>
-                </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* ── Cost by Task Table + Cost Breakdown ─────────────────────── */}
+        {/* Cost Breakdown Tabs */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Task costs table */}
           <Card className="lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold tracking-tight">
-                Cost by Task
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold tracking-tight">
+                  Cost Breakdown
+                </CardTitle>
+                <div className="flex gap-1 rounded-md border border-border/40 p-0.5">
+                  {[
+                    {
+                      value: "model" as const,
+                      label: "By Model",
+                      icon: PieChartIcon,
+                    },
+                    {
+                      value: "project" as const,
+                      label: "By Task",
+                      icon: BarChart3,
+                    },
+                    {
+                      value: "thread" as const,
+                      label: "Top Spend",
+                      icon: List,
+                    },
+                  ].map((tab) => (
+                    <button
+                      key={tab.value}
+                      onClick={() => setBreakdownTab(tab.value)}
+                      className={cn(
+                        "flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded transition-all",
+                        breakdownTab === tab.value
+                          ? "bg-zinc-700 text-zinc-100"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <tab.icon className="h-3 w-3" />
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
-              {sortedTaskCosts.length === 0 ? (
-                <div className="flex items-center justify-center py-8">
-                  <p className="text-sm text-muted-foreground">
-                    No task cost data available.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {/* Table header */}
-                  <div className="grid grid-cols-[1fr_auto_auto] gap-4 px-3 py-2 text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wider">
-                    <span>Task</span>
-                    <span className="w-16 text-center">Model</span>
-                    <span className="w-20 text-right">Cost</span>
-                  </div>
-
-                  {/* Table rows */}
-                  {sortedTaskCosts.map((task) => {
-                    const badge = getModelBadge(task.model);
-                    const barWidth =
-                      maxTaskCost > 0 ? (task.cost_usd / maxTaskCost) * 100 : 0;
-
-                    return (
-                      <div
-                        key={task.taskId}
-                        className="group relative grid grid-cols-[1fr_auto_auto] gap-4 items-center px-3 py-2.5 rounded-lg hover:bg-muted/30 transition-colors"
-                      >
-                        {/* Relative cost bar (background) */}
+              {breakdownTab === "model" && (
+                <div className="space-y-3">
+                  {costByModel.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">
+                      No model cost data available.
+                    </p>
+                  ) : (
+                    costByModel.map((entry) => {
+                      const badge = getModelBadge(entry.model);
+                      const maxUsd = costByModel[0]?.total_usd ?? 1;
+                      const barWidth =
+                        maxUsd > 0 ? (entry.total_usd / maxUsd) * 100 : 0;
+                      return (
                         <div
-                          className="absolute inset-y-0 left-0 rounded-lg opacity-[0.06] transition-opacity group-hover:opacity-[0.1]"
-                          style={{
-                            width: `${barWidth}%`,
-                            backgroundColor: CHART_COLORS.worker,
-                          }}
-                        />
-
-                        {/* Task title */}
-                        <span className="relative text-xs font-medium truncate">
-                          {task.taskTitle}
-                        </span>
-
-                        {/* Model badge */}
-                        <span
-                          className={cn(
-                            "relative w-16 text-center inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-[10px] font-semibold",
-                            badge.bg,
-                            badge.text,
-                            badge.border,
-                          )}
+                          key={entry.model}
+                          className="group relative flex items-center gap-4 px-3 py-2.5 rounded-lg hover:bg-muted/30 transition-colors"
                         >
-                          {badge.label}
-                        </span>
+                          <div
+                            className="absolute inset-y-0 left-0 rounded-lg opacity-[0.06] group-hover:opacity-[0.1] transition-opacity"
+                            style={{
+                              width: `${barWidth}%`,
+                              backgroundColor: getModelColor(entry.model),
+                            }}
+                          />
+                          <span
+                            className={cn(
+                              "relative inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-[10px] font-semibold w-16 text-center",
+                              badge.bg,
+                              badge.text,
+                              badge.border,
+                            )}
+                          >
+                            {badge.label}
+                          </span>
+                          <div className="relative flex-1 min-w-0">
+                            <span className="text-xs text-muted-foreground">
+                              {formatTokens(entry.input_tokens)} in /{" "}
+                              {formatTokens(entry.output_tokens)} out
+                            </span>
+                          </div>
+                          <span className="relative text-xs font-mono font-medium tabular-nums">
+                            {formatCurrency(entry.total_usd)}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
 
-                        {/* Cost */}
-                        <span className="relative w-20 text-right text-xs font-mono font-medium tabular-nums">
-                          {formatCurrency(task.cost_usd)}
-                        </span>
+              {breakdownTab === "project" && (
+                <div className="space-y-1">
+                  {sortedTaskCosts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">
+                      No task cost data available.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-[1fr_auto_auto] gap-4 px-3 py-2 text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wider">
+                        <span>Task</span>
+                        <span className="w-16 text-center">Model</span>
+                        <span className="w-20 text-right">Cost</span>
                       </div>
-                    );
-                  })}
+                      {sortedTaskCosts.slice(0, 10).map((task) => {
+                        const badge = getModelBadge(task.model);
+                        const barWidth =
+                          maxTaskCost > 0
+                            ? (task.cost_usd / maxTaskCost) * 100
+                            : 0;
+                        return (
+                          <div
+                            key={task.taskId}
+                            className="group relative grid grid-cols-[1fr_auto_auto] gap-4 items-center px-3 py-2.5 rounded-lg hover:bg-muted/30 transition-colors"
+                          >
+                            <div
+                              className="absolute inset-y-0 left-0 rounded-lg opacity-[0.06] group-hover:opacity-[0.1] transition-opacity"
+                              style={{
+                                width: `${barWidth}%`,
+                                backgroundColor: CHART_COLORS.worker,
+                              }}
+                            />
+                            <span className="relative text-xs font-medium truncate">
+                              {task.taskTitle}
+                            </span>
+                            <span
+                              className={cn(
+                                "relative w-16 text-center inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-[10px] font-semibold",
+                                badge.bg,
+                                badge.text,
+                                badge.border,
+                              )}
+                            >
+                              {badge.label}
+                            </span>
+                            <span className="relative w-20 text-right text-xs font-mono font-medium tabular-nums">
+                              {formatCurrency(task.cost_usd)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {breakdownTab === "thread" && (
+                <div className="space-y-1">
+                  {sortedTaskCosts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">
+                      No spending data available.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="px-3 py-2 text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wider">
+                        Top Spending Tasks
+                      </div>
+                      {sortedTaskCosts.slice(0, 10).map((task, idx) => (
+                        <div
+                          key={task.taskId}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-muted/30 transition-colors"
+                        >
+                          <span className="text-[10px] font-mono text-muted-foreground/60 w-5 text-right">
+                            {idx + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">
+                              {task.taskTitle}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                              {getModelBadge(task.model).label}
+                            </p>
+                          </div>
+                          <span className="text-xs font-mono font-medium tabular-nums">
+                            {formatCurrency(task.cost_usd)}
+                          </span>
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Cost Breakdown donut */}
+          {/* Donut chart */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-semibold tracking-tight">
-                Cost Breakdown
+                {breakdownTab === "model" ? "Model Split" : "Worker vs Brain"}
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col items-center pt-2">
-              {summary && (summary.worker_usd > 0 || summary.brain_usd > 0) ? (
+              {breakdownTab === "model" && modelPieData.length > 0 ? (
                 <>
                   <div className="relative h-52 w-52">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
-                          data={pieData}
+                          data={modelPieData}
                           cx="50%"
                           cy="50%"
                           innerRadius={60}
@@ -809,8 +993,8 @@ export default function CostsPage() {
                           stroke="none"
                           animationDuration={1000}
                         >
-                          {pieData.map((entry, index) => (
-                            <Cell key={index} fill={entry.color} />
+                          {modelPieData.map((entry, i) => (
+                            <Cell key={i} fill={entry.color} />
                           ))}
                         </Pie>
                         <RechartsTooltip
@@ -829,7 +1013,77 @@ export default function CostsPage() {
                         />
                       </PieChart>
                     </ResponsiveContainer>
-                    {/* Center label */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-lg font-bold tracking-tight tabular-nums">
+                        {formatCurrency(
+                          modelPieData.reduce((s, e) => s + e.value, 0),
+                        )}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        total
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-full space-y-2.5 mt-4">
+                    {modelPieData.map((entry) => {
+                      const totalVal = modelPieData.reduce(
+                        (s, e) => s + e.value,
+                        0,
+                      );
+                      const pct =
+                        totalVal > 0
+                          ? ((entry.value / totalVal) * 100).toFixed(1)
+                          : "0.0";
+                      return (
+                        <div
+                          key={entry.name}
+                          className="flex items-center justify-between text-xs"
+                        >
+                          <div className="flex items-center gap-2">
+                            <div
+                              className="h-2.5 w-2.5 rounded-sm"
+                              style={{ backgroundColor: entry.color }}
+                            />
+                            <span className="text-muted-foreground">
+                              {entry.name}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-medium tabular-nums">
+                              {formatCurrency(entry.value)}
+                            </span>
+                            <span className="text-muted-foreground/60 font-mono tabular-nums w-12 text-right">
+                              {pct}%
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : summary &&
+                (summary.worker_usd > 0 || summary.brain_usd > 0) ? (
+                <>
+                  <div className="relative h-52 w-52">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={pieData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={60}
+                          outerRadius={85}
+                          paddingAngle={3}
+                          dataKey="value"
+                          stroke="none"
+                          animationDuration={1000}
+                        >
+                          {pieData.map((entry, i) => (
+                            <Cell key={i} fill={entry.color} />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                       <span className="text-lg font-bold tracking-tight tabular-nums">
                         {formatCurrency(summary.total_usd)}
@@ -839,8 +1093,6 @@ export default function CostsPage() {
                       </span>
                     </div>
                   </div>
-
-                  {/* Legend with percentages */}
                   <div className="w-full space-y-2.5 mt-4">
                     {pieData.map((entry) => {
                       const pct =

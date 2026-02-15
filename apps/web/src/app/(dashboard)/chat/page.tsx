@@ -22,7 +22,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ThreadType, ExtendedThread } from "@/api/mock/data";
+import type { ThreadType, AgentType, ExtendedThread } from "@/types/chat";
+import { AgentSelector } from "@/components/thread/agent-selector";
 
 // ─── Thread type configuration ───────────────────────────────────────────
 
@@ -220,6 +221,7 @@ export default function ChatPage() {
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const [sending, setSending] = useState(false);
+  const [selectedAgent, setSelectedAgent] = useState<AgentType>("claude");
 
   // Data for recent threads
   const { workspaces } = useGetWorkspaces();
@@ -246,11 +248,12 @@ export default function ChatPage() {
       const threadId = await createThread.mutateAsync({
         title,
         type: threadType,
+        agentType: selectedAgent,
         initialMessage: content,
       });
       router.push(`/chat/${threadId}`);
     },
-    [router, workspaceId, createThread],
+    [router, workspaceId, createThread, selectedAgent],
   );
 
   return (
@@ -323,6 +326,14 @@ export default function ChatPage() {
       </div>
 
       {/* Input always visible at bottom */}
+      <div className="shrink-0 px-4 pb-1 flex items-center gap-2 max-w-2xl mx-auto w-full">
+        <span className="text-[10px] text-muted-foreground/50">Agent:</span>
+        <AgentSelector
+          value={selectedAgent}
+          onValueChange={setSelectedAgent}
+          className="h-7 text-[11px] w-[120px] border-border/30"
+        />
+      </div>
       <MessageInput
         onSend={(content) => handleSend(content)}
         disabled={sending}

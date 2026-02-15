@@ -23,7 +23,6 @@ import {
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { useGetFlows, useGetFlowApprovals } from "@/api/flow";
-import { getFlowById } from "@/api/mock/data";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -276,9 +275,9 @@ function FlowCard({ flow }: { flow: Flow }) {
 
 // ─── Approval Card ───────────────────────────────────────────────────────────
 
-function PendingApprovalCard({ run }: { run: FlowRun }) {
+function PendingApprovalCard({ run, flows }: { run: FlowRun; flows: Flow[] }) {
   const [expanded, setExpanded] = useState(false);
-  const flow = getFlowById(run.flow_id);
+  const flow = flows.find((f) => f.id === run.flow_id);
   if (!flow || !run.approval) return null;
 
   const triggerLabel = run.trigger_context.pr_number
@@ -530,7 +529,7 @@ export default function FlowsPage() {
             </div>
             <div className="space-y-3">
               {approvals.map((run) => (
-                <PendingApprovalCard key={run.id} run={run} />
+                <PendingApprovalCard key={run.id} run={run} flows={flows} />
               ))}
             </div>
           </div>

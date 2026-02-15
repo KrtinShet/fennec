@@ -42,4 +42,20 @@ router.post("/threads/:threadId/sandbox/hibernate", async (c) => {
   }
 });
 
+// ─── Keepalive endpoint (E10-S03) ────────────────────────────
+
+router.post("/threads/:threadId/sandbox/keepalive", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    await sandboxManager.extendThreadSandboxLife({ db, threadId });
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    return c.json({
+      data: { status: "extended", expiresAt },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
 export default router;

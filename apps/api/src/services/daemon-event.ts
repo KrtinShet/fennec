@@ -1,9 +1,10 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import { thread, threadMessage, threadTurn } from "@fennec/db";
 import type { DB } from "../lib/db";
-import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
+import type { DaemonEventAPIBody, ClaudeMessage } from "@fennec/daemon/shared";
 import { toThreadMessageInsert } from "./daemon-event.utils";
 import { createHash } from "crypto";
+import { insertCostEvent } from "./cost";
 
 type SandboxStatus =
   | "provisioning"
@@ -191,7 +192,7 @@ export async function handleDaemonEvent({
       `[daemon-event] Terminal event for thread ${threadId}: ${isError ? "error" : "complete"}`,
     );
 
-    threadUpdates.status = "active";
+    // Don't set status here — onAgentTurnComplete handles the state machine
 
     const nextSandboxStatus: SandboxStatus = isError ? "error" : "stopped";
 
@@ -225,7 +226,61 @@ export async function handleDaemonEvent({
       })
       .where(eq(threadTurn.id, threadChatId));
     console.log(`[daemon-event] Turn ${threadChatId} marked ${turnStatus}`);
+
+    // Run thread status machine — check for queued messages or transition to awaiting_input
+    try {
+      const { onAgentTurnComplete } = await import("./thread-status");
+      await onAgentTurnComplete({ db, threadId });
+    } catch (err) {
+      console.error("[daemon-event] onAgentTurnComplete error:", err);
+    }
   }
 
-  return { success: true, insertedCount: filteredInserts.length };
+  // Insert cost event from result messages (fire-and-forget)
+  try {
+    for (const message of messages) {
+      if (message.type === "result" && "total_cost_usd" in message) {
+        const costUsd = message.total_cost_usd ?? 0;
+        if (costUsd > 0) {
+          // Look up thread's workspace and project
+          const [threadRow] = await db
+            .select({
+              workspaceId: thread.workspaceId,
+              projectId: thread.projectId,
+            })
+            .from(thread)
+            .where(eq(thread.id, threadId));
+
+          if (threadRow?.workspaceId && threadRow?.projectId) {
+            await insertCostEvent({
+              db,
+              data: {
+                workspaceId: threadRow.workspaceId,
+                projectId: threadRow.projectId,
+                threadId,
+                type: "worker",
+                amountUsd: costUsd,
+                metadata: {
+                  duration_ms: message.duration_ms,
+                  num_turns: message.num_turns,
+                  subtype: message.subtype,
+                },
+              },
+            });
+            console.log(
+              `[daemon-event] Recorded cost event: $${costUsd.toFixed(4)} for thread ${threadId}`,
+            );
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[daemon-event] Failed to record cost event:", err);
+  }
+
+  return {
+    success: true,
+    insertedCount: filteredInserts.length,
+    ...(sessionId ? { sessionId } : {}),
+  };
 }

@@ -1,6 +1,22 @@
-import { eq, sql } from "drizzle-orm";
-import { costEvent } from "@fennec/db";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { costEvent, thread } from "@fennec/db";
 import type { DB } from "../lib/db";
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+interface TimeRange {
+  from?: Date;
+  to?: Date;
+}
+
+function timeRangeConditions(range?: TimeRange) {
+  const conditions = [];
+  if (range?.from) conditions.push(gte(costEvent.createdAt, range.from));
+  if (range?.to) conditions.push(lte(costEvent.createdAt, range.to));
+  return conditions;
+}
+
+// ─── Cost by Project ────────────────────────────────────────────────────────
 
 export async function getCostsByProject({
   db,
@@ -17,6 +33,8 @@ export async function getCostsByProject({
   let totalUsd = 0;
   let workerUsd = 0;
   let brainUsd = 0;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
   const taskIds = new Set<string>();
   const dateMap = new Map<
     string,
@@ -30,6 +48,8 @@ export async function getCostsByProject({
   for (const e of events) {
     const amt = e.amountUsd;
     totalUsd += amt;
+    totalInputTokens += e.inputTokens ?? 0;
+    totalOutputTokens += e.outputTokens ?? 0;
 
     if (e.type === "worker") workerUsd += amt;
     else if (e.type === "brain") brainUsd += amt;
@@ -74,9 +94,196 @@ export async function getCostsByProject({
       worker_usd: workerUsd,
       brain_usd: brainUsd,
       task_count: taskIds.size,
+      input_tokens: totalInputTokens,
+      output_tokens: totalOutputTokens,
     },
     timeSeries,
     taskCosts,
     budgetLimit: 0,
   };
+}
+
+// ─── Cost by Workspace ──────────────────────────────────────────────────────
+
+export async function getCostByWorkspace({
+  db,
+  workspaceId,
+  timeRange,
+}: {
+  db: DB;
+  workspaceId: string;
+  timeRange?: TimeRange;
+}) {
+  const conditions = [
+    eq(costEvent.workspaceId, workspaceId),
+    ...timeRangeConditions(timeRange),
+  ];
+
+  const [result] = await db
+    .select({
+      totalUsd: sql<number>`coalesce(sum(${costEvent.amountUsd}), 0)`,
+      totalInputTokens: sql<number>`coalesce(sum(${costEvent.inputTokens}), 0)`,
+      totalOutputTokens: sql<number>`coalesce(sum(${costEvent.outputTokens}), 0)`,
+      eventCount: sql<number>`count(*)`,
+    })
+    .from(costEvent)
+    .where(and(...conditions));
+
+  return {
+    total_usd: Number(result.totalUsd),
+    input_tokens: Number(result.totalInputTokens),
+    output_tokens: Number(result.totalOutputTokens),
+    event_count: Number(result.eventCount),
+  };
+}
+
+// ─── Cost by Thread ─────────────────────────────────────────────────────────
+
+export async function getCostByThread({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}) {
+  const [result] = await db
+    .select({
+      totalUsd: sql<number>`coalesce(sum(${costEvent.amountUsd}), 0)`,
+      totalInputTokens: sql<number>`coalesce(sum(${costEvent.inputTokens}), 0)`,
+      totalOutputTokens: sql<number>`coalesce(sum(${costEvent.outputTokens}), 0)`,
+      eventCount: sql<number>`count(*)`,
+    })
+    .from(costEvent)
+    .where(eq(costEvent.threadId, threadId));
+
+  return {
+    total_usd: Number(result.totalUsd),
+    input_tokens: Number(result.totalInputTokens),
+    output_tokens: Number(result.totalOutputTokens),
+    event_count: Number(result.eventCount),
+  };
+}
+
+// ─── Cost by Time Period ────────────────────────────────────────────────────
+
+export async function getCostByTimePeriod({
+  db,
+  workspaceId,
+  groupBy,
+  timeRange,
+}: {
+  db: DB;
+  workspaceId: string;
+  groupBy: "day" | "week" | "month";
+  timeRange?: TimeRange;
+}) {
+  const truncExpr =
+    groupBy === "day"
+      ? sql`date_trunc('day', ${costEvent.createdAt})`
+      : groupBy === "week"
+        ? sql`date_trunc('week', ${costEvent.createdAt})`
+        : sql`date_trunc('month', ${costEvent.createdAt})`;
+
+  const conditions = [
+    eq(costEvent.workspaceId, workspaceId),
+    ...timeRangeConditions(timeRange),
+  ];
+
+  const rows = await db
+    .select({
+      period: sql<string>`${truncExpr}::text`.as("period"),
+      totalUsd: sql<number>`coalesce(sum(${costEvent.amountUsd}), 0)`,
+      inputTokens: sql<number>`coalesce(sum(${costEvent.inputTokens}), 0)`,
+      outputTokens: sql<number>`coalesce(sum(${costEvent.outputTokens}), 0)`,
+      eventCount: sql<number>`count(*)`,
+    })
+    .from(costEvent)
+    .where(and(...conditions))
+    .groupBy(sql`${truncExpr}`)
+    .orderBy(sql`${truncExpr}`);
+
+  return rows.map((r) => ({
+    period: r.period,
+    total_usd: Number(r.totalUsd),
+    input_tokens: Number(r.inputTokens),
+    output_tokens: Number(r.outputTokens),
+    event_count: Number(r.eventCount),
+  }));
+}
+
+// ─── Cost by Model ──────────────────────────────────────────────────────────
+
+export async function getCostByModel({
+  db,
+  workspaceId,
+  timeRange,
+}: {
+  db: DB;
+  workspaceId: string;
+  timeRange?: TimeRange;
+}) {
+  const conditions = [
+    eq(costEvent.workspaceId, workspaceId),
+    ...timeRangeConditions(timeRange),
+  ];
+
+  const rows = await db
+    .select({
+      model: costEvent.model,
+      totalUsd: sql<number>`coalesce(sum(${costEvent.amountUsd}), 0)`,
+      inputTokens: sql<number>`coalesce(sum(${costEvent.inputTokens}), 0)`,
+      outputTokens: sql<number>`coalesce(sum(${costEvent.outputTokens}), 0)`,
+      eventCount: sql<number>`count(*)`,
+    })
+    .from(costEvent)
+    .where(and(...conditions))
+    .groupBy(costEvent.model)
+    .orderBy(sql`sum(${costEvent.amountUsd}) desc`);
+
+  return rows.map((r) => ({
+    model: r.model ?? "unknown",
+    total_usd: Number(r.totalUsd),
+    input_tokens: Number(r.inputTokens),
+    output_tokens: Number(r.outputTokens),
+    event_count: Number(r.eventCount),
+  }));
+}
+
+// ─── Insert Cost Event ──────────────────────────────────────────────────────
+
+export async function insertCostEvent({
+  db,
+  data,
+}: {
+  db: DB;
+  data: {
+    workspaceId: string;
+    projectId: string;
+    threadId: string;
+    taskId?: string | null;
+    type: string;
+    model?: string | null;
+    inputTokens?: number;
+    outputTokens?: number;
+    amountUsd: number;
+    metadata?: Record<string, unknown>;
+  };
+}) {
+  const [inserted] = await db
+    .insert(costEvent)
+    .values({
+      workspaceId: data.workspaceId,
+      projectId: data.projectId,
+      threadId: data.threadId,
+      taskId: data.taskId ?? null,
+      type: data.type,
+      model: data.model ?? null,
+      inputTokens: data.inputTokens ?? 0,
+      outputTokens: data.outputTokens ?? 0,
+      amountUsd: data.amountUsd,
+      metadata: data.metadata ?? null,
+    })
+    .returning();
+
+  return inserted;
 }

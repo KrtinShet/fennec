@@ -18,6 +18,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "@/components/settings/theme-toggle";
 import { AccountTab } from "@/components/settings/account-tab";
+import { BillingTab } from "@/components/settings/billing-tab";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
@@ -422,6 +423,7 @@ export default function SettingsPage() {
             <TabsTrigger value="ai">AI & Agents</TabsTrigger>
             <TabsTrigger value="project">Project</TabsTrigger>
             <TabsTrigger value="global">Global</TabsTrigger>
+            <TabsTrigger value="billing">Billing</TabsTrigger>
             <TabsTrigger value="account">Account</TabsTrigger>
           </TabsList>
 
@@ -1033,6 +1035,13 @@ export default function SettingsPage() {
                 ))}
               </div>
             </div>
+          </TabsContent>
+
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* Tab: Billing                                                  */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          <TabsContent value="billing">
+            <BillingTab />
           </TabsContent>
 
           {/* ═══════════════════════════════════════════════════════════════ */}

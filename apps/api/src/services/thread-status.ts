@@ -1,0 +1,368 @@
+import { eq, and, asc } from "drizzle-orm";
+import { thread, threadMessage, threadTurn } from "@fennec/db";
+import type { DB } from "../lib/db";
+import { getChannelManager } from "../lib/realtime";
+import {
+  broadcastStatusChange,
+  broadcastMessageQueued,
+} from "@fennec/realtime";
+import { ConflictError } from "../lib/errors";
+import { defaultUnixSocketPath } from "@fennec/daemon/shared";
+import { writeToUnixSocket } from "@fennec/daemon/runtime";
+
+type ThreadStatus =
+  | "active"
+  | "working"
+  | "awaiting_input"
+  | "complete"
+  | "archived"
+  | "locked";
+
+/**
+ * Transition a thread to a new status with logging and WebSocket broadcast.
+ */
+export async function transitionThreadStatus({
+  db,
+  threadId,
+  toStatus,
+  fromStatus,
+}: {
+  db: DB;
+  threadId: string;
+  toStatus: ThreadStatus;
+  fromStatus?: ThreadStatus;
+}): Promise<void> {
+  await db
+    .update(thread)
+    .set({ status: toStatus })
+    .where(eq(thread.id, threadId));
+
+  console.log(
+    `[thread-status] Thread ${threadId}: ${fromStatus ?? "?"} -> ${toStatus}`,
+  );
+
+  try {
+    const channelManager = getChannelManager();
+    broadcastStatusChange(
+      channelManager,
+      threadId,
+      fromStatus ?? "active",
+      toStatus,
+    );
+  } catch {
+    // Non-fatal: WebSocket may not be initialized
+  }
+}
+
+/**
+ * Called when an agent turn completes (result/stop/error event).
+ * Checks for queued messages — if any, dispatches the oldest;
+ * otherwise transitions to awaiting_input.
+ */
+export async function onAgentTurnComplete({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<void> {
+  // Check for queued messages (messages with metadata.queued = true)
+  const queuedMessages = await db
+    .select()
+    .from(threadMessage)
+    .where(
+      and(eq(threadMessage.threadId, threadId), eq(threadMessage.role, "user")),
+    )
+    .orderBy(asc(threadMessage.createdAt));
+
+  // Filter to queued messages by checking metadata
+  const queued = queuedMessages.filter((m) => {
+    const meta = m.metadata as Record<string, unknown> | null;
+    return meta?.queued === true;
+  });
+
+  if (queued.length > 0) {
+    // Dispatch the oldest queued message
+    const oldest = queued[0]!;
+
+    // Mark as no longer queued
+    await db
+      .update(threadMessage)
+      .set({
+        metadata: {
+          ...(oldest.metadata as Record<string, unknown>),
+          queued: false,
+          dispatched: true,
+        },
+      })
+      .where(eq(threadMessage.id, oldest.id));
+
+    // Create a turn for it
+    const [turn] = await db
+      .insert(threadTurn)
+      .values({
+        threadId,
+        promptMessageId: oldest.id,
+        permissionMode: "plan",
+        model: "sonnet",
+      })
+      .returning();
+
+    console.log(
+      `[thread-status] Thread ${threadId}: dispatching queued message ${oldest.id}, turn ${turn?.id}`,
+    );
+
+    // Keep status as working — the turn processor will pick up the pending turn
+    return;
+  }
+
+  // No queued messages — transition to awaiting_input
+  await transitionThreadStatus({
+    db,
+    threadId,
+    toStatus: "awaiting_input",
+    fromStatus: "working",
+  });
+}
+
+/**
+ * Handle a user sending a message to a thread.
+ * If thread is working, queue the message. Otherwise dispatch immediately.
+ */
+export async function handleUserMessage({
+  db,
+  threadId,
+  content,
+  metadata,
+  userId,
+}: {
+  db: DB;
+  threadId: string;
+  content: string;
+  metadata?: Record<string, unknown>;
+  userId?: string;
+}): Promise<{
+  message: typeof threadMessage.$inferSelect;
+  turnId: string | null;
+  queued: boolean;
+}> {
+  const [threadRow] = await db
+    .select({
+      status: thread.status,
+      sessionId: thread.sessionId,
+      lockedBy: thread.lockedBy,
+      lockType: thread.lockType,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!threadRow) {
+    throw new Error(`Thread ${threadId} not found`);
+  }
+
+  // Check lock status
+  if (threadRow.lockedBy && threadRow.lockedBy !== userId) {
+    throw new ConflictError(
+      `Thread is locked by another ${threadRow.lockType === "local" ? "CLI session" : "user"}`,
+    );
+  }
+
+  const status = threadRow.status as ThreadStatus;
+
+  // Prevent sending to completed threads
+  if (status === "complete") {
+    throw new Error("Cannot send messages to a completed thread");
+  }
+
+  const isWorking = status === "working";
+
+  // Insert the message
+  const [message] = await db
+    .insert(threadMessage)
+    .values({
+      threadId,
+      role: "user",
+      content,
+      metadata: {
+        ...metadata,
+        ...(isWorking ? { queued: true } : {}),
+      },
+    })
+    .returning();
+
+  // Update thread preview
+  await db
+    .update(thread)
+    .set({
+      messageCount: eq(thread.id, threadId) ? undefined : undefined,
+      lastMessagePreview: content.slice(0, 200),
+    })
+    .where(eq(thread.id, threadId));
+
+  if (isWorking) {
+    console.log(
+      `[thread-status] Thread ${threadId}: message queued (agent is working)`,
+    );
+
+    // Broadcast message_queued event via WebSocket
+    try {
+      const channelManager = getChannelManager();
+      broadcastMessageQueued(channelManager, threadId, message!.id, content);
+    } catch {
+      // Non-fatal: WebSocket may not be initialized
+    }
+
+    return { message: message!, turnId: null, queued: true };
+  }
+
+  // Dispatch immediately — create a turn
+  const [turn] = await db
+    .insert(threadTurn)
+    .values({
+      threadId,
+      promptMessageId: message!.id,
+      permissionMode: "plan",
+      model: "sonnet",
+    })
+    .returning();
+
+  // Transition to working
+  await transitionThreadStatus({
+    db,
+    threadId,
+    toStatus: "working",
+    fromStatus: status,
+  });
+
+  console.log(
+    `[thread-status] Thread ${threadId}: message dispatched, turn ${turn?.id}`,
+  );
+
+  return { message: message!, turnId: turn?.id ?? null, queued: false };
+}
+
+/**
+ * Stop a working thread's agent process and transition to awaiting_input.
+ * Preserves session ID so the user can resume with --resume.
+ */
+export async function stopThread({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<{ status: "stopping" | "not_working" }> {
+  const [threadRow] = await db
+    .select({
+      status: thread.status,
+      sandboxStatus: thread.sandboxStatus,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!threadRow) {
+    throw new Error(`Thread ${threadId} not found`);
+  }
+
+  if (threadRow.status !== "working") {
+    return { status: "not_working" };
+  }
+
+  // Send stop signal to daemon
+  try {
+    const daemonToken = process.env.DAEMON_SECRET ?? "";
+    await writeToUnixSocket({
+      unixSocketPath: defaultUnixSocketPath,
+      dataStr: JSON.stringify({
+        type: "stop",
+        threadId,
+        threadChatId: threadId,
+        token: daemonToken,
+      }),
+      timeout: 5000,
+    });
+  } catch {
+    // Non-fatal — daemon may handle stop via other means
+  }
+
+  // Transition to awaiting_input (session preserved for --resume)
+  await transitionThreadStatus({
+    db,
+    threadId,
+    toStatus: "awaiting_input",
+    fromStatus: "working",
+  });
+
+  console.log(
+    `[thread-status] Thread ${threadId}: stop requested, transitioning to awaiting_input`,
+  );
+
+  return { status: "stopping" };
+}
+
+/**
+ * Explicitly complete a thread (user action).
+ */
+export async function completeThread({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<void> {
+  const [threadRow] = await db
+    .select({
+      status: thread.status,
+      sandboxStatus: thread.sandboxStatus,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!threadRow) {
+    throw new Error(`Thread ${threadId} not found`);
+  }
+
+  // Stop any running agent
+  if (threadRow.sandboxStatus === "running") {
+    try {
+      const daemonToken = process.env.DAEMON_SECRET ?? "";
+      await writeToUnixSocket({
+        unixSocketPath: defaultUnixSocketPath,
+        dataStr: JSON.stringify({
+          type: "stop",
+          threadId,
+          threadChatId: threadId,
+          token: daemonToken,
+        }),
+        timeout: 5000,
+      });
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  await transitionThreadStatus({
+    db,
+    threadId,
+    toStatus: "complete",
+    fromStatus: threadRow.status as ThreadStatus,
+  });
+}
+
+/**
+ * Reopen a completed thread.
+ */
+export async function reopenThread({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<void> {
+  await transitionThreadStatus({
+    db,
+    threadId,
+    toStatus: "awaiting_input",
+    fromStatus: "complete",
+  });
+}

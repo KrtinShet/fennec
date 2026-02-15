@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fennec/cli-api-contract": "workspace:*",
+    "@orpc/client": "^1.6.0",
+    "@orpc/contract": "^1.6.0",
     "commander": "^13.0.0"
   },
   "devDependencies": {

@@ -1,46 +1,24 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@/types/task";
 import { normalizeTask } from "@/types/task";
-import { apiClient, USE_REAL_API } from "@/lib/client";
-import {
-  getTasksByProject,
-  getTaskById as storeGetTaskById,
-  createTask as storeCreateTask,
-  updateTask as storeUpdateTask,
-  deleteTask as storeDeleteTask,
-  assignTask as storeAssignTask,
-  retryTask as storeRetryTask,
-  storeEmitter,
-} from "@/api/mock/store";
+import { apiClient } from "@/lib/client";
 
 // ----------------------------------------------------------------------
 
 export function useGetTasks(projectId: string, _workspaceId: string) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
     queryKey: ["tasks", projectId],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: unknown[] }>(
-          `/api/projects/${projectId}/tasks`,
-        );
-        return res.data.map(normalizeTask);
-      }
-      return getTasksByProject(projectId);
+      const res = await apiClient<{ data: unknown[] }>(
+        `/api/projects/${projectId}/tasks`,
+      );
+      return res.data.map(normalizeTask);
     },
     enabled: !!projectId,
   });
-
-  // Subscribe to store changes
-  useEffect(() => {
-    return storeEmitter.on("tasks", () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
-    });
-  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -70,54 +48,19 @@ export function useCreateTask(projectId: string, workspaceId: string) {
       model?: string;
       agentHarness?: string;
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: unknown }>(
-          `/api/projects/${projectId}/tasks`,
-          {
-            method: "POST",
-            body: JSON.stringify({
-              workspaceId,
-              title: data.title,
-              description: data.description,
-              priority: data.priority,
-            }),
-          },
-        );
-        return normalizeTask(res.data);
-      }
-
-      const id = storeCreateTask({ ...data, projectId, workspaceId });
-      const created = storeGetTaskById(id)!;
-
-      // Simulate task lifecycle
-      setTimeout(
-        () => {
-          storeUpdateTask(id, { status: "running" });
-          setTimeout(
-            () => {
-              const roll = Math.random();
-              if (roll < 0.8) {
-                storeUpdateTask(id, {
-                  status: "done",
-                  completed_at: new Date().toISOString(),
-                  cost_usd:
-                    Math.round((0.05 + Math.random() * 0.4) * 100) / 100,
-                });
-              } else {
-                storeUpdateTask(id, {
-                  status: "failed",
-                  error_message:
-                    "Test suite failed: 2 assertions did not pass. Check the output log for details.",
-                });
-              }
-            },
-            5000 + Math.random() * 3000,
-          );
+      const res = await apiClient<{ data: unknown }>(
+        `/api/projects/${projectId}/tasks`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            workspaceId,
+            title: data.title,
+            description: data.description,
+            priority: data.priority,
+          }),
         },
-        2000 + Math.random() * 1000,
       );
-
-      return created as Task;
+      return normalizeTask(res.data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
@@ -140,14 +83,11 @@ export function useUpdateTask() {
         Pick<Task, "status" | "title" | "description" | "priority" | "tags">
       >;
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: unknown }>(`/api/tasks/${id}`, {
-          method: "PUT",
-          body: JSON.stringify(updates),
-        });
-        return normalizeTask(res.data);
-      }
-      storeUpdateTask(id, updates);
+      const res = await apiClient<{ data: unknown }>(`/api/tasks/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(updates),
+      });
+      return normalizeTask(res.data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -158,25 +98,14 @@ export function useUpdateTask() {
 // ----------------------------------------------------------------------
 
 export function useGetTask(taskId: string) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error } = useQuery({
     queryKey: ["task", taskId],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: unknown }>(`/api/tasks/${taskId}`);
-        return normalizeTask(res.data);
-      }
-      return storeGetTaskById(taskId);
+      const res = await apiClient<{ data: unknown }>(`/api/tasks/${taskId}`);
+      return normalizeTask(res.data);
     },
     enabled: !!taskId,
   });
-
-  useEffect(() => {
-    return storeEmitter.on("tasks", () => {
-      queryClient.invalidateQueries({ queryKey: ["task", taskId] });
-    });
-  }, [taskId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -198,13 +127,9 @@ export function useDeleteTask() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (USE_REAL_API) {
-        await apiClient<{ data: null }>(`/api/tasks/${id}`, {
-          method: "DELETE",
-        });
-        return;
-      }
-      storeDeleteTask(id);
+      await apiClient<{ data: null }>(`/api/tasks/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -219,14 +144,11 @@ export function useAssignTask() {
 
   return useMutation({
     mutationFn: async ({ id, userId }: { id: string; userId: string }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/assign`, {
-          method: "POST",
-          body: JSON.stringify({ userId }),
-        });
-        return res.data;
-      }
-      storeAssignTask(id, userId);
+      const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/assign`, {
+        method: "POST",
+        body: JSON.stringify({ userId }),
+      });
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -241,13 +163,10 @@ export function useRetryTask() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/retry`, {
-          method: "POST",
-        });
-        return res.data;
-      }
-      storeRetryTask(id);
+      const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/retry`, {
+        method: "POST",
+      });
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });

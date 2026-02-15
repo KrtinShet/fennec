@@ -7,6 +7,7 @@ export {
   broadcastAgentOutput,
   broadcastStatusChange,
   broadcastTurnComplete,
+  broadcastMessageQueued,
 } from "./channels/thread-channel";
 export {
   broadcastThreadUpdate,
@@ -16,3 +17,13 @@ export {
   broadcastToWorkspaceMembers,
   broadcastNewMessage,
 } from "./channels/user-channel";
+export {
+  broadcastPtyOutput,
+  broadcastPtyConnected,
+  broadcastPtyDisconnected,
+  registerPtySession,
+  updatePtySize,
+  recordPtyActivity,
+  cleanupPtySession,
+  getPtySession,
+} from "./channels/sandbox-channel";

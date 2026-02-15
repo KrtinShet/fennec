@@ -1,17 +1,9 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiClient, USE_REAL_API } from "@/lib/client";
-import type { ExtendedProject } from "@/api/mock/data";
-import {
-  getProjectsByWorkspace,
-  getProjectById as storeGetProjectById,
-  createProject as storeCreateProject,
-  updateProject as storeUpdateProject,
-  deleteProject as storeDeleteProject,
-  storeEmitter,
-} from "@/api/mock/store";
+import { apiClient } from "@/lib/client";
+import type { ExtendedProject } from "@/types/project";
 
 // ----------------------------------------------------------------------
 
@@ -19,13 +11,10 @@ export function useGetProjects(workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["projects", workspaceId],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedProject[] }>(
-          `/api/workspaces/${workspaceId}/projects`,
-        );
-        return res.data;
-      }
-      return getProjectsByWorkspace(workspaceId);
+      const res = await apiClient<{ data: ExtendedProject[] }>(
+        `/api/workspaces/${workspaceId}/projects`,
+      );
+      return res.data;
     },
     enabled: !!workspaceId,
   });
@@ -47,27 +36,16 @@ export function useGetProjects(workspaceId: string) {
 // ----------------------------------------------------------------------
 
 export function useGetProject(projectId: string) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["project", projectId],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedProject }>(
-          `/api/projects/${projectId}`,
-        );
-        return res.data;
-      }
-      return storeGetProjectById(projectId) ?? null;
+      const res = await apiClient<{ data: ExtendedProject }>(
+        `/api/projects/${projectId}`,
+      );
+      return res.data;
     },
     enabled: !!projectId,
   });
-
-  useEffect(() => {
-    return storeEmitter.on("projects", () => {
-      queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-    });
-  }, [projectId, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -90,17 +68,14 @@ export function useCreateProject(workspaceId: string) {
 
   return useMutation({
     mutationFn: async (data: { name: string }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedProject }>(
-          `/api/workspaces/${workspaceId}/projects`,
-          {
-            method: "POST",
-            body: JSON.stringify(data),
-          },
-        );
-        return res.data;
-      }
-      return storeCreateProject({ ...data, workspaceId });
+      const res = await apiClient<{ data: ExtendedProject }>(
+        `/api/workspaces/${workspaceId}/projects`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        },
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", workspaceId] });
@@ -123,17 +98,14 @@ export function useUpdateProject() {
         >
       >;
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedProject }>(
-          `/api/projects/${data.id}`,
-          {
-            method: "PUT",
-            body: JSON.stringify(data.updates),
-          },
-        );
-        return res.data;
-      }
-      storeUpdateProject(data.id, data.updates);
+      const res = await apiClient<{ data: ExtendedProject }>(
+        `/api/projects/${data.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(data.updates),
+        },
+      );
+      return res.data;
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
@@ -151,13 +123,9 @@ export function useDeleteProject() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (USE_REAL_API) {
-        await apiClient<{ data: null }>(`/api/projects/${id}`, {
-          method: "DELETE",
-        });
-        return;
-      }
-      storeDeleteProject(id);
+      await apiClient<{ data: null }>(`/api/projects/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });

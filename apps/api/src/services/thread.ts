@@ -1,7 +1,139 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { thread, threadMessage, threadTurn } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { NotFoundError } from "../lib/errors";
+
+// ─── Lock Constants ──────────────────────────────────────────────────────
+
+const LOCK_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+const LOCK_DISALLOWED_STATUSES = ["working", "booting"];
+
+// ─── Lock Helpers ────────────────────────────────────────────────────────
+
+export function isLockStale(lockedAt: Date): boolean {
+  return Date.now() - lockedAt.getTime() > LOCK_TIMEOUT_MS;
+}
+
+export function validateLockEligibility(
+  threadRow: {
+    status: string | null;
+    lockedBy: string | null;
+    lockedAt: Date | null;
+  },
+  userId: string,
+): { eligible: boolean; reason?: string } {
+  // Check disallowed status
+  if (threadRow.status && LOCK_DISALLOWED_STATUSES.includes(threadRow.status)) {
+    return {
+      eligible: false,
+      reason: `Cannot lock thread while agent is ${threadRow.status}`,
+    };
+  }
+
+  // If locked by someone else and not stale, deny
+  if (
+    threadRow.lockedBy &&
+    threadRow.lockedBy !== userId &&
+    threadRow.lockedAt &&
+    !isLockStale(threadRow.lockedAt)
+  ) {
+    return {
+      eligible: false,
+      reason: "Thread is already locked by another user",
+    };
+  }
+
+  return { eligible: true };
+}
+
+export async function acquireLock({
+  db,
+  threadId,
+  userId,
+}: {
+  db: DB;
+  threadId: string;
+  userId: string;
+}): Promise<{ lockId: string; lockedAt: string; expiresAt: string }> {
+  const [row] = await db.select().from(thread).where(eq(thread.id, threadId));
+  if (!row) throw new NotFoundError("Thread", threadId);
+
+  const check = validateLockEligibility(row, userId);
+  if (!check.eligible) {
+    throw new ConflictError(check.reason!);
+  }
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + LOCK_TIMEOUT_MS);
+
+  await db
+    .update(thread)
+    .set({
+      lockedBy: userId,
+      lockType: "local",
+      lockedAt: now,
+    })
+    .where(eq(thread.id, threadId));
+
+  return {
+    lockId: `${threadId}:${userId}`,
+    lockedAt: now.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+  };
+}
+
+export async function releaseLock({
+  db,
+  threadId,
+  userId,
+  isAdmin = false,
+}: {
+  db: DB;
+  threadId: string;
+  userId: string;
+  isAdmin?: boolean;
+}): Promise<void> {
+  const [row] = await db.select().from(thread).where(eq(thread.id, threadId));
+  if (!row) throw new NotFoundError("Thread", threadId);
+
+  if (!isAdmin && row.lockedBy !== userId) {
+    throw new ForbiddenError("You do not hold the lock on this thread");
+  }
+
+  await db
+    .update(thread)
+    .set({
+      lockedBy: null,
+      lockType: null,
+      lockedAt: null,
+    })
+    .where(eq(thread.id, threadId));
+}
+
+export function isThreadLocked(threadRow: {
+  lockedBy: string | null;
+  lockedAt: Date | null;
+}): boolean {
+  if (!threadRow.lockedBy || !threadRow.lockedAt) return false;
+  return !isLockStale(threadRow.lockedAt);
+}
+
+class ConflictError extends Error {
+  status = 409;
+  constructor(message: string) {
+    super(message);
+    this.name = "ConflictError";
+  }
+}
+
+class ForbiddenError extends Error {
+  status = 403;
+  constructor(message: string) {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
 
 export async function getThreadsByProject({
   db,
@@ -31,6 +163,8 @@ export async function createThread({
   workspaceId,
   title,
   type,
+  agentType,
+  agentModel,
   initialMessage,
 }: {
   db: DB;
@@ -38,6 +172,8 @@ export async function createThread({
   workspaceId: string;
   title?: string;
   type?: "meeting_notes" | "brainstorm" | "planning" | "debug" | "freeform";
+  agentType?: "claude" | "gemini" | "codex" | "amp" | "opencode";
+  agentModel?: string;
   initialMessage?: string;
 }) {
   const [row] = await db
@@ -47,6 +183,8 @@ export async function createThread({
       workspaceId,
       title,
       type,
+      agentType: agentType ?? "claude",
+      agentModel: agentModel ?? undefined,
       messageCount: initialMessage ? 1 : 0,
       lastMessagePreview: initialMessage
         ? initialMessage.slice(0, 200)
@@ -75,6 +213,8 @@ export async function updateThread({
   updates: Partial<{
     title: string;
     type: "meeting_notes" | "brainstorm" | "planning" | "debug" | "freeform";
+    agentType: "claude" | "gemini" | "codex" | "amp" | "opencode";
+    agentModel: string;
   }>;
 }) {
   const [row] = await db

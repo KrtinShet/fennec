@@ -14,6 +14,7 @@ import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
 import {
   createThreadConnection as createThreadConn,
   createUserConnection as createUserConn,
+  createSandboxConnection as createSandboxConn,
 } from "@/lib/websocket";
 import { useSession } from "@/api/auth";
 
@@ -22,6 +23,10 @@ import { useSession } from "@/api/auth";
 interface WebSocketContextValue {
   createThreadConnection: (threadId: string) => RealtimeConnection;
   createUserConnection: () => RealtimeConnection;
+  createSandboxConnection: (
+    sandboxId: string,
+    provider: string,
+  ) => RealtimeConnection;
   userConnectionStatus: ConnectionStatus;
 }
 
@@ -83,13 +88,27 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
     return createUserConn(token);
   }, [token]);
 
+  // Factory: sandbox connections (caller manages lifecycle)
+  const createSandboxConnection = useCallback(
+    (sandboxId: string, provider: string): RealtimeConnection => {
+      return createSandboxConn(sandboxId, provider, token);
+    },
+    [token],
+  );
+
   const value = useMemo<WebSocketContextValue>(
     () => ({
       createThreadConnection,
       createUserConnection,
+      createSandboxConnection,
       userConnectionStatus,
     }),
-    [createThreadConnection, createUserConnection, userConnectionStatus],
+    [
+      createThreadConnection,
+      createUserConnection,
+      createSandboxConnection,
+      userConnectionStatus,
+    ],
   );
 
   return (

@@ -1,8 +1,13 @@
+import type { AgentType } from "./adapter.types.js";
+import type { AIAgent } from "./shared.js";
+
 /**
  * Internal state tracked for each active agent process.
  */
 export type ActiveProcessState = {
-  agent: "claudeCode";
+  agent: AIAgent;
+  /** The adapter agent type used for this process */
+  agentType: AgentType;
   threadId: string;
   threadChatId: string;
   token: string;

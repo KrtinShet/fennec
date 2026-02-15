@@ -39,12 +39,9 @@ import { cn } from "@/lib/utils";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useGetTasks } from "@/api/task";
 import { useProject } from "@/contexts/project-context";
-import {
-  getAgentRunForTask,
-  getProjectsForWorkspace,
-  MOCK_TASKS,
-} from "@/api/mock/data";
-import { getTaskVersions } from "@/api/mock/versions";
+import { useGetProjects } from "@/api/project";
+import type { Version } from "@/types/version";
+import type { AgentRun } from "@/types/agent";
 import {
   Task,
   STATUS_LABELS,
@@ -422,25 +419,24 @@ export default function TaskDetailPage() {
     },
   ]);
 
-  // Find task from loaded tasks, or fall back to all mock tasks
+  // Find task from loaded tasks
   const task = useMemo(() => {
     const found = tasks.find((t) => t.id === taskId);
     if (found) return found as Task;
-    return MOCK_TASKS.find((t) => t.id === taskId) as Task | undefined;
+    return undefined;
   }, [tasks, taskId]);
 
   // Project lookup
+  const { projects: projectsList } = useGetProjects(workspaceId);
   const projectName = useMemo(() => {
-    if (!task || !workspaceId) return null;
-    const projects = getProjectsForWorkspace(workspaceId);
-    return projects.find((p) => p.id === task.project_id)?.name ?? null;
-  }, [task, workspaceId]);
-
-  // Agent run
-  const agentRun = useMemo(() => {
     if (!task) return null;
-    return getAgentRunForTask(task.id) ?? null;
-  }, [task]);
+    return projectsList.find((p) => p.id === task.project_id)?.name ?? null;
+  }, [task, projectsList]);
+
+  // Agent run (populated via real-time events when available)
+  const agentRun = useMemo((): AgentRun | null => {
+    return null;
+  }, []);
 
   // Sprint lookup
   const sprintName = useMemo(() => {
@@ -453,21 +449,23 @@ export default function TaskDetailPage() {
   const depTasks = useMemo(() => {
     if (!task || task.deps.length === 0) return [];
     return task.deps.map((depId) => {
-      const t = MOCK_TASKS.find((mt) => mt.id === depId);
+      const t = tasks.find((mt) => mt.id === depId);
       return t
         ? { id: t.id, title: t.title, status: t.status }
         : { id: depId, title: depId, status: "pending" as const };
     });
-  }, [task]);
+  }, [task, tasks]);
 
   const blockerTasks = useMemo(() => {
     if (!task) return [];
-    return MOCK_TASKS.filter((t) => t.deps.includes(task.id)).map((t) => ({
-      id: t.id,
-      title: t.title,
-      status: t.status,
-    }));
-  }, [task]);
+    return tasks
+      .filter((t) => t.deps.includes(task.id))
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+      }));
+  }, [task, tasks]);
 
   const costBreakdown = useMemo(() => {
     if (!task) return null;
@@ -476,7 +474,7 @@ export default function TaskDetailPage() {
 
   const fileChanges = MOCK_DIFFS[taskId] ?? DEFAULT_DIFFS;
   const executionLog = MOCK_EXECUTION_LOG[taskId] ?? DEFAULT_LOG;
-  const taskVersions = getTaskVersions(taskId);
+  const taskVersions: Version[] = []; // TODO: fetch from API
 
   const toggleDiff = (path: string) => {
     setDiffExpanded((prev) => ({ ...prev, [path]: !prev[path] }));

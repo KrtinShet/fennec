@@ -13,7 +13,7 @@ import {
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useGetRepositories, useCreateRepository } from "@/api/repository";
 import { useGetProjects } from "@/api/project";
-import type { ExtendedRepository } from "@/api/mock/data";
+import type { ExtendedRepository } from "@/types/repository";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

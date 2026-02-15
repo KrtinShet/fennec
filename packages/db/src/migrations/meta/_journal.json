@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1771137325284,
+      "tag": "0000_breezy_metal_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1771137442483,
+      "tag": "0001_fine_kate_bishop",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1771137995667,
+      "tag": "0002_nebulous_captain_stacy",
+      "breakpoints": true
+    }
+  ]
+}

@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
-import { createSprintFromPlan } from "@/api/mock/store";
+import { useCreateSprint } from "@/api/sprint";
 import type {
   SprintPlan,
   SprintPlanMilestone,
@@ -180,15 +180,25 @@ export function SprintPlanCard({
     .map((p) => `${priorityCounts[p]} ${p}`)
     .join(" \u00b7 ");
 
+  const createSprintMutation = useCreateSprint(workspaceId, projectId);
+
   const handleCreate = useCallback(async () => {
     setCreating(true);
-    await new Promise((r) => setTimeout(r, 600));
-    const sprintId = createSprintFromPlan(plan, projectId, workspaceId);
-    setCreatedSprintId(sprintId);
-    setCreating(false);
-    setCreated(true);
-    onCreate?.();
-  }, [plan, projectId, workspaceId, onCreate]);
+    try {
+      const sprint = await createSprintMutation.mutateAsync({
+        name: plan.sprintName,
+        goal: plan.goal,
+        taskIds: [],
+        startDate: plan.startDate,
+        endDate: plan.endDate,
+      });
+      setCreatedSprintId(sprint?.id ?? "");
+      setCreated(true);
+      onCreate?.();
+    } finally {
+      setCreating(false);
+    }
+  }, [plan, createSprintMutation, onCreate]);
 
   return (
     <div

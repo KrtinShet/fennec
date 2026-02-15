@@ -6,3 +6,6 @@ export * from "./message";
 export * from "./project";
 export * from "./repository";
 export * from "./sprint";
+export * from "./github";
+export * from "./billing";
+export * from "./brain";

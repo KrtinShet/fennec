@@ -18,6 +18,17 @@ import { dashboardRoutes } from "./routes/dashboard";
 import { daemonEventRoutes } from "./routes/daemon-event";
 import sandboxRoutes from "./routes/sandbox";
 import { threadQueueRoutes } from "./routes/thread-queue";
+import environmentRoutes from "./routes/environment";
+import credentialRoutes from "./routes/credentials";
+import mcpConfigRoutes from "./routes/mcp-config";
+import setupScriptRoutes from "./routes/setup-script";
+import { githubWebhookRoutes } from "./routes/github-webhook";
+import { metricsRoutes } from "./routes/metrics";
+import { adminRoutes } from "./routes/admin";
+import { onboardingRoutes } from "./routes/onboarding";
+import automationRoutes from "./routes/automation";
+import { budgetRoutes } from "./routes/budget";
+import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
@@ -41,7 +52,37 @@ app.onError(handleError);
 
 // ─── Health Check (Public) ──────────────────────────────────────────────
 app.get("/health", (c) => {
-  return c.json({ status: "ok" });
+  return c.json({
+    status: "ok",
+    uptime: process.uptime(),
+    version: "0.1.0",
+  });
+});
+
+// ─── Readiness Check (Public) ──────────────────────────────────────────
+app.get("/ready", async (c) => {
+  try {
+    const db = getDb();
+    const start = Date.now();
+    await db.execute("SELECT 1");
+    const latencyMs = Date.now() - start;
+    return c.json({
+      status: "ok",
+      dependencies: {
+        database: { status: "ok", latencyMs },
+      },
+    });
+  } catch {
+    return c.json(
+      {
+        status: "error",
+        dependencies: {
+          database: { status: "error" },
+        },
+      },
+      503,
+    );
+  }
 });
 
 // ─── Better Auth Routes (Public) ────────────────────────────────────────
@@ -66,8 +107,17 @@ app.all("/ws/*", (c) => {
   return c.text("Upgrade Required", 426);
 });
 
+// ─── Metrics (Public — Prometheus scrape target) ────────────────────────
+app.route("/", metricsRoutes);
+
 // ─── Daemon Event Route (Daemon Token Auth, no user session) ────────────
 app.route("/", daemonEventRoutes);
+
+// ─── GitHub Webhook Route (Webhook Signature Auth, no user session) ─────
+app.route("/", githubWebhookRoutes);
+
+// ─── Stripe Webhook Route (Signature Auth, no user session) ─────────────
+app.route("/", billingWebhookRoutes);
 
 // ─── Auth Middleware ────────────────────────────────────────────────────
 app.use("*", authMiddleware);
@@ -85,6 +135,15 @@ app.route("/", activityRoutes);
 app.route("/", costRoutes);
 app.route("/", dashboardRoutes);
 app.route("/", threadQueueRoutes);
+app.route("/", environmentRoutes);
+app.route("/", credentialRoutes);
+app.route("/", mcpConfigRoutes);
+app.route("/", setupScriptRoutes);
+app.route("/", adminRoutes);
+app.route("/", onboardingRoutes);
+app.route("/", automationRoutes);
+app.route("/", budgetRoutes);
+app.route("/", billingRoutes);
 
 const server = serve(
   {

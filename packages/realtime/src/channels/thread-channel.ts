@@ -4,6 +4,7 @@ import type {
   AgentOutputEvent,
   StatusChangeEvent,
   TurnCompleteEvent,
+  MessageQueuedEvent,
 } from "../types";
 
 const UUID_RE =
@@ -86,6 +87,30 @@ export function broadcastTurnComplete(
     type: "turn_complete",
     sessionId,
     ...(messageSummary && { messageSummary }),
+    timestamp: new Date().toISOString(),
+  };
+
+  channelManager.broadcast(`thread:${threadId}` as ChannelId, event);
+}
+
+/**
+ * Broadcast a message_queued event when a user message is queued
+ * because the agent is currently working.
+ */
+export function broadcastMessageQueued(
+  channelManager: ChannelManager,
+  threadId: string,
+  messageId: string,
+  content: string,
+): void {
+  if (!isValidThreadId(threadId)) {
+    console.warn(`[realtime] invalid threadId: ${threadId}`);
+    return;
+  }
+  const event: MessageQueuedEvent = {
+    type: "message_queued",
+    messageId,
+    content,
     timestamp: new Date().toISOString(),
   };
 

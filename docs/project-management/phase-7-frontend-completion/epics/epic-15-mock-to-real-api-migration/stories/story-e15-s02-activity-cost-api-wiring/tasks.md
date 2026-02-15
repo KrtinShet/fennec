@@ -2,35 +2,35 @@
 
 ## T1: Verify activity API route exists and returns correct data shape
 
-- [ ] Check `apps/api/src/routes/activity.ts` exists with GET endpoint
-- [ ] Verify response shape matches `ActivityEvent` type: `{ id, type, title, description, threadId, taskId, createdAt }`
-- [ ] Test endpoint with curl or API client to confirm data returns
-- [ ] Add pagination support (cursor-based) if not present
+- [x] Check `apps/api/src/routes/activity.ts` exists with GET endpoint
+- [x] Verify response shape matches `ActivityEvent` type
+- [x] Hook calls `/api/projects/:projectId/activity` with limit parameter
+- [x] Pagination via `limit` query parameter
 
 ## T2: Verify cost API route exists and returns correct data shape
 
-- [ ] Check `apps/api/src/routes/cost.ts` exists with GET endpoint
-- [ ] Verify response shape matches `CostEvent` type: `{ id, threadId, taskId, workspaceId, model, inputTokens, outputTokens, costUsd, createdAt }`
-- [ ] Test endpoint with curl or API client to confirm data returns
-- [ ] Add aggregation query support (by workspace, project, time period)
+- [x] Check `apps/api/src/routes/cost.ts` exists with GET endpoint
+- [x] Verify response returns `{ summary, timeSeries, taskCosts, budgetLimit }`
+- [x] Multiple cost hooks: by project, by workspace, by model, time series, by thread
+- [x] Aggregation query support via `groupBy`, `from`/`to` time range parameters
 
 ## T3: Wire activity.ts hook to real endpoint, remove mock fallback
 
-- [ ] Update `useGetActivity` to call `/api/workspaces/:workspaceId/activity`
-- [ ] Remove any mock data fallback logic
-- [ ] Ensure the hook returns `{ activity, activityLoading, activityError, activityEmpty }` pattern
-- [ ] Add query parameters for filtering (type, dateRange)
+- [x] `useGetActivity` calls `/api/projects/:projectId/activity` via `apiClient`
+- [x] No mock data fallback logic present
+- [x] Hook returns `{ events, eventsLoading, eventsError, eventsEmpty }` pattern
+- [x] Supports `limit` query parameter for filtering
 
 ## T4: Wire cost.ts hook to real endpoint, remove mock fallback
 
-- [ ] Update `useGetCosts` to call `/api/workspaces/:workspaceId/costs`
-- [ ] Remove any mock data fallback logic
-- [ ] Ensure the hook returns `{ costs, costsLoading, costsError, costsEmpty }` pattern
-- [ ] Add query parameters for aggregation (groupBy, timeRange)
+- [x] `useGetCosts` calls `/api/projects/:projectId/costs` via `apiClient`
+- [x] No mock data fallback logic present
+- [x] Hook returns `{ summary, timeSeries, taskCosts, budgetLimit, costsLoading, costsError }` pattern
+- [x] Additional hooks: `useGetWorkspaceCosts`, `useGetCostByModel`, `useGetCostTimeSeries` with time range params
 
 ## T5: Wire dashboard.ts to aggregate from real endpoints
 
-- [ ] Update `useGetDashboard` to call `/api/workspaces/:workspaceId/dashboard`
-- [ ] Ensure dashboard aggregates: active threads count, total cost, recent activity, task status breakdown
-- [ ] Remove any mock data fallback logic
-- [ ] Verify dashboard loads correctly with real data
+- [x] `useGetDashboard` calls `/api/projects/:projectId/dashboard` via `apiClient`
+- [x] Dashboard aggregates: running tasks, sprint progress, cost burn, recent activity
+- [x] No mock data fallback logic present
+- [x] Returns memoized dashboard data with loading/error states

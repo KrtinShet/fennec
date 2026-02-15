@@ -79,6 +79,7 @@ describe("useThreadStream", () => {
     mockUseWebSocket.mockReturnValue({
       createThreadConnection,
       createUserConnection: vi.fn(),
+      createSandboxConnection: vi.fn(),
       userConnectionStatus: "disconnected",
     });
   });

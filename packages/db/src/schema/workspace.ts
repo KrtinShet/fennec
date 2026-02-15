@@ -5,6 +5,8 @@ import {
   uuid,
   pgEnum,
   index,
+  real,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "./auth";
@@ -26,6 +28,11 @@ export const workspace = pgTable("workspace", {
   ownerId: text("owner_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  budgetDailyUsd: real("budget_daily_usd"),
+  budgetWeeklyUsd: real("budget_weekly_usd"),
+  budgetMonthlyUsd: real("budget_monthly_usd"),
+  budgetHardStop: boolean("budget_hard_stop").default(false),
+  budgetAutoDowngrade: boolean("budget_auto_downgrade").default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at")
     .notNull()

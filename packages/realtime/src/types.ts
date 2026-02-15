@@ -64,10 +64,18 @@ export interface TurnCompleteEvent {
   timestamp: string;
 }
 
+export interface MessageQueuedEvent {
+  type: "message_queued";
+  messageId: string;
+  content: string;
+  timestamp: string;
+}
+
 export type ThreadEvent =
   | AgentOutputEvent
   | StatusChangeEvent
-  | TurnCompleteEvent;
+  | TurnCompleteEvent
+  | MessageQueuedEvent;
 
 // ─── Sandbox Events ─────────────────────────────────────────
 
@@ -92,7 +100,34 @@ export interface SandboxLogEvent {
   timestamp: string;
 }
 
-export type SandboxEvent = SandboxStatusEvent | SandboxLogEvent;
+// ─── Sandbox PTY Events ─────────────────────────────────────
+
+export interface SandboxPtyOutputEvent {
+  type: "sandbox_pty_output";
+  data: string;
+  timestamp: string;
+}
+
+export interface SandboxPtyDisconnectedEvent {
+  type: "sandbox_pty_disconnected";
+  reason: "idle" | "error" | "shutdown" | "user";
+  message?: string;
+  timestamp: string;
+}
+
+export interface SandboxPtyConnectedEvent {
+  type: "sandbox_pty_connected";
+  cols: number;
+  rows: number;
+  timestamp: string;
+}
+
+export type SandboxEvent =
+  | SandboxStatusEvent
+  | SandboxLogEvent
+  | SandboxPtyOutputEvent
+  | SandboxPtyDisconnectedEvent
+  | SandboxPtyConnectedEvent;
 
 // ─── User Events ────────────────────────────────────────────
 

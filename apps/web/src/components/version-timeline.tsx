@@ -12,7 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Version } from "@/api/mock/versions";
+import type { Version } from "@/types/version";
 
 const STATUS_CONFIG: Record<
   Version["status"],

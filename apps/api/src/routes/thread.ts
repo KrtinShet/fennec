@@ -1,12 +1,14 @@
 import { Hono } from "hono";
-import { asc, eq } from "drizzle-orm";
-import { threadTurn } from "@fennec/db";
+import { asc, eq, and } from "drizzle-orm";
+import { threadTurn, threadMessage, sessionSync } from "@fennec/db";
 import { broadcastThreadUpdate } from "@fennec/realtime";
+import crypto from "node:crypto";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { getChannelManager } from "../lib/realtime";
 import { handleError } from "../middleware/error-handler";
 import * as threadService from "../services/thread";
+import * as threadStatusService from "../services/thread-status";
 
 const router = new Hono<AuthEnv>();
 
@@ -167,6 +169,286 @@ router.get("/threads/:threadId/turns", async (c) => {
       .where(eq(threadTurn.threadId, threadId))
       .orderBy(asc(threadTurn.createdAt));
     return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+/**
+ * POST /threads/:id/dispatch
+ * Send a message to the thread and dispatch to agent (or queue if working).
+ */
+router.post("/threads/:id/dispatch", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const body = await c.req.json();
+    const { content, metadata } = body;
+
+    if (!content || typeof content !== "string") {
+      return c.json(
+        { error: { code: "VALIDATION_ERROR", message: "content is required" } },
+        400,
+      );
+    }
+
+    const userId = c.get("userId");
+    const result = await threadStatusService.handleUserMessage({
+      db,
+      threadId: id,
+      content,
+      metadata,
+      userId,
+    });
+
+    return c.json(
+      {
+        data: {
+          message: result.message,
+          turnId: result.turnId,
+          queued: result.queued,
+        },
+      },
+      201,
+    );
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+/**
+ * POST /threads/:id/complete
+ * Explicitly mark a thread as complete.
+ */
+router.post("/threads/:id/complete", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    await threadStatusService.completeThread({ db, threadId: id });
+    return c.json({ data: { status: "complete" } });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+/**
+ * POST /threads/:id/stop
+ * Stop a working thread's agent and transition to awaiting_input.
+ */
+router.post("/threads/:id/stop", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const result = await threadStatusService.stopThread({ db, threadId: id });
+    return c.json({ data: result });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+/**
+ * POST /threads/:id/reopen
+ * Reopen a completed thread.
+ */
+router.post("/threads/:id/reopen", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    await threadStatusService.reopenThread({ db, threadId: id });
+    return c.json({ data: { status: "awaiting_input" } });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+// ─── Lock Routes (E12-S01) ───────────────────────────────────────────────
+
+router.post("/threads/:id/lock", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const userId = c.get("userId");
+    const data = await threadService.acquireLock({ db, threadId: id, userId });
+    return c.json({ data }, 201);
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.delete("/threads/:id/lock", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const userId = c.get("userId");
+    await threadService.releaseLock({ db, threadId: id, userId });
+    return c.json({ data: { success: true } });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.get("/threads/:id/lock", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const threadRow = await threadService.getThreadById({ db, threadId: id });
+    const locked = threadService.isThreadLocked(threadRow);
+    const expiresAt = threadRow.lockedAt
+      ? new Date(
+          threadRow.lockedAt.getTime() + 24 * 60 * 60 * 1000,
+        ).toISOString()
+      : null;
+    return c.json({
+      data: {
+        locked,
+        lockedBy: locked ? threadRow.lockedBy : null,
+        lockType: locked ? threadRow.lockType : null,
+        lockedAt:
+          locked && threadRow.lockedAt
+            ? threadRow.lockedAt.toISOString()
+            : null,
+        expiresAt: locked ? expiresAt : null,
+      },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+// ─── Session Data Route (E12-S05) ────────────────────────────────────────
+
+router.get("/threads/:id/session", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const threadRow = await threadService.getThreadById({ db, threadId: id });
+    const messages = await threadService.getMessagesByThread({
+      db,
+      threadId: id,
+    });
+
+    return c.json({
+      data: {
+        sessionId: threadRow.sessionId,
+        messages: messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+          createdAt: m.createdAt?.toISOString() ?? null,
+          source: m.source,
+        })),
+        repositoryUrl: null, // TODO: resolve from project/repo
+        branch: null,
+        agentConfig: {
+          agentType: threadRow.agentType ?? "claude",
+          agentModel: threadRow.agentModel ?? null,
+        },
+      },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+// ─── Transcript Sync Route (E12-S05) ─────────────────────────────────────
+
+router.post("/threads/:threadId/messages/sync", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    const userId = c.get("userId");
+    const body = await c.req.json();
+
+    const { messages, sessionId, commitSha } = body as {
+      messages: { role: string; content: string; timestamp?: string }[];
+      sessionId: string;
+      commitSha?: string;
+    };
+
+    if (!Array.isArray(messages) || !sessionId) {
+      return c.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "messages and sessionId required",
+          },
+        },
+        400,
+      );
+    }
+
+    // Verify thread exists
+    await threadService.getThreadById({ db, threadId });
+
+    // Deduplicate by timestamp + role + content hash
+    let insertedCount = 0;
+
+    for (const msg of messages) {
+      const contentHash = crypto
+        .createHash("sha256")
+        .update(`${msg.role}:${msg.content}:${msg.timestamp ?? ""}`)
+        .digest("hex")
+        .slice(0, 32);
+
+      // Check for existing message with same dedup key
+      const existing = await db
+        .select({ id: threadMessage.id })
+        .from(threadMessage)
+        .where(
+          and(
+            eq(threadMessage.threadId, threadId),
+            eq(threadMessage.agentSessionId, `${sessionId}:${contentHash}`),
+          ),
+        )
+        .limit(1);
+
+      if (existing.length > 0) continue;
+
+      await db.insert(threadMessage).values({
+        threadId,
+        role: msg.role as "user" | "assistant" | "system",
+        content: msg.content,
+        source: "local",
+        agentSessionId: `${sessionId}:${contentHash}`,
+        createdAt: msg.timestamp ? new Date(msg.timestamp) : new Date(),
+      });
+      insertedCount++;
+    }
+
+    // Record sync event
+    await db.insert(sessionSync).values({
+      threadId,
+      userId,
+      direction: "upload",
+      sessionId,
+      commitSha: commitSha ?? null,
+      messageCount: insertedCount,
+    });
+
+    // Broadcast sync_complete via WebSocket
+    try {
+      broadcastThreadUpdate(
+        getChannelManager(),
+        userId,
+        threadId,
+        {
+          type: "sync_complete",
+          source: "local",
+          messageCount: insertedCount,
+          commitSha,
+        },
+        undefined,
+      );
+    } catch {
+      // fire-and-forget
+    }
+
+    return c.json({
+      data: {
+        inserted: insertedCount,
+        total: messages.length,
+        duplicatesSkipped: messages.length - insertedCount,
+      },
+    });
   } catch (err) {
     return handleError(err as Error, c);
   }

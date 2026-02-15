@@ -1,41 +1,22 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ExtendedWorkspace } from "@/api/mock/data";
-import {
-  getWorkspaces,
-  getWorkspaceById as storeGetWorkspaceById,
-  createWorkspace as storeCreateWorkspace,
-  updateWorkspace as storeUpdateWorkspace,
-  deleteWorkspace as storeDeleteWorkspace,
-  storeEmitter,
-} from "@/api/mock/store";
-import { apiClient, USE_REAL_API } from "@/lib/client";
+import type { ExtendedWorkspace } from "@/types/workspace";
+import { apiClient } from "@/lib/client";
 
 // ----------------------------------------------------------------------
 
 export function useGetWorkspaces() {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["workspaces"],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedWorkspace[] }>(
-          "/api/workspaces",
-        );
-        return res.data;
-      }
-      return getWorkspaces();
+      const res = await apiClient<{ data: ExtendedWorkspace[] }>(
+        "/api/workspaces",
+      );
+      return res.data;
     },
   });
-
-  useEffect(() => {
-    return storeEmitter.on("workspaces", () => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
-    });
-  }, [queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -54,27 +35,16 @@ export function useGetWorkspaces() {
 // ----------------------------------------------------------------------
 
 export function useGetWorkspace(id: string) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["workspaces", id],
     queryFn: async () => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedWorkspace }>(
-          `/api/workspaces/${id}`,
-        );
-        return res.data;
-      }
-      return storeGetWorkspaceById(id);
+      const res = await apiClient<{ data: ExtendedWorkspace }>(
+        `/api/workspaces/${id}`,
+      );
+      return res.data;
     },
     enabled: !!id,
   });
-
-  useEffect(() => {
-    return storeEmitter.on("workspaces", () => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces", id] });
-    });
-  }, [id, queryClient]);
 
   const memoizedValue = useMemo(
     () => ({
@@ -102,17 +72,14 @@ export function useCreateWorkspace() {
       accent?: string;
       type?: ExtendedWorkspace["type"];
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedWorkspace }>(
-          "/api/workspaces",
-          {
-            method: "POST",
-            body: JSON.stringify(data),
-          },
-        );
-        return res.data;
-      }
-      return storeCreateWorkspace(data);
+      const res = await apiClient<{ data: ExtendedWorkspace }>(
+        "/api/workspaces",
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        },
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workspaces"] });
@@ -135,17 +102,14 @@ export function useUpdateWorkspace() {
         Pick<ExtendedWorkspace, "name" | "description" | "accent" | "type">
       >;
     }) => {
-      if (USE_REAL_API) {
-        const res = await apiClient<{ data: ExtendedWorkspace }>(
-          `/api/workspaces/${id}`,
-          {
-            method: "PUT",
-            body: JSON.stringify(updates),
-          },
-        );
-        return res.data;
-      }
-      storeUpdateWorkspace(id, updates);
+      const res = await apiClient<{ data: ExtendedWorkspace }>(
+        `/api/workspaces/${id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(updates),
+        },
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workspaces"] });
@@ -160,13 +124,9 @@ export function useDeleteWorkspace() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (USE_REAL_API) {
-        await apiClient<{ data: null }>(`/api/workspaces/${id}`, {
-          method: "DELETE",
-        });
-        return;
-      }
-      storeDeleteWorkspace(id);
+      await apiClient<{ data: null }>(`/api/workspaces/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workspaces"] });

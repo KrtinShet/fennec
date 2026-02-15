@@ -18,14 +18,11 @@ import {
   killProcessGroup,
   createIdleWatchdog,
 } from "./utils.js";
-import {
-  getAnthropicApiKeyOrNull,
-  maybeFixLogsForSessionId,
-  claudeCommand,
-} from "./claude.js";
 import { AgentFrontmatterReader } from "./frontmatter.js";
 import type { DaemonEventAPIBody } from "./shared.js";
 import type { ActiveProcessState } from "./types.js";
+import type { AgentType } from "./adapter.types.js";
+import { defaultRegistry, type AgentRegistry } from "./registry.js";
 
 function formatError(error: unknown): object {
   if (error instanceof Error) {
@@ -59,6 +56,7 @@ export class FennecDaemon {
   private pendingFlushRequired: boolean = false;
   private retryBackoff: RetryBackoff;
   private agentFrontmatterReader: AgentFrontmatterReader;
+  private agentRegistry: AgentRegistry;
 
   constructor({
     messageFlushDelay = 1000,
@@ -67,6 +65,7 @@ export class FennecDaemon {
     runtime,
     retryConfig = DEFAULT_RETRY_CONFIG,
     mcpConfigPath,
+    agentRegistry = defaultRegistry,
   }: {
     messageFlushDelay?: number;
     messageHandleDelay?: number;
@@ -74,6 +73,7 @@ export class FennecDaemon {
     runtime: IDaemonRuntime;
     retryConfig?: RetryConfig;
     mcpConfigPath?: string;
+    agentRegistry?: AgentRegistry;
   }) {
     this.startTime = performance.now();
     this.runtime = runtime;
@@ -83,6 +83,7 @@ export class FennecDaemon {
     this.retryBackoff = new RetryBackoff(retryConfig);
     this.mcpConfigPath = mcpConfigPath;
     this.agentFrontmatterReader = new AgentFrontmatterReader(runtime);
+    this.agentRegistry = agentRegistry;
   }
 
   /** Initialize and start the daemon */
@@ -221,11 +222,9 @@ export class FennecDaemon {
     if (activeProcessState.pollInterval) {
       clearInterval(activeProcessState.pollInterval);
     }
-    if (
-      activeProcessState.agent === "claudeCode" &&
-      activeProcessState.sessionId
-    ) {
-      maybeFixLogsForSessionId(this.runtime, activeProcessState.sessionId);
+    const adapter = this.agentRegistry.get(activeProcessState.agentType);
+    if (adapter?.onProcessKilled) {
+      adapter.onProcessKilled(this.runtime, activeProcessState.sessionId);
     }
     this.activeProcesses.delete(threadChatId);
   }
@@ -236,12 +235,22 @@ export class FennecDaemon {
     }
   }
 
+  /** Map AIAgent values to AgentType for adapter lookup */
+  private resolveAgentType(agent: string): AgentType {
+    // Map legacy "claudeCode" to "claude" adapter type
+    if (agent === "claudeCode") return "claude";
+    return agent as AgentType;
+  }
+
   private async runCommand(input: DaemonMessageClaude): Promise<void> {
     this.killActiveProcess(input.threadChatId);
+
+    const agentType = this.resolveAgentType(input.agent);
 
     const newProcessState: ActiveProcessState = {
       processId: null,
       agent: input.agent,
+      agentType,
       sessionId: null,
       startTime: Date.now(),
       stderr: [],
@@ -255,16 +264,16 @@ export class FennecDaemon {
     };
     this.activeProcesses.set(input.threadChatId, newProcessState);
 
-    switch (input.agent) {
-      case "claudeCode":
-        await this.runClaudeCodeCommand(input);
-        break;
-      default: {
-        const _exhaustiveCheck: never = input.agent;
-        this.runtime.logger.error("Unknown agent", { agent: _exhaustiveCheck });
-        throw new Error(`Unknown agent: ${input.agent}`);
-      }
+    const adapter = this.agentRegistry.get(agentType);
+    if (!adapter) {
+      this.runtime.logger.error("No adapter registered for agent type", {
+        agentType,
+        registered: this.agentRegistry.listRegistered(),
+      });
+      throw new Error(`No adapter registered for agent type: ${agentType}`);
     }
+
+    await this.runAgentCommand(input, adapter);
   }
 
   private onProcessStderr = (
@@ -460,58 +469,68 @@ export class FennecDaemon {
     });
   }
 
-  private async runClaudeCodeCommand(
+  private async runAgentCommand(
     input: DaemonMessageClaude,
+    adapter: import("./adapter.types.js").IAgentAdapter,
   ): Promise<void> {
-    if (input.sessionId) {
-      maybeFixLogsForSessionId(this.runtime, input.sessionId);
+    // Allow adapter to do pre-spawn cleanup (e.g. fix session logs)
+    if (adapter.onProcessKilled && input.sessionId) {
+      adapter.onProcessKilled(this.runtime, input.sessionId);
     }
 
+    const command = adapter.buildCommand({
+      runtime: this.runtime,
+      prompt: input.prompt,
+      sessionId: input.sessionId,
+      model: input.model,
+      mcpConfigPath: this.mcpConfigPath ?? null,
+      permissionMode: input.permissionMode,
+    });
+
+    const adapterEnv = adapter.getEnvVars(this.runtime);
+
     return this.spawnAgentProcess({
-      agentName: "Claude",
+      agentName: adapter.agentType,
       input,
-      command: claudeCommand({
-        runtime: this.runtime,
-        prompt: input.prompt,
-        sessionId: input.sessionId,
-        model: input.model,
-        mcpConfigPath: this.mcpConfigPath ?? null,
-        permissionMode: input.permissionMode,
-      }),
-      env: {
-        ...(getAnthropicApiKeyOrNull(this.runtime)
-          ? { ANTHROPIC_API_KEY: getAnthropicApiKeyOrNull(this.runtime)! }
-          : {}),
-        BASH_MAX_TIMEOUT_MS: (60 * 1000).toString(),
-      },
+      command,
+      env: adapterEnv,
       onStdoutLine: (line) => {
-        try {
-          const outputMessage = JSON.parse(line);
-          const sessionId = outputMessage.session_id;
-          if (sessionId) {
-            this.updateActiveProcessState(input.threadChatId, {
-              sessionId,
-              isWorking: true,
-            });
-          }
-          if (outputMessage.type === "result") {
-            this.updateActiveProcessState(input.threadChatId, {
-              isCompleted: true,
-            });
-          }
-          this.addMessageToBuffer({
-            agent: "claudeCode",
-            message: outputMessage,
-            threadId: input.threadId,
-            threadChatId: input.threadChatId,
-            token: input.token,
-          });
-        } catch (e) {
-          this.runtime.logger.error("Failed to parse Claude output line", {
+        const outputMessage = adapter.parseOutput(line);
+        if (!outputMessage) {
+          this.runtime.logger.error("Failed to parse agent output line", {
             line,
-            error: formatError(e),
+            agentType: adapter.agentType,
+          });
+          return;
+        }
+        const sessionId = outputMessage.session_id as string | undefined;
+        if (sessionId) {
+          const isInit =
+            outputMessage.type === "system" &&
+            (outputMessage as Record<string, unknown>).subtype === "init";
+          if (isInit) {
+            this.runtime.logger.info("Captured session_id from init event", {
+              sessionId,
+              threadChatId: input.threadChatId,
+            });
+          }
+          this.updateActiveProcessState(input.threadChatId, {
+            sessionId,
+            isWorking: true,
           });
         }
+        if (outputMessage.type === "result") {
+          this.updateActiveProcessState(input.threadChatId, {
+            isCompleted: true,
+          });
+        }
+        this.addMessageToBuffer({
+          agent: "claudeCode",
+          message: outputMessage as import("./shared.js").ClaudeMessage,
+          threadId: input.threadId,
+          threadChatId: input.threadChatId,
+          token: input.token,
+        });
       },
     });
   }

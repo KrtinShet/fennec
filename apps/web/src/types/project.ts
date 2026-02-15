@@ -15,3 +15,13 @@ export const EXECUTOR_LABELS: Record<ExecutorType, string> = {
   claude_code: "Claude Code",
   codex: "Codex",
 };
+
+export interface ExtendedProject extends Project {
+  workspace_id: string;
+  description: string;
+  languages: string[];
+  task_count: number;
+  running_tasks: number;
+  status: "active" | "idle" | "error";
+  cost_usd: number;
+}

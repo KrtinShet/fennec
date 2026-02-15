@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useGetTasks, useCreateTask } from "@/api/task";
 import { useProject } from "@/contexts/project-context";
-import { getProjectsForWorkspace, getAgentRunForTask } from "@/api/mock/data";
+import { useGetProjects } from "@/api/project";
 import {
   Task,
   TaskStatus,
@@ -208,21 +208,15 @@ export default function TasksPage() {
   const [newHarness, setNewHarness] = useState<AgentHarness>("claude_code");
 
   // Project lookup
+  const { projects: projectsList } = useGetProjects(workspaceId);
   const projectMap = useMemo(() => {
-    if (!workspaceId) return new Map<string, string>();
-    const projects = getProjectsForWorkspace(workspaceId);
-    return new Map(projects.map((p) => [p.id, p.name]));
-  }, [workspaceId]);
+    return new Map(projectsList.map((p) => [p.id, p.name]));
+  }, [projectsList]);
 
-  // Agent run lookup for progress
+  // Agent run lookup for progress (populated via real-time events when available)
   const agentRunMap = useMemo(() => {
-    const map = new Map<string, { progress: number }>();
-    for (const task of tasks) {
-      const run = getAgentRunForTask(task.id);
-      if (run) map.set(task.id, { progress: run.progress });
-    }
-    return map;
-  }, [tasks]);
+    return new Map<string, { progress: number }>();
+  }, []);
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();

@@ -221,3 +221,14 @@ export function createUserConnection(token: string): RealtimeConnection {
   conn.connect();
   return conn;
 }
+
+export function createSandboxConnection(
+  sandboxId: string,
+  provider: string,
+  token: string,
+): RealtimeConnection {
+  const url = `${getWsBaseUrl()}/ws/sandbox/${sandboxId}/${provider}?token=${encodeURIComponent(token)}`;
+  const conn = new RealtimeConnectionImpl(url);
+  conn.connect();
+  return conn;
+}

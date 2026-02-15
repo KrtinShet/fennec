@@ -1,0 +1,128 @@
+"use client";
+
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiClient } from "@/lib/client";
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface GitHubPR {
+  id: string;
+  threadId: string | null;
+  prNumber: number;
+  title: string;
+  body: string | null;
+  state: "open" | "closed" | "merged";
+  headBranch: string;
+  baseBranch: string;
+  htmlUrl: string;
+  draft: boolean;
+  installationId: number;
+  repoFullName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface GitHubCheckRun {
+  id: string;
+  threadId: string | null;
+  checkRunId: number;
+  name: string;
+  status: "queued" | "in_progress" | "completed";
+  conclusion: string | null;
+  headSha: string;
+  htmlUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface GitHubInstallation {
+  id: number;
+  account: string;
+  avatarUrl: string | null;
+  repositoryCount: number;
+}
+
+// ─── Hooks ──────────────────────────────────────────────────────────────────
+
+export function useGetPRsForThread(threadId: string) {
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: ["github", "prs", threadId],
+    queryFn: async () => {
+      const res = await apiClient<{ data: GitHubPR[] }>(
+        `/api/threads/${threadId}/prs`,
+      );
+      return res.data;
+    },
+    enabled: !!threadId,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      prs: (data as GitHubPR[]) ?? [],
+      prsLoading: isLoading,
+      prsError: error,
+      prsValidating: isRefetching,
+      prsEmpty: !isLoading && !data?.length,
+    }),
+    [data, error, isLoading, isRefetching],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+export function useGetCheckRuns(threadId: string) {
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: ["github", "checkRuns", threadId],
+    queryFn: async () => {
+      const res = await apiClient<{ data: GitHubCheckRun[] }>(
+        `/api/threads/${threadId}/check-runs`,
+      );
+      return res.data;
+    },
+    enabled: !!threadId,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      checkRuns: (data as GitHubCheckRun[]) ?? [],
+      checkRunsLoading: isLoading,
+      checkRunsError: error,
+      checkRunsValidating: isRefetching,
+      checkRunsEmpty: !isLoading && !data?.length,
+    }),
+    [data, error, isLoading, isRefetching],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+export function useGetInstallations(workspaceId: string) {
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: ["github", "installations", workspaceId],
+    queryFn: async () => {
+      const res = await apiClient<{ data: GitHubInstallation[] }>(
+        `/api/workspaces/${workspaceId}/github/installations`,
+      );
+      return res.data;
+    },
+    enabled: !!workspaceId,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      installations: (data as GitHubInstallation[]) ?? [],
+      installationsLoading: isLoading,
+      installationsError: error,
+      installationsValidating: isRefetching,
+      installationsEmpty: !isLoading && !data?.length,
+    }),
+    [data, error, isLoading, isRefetching],
+  );
+
+  return memoizedValue;
+}
