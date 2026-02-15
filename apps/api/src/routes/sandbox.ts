@@ -42,6 +42,19 @@ router.post("/threads/:threadId/sandbox/hibernate", async (c) => {
   }
 });
 
+// ─── Env endpoint (E10-S03) ──────────────────────────────────
+
+router.get("/threads/:threadId/sandbox/env", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    const env = await sandboxManager.getThreadSandboxEnv({ db, threadId });
+    return c.json({ data: { env } });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
 // ─── Keepalive endpoint (E10-S03) ────────────────────────────
 
 router.post("/threads/:threadId/sandbox/keepalive", async (c) => {

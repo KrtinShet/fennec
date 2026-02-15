@@ -13,6 +13,7 @@ import {
   getSandboxEnv,
   setupSandboxOneTime,
   setupSandboxEveryTime,
+  getSandboxProvider,
 } from "@fennec/sandbox";
 import { NotFoundError } from "../lib/errors";
 import type {
@@ -213,6 +214,65 @@ export async function getThreadSandboxStatus({
 
   if (!row) throw new NotFoundError("Thread", threadId);
   return row;
+}
+
+const SENSITIVE_PATTERNS = [
+  "SECRET",
+  "KEY",
+  "TOKEN",
+  "PASSWORD",
+  "PRIVATE",
+  "CREDENTIAL",
+  "AUTH",
+];
+
+/** Get filtered environment variables from a thread's running sandbox. */
+export async function getThreadSandboxEnv({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}): Promise<Record<string, string>> {
+  const [row] = await db
+    .select({
+      sandboxId: thread.sandboxId,
+      sandboxProvider: thread.sandboxProvider,
+      sandboxStatus: thread.sandboxStatus,
+    })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
+  if (!row) throw new NotFoundError("Thread", threadId);
+  if (!row.sandboxId || !row.sandboxProvider) {
+    throw new NotFoundError("Sandbox", threadId);
+  }
+  if (row.sandboxStatus !== "running") {
+    throw new Error("Sandbox is not running");
+  }
+
+  const provider = await getSandboxProvider(row.sandboxProvider);
+  const session = await provider.getSandboxOrNull(row.sandboxId);
+  if (!session) {
+    throw new NotFoundError("Sandbox session", row.sandboxId);
+  }
+
+  const result = await session.runCommand("env");
+  const env: Record<string, string> = {};
+
+  for (const line of result.stdout.split("\n")) {
+    const eqIdx = line.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = line.slice(0, eqIdx);
+    const value = line.slice(eqIdx + 1);
+    const upperKey = key.toUpperCase();
+    const isSensitive = SENSITIVE_PATTERNS.some((p) => upperKey.includes(p));
+    if (!isSensitive) {
+      env[key] = value;
+    }
+  }
+
+  return env;
 }
 
 /** Clean up stale sandboxes that have been running too long without activity. */

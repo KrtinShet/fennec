@@ -15,12 +15,12 @@ HIGH -- Core user-facing feature for web interaction with agents.
 
 ## Stories
 
-| ID      | Story                                                                                    | Estimate       | Status      |
-| ------- | ---------------------------------------------------------------------------------------- | -------------- | ----------- |
-| E09-S01 | [Chat Panel Component](./stories/story-e09-s01-chat-panel-component/README.md)           | Week 7 Day 4-5 | Not Started |
-| E09-S02 | [Message Dispatch Endpoint](./stories/story-e09-s02-message-dispatch-endpoint/README.md) | Week 8 Day 1-2 | Not Started |
-| E09-S03 | [Agent Output Rendering](./stories/story-e09-s03-agent-output-rendering/README.md)       | Week 8 Day 2-3 | Not Started |
-| E09-S04 | [Stop & Redirect Agent](./stories/story-e09-s04-stop-redirect-agent/README.md)           | Week 8 Day 3-4 | Not Started |
+| ID      | Story                                                                                    | Estimate       | Status |
+| ------- | ---------------------------------------------------------------------------------------- | -------------- | ------ |
+| E09-S01 | [Chat Panel Component](./stories/story-e09-s01-chat-panel-component/README.md)           | Week 7 Day 4-5 | Done   |
+| E09-S02 | [Message Dispatch Endpoint](./stories/story-e09-s02-message-dispatch-endpoint/README.md) | Week 8 Day 1-2 | Done   |
+| E09-S03 | [Agent Output Rendering](./stories/story-e09-s03-agent-output-rendering/README.md)       | Week 8 Day 2-3 | Done   |
+| E09-S04 | [Stop & Redirect Agent](./stories/story-e09-s04-stop-redirect-agent/README.md)           | Week 8 Day 3-4 | Done   |
 
 ## Technical Notes
 

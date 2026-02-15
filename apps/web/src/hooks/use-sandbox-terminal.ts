@@ -182,18 +182,25 @@ export function useSandboxTerminal({
 
   // ── Send input ──────────────────────────────────────────────
 
-  const sendInput = useCallback((_data: string) => {
-    // Input forwarding is handled by the WebSocket channel
-    // The server-side sandbox channel handler receives user input
-    // and forwards it to the PTY stdin
-    // TODO: implement once server-side PTY I/O proxy is wired
+  const sendInput = useCallback((data: string) => {
+    if (connectionRef.current) {
+      connectionRef.current.send({
+        type: "sandbox_pty_input",
+        data,
+      });
+    }
   }, []);
 
   // ── Resize ──────────────────────────────────────────────────
 
-  const resize = useCallback((_cols: number, _rows: number) => {
-    // Resize events sent via the WebSocket channel
-    // TODO: implement once server-side PTY resize handler is wired
+  const resize = useCallback((cols: number, rows: number) => {
+    if (connectionRef.current) {
+      connectionRef.current.send({
+        type: "sandbox_pty_resize",
+        cols,
+        rows,
+      });
+    }
   }, []);
 
   // ── Callback registration ──────────────────────────────────

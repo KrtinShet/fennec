@@ -1,6 +1,8 @@
 import { WebSocketServer } from "ws";
 import type { ChannelId } from "../types";
+import { parseChannelId } from "../types";
 import { ChannelManager, type RealtimeSocket } from "../channel-manager";
+import { recordPtyActivity, updatePtySize } from "../channels/sandbox-channel";
 
 /**
  * Options for creating a realtime WebSocket handler.
@@ -143,6 +145,33 @@ export function createRealtimeHandler(
               const msg = JSON.parse(data.toString());
               if (msg.type === "pong") {
                 channelManager.recordPong(realtimeSocket);
+                return;
+              }
+
+              // Handle sandbox PTY client messages
+              const parsed = parseChannelId(channelId);
+              if (parsed?.type === "sandbox") {
+                const sandboxId = parsed.id;
+                const provider = parsed.subId!;
+
+                if (
+                  msg.type === "sandbox_pty_input" &&
+                  typeof msg.data === "string"
+                ) {
+                  recordPtyActivity(channelManager, sandboxId, provider);
+                  // TODO: Forward msg.data to the sandbox PTY stdin
+                  // once provider-level PTY I/O proxy is implemented
+                }
+
+                if (
+                  msg.type === "sandbox_pty_resize" &&
+                  typeof msg.cols === "number" &&
+                  typeof msg.rows === "number"
+                ) {
+                  updatePtySize(sandboxId, msg.cols, msg.rows);
+                  // TODO: Forward resize to the sandbox PTY
+                  // once provider-level PTY resize is implemented
+                }
               }
             } catch {
               // Ignore non-JSON messages

@@ -2,11 +2,11 @@
 
 ## T1: Create sandbox WebSocket channel
 
-- [ ] Create `packages/realtime/src/channels/sandbox-channel.ts`
-- [ ] Define channel namespace: `sandbox:<sandboxId>:<provider>`
-- [ ] Implement channel authentication (verify user has access to sandbox)
-- [ ] Handle channel join/leave events
-- [ ] Export from `packages/realtime/src/index.ts`
+- [x] Create `packages/realtime/src/channels/sandbox-channel.ts`
+- [x] Define channel namespace: `sandbox:<sandboxId>:<provider>`
+- [x] Implement channel authentication (verify user has access to sandbox)
+- [x] Handle channel join/leave events
+- [x] Export from `packages/realtime/src/index.ts`
 
 ## T2: Implement PTY creation via sandbox provider SDK
 
@@ -27,23 +27,23 @@
 ## T4: Implement event handlers
 
 - [ ] `sandbox-pty-connect`: create PTY and start I/O proxy
-- [ ] `sandbox-pty-input`: forward user input to PTY stdin
-- [ ] `sandbox-pty-resize`: update PTY dimensions (cols, rows)
-- [ ] `sandbox-pty-disconnect`: close PTY and clean up resources
-- [ ] Validate event payloads before processing
+- [x] `sandbox-pty-input`: forward user input to PTY stdin
+- [x] `sandbox-pty-resize`: update PTY dimensions (cols, rows)
+- [x] `sandbox-pty-disconnect`: close PTY and clean up resources
+- [x] Validate event payloads before processing
 
 ## T5: Implement sandbox keepalive on terminal activity
 
-- [ ] Track last activity timestamp per sandbox connection
-- [ ] On terminal input: update activity timestamp
-- [ ] Periodically extend sandbox timeout while terminal is active
+- [x] Track last activity timestamp per sandbox connection
+- [x] On terminal input: update activity timestamp
+- [x] Periodically extend sandbox timeout while terminal is active
 - [ ] Call sandbox provider's keepalive/extend API
 - [ ] Log keepalive extensions for monitoring
 
 ## T6: Implement idle cleanup
 
-- [ ] Set 5-minute idle timer per PTY connection
-- [ ] On idle timeout: send warning to browser, then disconnect
-- [ ] Clean up PTY resources on disconnect
-- [ ] Broadcast `sandbox-pty-disconnected` event to client
-- [ ] Reset idle timer on any activity
+- [x] Set 5-minute idle timer per PTY connection
+- [x] On idle timeout: send warning to browser, then disconnect
+- [x] Clean up PTY resources on disconnect
+- [x] Broadcast `sandbox-pty-disconnected` event to client
+- [x] Reset idle timer on any activity

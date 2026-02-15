@@ -34,11 +34,11 @@ See `docs/plans/2026-02-14-session-sync-and-web-agent-interaction-design.md` for
 
 ## Success Criteria
 
-- [ ] Session IDs are captured from agent init events and stored on thread records
-- [ ] Follow-up messages use `--resume` to continue existing sessions
-- [ ] Thread status cycles correctly: working -> awaiting_input -> working
-- [ ] Queued messages auto-dispatch when agent turn completes
-- [ ] Web chat panel renders streaming agent output with tool call detail
-- [ ] Users can stop a running agent and redirect with a new message
-- [ ] Sandbox terminal connects via WebSocket PTY proxy with full shell access
-- [ ] Terminal stays alive while active via keepalive mechanism
+- [x] Session IDs are captured from agent init events and stored on thread records
+- [x] Follow-up messages use `--resume` to continue existing sessions
+- [x] Thread status cycles correctly: working -> awaiting_input -> working
+- [x] Queued messages auto-dispatch when agent turn completes
+- [x] Web chat panel renders streaming agent output with tool call detail
+- [x] Users can stop a running agent and redirect with a new message
+- [x] Sandbox terminal connects via WebSocket PTY proxy with full shell access
+- [x] Terminal stays alive while active via keepalive mechanism

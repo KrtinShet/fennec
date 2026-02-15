@@ -15,11 +15,11 @@ MEDIUM -- Power user feature, not on critical path.
 
 ## Stories
 
-| ID      | Story                                                                                      | Estimate       | Status      |
-| ------- | ------------------------------------------------------------------------------------------ | -------------- | ----------- |
-| E10-S01 | [Sandbox Channel & PTY Proxy](./stories/story-e10-s01-sandbox-channel-pty-proxy/README.md) | Week 9 Day 1-3 | Not Started |
-| E10-S02 | [Terminal Panel Component](./stories/story-e10-s02-terminal-panel-component/README.md)     | Week 9 Day 3-5 | Not Started |
-| E10-S03 | [Sandbox Keepalive & API](./stories/story-e10-s03-sandbox-keepalive-api/README.md)         | Week 9 Day 5   | Not Started |
+| ID      | Story                                                                                      | Estimate       | Status |
+| ------- | ------------------------------------------------------------------------------------------ | -------------- | ------ |
+| E10-S01 | [Sandbox Channel & PTY Proxy](./stories/story-e10-s01-sandbox-channel-pty-proxy/README.md) | Week 9 Day 1-3 | Done   |
+| E10-S02 | [Terminal Panel Component](./stories/story-e10-s02-terminal-panel-component/README.md)     | Week 9 Day 3-5 | Done   |
+| E10-S03 | [Sandbox Keepalive & API](./stories/story-e10-s03-sandbox-keepalive-api/README.md)         | Week 9 Day 5   | Done   |
 
 ## Technical Notes
 

@@ -24,6 +24,7 @@ export interface RealtimeConnection {
     callback: EventCallback<T>,
   ): () => void;
   onStatusChange(callback: StatusCallback): () => void;
+  send(data: Record<string, unknown>): void;
   close(): void;
 }
 
@@ -139,6 +140,12 @@ class RealtimeConnectionImpl implements RealtimeConnection {
   onStatusChange(callback: StatusCallback): () => void {
     this.statusSubscribers.add(callback);
     return () => this.statusSubscribers.delete(callback);
+  }
+
+  send(data: Record<string, unknown>): void {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(data));
+    }
   }
 
   close(): void {

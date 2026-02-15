@@ -15,11 +15,11 @@ HIGH -- Foundational for both web chat (E09) and CLI sync (Phase 5).
 
 ## Stories
 
-| ID      | Story                                                                                              | Estimate       | Status      |
-| ------- | -------------------------------------------------------------------------------------------------- | -------------- | ----------- |
-| E08-S01 | [DB Schema for Session Continuity](./stories/story-e08-s01-db-schema-session-continuity/README.md) | Week 7 Day 1-2 | Not Started |
-| E08-S02 | [Daemon Session ID Capture](./stories/story-e08-s02-daemon-session-id-capture/README.md)           | Week 7 Day 2-3 | Not Started |
-| E08-S03 | [Thread Status Machine (awaiting_input)](./stories/story-e08-s03-thread-status-machine/README.md)  | Week 7 Day 3-4 | Not Started |
+| ID      | Story                                                                                              | Estimate       | Status |
+| ------- | -------------------------------------------------------------------------------------------------- | -------------- | ------ |
+| E08-S01 | [DB Schema for Session Continuity](./stories/story-e08-s01-db-schema-session-continuity/README.md) | Week 7 Day 1-2 | Done   |
+| E08-S02 | [Daemon Session ID Capture](./stories/story-e08-s02-daemon-session-id-capture/README.md)           | Week 7 Day 2-3 | Done   |
+| E08-S03 | [Thread Status Machine (awaiting_input)](./stories/story-e08-s03-thread-status-machine/README.md)  | Week 7 Day 3-4 | Done   |
 
 ## Technical Notes
 

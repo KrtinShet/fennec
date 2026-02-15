@@ -2,11 +2,11 @@
 
 ## Epic Index
 
-| ID  | Epic                                                                                     | Stories | Priority | Status      |
-| --- | ---------------------------------------------------------------------------------------- | ------- | -------- | ----------- |
-| E08 | [Session Continuity Model](./epic-08-session-continuity-model/README.md)                 | 3       | HIGH     | Not Started |
-| E09 | [Web-Based Conversational Agent Chat](./epic-09-web-conversational-agent-chat/README.md) | 4       | HIGH     | Not Started |
-| E10 | [Sandbox Terminal (Web)](./epic-10-sandbox-terminal/README.md)                           | 3       | MEDIUM   | Not Started |
+| ID  | Epic                                                                                     | Stories | Priority | Status |
+| --- | ---------------------------------------------------------------------------------------- | ------- | -------- | ------ |
+| E08 | [Session Continuity Model](./epic-08-session-continuity-model/README.md)                 | 3       | HIGH     | Done   |
+| E09 | [Web-Based Conversational Agent Chat](./epic-09-web-conversational-agent-chat/README.md) | 4       | HIGH     | Done   |
+| E10 | [Sandbox Terminal (Web)](./epic-10-sandbox-terminal/README.md)                           | 3       | MEDIUM   | Done   |
 
 ## Dependency Graph
 

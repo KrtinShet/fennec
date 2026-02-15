@@ -122,12 +122,25 @@ export interface SandboxPtyConnectedEvent {
   timestamp: string;
 }
 
+export interface SandboxPtyInputEvent {
+  type: "sandbox_pty_input";
+  data: string;
+}
+
+export interface SandboxPtyResizeEvent {
+  type: "sandbox_pty_resize";
+  cols: number;
+  rows: number;
+}
+
 export type SandboxEvent =
   | SandboxStatusEvent
   | SandboxLogEvent
   | SandboxPtyOutputEvent
   | SandboxPtyDisconnectedEvent
-  | SandboxPtyConnectedEvent;
+  | SandboxPtyConnectedEvent
+  | SandboxPtyInputEvent
+  | SandboxPtyResizeEvent;
 
 // ─── User Events ────────────────────────────────────────────
 
