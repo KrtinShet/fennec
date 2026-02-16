@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   useGetMessages,
   useGetThreads,
-  useSendMessage,
+  useDispatchMessage,
   useGetThread,
   useCompleteThread,
 } from "@/api/thread";
@@ -345,7 +345,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const { threads, threadsLoading } = useGetThreads(projectId, workspaceId);
   const { thread: threadDetail } = useGetThread(threadId, projectId);
   const { messages, messagesLoading } = useGetMessages(threadId);
-  const sendMessage = useSendMessage(threadId);
+  const sendMessage = useDispatchMessage(threadId);
   const completeThread = useCompleteThread();
 
   // ── Thread streaming (real-time agent output) ─────────────────────

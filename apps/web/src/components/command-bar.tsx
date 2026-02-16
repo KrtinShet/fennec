@@ -543,9 +543,8 @@ export function CommandBar() {
             </Command.Loading>
           ) : (
             sprints.slice(0, 5).map((sprint) => {
-              const doneCount = sprint.tasks.filter(
-                (t) => t.status === "done",
-              ).length;
+              const tasks = sprint.tasks ?? [];
+              const doneCount = tasks.filter((t) => t.status === "done").length;
               return (
                 <Command.Item
                   key={sprint.id}
@@ -566,7 +565,7 @@ export function CommandBar() {
                     <span className={PREVIEW_CLS}>
                       {sprint.goal
                         ? sprint.goal.slice(0, 80)
-                        : `${doneCount}/${sprint.tasks.length} tasks done`}
+                        : `${doneCount}/${tasks.length} tasks done`}
                     </span>
                   </div>
                   <span

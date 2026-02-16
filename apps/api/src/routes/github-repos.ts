@@ -26,7 +26,10 @@ router.get("/github/repos", async (c) => {
 
     // Get user's GitHub access token from Better Auth account table
     const [row] = await db
-      .select({ accessToken: account.accessToken })
+      .select({
+        accessToken: account.accessToken,
+        accessTokenExpiresAt: account.accessTokenExpiresAt,
+      })
       .from(account)
       .where(and(eq(account.userId, userId), eq(account.providerId, "github")))
       .limit(1);
@@ -37,26 +40,43 @@ router.get("/github/repos", async (c) => {
       return c.json({ data: null, error: "github_not_connected" }, 200);
     }
 
-    // Fetch repos from GitHub API
-    const res = await fetch(
-      "https://api.github.com/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member",
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          Accept: "application/vnd.github+json",
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-      },
-    );
-
-    if (!res.ok) {
-      if (res.status === 401) {
-        return c.json({ data: null, error: "token_expired" }, 200);
-      }
-      throw new Error(`GitHub API error: ${res.status}`);
+    // Check if token is expired
+    if (row.accessTokenExpiresAt && row.accessTokenExpiresAt < new Date()) {
+      return c.json({ data: null, error: "token_expired" }, 200);
     }
 
-    const repos: GitHubRepo[] = await res.json();
+    // Fetch all repos from GitHub API (paginated)
+    const headers = {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    const allRepos: GitHubRepo[] = [];
+    let nextUrl: string | null =
+      "https://api.github.com/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member";
+
+    while (nextUrl) {
+      const res: Response = await fetch(nextUrl, { headers });
+
+      if (!res.ok) {
+        if (res.status === 401) {
+          return c.json({ data: null, error: "token_expired" }, 200);
+        }
+        throw new Error(`GitHub API error: ${res.status}`);
+      }
+
+      const page: GitHubRepo[] = await res.json();
+      allRepos.push(...page);
+
+      // Parse Link header for next page
+      const link = res.headers.get("link") ?? "";
+      const match = link
+        .split(",")
+        .find((s: string) => s.includes('rel="next"'));
+      nextUrl = match?.match(/<([^>]+)>/)?.[1] ?? null;
+    }
+
+    const repos = allRepos;
 
     const data = repos.map((r) => ({
       fullName: r.full_name,

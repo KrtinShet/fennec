@@ -256,7 +256,7 @@ export function AccountTab() {
               onClick={() =>
                 linkSocial.mutate({
                   provider: "github",
-                  callbackURL: "/settings",
+                  callbackURL: `${window.location.origin}/settings`,
                 })
               }
             >

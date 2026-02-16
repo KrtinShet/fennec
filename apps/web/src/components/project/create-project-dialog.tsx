@@ -25,6 +25,7 @@ import { useProject } from "@/contexts/project-context";
 import { useCreateProject } from "@/api/project";
 import { useCreateRepository } from "@/api/repository";
 import { useGitHubRepos, type GitHubRepoItem } from "@/api/github";
+import { useLinkSocial } from "@/api/auth";
 import { useToast } from "@/components/ui/toast";
 import {
   GitBranch,
@@ -62,6 +63,7 @@ export function CreateProjectDialog({
   const createRepo = useCreateRepository();
   const { repos, reposLoading, githubNotConnected, tokenExpired } =
     useGitHubRepos();
+  const linkSocial = useLinkSocial();
   const { toast } = useToast();
 
   const nameError =
@@ -214,10 +216,12 @@ export function CreateProjectDialog({
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => {
-                      window.location.href =
-                        "/api/auth/sign-in/social?provider=github";
-                    }}
+                    onClick={() =>
+                      linkSocial.mutate({
+                        provider: "github",
+                        callbackURL: `${window.location.origin}${window.location.pathname}`,
+                      })
+                    }
                   >
                     <Github className="mr-2 h-4 w-4" />
                     Connect GitHub

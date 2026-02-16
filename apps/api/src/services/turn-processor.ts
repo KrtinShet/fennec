@@ -5,6 +5,8 @@ import {
   threadMessage,
   repository,
   githubPr,
+  workspaceMember,
+  account,
 } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
@@ -195,6 +197,35 @@ export class TurnProcessor {
           `[turn-processor] Failed to get installation token for ${repoFullName}:`,
           err instanceof Error ? err.message : err,
         );
+      }
+    }
+
+    // Fallback: use workspace member's GitHub OAuth token
+    if (!githubToken && threadRow.workspaceId) {
+      const [member] = await this.db
+        .select({ userId: workspaceMember.userId })
+        .from(workspaceMember)
+        .where(eq(workspaceMember.workspaceId, threadRow.workspaceId))
+        .limit(1);
+
+      if (member) {
+        const [ghAccount] = await this.db
+          .select({ accessToken: account.accessToken })
+          .from(account)
+          .where(
+            and(
+              eq(account.userId, member.userId),
+              eq(account.providerId, "github"),
+            ),
+          )
+          .limit(1);
+
+        if (ghAccount?.accessToken) {
+          githubToken = ghAccount.accessToken;
+          console.log(
+            `[turn-processor] Using GitHub OAuth token for ${repoFullName}`,
+          );
+        }
       }
     }
 

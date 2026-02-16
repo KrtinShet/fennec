@@ -49,6 +49,24 @@ export async function getOrCreateSandboxForThread(
     const existingSandboxId = threadRow.sandboxId;
     const _isNew = !existingSandboxId;
 
+    // If there's an existing sandbox in error/stopped state, clean it up first
+    if (
+      existingSandboxId &&
+      threadRow.sandboxStatus &&
+      ["error", "stopped"].includes(threadRow.sandboxStatus)
+    ) {
+      try {
+        const sandboxProvider = await getSandboxProvider(provider);
+        await sandboxProvider.hibernateById(existingSandboxId);
+      } catch {
+        // Best-effort — container may already be gone
+      }
+      await tx
+        .update(thread)
+        .set({ sandboxId: null, sandboxProvider: null })
+        .where(eq(thread.id, threadId));
+    }
+
     // Update status to provisioning
     await updateSandboxStatus({
       db: tx,
@@ -89,37 +107,61 @@ export async function getOrCreateSandboxForThread(
   });
 
   // Run setup outside the transaction (long-running network operations)
-  if (isNew && repositoryUrl) {
-    await updateSandboxStatus({
-      db,
-      threadId,
-      sandboxStatus: "booting",
-      bootingSubstatus: "Cloning repository...",
-    });
-    await setupSandboxOneTime(session, {
-      repoUrl: repositoryUrl,
-      branch,
-      threadId,
-      ghToken: githubToken,
-      onStatusUpdate: (update) => {
-        onStatusUpdate?.(update.status, update.message);
-      },
-    });
-  } else if (repositoryUrl) {
-    await updateSandboxStatus({
-      db,
-      threadId,
-      sandboxStatus: "booting",
-      bootingSubstatus: "Refreshing credentials...",
-    });
-    await setupSandboxEveryTime(session, {
-      repoUrl: repositoryUrl,
-      threadId,
-      ghToken: githubToken,
-      onStatusUpdate: (update) => {
-        onStatusUpdate?.(update.status, update.message);
-      },
-    });
+  try {
+    if (isNew && repositoryUrl) {
+      await updateSandboxStatus({
+        db,
+        threadId,
+        sandboxStatus: "booting",
+        bootingSubstatus: "Cloning repository...",
+      });
+      await setupSandboxOneTime(session, {
+        repoUrl: repositoryUrl,
+        branch,
+        threadId,
+        ghToken: githubToken,
+        onStatusUpdate: (update) => {
+          onStatusUpdate?.(update.status, update.message);
+        },
+      });
+    } else if (repositoryUrl) {
+      await updateSandboxStatus({
+        db,
+        threadId,
+        sandboxStatus: "booting",
+        bootingSubstatus: "Refreshing credentials...",
+      });
+      await setupSandboxEveryTime(session, {
+        repoUrl: repositoryUrl,
+        threadId,
+        ghToken: githubToken,
+        onStatusUpdate: (update) => {
+          onStatusUpdate?.(update.status, update.message);
+        },
+      });
+    }
+  } catch (setupErr) {
+    // Setup failed — clean up the container to avoid orphaned containers
+    console.error(
+      `[sandbox-manager] Setup failed for ${session.sandboxId}, cleaning up container`,
+    );
+    try {
+      const sandboxProvider = await getSandboxProvider(provider);
+      await sandboxProvider.hibernateById(session.sandboxId);
+    } catch {
+      // Best-effort cleanup
+    }
+    await db
+      .update(thread)
+      .set({
+        sandboxId: null,
+        sandboxProvider: null,
+        sandboxStatus: "error",
+        bootingSubstatus:
+          setupErr instanceof Error ? setupErr.message : "Setup failed",
+      })
+      .where(eq(thread.id, threadId));
+    throw setupErr;
   }
 
   await updateSandboxStatus({ db, threadId, sandboxStatus: "running" });
