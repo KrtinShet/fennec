@@ -5,7 +5,7 @@
 - Epic: [E29 - Agent Personas & Workspace Templates](../../README.md)
 - Sprint: SPR-16
 - Planned window: Week 9 Day 4-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

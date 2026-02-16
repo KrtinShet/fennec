@@ -15,10 +15,10 @@ MEDIUM — Builds on skills system; high user value for customization.
 
 ## Stories
 
-| ID      | Story                                                                  | Estimate       | Status      |
-| ------- | ---------------------------------------------------------------------- | -------------- | ----------- |
-| E29-S01 | [Agent Personas](./stories/E29-S01-agent-personas/README.md)           | Week 9 Day 2-4 | Not Started |
-| E29-S02 | [Workspace Templates](./stories/E29-S02-workspace-templates/README.md) | Week 9 Day 4-5 | Not Started |
+| ID      | Story                                                                  | Estimate       | Status |
+| ------- | ---------------------------------------------------------------------- | -------------- | ------ |
+| E29-S01 | [Agent Personas](./stories/E29-S01-agent-personas/README.md)           | Week 9 Day 2-4 | Done   |
+| E29-S02 | [Workspace Templates](./stories/E29-S02-workspace-templates/README.md) | Week 9 Day 4-5 | Done   |
 
 ## Sprint Coverage
 

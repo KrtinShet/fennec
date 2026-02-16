@@ -14,10 +14,10 @@ HIGH — Blocking for grand launch; ensures quality and user experience.
 
 ## Stories
 
-| ID      | Story                                                                     | Estimate        | Status      |
-| ------- | ------------------------------------------------------------------------- | --------------- | ----------- |
-| E30-S01 | [E2E Testing Suite](./stories/E30-S01-e2e-testing/README.md)              | Week 10 Day 1-3 | Not Started |
-| E30-S02 | [Onboarding & Documentation](./stories/E30-S02-onboarding-docs/README.md) | Week 10 Day 3-5 | Not Started |
+| ID      | Story                                                                     | Estimate        | Status |
+| ------- | ------------------------------------------------------------------------- | --------------- | ------ |
+| E30-S01 | [E2E Testing Suite](./stories/E30-S01-e2e-testing/README.md)              | Week 10 Day 1-3 | Done   |
+| E30-S02 | [Onboarding & Documentation](./stories/E30-S02-onboarding-docs/README.md) | Week 10 Day 3-5 | Done   |
 
 ## Sprint Coverage
 

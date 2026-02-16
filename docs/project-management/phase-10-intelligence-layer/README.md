@@ -20,9 +20,9 @@ The final phase before Fennec v2's grand launch. Transforms Fennec from a functi
 - [x] `fennec launch claude` spawns interactive Claude Code with Fennec context
 - [x] Skills defined per workspace inject into every agent's system prompt
 - [x] Fennec MCP server enables local harness to read/write Fennec state
-- [ ] Flow engine handles ai_step, approval gates, cron, and event triggers
+- [x] Flow engine handles ai_step, approval gates, cron, and event triggers
 - [x] At least one external integration (Slack) is functional
-- [ ] All new features have E2E test coverage
+- [x] All new features have E2E test coverage
 
 ## Epics
 
