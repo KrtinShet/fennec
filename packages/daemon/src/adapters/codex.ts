@@ -9,7 +9,11 @@ export class CodexAdapter implements IAgentAdapter {
   readonly agentType = "codex" as const;
 
   buildCommand(options: AgentSpawnOptions): string {
-    const { runtime, prompt, model, permissionMode } = options;
+    const { prompt, model, permissionMode, systemPrompt } = options;
+
+    const effectivePrompt = systemPrompt
+      ? `[System Instructions]\n${systemPrompt}\n\n[User Message]\n${prompt}`
+      : prompt;
 
     const parts = [
       "codex",
@@ -19,7 +23,7 @@ export class CodexAdapter implements IAgentAdapter {
       ...(permissionMode === "plan"
         ? ["--sandbox", "read-only"]
         : ["--full-auto"]),
-      JSON.stringify(prompt),
+      JSON.stringify(effectivePrompt),
     ];
     return parts.join(" ");
   }

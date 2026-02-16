@@ -13,6 +13,7 @@ export type AgentSpawnOptions = {
   model: string;
   mcpConfigPath?: string | null;
   permissionMode?: "allowAll" | "plan";
+  systemPrompt?: string;
 };
 
 /** Normalized message emitted by any agent adapter */

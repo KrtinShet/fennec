@@ -492,6 +492,7 @@ export class FennecDaemon {
       model: input.model,
       mcpConfigPath: this.mcpConfigPath ?? null,
       permissionMode: input.permissionMode,
+      systemPrompt: input.systemPrompt,
     });
 
     const adapterEnv = adapter.getEnvVars(this.runtime);

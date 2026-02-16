@@ -13,6 +13,7 @@ import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { getInstallationToken } from "./github";
 import { isThreadLocked } from "./thread";
+import { compileContext } from "./context-compiler";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -371,6 +372,14 @@ export class ThreadQueueProcessor {
         });
       }
 
+      // Compile context for dynamic system prompt
+      const compiledCtx = await compileContext({
+        db: this.db,
+        workspaceId: taskRecord.workspaceId,
+        projectId: threadRow.projectId,
+        threadId,
+      });
+
       // Build prompt
       const prompt = buildTaskPrompt(taskRecord);
 
@@ -383,6 +392,7 @@ export class ThreadQueueProcessor {
         model: taskRecord.agentModel ?? this.config.defaultModel,
         sessionId: threadRow.sessionId,
         socketPath: this.config.socketPath,
+        systemPrompt: compiledCtx.systemPrompt,
       });
 
       console.log(`[queue] Task ${taskRecord.id} sent to daemon`);
@@ -571,6 +581,7 @@ async function sendToDaemon({
   model = "sonnet",
   sessionId = null,
   socketPath = defaultUnixSocketPath,
+  systemPrompt,
 }: {
   threadId: string;
   threadChatId: string;
@@ -579,6 +590,7 @@ async function sendToDaemon({
   model?: string;
   sessionId?: string | null;
   socketPath?: string;
+  systemPrompt?: string;
 }): Promise<void> {
   const message = JSON.stringify({
     type: "claude",
@@ -589,6 +601,7 @@ async function sendToDaemon({
     sessionId,
     threadId,
     threadChatId,
+    systemPrompt,
   });
 
   await writeToUnixSocket({

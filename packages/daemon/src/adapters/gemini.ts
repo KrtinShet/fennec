@@ -14,10 +14,15 @@ export class GeminiAdapter implements IAgentAdapter {
   readonly agentType = "gemini" as const;
 
   buildCommand(options: AgentSpawnOptions): string {
-    const { runtime, prompt, sessionId, model, permissionMode } = options;
+    const { runtime, prompt, sessionId, model, permissionMode, systemPrompt } =
+      options;
+
+    const effectivePrompt = systemPrompt
+      ? `[System Instructions]\n${systemPrompt}\n\n[User Message]\n${prompt}`
+      : prompt;
 
     const tmpFileName = `/tmp/fennec-prompt-${nanoid()}.txt`;
-    runtime.writeFileSync(tmpFileName, prompt);
+    runtime.writeFileSync(tmpFileName, effectivePrompt);
 
     const parts = [
       "cat",

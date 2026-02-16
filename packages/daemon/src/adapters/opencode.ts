@@ -10,13 +10,17 @@ export class OpenCodeAdapter implements IAgentAdapter {
   readonly agentType = "opencode" as const;
 
   buildCommand(options: AgentSpawnOptions): string {
-    const { prompt, model } = options;
+    const { prompt, model, systemPrompt } = options;
+
+    const effectivePrompt = systemPrompt
+      ? `[System Instructions]\n${systemPrompt}\n\n[User Message]\n${prompt}`
+      : prompt;
 
     const parts = [
       "opencode",
       "-q",
       ...(model ? ["--provider", model] : []),
-      JSON.stringify(prompt),
+      JSON.stringify(effectivePrompt),
     ];
     return parts.join(" ");
   }

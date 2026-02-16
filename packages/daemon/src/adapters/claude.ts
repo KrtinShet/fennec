@@ -8,7 +8,7 @@ import {
   findSessionLogFile,
 } from "../claude.js";
 
-const systemPrompt = `Your name is Fennec and you are a coding agent that works for Fennec. You can use the gh cli to interact with github. You are running as part of a system that might automatically commit and push changes to the remote for you. You can use git commands to orient yourself.`;
+const defaultSystemPrompt = `Your name is Fennec and you are a coding agent that works for Fennec. You can use the gh cli to interact with github. You are running as part of a system that might automatically commit and push changes to the remote for you. You can use git commands to orient yourself.`;
 
 /**
  * Claude Code CLI adapter.
@@ -21,8 +21,15 @@ export class ClaudeAdapter implements IAgentAdapter {
   private _lastTmpFile: string | null = null;
 
   async buildCommand(options: AgentSpawnOptions): Promise<string> {
-    const { runtime, prompt, sessionId, model, mcpConfigPath, permissionMode } =
-      options;
+    const {
+      runtime,
+      prompt,
+      sessionId,
+      model,
+      mcpConfigPath,
+      permissionMode,
+      systemPrompt,
+    } = options;
 
     const tmpFileName = `/tmp/fennec-prompt-${nanoid()}.txt`;
     runtime.writeFileSync(tmpFileName, prompt);
@@ -68,7 +75,7 @@ export class ClaudeAdapter implements IAgentAdapter {
       "stream-json",
       ...(mcpConfigPath ? ["--mcp-config", mcpConfigPath] : []),
       "--append-system-prompt",
-      `"${systemPrompt}"`,
+      `"${systemPrompt || defaultSystemPrompt}"`,
     ];
     return parts.filter(Boolean).join(" ");
   }

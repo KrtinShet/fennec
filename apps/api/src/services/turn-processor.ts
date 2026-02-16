@@ -13,6 +13,7 @@ import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { getInstallationToken } from "./github";
+import { compileContext } from "./context-compiler";
 import type { TurnProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -296,6 +297,14 @@ export class TurnProcessor {
         });
       }
 
+      // Compile context for dynamic system prompt
+      const compiledCtx = await compileContext({
+        db: this.db,
+        workspaceId: threadRow.workspaceId,
+        projectId: threadRow.projectId,
+        threadId,
+      });
+
       // Map permission mode to daemon protocol
       const daemonPermissionMode =
         turnRecord.permissionMode === "full" ? "allowAll" : "plan";
@@ -311,6 +320,7 @@ export class TurnProcessor {
         threadId,
         threadChatId: turnRecord.id,
         permissionMode: daemonPermissionMode,
+        systemPrompt: compiledCtx.systemPrompt,
       });
 
       await writeToUnixSocket({

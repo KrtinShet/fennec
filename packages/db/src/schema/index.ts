@@ -19,3 +19,5 @@ export * from "./onboarding";
 export * from "./automation";
 export * from "./billing";
 export * from "./flow-run-step";
+export * from "./skills";
+export * from "./workspace-settings";

@@ -10,14 +10,18 @@ export class AmpAdapter implements IAgentAdapter {
   readonly agentType = "amp" as const;
 
   buildCommand(options: AgentSpawnOptions): string {
-    const { prompt, permissionMode } = options;
+    const { prompt, permissionMode, systemPrompt } = options;
+
+    const effectivePrompt = systemPrompt
+      ? `[System Instructions]\n${systemPrompt}\n\n[User Message]\n${prompt}`
+      : prompt;
 
     const parts = [
       "amp",
       "--execute",
       "--stream-json",
       ...(permissionMode === "plan" ? [] : ["--dangerously-allow-all"]),
-      JSON.stringify(prompt),
+      JSON.stringify(effectivePrompt),
     ];
     return parts.join(" ");
   }

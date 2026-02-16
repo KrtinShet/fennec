@@ -28,6 +28,7 @@ export const DaemonMessageClaudeSchema = z.object({
   threadId: z.string(),
   threadChatId: z.string(),
   permissionMode: z.enum(["allowAll", "plan"]).optional(),
+  systemPrompt: z.string().optional(),
 });
 
 export const DaemonMessagePingSchema = z.object({

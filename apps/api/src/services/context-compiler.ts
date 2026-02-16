@@ -1,0 +1,197 @@
+import { eq } from "drizzle-orm";
+import { project, repository, thread, task, sprint } from "@fennec/db";
+import type { DB } from "../lib/db";
+import { resolveSkills, type ResolvedSkill } from "./skills-resolver";
+
+// ─── Types ──────────────────────────────────────────────────────────────
+
+export interface CompileContextOptions {
+  db: DB;
+  workspaceId: string;
+  projectId?: string | null;
+  threadId: string;
+  maxTokenBudget?: number;
+}
+
+export interface CompiledContext {
+  systemPrompt: string;
+  tokenEstimate: number;
+}
+
+// ─── Constants ──────────────────────────────────────────────────────────
+
+const DEFAULT_MAX_TOKENS = 8000;
+const CHARS_PER_TOKEN = 4; // rough estimate
+
+const BASE_IDENTITY = `Your name is Fennec. You are an autonomous coding agent that works within the Fennec development operating system. You can use the gh CLI to interact with GitHub. You are running as part of a system that might automatically commit and push changes to the remote for you. You can use git commands to orient yourself.`;
+
+// ─── Token Budget Helpers ───────────────────────────────────────────────
+
+function estimateTokens(text: string): number {
+  return Math.ceil(text.length / CHARS_PER_TOKEN);
+}
+
+function truncateToTokenBudget(text: string, maxTokens: number): string {
+  const maxChars = maxTokens * CHARS_PER_TOKEN;
+  if (text.length <= maxChars) return text;
+  return text.slice(0, maxChars) + "\n\n[...truncated due to token budget]";
+}
+
+// ─── Section Builders ───────────────────────────────────────────────────
+
+function buildSkillsSection(skills: ResolvedSkill[]): string {
+  if (skills.length === 0) return "";
+
+  const rules = skills.filter((s) => s.type === "rule");
+  const instructions = skills.filter((s) => s.type === "instruction");
+  const templates = skills.filter((s) => s.type === "template");
+
+  const sections: string[] = [];
+
+  if (rules.length > 0) {
+    sections.push(
+      "## Rules\n" +
+        rules.map((r) => `### ${r.name}\n${r.content}`).join("\n\n"),
+    );
+  }
+  if (instructions.length > 0) {
+    sections.push(
+      "## Instructions\n" +
+        instructions.map((i) => `### ${i.name}\n${i.content}`).join("\n\n"),
+    );
+  }
+  if (templates.length > 0) {
+    sections.push(
+      "## Templates\n" +
+        templates.map((t) => `### ${t.name}\n${t.content}`).join("\n\n"),
+    );
+  }
+
+  return sections.join("\n\n");
+}
+
+async function buildProjectContext(db: DB, projectId: string): Promise<string> {
+  const [proj] = await db
+    .select()
+    .from(project)
+    .where(eq(project.id, projectId))
+    .limit(1);
+  if (!proj) return "";
+
+  const repos = await db
+    .select()
+    .from(repository)
+    .where(eq(repository.projectId, projectId));
+
+  const parts = [`## Project: ${proj.name}`];
+  if (proj.description) parts.push(proj.description);
+
+  if (repos.length > 0) {
+    const repoInfo = repos.map(
+      (r) =>
+        `- ${r.name}${r.url ? ` (${r.url})` : ""}${r.defaultBranch ? ` [${r.defaultBranch}]` : ""}`,
+    );
+    parts.push("### Repositories\n" + repoInfo.join("\n"));
+  }
+
+  return parts.join("\n\n");
+}
+
+async function buildThreadContext(db: DB, threadId: string): Promise<string> {
+  const [threadRow] = await db
+    .select()
+    .from(thread)
+    .where(eq(thread.id, threadId))
+    .limit(1);
+  if (!threadRow) return "";
+
+  const parts = [`## Current Thread: ${threadRow.title || "Untitled"}`];
+
+  // Get active tasks for this thread
+  const tasks = await db.select().from(task).where(eq(task.threadId, threadId));
+  if (tasks.length > 0) {
+    const taskLines = tasks.map(
+      (t) =>
+        `- [${t.status}] ${t.title}${t.priority !== "medium" ? ` (${t.priority})` : ""}`,
+    );
+    parts.push("### Tasks\n" + taskLines.join("\n"));
+  }
+
+  // Get sprint context if any task has a sprint
+  const sprintIds = [
+    ...new Set(tasks.filter((t) => t.sprintId).map((t) => t.sprintId!)),
+  ];
+  if (sprintIds.length > 0) {
+    const [sprintRow] = await db
+      .select()
+      .from(sprint)
+      .where(eq(sprint.id, sprintIds[0]!));
+    if (sprintRow) {
+      parts.push(`### Active Sprint: ${sprintRow.name} (${sprintRow.status})`);
+    }
+  }
+
+  return parts.join("\n\n");
+}
+
+// ─── Main Compiler ──────────────────────────────────────────────────────
+
+export async function compileContext(
+  options: CompileContextOptions,
+): Promise<CompiledContext> {
+  const {
+    db,
+    workspaceId,
+    projectId,
+    threadId,
+    maxTokenBudget = DEFAULT_MAX_TOKENS,
+  } = options;
+
+  // Priority order: base identity > skills (rules first) > project > thread
+  const baseTokens = estimateTokens(BASE_IDENTITY);
+  let remainingBudget = maxTokenBudget - baseTokens;
+
+  // 1. Resolve skills
+  const skills = await resolveSkills({ db, workspaceId, projectId });
+  const skillsSection = buildSkillsSection(skills);
+  const skillsTokens = estimateTokens(skillsSection);
+
+  // Allocate up to half budget for skills
+  const skillsBudget = Math.min(
+    skillsTokens,
+    Math.floor(remainingBudget * 0.5),
+  );
+  const truncatedSkills = truncateToTokenBudget(skillsSection, skillsBudget);
+  remainingBudget -= estimateTokens(truncatedSkills);
+
+  // 2. Build project context
+  let projectSection = "";
+  if (projectId) {
+    projectSection = await buildProjectContext(db, projectId);
+    const projectTokens = estimateTokens(projectSection);
+    const projectBudget = Math.min(
+      projectTokens,
+      Math.floor(remainingBudget * 0.6),
+    );
+    projectSection = truncateToTokenBudget(projectSection, projectBudget);
+    remainingBudget -= estimateTokens(projectSection);
+  }
+
+  // 3. Build thread context
+  const threadSection = await buildThreadContext(db, threadId);
+  const truncatedThread = truncateToTokenBudget(threadSection, remainingBudget);
+
+  // Assemble final prompt
+  const sections = [
+    BASE_IDENTITY,
+    truncatedSkills,
+    projectSection,
+    truncatedThread,
+  ].filter(Boolean);
+  const systemPrompt = sections.join("\n\n---\n\n");
+
+  return {
+    systemPrompt,
+    tokenEstimate: estimateTokens(systemPrompt),
+  };
+}

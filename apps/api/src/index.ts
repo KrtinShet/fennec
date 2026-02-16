@@ -37,6 +37,7 @@ import { githubReposRouter } from "./routes/github-repos";
 import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
 import { brainRoutes } from "./routes/brain";
 import { cliRoutes } from "./routes/cli";
+import settingsRoutes from "./routes/settings";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
@@ -158,6 +159,7 @@ app.route("/", billingRoutes);
 app.route("/", githubReposRouter);
 app.route("/", brainRoutes);
 app.route("/", cliRoutes);
+app.route("/", settingsRoutes);
 
 const server = serve(
   {
