@@ -78,7 +78,11 @@ const createThread = os.threads.create.handler(async ({ input }) => {
 
 const showThread = os.threads.show.handler(async ({ input }) => {
   const db = getDb();
-  const t = await threadService.getThreadById({ db, threadId: input.threadId });
+  const t = await threadService.getThreadById({
+    db,
+    threadId: input.threadId,
+    projectId: input.projectId,
+  });
   return {
     id: t.id,
     title: t.title ?? null,
@@ -125,7 +129,11 @@ const listTasks = os.tasks.list.handler(async ({ input }) => {
 
 const showTask = os.tasks.show.handler(async ({ input }) => {
   const db = getDb();
-  const t = await getTaskById({ db, taskId: input.taskId });
+  const t = await getTaskById({
+    db,
+    taskId: input.taskId,
+    projectId: input.projectId,
+  });
   return {
     id: t.id,
     title: t.title ?? null,
@@ -161,7 +169,11 @@ const unlockSession = os.session.unlock.handler(async ({ input, context }) => {
 
 const sessionStatus = os.session.status.handler(async ({ input }) => {
   const db = getDb();
-  const t = await threadService.getThreadById({ db, threadId: input.threadId });
+  const t = await threadService.getThreadById({
+    db,
+    threadId: input.threadId,
+    projectId: input.projectId,
+  });
   const locked = threadService.isThreadLocked(t);
   const LOCK_TIMEOUT_MS = 24 * 60 * 60 * 1000;
   const expiresAt = t.lockedAt
@@ -179,7 +191,11 @@ const sessionStatus = os.session.status.handler(async ({ input }) => {
 
 const pullSession = os.session.pull.handler(async ({ input }) => {
   const db = getDb();
-  const t = await threadService.getThreadById({ db, threadId: input.threadId });
+  const t = await threadService.getThreadById({
+    db,
+    threadId: input.threadId,
+    projectId: input.projectId,
+  });
   return { data: t };
 });
 
@@ -190,7 +206,11 @@ const pushSession = os.session.push.handler(async () => {
 
 const syncSession = os.session.sync.handler(async ({ input }) => {
   const db = getDb();
-  const t = await threadService.getThreadById({ db, threadId: input.threadId });
+  const t = await threadService.getThreadById({
+    db,
+    threadId: input.threadId,
+    projectId: input.projectId,
+  });
   return { data: t, synced: true };
 });
 

@@ -342,7 +342,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id || "";
   const { threads, threadsLoading } = useGetThreads(projectId, workspaceId);
-  const { thread: threadDetail } = useGetThread(threadId);
+  const { thread: threadDetail } = useGetThread(threadId, projectId);
   const { messages, messagesLoading } = useGetMessages(threadId);
   const sendMessage = useSendMessage(threadId);
   const completeThread = useCompleteThread();

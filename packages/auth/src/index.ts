@@ -6,7 +6,11 @@ import type { DB } from "@fennec/db";
 export function createAuth(db: DB) {
   return betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL,
+    basePath: "/api/auth",
     secret: process.env.BETTER_AUTH_SECRET,
+    trustedOrigins: [
+      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+    ],
     database: drizzleAdapter(db, {
       provider: "pg",
     }),

@@ -75,7 +75,8 @@ export function NotificationProvider({
   useEffect(() => {
     const conn = createUserConnection();
 
-    const unsub = conn.subscribe("notification", (event: any) => {
+    const unsub = conn.subscribe("notification", (event) => {
+      if (event.type !== "notification") return;
       addNotification({
         type: mapNotificationType(event.level, event.metadata),
         title: event.title ?? "Notification",

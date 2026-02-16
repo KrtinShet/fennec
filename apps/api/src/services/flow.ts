@@ -17,8 +17,19 @@ export async function getFlowsByProject({
   return db.select().from(flow).where(eq(flow.projectId, projectId));
 }
 
-export async function getFlowById({ db, flowId }: { db: DB; flowId: string }) {
-  const [row] = await db.select().from(flow).where(eq(flow.id, flowId));
+export async function getFlowById({
+  db,
+  flowId,
+  projectId,
+}: {
+  db: DB;
+  flowId: string;
+  projectId: string;
+}) {
+  const [row] = await db
+    .select()
+    .from(flow)
+    .where(and(eq(flow.id, flowId), eq(flow.projectId, projectId)));
   if (!row) throw new NotFoundError("Flow", flowId);
   return row;
 }
@@ -48,10 +59,12 @@ export async function createFlow({
 export async function updateFlow({
   db,
   flowId,
+  projectId,
   updates,
 }: {
   db: DB;
   flowId: string;
+  projectId: string;
   updates: Partial<{
     name: string;
     description: string;
@@ -62,16 +75,24 @@ export async function updateFlow({
   const [updated] = await db
     .update(flow)
     .set(updates)
-    .where(eq(flow.id, flowId))
+    .where(and(eq(flow.id, flowId), eq(flow.projectId, projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Flow", flowId);
   return updated;
 }
 
-export async function deleteFlow({ db, flowId }: { db: DB; flowId: string }) {
+export async function deleteFlow({
+  db,
+  flowId,
+  projectId,
+}: {
+  db: DB;
+  flowId: string;
+  projectId: string;
+}) {
   const [deleted] = await db
     .delete(flow)
-    .where(eq(flow.id, flowId))
+    .where(and(eq(flow.id, flowId), eq(flow.projectId, projectId)))
     .returning();
   if (!deleted) throw new NotFoundError("Flow", flowId);
   return deleted;
@@ -80,12 +101,16 @@ export async function deleteFlow({ db, flowId }: { db: DB; flowId: string }) {
 export async function triggerFlowRun({
   db,
   flowId,
+  projectId,
   input,
 }: {
   db: DB;
   flowId: string;
+  projectId: string;
   input?: unknown;
 }) {
+  // Verify the flow belongs to the project before triggering a run
+  await getFlowById({ db, flowId, projectId });
   const [run] = await db
     .insert(flowRun)
     .values({ flowId, input, status: "running", startedAt: new Date() })

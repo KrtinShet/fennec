@@ -74,6 +74,8 @@ interface ProjectSettings {
 
 interface WorkspaceSettings {
   defaultModel: string;
+  defaultModelId: string;
+  defaultHarness: string;
   budget: BudgetControls;
   accentColor: string;
   envVars: EnvVar[];
@@ -149,6 +151,8 @@ const MOCK_REPOS: LinkedRepo[] = [
 const defaults: AppSettings = {
   workspace: {
     defaultModel: "claude-sonnet",
+    defaultModelId: "claude-sonnet-4-5",
+    defaultHarness: "claude_code",
     budget: { daily: 10, weekly: 50, monthly: 150, hardStop: false },
     accentColor: "#FF6B2B",
     envVars: [],
@@ -251,10 +255,8 @@ export default function SettingsPage() {
   const [mounted, setMounted] = useState(false);
   const [showAnthropicKey, setShowAnthropicKey] = useState(false);
   const [showOpenAIKey, setShowOpenAIKey] = useState(false);
-  const [defaultModelId, setDefaultModelId] =
-    useState<string>("claude-sonnet-4-5");
-  const [defaultHarness, setDefaultHarness] =
-    useState<AgentHarnessType>("claude_code");
+  const defaultModelId = settings.workspace.defaultModelId;
+  const defaultHarness = settings.workspace.defaultHarness as AgentHarnessType;
 
   /* eslint-disable react-hooks/set-state-in-effect -- loading persisted settings on mount */
   useEffect(() => {
@@ -725,7 +727,7 @@ export default function SettingsPage() {
               />
               <ModelSelector
                 value={defaultModelId}
-                onChange={setDefaultModelId}
+                onChange={(v) => updateWorkspace({ defaultModelId: v })}
               />
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 This sets the default model for new tasks and chat threads. You
@@ -741,7 +743,7 @@ export default function SettingsPage() {
               />
               <AgentHarnessSelector
                 value={defaultHarness}
-                onChange={setDefaultHarness}
+                onChange={(v) => updateWorkspace({ defaultHarness: v })}
                 variant="cards"
               />
               <div className="rounded-lg border border-border/30 bg-muted/10 p-3 space-y-2">

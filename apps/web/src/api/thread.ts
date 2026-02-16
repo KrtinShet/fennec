@@ -36,16 +36,16 @@ export function useGetThreads(projectId: string, _workspaceId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useGetThread(threadId: string) {
+export function useGetThread(threadId: string, projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["thread", threadId],
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedThread }>(
-        `/api/threads/${threadId}`,
+        `/api/projects/${projectId}/threads/${threadId}`,
       );
       return res.data;
     },
-    enabled: !!threadId,
+    enabled: !!threadId && !!projectId,
   });
 
   const memoizedValue = useMemo(
@@ -184,7 +184,7 @@ export function useUpdateThread(projectId: string) {
       agentType?: AgentType;
       agentModel?: string;
     }) => {
-      await apiClient(`/api/threads/${threadId}`, {
+      await apiClient(`/api/projects/${projectId}/threads/${threadId}`, {
         method: "PUT",
         body: JSON.stringify({ title, type, agentType, agentModel }),
       });
@@ -202,7 +202,9 @@ export function useDeleteThread(projectId: string) {
 
   return useMutation({
     mutationFn: async (threadId: string) => {
-      await apiClient(`/api/threads/${threadId}`, { method: "DELETE" });
+      await apiClient(`/api/projects/${projectId}/threads/${threadId}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
@@ -217,9 +219,12 @@ export function useArchiveThread(projectId: string) {
 
   return useMutation({
     mutationFn: async (threadId: string) => {
-      await apiClient(`/api/threads/${threadId}/archive`, {
-        method: "POST",
-      });
+      await apiClient(
+        `/api/projects/${projectId}/threads/${threadId}/archive`,
+        {
+          method: "POST",
+        },
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["threads", projectId] });

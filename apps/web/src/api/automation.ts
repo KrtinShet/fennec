@@ -44,16 +44,16 @@ export function useGetAutomations(workspaceId: string) {
   );
 }
 
-export function useGetAutomation(automationId: string) {
+export function useGetAutomation(automationId: string, workspaceId: string) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["automation", automationId],
     queryFn: async () => {
       const res = await apiClient<{ data: Automation }>(
-        `/api/automations/${automationId}`,
+        `/api/workspaces/${workspaceId}/automations/${automationId}`,
       );
       return res.data;
     },
-    enabled: !!automationId,
+    enabled: !!automationId && !!workspaceId,
   });
 
   return useMemo(
@@ -115,7 +115,7 @@ export function useUpdateAutomation() {
       }>;
     }) => {
       const res = await apiClient<{ data: Automation }>(
-        `/api/automations/${data.automationId}`,
+        `/api/workspaces/${data.workspaceId}/automations/${data.automationId}`,
         {
           method: "PATCH",
           body: JSON.stringify(data.updates),
@@ -139,9 +139,12 @@ export function useDeleteAutomation() {
 
   return useMutation({
     mutationFn: async (data: { automationId: string; workspaceId: string }) => {
-      await apiClient<{ data: null }>(`/api/automations/${data.automationId}`, {
-        method: "DELETE",
-      });
+      await apiClient<{ data: null }>(
+        `/api/workspaces/${data.workspaceId}/automations/${data.automationId}`,
+        {
+          method: "DELETE",
+        },
+      );
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
@@ -157,7 +160,7 @@ export function useToggleAutomation() {
   return useMutation({
     mutationFn: async (data: { automationId: string; workspaceId: string }) => {
       const res = await apiClient<{ data: Automation }>(
-        `/api/automations/${data.automationId}/toggle`,
+        `/api/workspaces/${data.workspaceId}/automations/${data.automationId}/toggle`,
         { method: "POST" },
       );
       return res.data;

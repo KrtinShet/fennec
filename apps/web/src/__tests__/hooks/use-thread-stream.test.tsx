@@ -70,7 +70,8 @@ import { useThreadStream } from "@/hooks/use-thread-stream";
 
 describe("useThreadStream", () => {
   let mockConn: ReturnType<typeof createMockConnection>;
-  let createThreadConnection: ReturnType<typeof vi.fn>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let createThreadConnection: any;
 
   beforeEach(() => {
     vi.useFakeTimers();

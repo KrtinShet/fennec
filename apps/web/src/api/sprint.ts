@@ -35,16 +35,16 @@ export function useGetSprints(projectId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useGetSprint(sprintId: string) {
+export function useGetSprint(sprintId: string, projectId: string) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["sprint", sprintId],
     queryFn: async () => {
       const res = await apiClient<{ data: SprintWithTasks }>(
-        `/api/sprints/${sprintId}`,
+        `/api/projects/${projectId}/sprints/${sprintId}`,
       );
       return res.data;
     },
-    enabled: !!sprintId,
+    enabled: !!sprintId && !!projectId,
   });
 
   const memoizedValue = useMemo(
@@ -96,7 +96,7 @@ export function useCreateSprint(workspaceId: string, projectId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useUpdateSprint() {
+export function useUpdateSprint(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -110,7 +110,7 @@ export function useUpdateSprint() {
       >;
     }) => {
       const res = await apiClient<{ data: SprintWithTasks }>(
-        `/api/sprints/${data.id}`,
+        `/api/projects/${projectId}/sprints/${data.id}`,
         {
           method: "PUT",
           body: JSON.stringify(data.updates),
@@ -126,14 +126,17 @@ export function useUpdateSprint() {
 
 // ----------------------------------------------------------------------
 
-export function useDeleteSprint() {
+export function useDeleteSprint(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      await apiClient<{ data: null }>(`/api/sprints/${id}`, {
-        method: "DELETE",
-      });
+      await apiClient<{ data: null }>(
+        `/api/projects/${projectId}/sprints/${id}`,
+        {
+          method: "DELETE",
+        },
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sprints"] });
@@ -143,13 +146,13 @@ export function useDeleteSprint() {
 
 // ----------------------------------------------------------------------
 
-export function useStartSprint() {
+export function useStartSprint(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (id: string) => {
       const res = await apiClient<{ data: SprintWithTasks }>(
-        `/api/sprints/${id}/start`,
+        `/api/projects/${projectId}/sprints/${id}/start`,
         { method: "POST" },
       );
       return res.data;
@@ -162,13 +165,13 @@ export function useStartSprint() {
 
 // ----------------------------------------------------------------------
 
-export function useCompleteSprint() {
+export function useCompleteSprint(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (id: string) => {
       const res = await apiClient<{ data: SprintWithTasks }>(
-        `/api/sprints/${id}/complete`,
+        `/api/projects/${projectId}/sprints/${id}/complete`,
         { method: "POST" },
       );
       return res.data;

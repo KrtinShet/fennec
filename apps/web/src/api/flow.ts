@@ -37,14 +37,16 @@ export function useGetFlows(projectId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useGetFlow(flowId: string) {
+export function useGetFlow(flowId: string, projectId: string) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["flow", flowId],
     queryFn: async () => {
-      const res = await apiClient<{ data: Flow }>(`/api/flows/${flowId}`);
+      const res = await apiClient<{ data: Flow }>(
+        `/api/projects/${projectId}/flows/${flowId}`,
+      );
       return res.data;
     },
-    enabled: !!flowId,
+    enabled: !!flowId && !!projectId,
   });
 
   const memoizedValue = useMemo(
@@ -144,7 +146,7 @@ export function useCreateFlow(projectId: string, _workspaceId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useUpdateFlow() {
+export function useUpdateFlow(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -165,10 +167,13 @@ export function useUpdateFlow() {
         >
       >;
     }) => {
-      const res = await apiClient<{ data: Flow }>(`/api/flows/${id}`, {
-        method: "PUT",
-        body: JSON.stringify(updates),
-      });
+      const res = await apiClient<{ data: Flow }>(
+        `/api/projects/${projectId}/flows/${id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(updates),
+        },
+      );
       return res.data;
     },
     onSuccess: () => {
@@ -179,14 +184,17 @@ export function useUpdateFlow() {
 
 // ----------------------------------------------------------------------
 
-export function useDeleteFlow() {
+export function useDeleteFlow(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      await apiClient<{ data: Flow }>(`/api/flows/${id}`, {
-        method: "DELETE",
-      });
+      await apiClient<{ data: Flow }>(
+        `/api/projects/${projectId}/flows/${id}`,
+        {
+          method: "DELETE",
+        },
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["flows"] });
@@ -196,7 +204,7 @@ export function useDeleteFlow() {
 
 // ----------------------------------------------------------------------
 
-export function useTriggerFlow() {
+export function useTriggerFlow(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -208,7 +216,7 @@ export function useTriggerFlow() {
       input?: Record<string, unknown>;
     }) => {
       const res = await apiClient<{ data: FlowRun }>(
-        `/api/flows/${flowId}/trigger`,
+        `/api/projects/${projectId}/flows/${flowId}/trigger`,
         {
           method: "POST",
           body: JSON.stringify({ input }),

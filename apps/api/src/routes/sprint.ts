@@ -48,11 +48,12 @@ app.post("/projects/:projectId/sprints", async (c) => {
   }
 });
 
-app.get("/sprints/:id", async (c) => {
+app.get("/projects/:projectId/sprints/:id", async (c) => {
   try {
     const data = await sprintService.getSprintById({
       db: getDb(),
       sprintId: c.req.param("id"),
+      projectId: c.req.param("projectId"),
     });
     return c.json({ data });
   } catch (err) {
@@ -60,12 +61,13 @@ app.get("/sprints/:id", async (c) => {
   }
 });
 
-app.put("/sprints/:id", async (c) => {
+app.put("/projects/:projectId/sprints/:id", async (c) => {
   try {
     const body = await c.req.json();
     const data = await sprintService.updateSprint({
       db: getDb(),
       sprintId: c.req.param("id"),
+      projectId: c.req.param("projectId"),
       updates: body,
     });
 
@@ -88,11 +90,12 @@ app.put("/sprints/:id", async (c) => {
   }
 });
 
-app.delete("/sprints/:id", async (c) => {
+app.delete("/projects/:projectId/sprints/:id", async (c) => {
   try {
     await sprintService.deleteSprint({
       db: getDb(),
       sprintId: c.req.param("id"),
+      projectId: c.req.param("projectId"),
     });
     return c.json({ data: null, message: "Sprint deleted" });
   } catch (err) {
@@ -100,11 +103,12 @@ app.delete("/sprints/:id", async (c) => {
   }
 });
 
-app.post("/sprints/:id/start", async (c) => {
+app.post("/projects/:projectId/sprints/:id/start", async (c) => {
   try {
     const data = await sprintService.startSprint({
       db: getDb(),
       sprintId: c.req.param("id"),
+      projectId: c.req.param("projectId"),
     });
 
     try {
@@ -121,11 +125,12 @@ app.post("/sprints/:id/start", async (c) => {
   }
 });
 
-app.post("/sprints/:id/complete", async (c) => {
+app.post("/projects/:projectId/sprints/:id/complete", async (c) => {
   try {
     const data = await sprintService.completeSprint({
       db: getDb(),
       sprintId: c.req.param("id"),
+      projectId: c.req.param("projectId"),
     });
 
     try {

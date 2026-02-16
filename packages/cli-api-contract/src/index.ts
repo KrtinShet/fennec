@@ -78,17 +78,19 @@ const createThreadContract = oc
     }),
   );
 
-const showThreadContract = oc.input(z.object({ threadId: z.string() })).output(
-  z.object({
-    id: z.string(),
-    title: z.string().nullable(),
-    status: z.string().nullable(),
-    createdAt: z.string().nullable(),
-    updatedAt: z.string().nullable(),
-    repository: z.string().nullable(),
-    branch: z.string().nullable(),
-  }),
-);
+const showThreadContract = oc
+  .input(z.object({ threadId: z.string(), projectId: z.string() }))
+  .output(
+    z.object({
+      id: z.string(),
+      title: z.string().nullable(),
+      status: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+      repository: z.string().nullable(),
+      branch: z.string().nullable(),
+    }),
+  );
 
 const getMessagesContract = oc.input(z.object({ threadId: z.string() })).output(
   z.array(
@@ -122,18 +124,20 @@ const listTasksContract = oc
     ),
   );
 
-const showTaskContract = oc.input(z.object({ taskId: z.string() })).output(
-  z.object({
-    id: z.string(),
-    title: z.string().nullable(),
-    description: z.string().nullable(),
-    status: z.string().nullable(),
-    priority: z.string().nullable(),
-    threadId: z.string().nullable(),
-    createdAt: z.string().nullable(),
-    updatedAt: z.string().nullable(),
-  }),
-);
+const showTaskContract = oc
+  .input(z.object({ taskId: z.string(), projectId: z.string() }))
+  .output(
+    z.object({
+      id: z.string(),
+      title: z.string().nullable(),
+      description: z.string().nullable(),
+      status: z.string().nullable(),
+      priority: z.string().nullable(),
+      threadId: z.string().nullable(),
+      createdAt: z.string().nullable(),
+      updatedAt: z.string().nullable(),
+    }),
+  );
 
 // ─── Session / Lock ──────────────────────────────────────────────────────
 
@@ -150,7 +154,7 @@ const sessionUnlockContract = oc
   .output(z.object({ success: z.boolean() }));
 
 const sessionStatusContract = oc
-  .input(z.object({ threadId: z.string() }))
+  .input(z.object({ threadId: z.string(), projectId: z.string() }))
   .output(
     z.object({
       locked: z.boolean(),
@@ -162,7 +166,7 @@ const sessionStatusContract = oc
   );
 
 const sessionPullContract = oc
-  .input(z.object({ threadId: z.string() }))
+  .input(z.object({ threadId: z.string(), projectId: z.string() }))
   .output(z.object({ data: z.any() }));
 
 const sessionPushContract = oc
@@ -170,7 +174,13 @@ const sessionPushContract = oc
   .output(z.object({ success: z.boolean() }));
 
 const sessionSyncContract = oc
-  .input(z.object({ threadId: z.string(), data: z.any().optional() }))
+  .input(
+    z.object({
+      threadId: z.string(),
+      projectId: z.string(),
+      data: z.any().optional(),
+    }),
+  )
   .output(z.object({ data: z.any(), synced: z.boolean() }));
 
 // ─── Dashboard ───────────────────────────────────────────────────────────

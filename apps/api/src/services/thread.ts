@@ -155,11 +155,16 @@ export async function getThreadsByProject({
 export async function getThreadById({
   db,
   threadId,
+  projectId,
 }: {
   db: DB;
   threadId: string;
+  projectId: string;
 }) {
-  const [row] = await db.select().from(thread).where(eq(thread.id, threadId));
+  const [row] = await db
+    .select()
+    .from(thread)
+    .where(and(eq(thread.id, threadId), eq(thread.projectId, projectId)));
   if (!row) throw new NotFoundError("Thread", threadId);
   return row;
 }
@@ -213,10 +218,12 @@ export async function createThread({
 export async function updateThread({
   db,
   threadId,
+  projectId,
   updates,
 }: {
   db: DB;
   threadId: string;
+  projectId: string;
   updates: Partial<{
     title: string;
     type: "meeting_notes" | "brainstorm" | "planning" | "debug" | "freeform";
@@ -227,7 +234,7 @@ export async function updateThread({
   const [row] = await db
     .update(thread)
     .set(updates)
-    .where(eq(thread.id, threadId))
+    .where(and(eq(thread.id, threadId), eq(thread.projectId, projectId)))
     .returning();
   if (!row) throw new NotFoundError("Thread", threadId);
   return row;
@@ -236,13 +243,15 @@ export async function updateThread({
 export async function deleteThread({
   db,
   threadId,
+  projectId,
 }: {
   db: DB;
   threadId: string;
+  projectId: string;
 }) {
   const [row] = await db
     .delete(thread)
-    .where(eq(thread.id, threadId))
+    .where(and(eq(thread.id, threadId), eq(thread.projectId, projectId)))
     .returning();
   if (!row) throw new NotFoundError("Thread", threadId);
   return row;
@@ -251,14 +260,16 @@ export async function deleteThread({
 export async function archiveThread({
   db,
   threadId,
+  projectId,
 }: {
   db: DB;
   threadId: string;
+  projectId: string;
 }) {
   const [row] = await db
     .update(thread)
     .set({ status: "archived" })
-    .where(eq(thread.id, threadId))
+    .where(and(eq(thread.id, threadId), eq(thread.projectId, projectId)))
     .returning();
   if (!row) throw new NotFoundError("Thread", threadId);
   return row;

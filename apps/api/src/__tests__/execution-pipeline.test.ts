@@ -624,7 +624,9 @@ describe("Sandbox Manager", () => {
     await session.hibernate();
     thread.sandboxStatus = "hibernated";
 
-    expect((session as MockSandboxSession).isHibernated).toBe(true);
+    expect(
+      (session as InstanceType<typeof MockSandboxSession>).isHibernated,
+    ).toBe(true);
     expect(thread.sandboxStatus).toBe("hibernated");
   });
 

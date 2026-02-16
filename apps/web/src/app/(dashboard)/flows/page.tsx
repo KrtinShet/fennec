@@ -22,7 +22,12 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useGetFlows, useGetFlowApprovals } from "@/api/flow";
+import {
+  useGetFlows,
+  useGetFlowApprovals,
+  useApproveFlow,
+  useRejectFlow,
+} from "@/api/flow";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -275,7 +280,17 @@ function FlowCard({ flow }: { flow: Flow }) {
 
 // ─── Approval Card ───────────────────────────────────────────────────────────
 
-function PendingApprovalCard({ run, flows }: { run: FlowRun; flows: Flow[] }) {
+function PendingApprovalCard({
+  run,
+  flows,
+  onApprove,
+  onReject,
+}: {
+  run: FlowRun;
+  flows: Flow[];
+  onApprove: (runId: string) => void;
+  onReject: (runId: string) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const flow = flows.find((f) => f.id === run.flow_id);
   if (!flow || !run.approval) return null;
@@ -389,11 +404,17 @@ function PendingApprovalCard({ run, flows }: { run: FlowRun; flows: Flow[] }) {
 
         {/* Action buttons */}
         <div className="flex items-center gap-2 pt-1">
-          <button className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20">
+          <button
+            onClick={() => onApprove(run.id)}
+            className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
+          >
             <CheckCircle2 className="h-3 w-3" />
             Approve
           </button>
-          <button className="flex items-center gap-1.5 rounded-md bg-red-500/10 border border-red-500/20 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20">
+          <button
+            onClick={() => onReject(run.id)}
+            className="flex items-center gap-1.5 rounded-md bg-red-500/10 border border-red-500/20 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20"
+          >
             <XCircle className="h-3 w-3" />
             Reject
           </button>
@@ -467,6 +488,11 @@ export default function FlowsPage() {
   const projectId = currentProject?.id ?? "";
   const { flows, templates, flowsLoading: loading } = useGetFlows(projectId);
   const { approvals, approvalsLoading } = useGetFlowApprovals(projectId);
+  const approveFlow = useApproveFlow();
+  const rejectFlow = useRejectFlow();
+
+  const handleApprove = (runId: string) => approveFlow.mutate(runId);
+  const handleReject = (runId: string) => rejectFlow.mutate({ runId });
 
   const activeFlows = useMemo(
     () => flows.filter((f) => f.status === "active"),
@@ -529,7 +555,13 @@ export default function FlowsPage() {
             </div>
             <div className="space-y-3">
               {approvals.map((run) => (
-                <PendingApprovalCard key={run.id} run={run} flows={flows} />
+                <PendingApprovalCard
+                  key={run.id}
+                  run={run}
+                  flows={flows}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                />
               ))}
             </div>
           </div>

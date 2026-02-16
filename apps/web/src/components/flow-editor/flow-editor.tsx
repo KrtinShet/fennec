@@ -32,10 +32,11 @@ const nodeTypes = {
 
 interface FlowEditorProps {
   flowId: string;
+  projectId: string;
 }
 
-export function FlowEditor({ flowId }: FlowEditorProps) {
-  const { flow, flowLoading } = useGetFlow(flowId);
+export function FlowEditor({ flowId, projectId }: FlowEditorProps) {
+  const { flow, flowLoading } = useGetFlow(flowId, projectId);
 
   if (flowLoading || !flow) {
     return (
@@ -47,7 +48,14 @@ export function FlowEditor({ flowId }: FlowEditorProps) {
     );
   }
 
-  return <FlowEditorInner key={flow.id} flowId={flowId} flow={flow} />;
+  return (
+    <FlowEditorInner
+      key={flow.id}
+      flowId={flowId}
+      projectId={projectId}
+      flow={flow}
+    />
+  );
 }
 
 interface FlowData {
@@ -57,8 +65,16 @@ interface FlowData {
   config?: unknown;
 }
 
-function FlowEditorInner({ flowId, flow }: { flowId: string; flow: FlowData }) {
-  const updateFlow = useUpdateFlow();
+function FlowEditorInner({
+  flowId,
+  projectId,
+  flow,
+}: {
+  flowId: string;
+  projectId: string;
+  flow: FlowData;
+}) {
+  const updateFlow = useUpdateFlow(projectId);
 
   const config = flow.config as {
     nodes?: Node[];

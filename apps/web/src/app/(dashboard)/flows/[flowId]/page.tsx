@@ -2,6 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ChevronRight,
@@ -25,7 +26,15 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
-import { useGetFlows, useGetFlowRuns } from "@/api/flow";
+import {
+  useGetFlows,
+  useGetFlowRuns,
+  useApproveFlow,
+  useRejectFlow,
+  useTriggerFlow,
+  useUpdateFlow,
+  useDeleteFlow,
+} from "@/api/flow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type {
@@ -519,6 +528,8 @@ function StepResultRow({
 
 function RunHistoryTable({ runs, flow }: { runs: FlowRun[]; flow: Flow }) {
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+  const approveFlow = useApproveFlow();
+  const rejectFlow = useRejectFlow();
   const stepMap = new Map(flow.steps.map((s) => [s.id, s]));
 
   return (
@@ -632,9 +643,10 @@ function RunHistoryTable({ runs, flow }: { runs: FlowRun[]; flow: Flow }) {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  console.log("Approved run:", run.id);
+                                  approveFlow.mutate(run.id);
                                 }}
-                                className="flex items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
+                                disabled={approveFlow.isPending}
+                                className="flex items-center gap-1 rounded-md bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20 disabled:opacity-50"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
                                 Approve
@@ -642,9 +654,10 @@ function RunHistoryTable({ runs, flow }: { runs: FlowRun[]; flow: Flow }) {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  console.log("Rejected run:", run.id);
+                                  rejectFlow.mutate({ runId: run.id });
                                 }}
-                                className="flex items-center gap-1 rounded-md bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-400 transition-colors hover:bg-red-500/20"
+                                disabled={rejectFlow.isPending}
+                                className="flex items-center gap-1 rounded-md bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-400 transition-colors hover:bg-red-500/20 disabled:opacity-50"
                               >
                                 <XCircle className="h-3 w-3" />
                                 Reject
@@ -776,11 +789,15 @@ export default function FlowDetailPage({
   params: Promise<{ flowId: string }>;
 }) {
   const { flowId } = use(params);
+  const router = useRouter();
   const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const { flows, flowsLoading: loading } = useGetFlows(projectId);
   const { runs, runsLoading } = useGetFlowRuns(flowId);
+  const triggerFlow = useTriggerFlow(projectId);
+  const updateFlow = useUpdateFlow(projectId);
+  const deleteFlow = useDeleteFlow(projectId);
 
   const flow = flows.find((f) => f.id === flowId) ?? null;
   const [selectedStepId, setSelectedStepId] = useState<string>("");
@@ -884,31 +901,39 @@ export default function FlowDetailPage({
         {/* ── Action Bar ────────────────────────────────────────────────── */}
         <div className="flex items-center gap-2">
           <button
-            onClick={() => console.log("Run Now triggered for flow:", flow.id)}
-            className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            onClick={() => triggerFlow.mutate({ flowId: flow.id })}
+            disabled={triggerFlow.isPending}
+            className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             <Play className="h-3 w-3" />
-            Run Now
+            {triggerFlow.isPending ? "Running..." : "Run Now"}
           </button>
           <button
             onClick={() =>
-              console.log(
-                "Toggle flow:",
-                flow.id,
-                isActive ? "disable" : "enable",
-              )
+              updateFlow.mutate({
+                id: flow.id,
+                updates: {
+                  status: isActive ? "disabled" : "active",
+                },
+              })
             }
-            className="flex items-center gap-1.5 rounded-md border border-border/30 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/10 hover:text-foreground"
+            disabled={updateFlow.isPending}
+            className="flex items-center gap-1.5 rounded-md border border-border/30 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/10 hover:text-foreground disabled:opacity-50"
           >
             <Power className="h-3 w-3" />
             {isActive ? "Disable" : "Enable"}
           </button>
           <button
-            onClick={() => console.log("Delete flow:", flow.id)}
-            className="flex items-center gap-1.5 rounded-md border border-red-500/20 px-3 py-1.5 text-xs font-medium text-red-400/60 transition-colors hover:bg-red-500/5 hover:text-red-400 ml-auto"
+            onClick={() =>
+              deleteFlow.mutate(flow.id, {
+                onSuccess: () => router.push("/flows"),
+              })
+            }
+            disabled={deleteFlow.isPending}
+            className="flex items-center gap-1.5 rounded-md border border-red-500/20 px-3 py-1.5 text-xs font-medium text-red-400/60 transition-colors hover:bg-red-500/5 hover:text-red-400 ml-auto disabled:opacity-50"
           >
             <Trash2 className="h-3 w-3" />
-            Delete
+            {deleteFlow.isPending ? "Deleting..." : "Delete"}
           </button>
         </div>
 

@@ -48,37 +48,47 @@ flowRoutes.post("/projects/:projectId/flows", async (c) => {
   return c.json({ data: created }, 201);
 });
 
-// GET /flows/:id
-flowRoutes.get("/flows/:id", async (c) => {
-  const { id } = c.req.param();
+// GET /projects/:projectId/flows/:id
+flowRoutes.get("/projects/:projectId/flows/:id", async (c) => {
+  const { projectId, id } = c.req.param();
   const db = getDb();
-  const found = await getFlowById({ db, flowId: id });
+  const found = await getFlowById({ db, flowId: id, projectId });
   return c.json({ data: found });
 });
 
-// PUT /flows/:id
-flowRoutes.put("/flows/:id", async (c) => {
-  const { id } = c.req.param();
+// PUT /projects/:projectId/flows/:id
+flowRoutes.put("/projects/:projectId/flows/:id", async (c) => {
+  const { projectId, id } = c.req.param();
   const body = await c.req.json();
   const db = getDb();
-  const updated = await updateFlow({ db, flowId: id, updates: body });
+  const updated = await updateFlow({
+    db,
+    flowId: id,
+    projectId,
+    updates: body,
+  });
   return c.json({ data: updated });
 });
 
-// DELETE /flows/:id
-flowRoutes.delete("/flows/:id", async (c) => {
-  const { id } = c.req.param();
+// DELETE /projects/:projectId/flows/:id
+flowRoutes.delete("/projects/:projectId/flows/:id", async (c) => {
+  const { projectId, id } = c.req.param();
   const db = getDb();
-  const deleted = await deleteFlow({ db, flowId: id });
+  const deleted = await deleteFlow({ db, flowId: id, projectId });
   return c.json({ data: deleted });
 });
 
-// POST /flows/:id/trigger
-flowRoutes.post("/flows/:id/trigger", async (c) => {
-  const { id } = c.req.param();
+// POST /projects/:projectId/flows/:id/trigger
+flowRoutes.post("/projects/:projectId/flows/:id/trigger", async (c) => {
+  const { projectId, id } = c.req.param();
   const body = await c.req.json().catch(() => ({}));
   const db = getDb();
-  const run = await triggerFlowRun({ db, flowId: id, input: body.input });
+  const run = await triggerFlowRun({
+    db,
+    flowId: id,
+    projectId,
+    input: body.input,
+  });
   return c.json({ data: run }, 201);
 });
 

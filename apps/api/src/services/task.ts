@@ -24,8 +24,19 @@ export async function getTasksByProject({
     .where(and(...conditions));
 }
 
-export async function getTaskById({ db, taskId }: { db: DB; taskId: string }) {
-  const [row] = await db.select().from(task).where(eq(task.id, taskId));
+export async function getTaskById({
+  db,
+  taskId,
+  projectId,
+}: {
+  db: DB;
+  taskId: string;
+  projectId: string;
+}) {
+  const [row] = await db
+    .select()
+    .from(task)
+    .where(and(eq(task.id, taskId), eq(task.projectId, projectId)));
   if (!row) throw new NotFoundError("Task", taskId);
   return row;
 }
@@ -73,10 +84,12 @@ export async function createTask({
 export async function updateTask({
   db,
   taskId,
+  projectId,
   updates,
 }: {
   db: DB;
   taskId: string;
+  projectId: string;
   updates: Partial<{
     status: "pending" | "queued" | "running" | "completed" | "failed";
     priority: "low" | "medium" | "high" | "critical";
@@ -90,16 +103,24 @@ export async function updateTask({
   const [updated] = await db
     .update(task)
     .set(updates)
-    .where(eq(task.id, taskId))
+    .where(and(eq(task.id, taskId), eq(task.projectId, projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Task", taskId);
   return updated;
 }
 
-export async function deleteTask({ db, taskId }: { db: DB; taskId: string }) {
+export async function deleteTask({
+  db,
+  taskId,
+  projectId,
+}: {
+  db: DB;
+  taskId: string;
+  projectId: string;
+}) {
   const [deleted] = await db
     .delete(task)
-    .where(eq(task.id, taskId))
+    .where(and(eq(task.id, taskId), eq(task.projectId, projectId)))
     .returning();
   if (!deleted) throw new NotFoundError("Task", taskId);
   return deleted;
@@ -108,26 +129,36 @@ export async function deleteTask({ db, taskId }: { db: DB; taskId: string }) {
 export async function assignTask({
   db,
   taskId,
+  projectId,
   userId,
 }: {
   db: DB;
   taskId: string;
+  projectId: string;
   userId: string;
 }) {
   const [updated] = await db
     .update(task)
     .set({ assignedTo: userId })
-    .where(eq(task.id, taskId))
+    .where(and(eq(task.id, taskId), eq(task.projectId, projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Task", taskId);
   return updated;
 }
 
-export async function retryTask({ db, taskId }: { db: DB; taskId: string }) {
+export async function retryTask({
+  db,
+  taskId,
+  projectId,
+}: {
+  db: DB;
+  taskId: string;
+  projectId: string;
+}) {
   const [updated] = await db
     .update(task)
     .set({ status: "pending", errorMessage: null })
-    .where(eq(task.id, taskId))
+    .where(and(eq(task.id, taskId), eq(task.projectId, projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Task", taskId);
   return updated;

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { automation } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { NotFoundError, ValidationError } from "../lib/errors";
@@ -150,14 +150,21 @@ export async function listAutomations({
 export async function getAutomationById({
   db,
   automationId,
+  workspaceId,
 }: {
   db: DB;
   automationId: string;
+  workspaceId: string;
 }) {
   const [row] = await db
     .select()
     .from(automation)
-    .where(eq(automation.id, automationId));
+    .where(
+      and(
+        eq(automation.id, automationId),
+        eq(automation.workspaceId, workspaceId),
+      ),
+    );
   if (!row) throw new NotFoundError("Automation", automationId);
   return row;
 }
@@ -228,16 +235,18 @@ export async function createAutomation({
 export async function updateAutomation({
   db,
   automationId,
+  workspaceId,
   updates,
 }: {
   db: DB;
   automationId: string;
+  workspaceId: string;
   updates: Partial<{
     name: string;
     description: string;
-    triggerType: string;
+    triggerType: "cron" | "pr_event" | "github_mention" | "manual";
     triggerConfig: Record<string, unknown>;
-    actionType: string;
+    actionType: "create_thread" | "run_task" | "send_notification";
     actionConfig: Record<string, unknown>;
     enabled: boolean;
     nextRunAt: Date | null;
@@ -254,7 +263,12 @@ export async function updateAutomation({
   const [row] = await db
     .update(automation)
     .set(updates)
-    .where(eq(automation.id, automationId))
+    .where(
+      and(
+        eq(automation.id, automationId),
+        eq(automation.workspaceId, workspaceId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("Automation", automationId);
@@ -264,13 +278,20 @@ export async function updateAutomation({
 export async function deleteAutomation({
   db,
   automationId,
+  workspaceId,
 }: {
   db: DB;
   automationId: string;
+  workspaceId: string;
 }) {
   const [row] = await db
     .delete(automation)
-    .where(eq(automation.id, automationId))
+    .where(
+      and(
+        eq(automation.id, automationId),
+        eq(automation.workspaceId, workspaceId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("Automation", automationId);
@@ -280,15 +301,22 @@ export async function deleteAutomation({
 export async function toggleAutomation({
   db,
   automationId,
+  workspaceId,
 }: {
   db: DB;
   automationId: string;
+  workspaceId: string;
 }) {
-  const existing = await getAutomationById({ db, automationId });
+  const existing = await getAutomationById({ db, automationId, workspaceId });
   const [row] = await db
     .update(automation)
     .set({ enabled: !existing.enabled })
-    .where(eq(automation.id, automationId))
+    .where(
+      and(
+        eq(automation.id, automationId),
+        eq(automation.workspaceId, workspaceId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("Automation", automationId);

@@ -70,7 +70,7 @@ export function useCreateTask(projectId: string, workspaceId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useUpdateTask() {
+export function useUpdateTask(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -83,10 +83,13 @@ export function useUpdateTask() {
         Pick<Task, "status" | "title" | "description" | "priority" | "tags">
       >;
     }) => {
-      const res = await apiClient<{ data: unknown }>(`/api/tasks/${id}`, {
-        method: "PUT",
-        body: JSON.stringify(updates),
-      });
+      const res = await apiClient<{ data: unknown }>(
+        `/api/projects/${projectId}/tasks/${id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(updates),
+        },
+      );
       return normalizeTask(res.data);
     },
     onSuccess: () => {
@@ -97,14 +100,16 @@ export function useUpdateTask() {
 
 // ----------------------------------------------------------------------
 
-export function useGetTask(taskId: string) {
+export function useGetTask(taskId: string, projectId: string) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["task", taskId],
     queryFn: async () => {
-      const res = await apiClient<{ data: unknown }>(`/api/tasks/${taskId}`);
+      const res = await apiClient<{ data: unknown }>(
+        `/api/projects/${projectId}/tasks/${taskId}`,
+      );
       return normalizeTask(res.data);
     },
-    enabled: !!taskId,
+    enabled: !!taskId && !!projectId,
   });
 
   const memoizedValue = useMemo(
@@ -122,14 +127,17 @@ export function useGetTask(taskId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useDeleteTask() {
+export function useDeleteTask(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      await apiClient<{ data: null }>(`/api/tasks/${id}`, {
-        method: "DELETE",
-      });
+      await apiClient<{ data: null }>(
+        `/api/projects/${projectId}/tasks/${id}`,
+        {
+          method: "DELETE",
+        },
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -139,15 +147,18 @@ export function useDeleteTask() {
 
 // ----------------------------------------------------------------------
 
-export function useAssignTask() {
+export function useAssignTask(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ id, userId }: { id: string; userId: string }) => {
-      const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/assign`, {
-        method: "POST",
-        body: JSON.stringify({ userId }),
-      });
+      const res = await apiClient<{ data: Task }>(
+        `/api/projects/${projectId}/tasks/${id}/assign`,
+        {
+          method: "POST",
+          body: JSON.stringify({ userId }),
+        },
+      );
       return res.data;
     },
     onSuccess: () => {
@@ -158,14 +169,17 @@ export function useAssignTask() {
 
 // ----------------------------------------------------------------------
 
-export function useRetryTask() {
+export function useRetryTask(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await apiClient<{ data: Task }>(`/api/tasks/${id}/retry`, {
-        method: "POST",
-      });
+      const res = await apiClient<{ data: Task }>(
+        `/api/projects/${projectId}/tasks/${id}/retry`,
+        {
+          method: "POST",
+        },
+      );
       return res.data;
     },
     onSuccess: () => {

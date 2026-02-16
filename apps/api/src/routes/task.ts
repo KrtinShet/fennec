@@ -63,25 +63,30 @@ taskRoutes.post("/projects/:projectId/tasks", async (c) => {
   }
 });
 
-// GET /tasks/:id
-taskRoutes.get("/tasks/:id", async (c) => {
+// GET /projects/:projectId/tasks/:id
+taskRoutes.get("/projects/:projectId/tasks/:id", async (c) => {
   try {
-    const { id } = c.req.param();
+    const { projectId, id } = c.req.param();
     const db = getDb();
-    const found = await getTaskById({ db, taskId: id });
+    const found = await getTaskById({ db, taskId: id, projectId });
     return c.json({ data: found });
   } catch (err) {
     return handleError(err as Error, c);
   }
 });
 
-// PUT /tasks/:id
-taskRoutes.put("/tasks/:id", async (c) => {
+// PUT /projects/:projectId/tasks/:id
+taskRoutes.put("/projects/:projectId/tasks/:id", async (c) => {
   try {
-    const { id } = c.req.param();
+    const { projectId, id } = c.req.param();
     const body = await c.req.json();
     const db = getDb();
-    const updated = await updateTask({ db, taskId: id, updates: body });
+    const updated = await updateTask({
+      db,
+      taskId: id,
+      projectId,
+      updates: body,
+    });
 
     try {
       const cm = getChannelManager();
@@ -98,12 +103,12 @@ taskRoutes.put("/tasks/:id", async (c) => {
   }
 });
 
-// DELETE /tasks/:id
-taskRoutes.delete("/tasks/:id", async (c) => {
+// DELETE /projects/:projectId/tasks/:id
+taskRoutes.delete("/projects/:projectId/tasks/:id", async (c) => {
   try {
-    const { id } = c.req.param();
+    const { projectId, id } = c.req.param();
     const db = getDb();
-    const deleted = await deleteTask({ db, taskId: id });
+    const deleted = await deleteTask({ db, taskId: id, projectId });
 
     try {
       const cm = getChannelManager();
@@ -119,13 +124,18 @@ taskRoutes.delete("/tasks/:id", async (c) => {
   }
 });
 
-// POST /tasks/:id/assign
-taskRoutes.post("/tasks/:id/assign", async (c) => {
+// POST /projects/:projectId/tasks/:id/assign
+taskRoutes.post("/projects/:projectId/tasks/:id/assign", async (c) => {
   try {
-    const { id } = c.req.param();
+    const { projectId, id } = c.req.param();
     const body = await c.req.json();
     const db = getDb();
-    const updated = await assignTask({ db, taskId: id, userId: body.userId });
+    const updated = await assignTask({
+      db,
+      taskId: id,
+      projectId,
+      userId: body.userId,
+    });
 
     try {
       const cm = getChannelManager();
@@ -144,12 +154,12 @@ taskRoutes.post("/tasks/:id/assign", async (c) => {
   }
 });
 
-// POST /tasks/:id/retry
-taskRoutes.post("/tasks/:id/retry", async (c) => {
+// POST /projects/:projectId/tasks/:id/retry
+taskRoutes.post("/projects/:projectId/tasks/:id/retry", async (c) => {
   try {
-    const { id } = c.req.param();
+    const { projectId, id } = c.req.param();
     const db = getDb();
-    const updated = await retryTask({ db, taskId: id });
+    const updated = await retryTask({ db, taskId: id, projectId });
     return c.json({ data: updated });
   } catch (err) {
     return handleError(err as Error, c);

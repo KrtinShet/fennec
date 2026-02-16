@@ -6,6 +6,7 @@ import readline from "node:readline";
 import stripAnsi from "strip-ansi";
 import { Logger, type OutputFormat } from "./logger.js";
 import type { IDaemonRuntime } from "./runtime.types.js";
+import type { DaemonEventAPIBody } from "./shared.js";
 import { nanoid } from "nanoid/non-secure";
 
 /**
