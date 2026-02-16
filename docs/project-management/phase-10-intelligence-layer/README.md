@@ -14,14 +14,14 @@ The final phase before Fennec v2's grand launch. Transforms Fennec from a functi
 
 ## Success Criteria
 
-- [ ] Every agent invocation receives a context-compiled system prompt with workspace skills, project context, and thread state
-- [ ] All 5 agent adapters accept and forward dynamic system prompts (no hardcoded prompts)
-- [ ] Task completion triggers dependency cascade, unblocking dependent tasks automatically
-- [ ] `fennec launch claude` spawns interactive Claude Code with Fennec context
-- [ ] Skills defined per workspace inject into every agent's system prompt
-- [ ] Fennec MCP server enables local harness to read/write Fennec state
+- [x] Every agent invocation receives a context-compiled system prompt with workspace skills, project context, and thread state
+- [x] All 5 agent adapters accept and forward dynamic system prompts (no hardcoded prompts)
+- [x] Task completion triggers dependency cascade, unblocking dependent tasks automatically
+- [x] `fennec launch claude` spawns interactive Claude Code with Fennec context
+- [x] Skills defined per workspace inject into every agent's system prompt
+- [x] Fennec MCP server enables local harness to read/write Fennec state
 - [ ] Flow engine handles ai_step, approval gates, cron, and event triggers
-- [ ] At least one external integration (Slack) is functional
+- [x] At least one external integration (Slack) is functional
 - [ ] All new features have E2E test coverage
 
 ## Epics

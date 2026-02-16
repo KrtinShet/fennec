@@ -5,7 +5,7 @@
 - Epic: [E25 - CLI Harness Launcher](../../README.md)
 - Sprint: SPR-13
 - Planned window: Week 4 Day 1-4
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

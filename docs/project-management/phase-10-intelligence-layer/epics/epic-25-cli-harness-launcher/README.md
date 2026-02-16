@@ -14,11 +14,11 @@ HIGH — Core differentiator; makes Fennec harness-agnostic.
 
 ## Stories
 
-| ID      | Story                                                                         | Estimate       | Status      |
-| ------- | ----------------------------------------------------------------------------- | -------------- | ----------- |
-| E25-S01 | [Harness Detection & Registry](./stories/E25-S01-harness-detection/README.md) | Week 2 Day 1-3 | Not Started |
-| E25-S02 | [fennec launch Command](./stories/E25-S02-fennec-launch/README.md)            | Week 4 Day 1-4 | Not Started |
-| E25-S03 | [Harness Selector Alignment](./stories/E25-S03-harness-selector/README.md)    | Week 4 Day 4-5 | Not Started |
+| ID      | Story                                                                         | Estimate       | Status |
+| ------- | ----------------------------------------------------------------------------- | -------------- | ------ |
+| E25-S01 | [Harness Detection & Registry](./stories/E25-S01-harness-detection/README.md) | Week 2 Day 1-3 | Done   |
+| E25-S02 | [fennec launch Command](./stories/E25-S02-fennec-launch/README.md)            | Week 4 Day 1-4 | Done   |
+| E25-S03 | [Harness Selector Alignment](./stories/E25-S03-harness-selector/README.md)    | Week 4 Day 4-5 | Done   |
 
 ## Sprint Coverage
 

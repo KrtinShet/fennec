@@ -17,11 +17,11 @@ HIGH — The MCP server is the agent's only interface for reading and writing Fe
 
 ## Stories
 
-| ID      | Story                                                                             | Estimate       | Status      |
-| ------- | --------------------------------------------------------------------------------- | -------------- | ----------- |
-| E27-S01 | [MCP Server Package & Core Tools](./stories/E27-S01-mcp-server-package/README.md) | Week 6 Day 1-3 | Not Started |
-| E27-S02 | [Sandbox MCP Deployment](./stories/E27-S02-sandbox-mcp-deployment/README.md)      | Week 6 Day 3-5 | Not Started |
-| E27-S03 | [Local Harness MCP Integration](./stories/E27-S03-local-harness-mcp/README.md)    | Week 7 Day 3-5 | Not Started |
+| ID      | Story                                                                             | Estimate       | Status |
+| ------- | --------------------------------------------------------------------------------- | -------------- | ------ |
+| E27-S01 | [MCP Server Package & Core Tools](./stories/E27-S01-mcp-server-package/README.md) | Week 6 Day 1-3 | Done   |
+| E27-S02 | [Sandbox MCP Deployment](./stories/E27-S02-sandbox-mcp-deployment/README.md)      | Week 6 Day 3-5 | Done   |
+| E27-S03 | [Local Harness MCP Integration](./stories/E27-S03-local-harness-mcp/README.md)    | Week 7 Day 3-5 | Done   |
 
 ## Sprint Coverage
 

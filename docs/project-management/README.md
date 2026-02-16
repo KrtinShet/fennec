@@ -22,7 +22,7 @@ Fennec v2 collapses the entire software delivery lifecycle -- from conversation 
 | 7     | [Frontend Completion](./phase-7-frontend-completion/README.md)                                 | E15-E17 | Done        | SPR-07 -- SPR-08 |
 | 8     | [Intelligence & Automation](./phase-8-intelligence-automation/README.md)                       | E18-E20 | Done        | SPR-09 -- SPR-10 |
 | 9     | [Production Readiness](./phase-9-production-readiness/README.md)                               | E21-E23 | Done        | SPR-10 -- SPR-11 |
-| 10    | [Intelligence Layer & Grand Launch](./phase-10-intelligence-layer/README.md)                   | E24-E30 | Not Started | SPR-12 -- SPR-16 |
+| 10    | [Intelligence Layer & Grand Launch](./phase-10-intelligence-layer/README.md)                   | E24-E30 | In Progress | SPR-12 -- SPR-16 |
 
 ## Completed Work (Foundation)
 

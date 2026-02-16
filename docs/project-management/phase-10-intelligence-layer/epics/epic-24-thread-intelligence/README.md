@@ -15,12 +15,12 @@ HIGH — Core intelligence loop; the context compiler replaces the brain agent a
 
 ## Stories
 
-| ID      | Story                                                                               | Estimate       | Status      |
-| ------- | ----------------------------------------------------------------------------------- | -------------- | ----------- |
-| E24-S01 | [Context Compiler Service](./stories/E24-S01-context-compiler/README.md)            | Week 1 Day 1-3 | Not Started |
-| E24-S02 | [Dynamic System Prompt Pipeline](./stories/E24-S02-dynamic-system-prompt/README.md) | Week 1 Day 3-5 | Not Started |
-| E24-S03 | [Task Dependency Cascade](./stories/E24-S03-task-dependency-cascade/README.md)      | Week 3 Day 1-3 | Not Started |
-| E24-S04 | [Sprint Lifecycle Automation](./stories/E24-S04-sprint-lifecycle/README.md)         | Week 3 Day 3-5 | Not Started |
+| ID      | Story                                                                               | Estimate       | Status |
+| ------- | ----------------------------------------------------------------------------------- | -------------- | ------ |
+| E24-S01 | [Context Compiler Service](./stories/E24-S01-context-compiler/README.md)            | Week 1 Day 1-3 | Done   |
+| E24-S02 | [Dynamic System Prompt Pipeline](./stories/E24-S02-dynamic-system-prompt/README.md) | Week 1 Day 3-5 | Done   |
+| E24-S03 | [Task Dependency Cascade](./stories/E24-S03-task-dependency-cascade/README.md)      | Week 3 Day 1-3 | Done   |
+| E24-S04 | [Sprint Lifecycle Automation](./stories/E24-S04-sprint-lifecycle/README.md)         | Week 3 Day 3-5 | Done   |
 
 ## Sprint Coverage
 

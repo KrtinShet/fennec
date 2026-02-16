@@ -16,10 +16,10 @@ HIGH -- Most impactful for agent quality and workspace customization.
 
 | ID      | Story                                                                               | Estimate       | Status      |
 | ------- | ----------------------------------------------------------------------------------- | -------------- | ----------- |
-| E26-S01 | [Skills Schema & CRUD API](./stories/E26-S01-skills-schema-api/README.md)           | Week 5 Day 1-3 | Not Started |
-| E26-S02 | [Skills Injection into Agent Context](./stories/E26-S02-skills-injection/README.md) | Week 5 Day 3-5 | Not Started |
-| E26-S03 | [Skills Management UI](./stories/E26-S03-skills-ui/README.md)                       | Week 6 Day 1-3 | Not Started |
-| E26-S04 | [Knowledge Base Foundation](./stories/E26-S04-knowledge-base/README.md)             | Week 7 Day 1-3 | Not Started |
+| E26-S01 | [Skills Schema & CRUD API](./stories/E26-S01-skills-schema-api/README.md)           | Week 5 Day 1-3 | Done        |
+| E26-S02 | [Skills Injection into Agent Context](./stories/E26-S02-skills-injection/README.md) | Week 5 Day 3-5 | Done        |
+| E26-S03 | [Skills Management UI](./stories/E26-S03-skills-ui/README.md)                       | Week 6 Day 1-3 | Done        |
+| E26-S04 | [Knowledge Base Foundation](./stories/E26-S04-knowledge-base/README.md)             | Week 7 Day 1-3 | In Progress |
 
 ## Sprint Coverage
 

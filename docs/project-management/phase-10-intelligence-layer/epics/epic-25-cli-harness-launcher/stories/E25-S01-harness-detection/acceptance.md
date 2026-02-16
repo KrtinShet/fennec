@@ -4,17 +4,17 @@
 
 ### AC1: All 5 supported harnesses are defined in a shared registry
 
-- [ ] Harness metadata for Claude, Gemini, Codex, Amp, and OpenCode is defined in `@fennec/types`
-- [ ] Each entry includes binary name, config directory, required env vars, and capabilities
+- [x] Harness metadata for Claude, Gemini, Codex, Amp, and OpenCode is defined in `@fennec/types`
+- [x] Each entry includes binary name, config directory, required env vars, and capabilities
 
 ### AC2: Detection utility correctly identifies installed harnesses
 
-- [ ] Running detection on a machine with `claude` installed returns `installed: true` for Claude
-- [ ] Missing binaries return `installed: false`
-- [ ] Missing env vars return `configured: false` even if binary is installed
+- [x] Running detection on a machine with `claude` installed returns `installed: true` for Claude
+- [x] Missing binaries return `installed: false`
+- [x] Missing env vars return `configured: false` even if binary is installed
 
 ### AC3: `fennec harness list` displays harness status
 
-- [ ] Command outputs a formatted table of all 5 harnesses
-- [ ] Shows installed/configured status with clear indicators
-- [ ] Shows version when available
+- [x] Command outputs a formatted table of all 5 harnesses
+- [x] Shows installed/configured status with clear indicators
+- [x] Shows version when available

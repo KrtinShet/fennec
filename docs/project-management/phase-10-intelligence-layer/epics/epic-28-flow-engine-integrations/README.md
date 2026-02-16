@@ -17,9 +17,9 @@ MEDIUM — Settings persistence is a dependency for other epics; flow engine and
 
 | ID      | Story                                                                            | Estimate       | Status      |
 | ------- | -------------------------------------------------------------------------------- | -------------- | ----------- |
-| E28-S01 | [Settings Backend Persistence](./stories/E28-S01-settings-persistence/README.md) | Week 2 Day 3-5 | Not Started |
-| E28-S02 | [Flow Engine Completion](./stories/E28-S02-flow-engine-completion/README.md)     | Week 8 Day 1-3 | Not Started |
-| E28-S03 | [Integration Framework & Slack](./stories/E28-S03-slack-integration/README.md)   | Week 8 Day 3-5 | Not Started |
+| E28-S01 | [Settings Backend Persistence](./stories/E28-S01-settings-persistence/README.md) | Week 2 Day 3-5 | Done        |
+| E28-S02 | [Flow Engine Completion](./stories/E28-S02-flow-engine-completion/README.md)     | Week 8 Day 1-3 | In Progress |
+| E28-S03 | [Integration Framework & Slack](./stories/E28-S03-slack-integration/README.md)   | Week 8 Day 3-5 | Done        |
 | E28-S04 | [Webhook Flow Bridge](./stories/E28-S04-webhook-flow-bridge/README.md)           | Week 9 Day 1-2 | Not Started |
 
 ## Sprint Coverage

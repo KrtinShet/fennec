@@ -5,7 +5,7 @@
 - Epic: [E27 - Fennec MCP Server](../../README.md)
 - Sprint: SPR-14
 - Planned window: Week 6 Day 1-3
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

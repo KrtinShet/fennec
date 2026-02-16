@@ -2,7 +2,7 @@
 
 | Field        | Value                                                           |
 | ------------ | --------------------------------------------------------------- |
-| **Status**   | Not Started                                                     |
+| **Status**   | Done                                                            |
 | **Duration** | Weeks 3-4                                                       |
 | **Phase**    | [Phase 10 - Intelligence Layer & Grand Launch](../../README.md) |
 
@@ -12,12 +12,12 @@ Complete the intelligence execution loop with task dependency cascade and sprint
 
 ## Committed Stories
 
-| Story   | Name                                                                                                                 | Epic | Schedule        | Status      |
-| ------- | -------------------------------------------------------------------------------------------------------------------- | ---- | --------------- | ----------- |
-| E24-S03 | [Task Dependency Cascade](../../epics/epic-24-thread-intelligence/stories/E24-S03-task-dependency-cascade/README.md) | E24  | Week 3, Day 1-3 | Not Started |
-| E24-S04 | [Sprint Lifecycle Automation](../../epics/epic-24-thread-intelligence/stories/E24-S04-sprint-lifecycle/README.md)    | E24  | Week 3, Day 3-5 | Not Started |
-| E25-S02 | [fennec launch Command](../../epics/epic-25-cli-harness-launcher/stories/E25-S02-fennec-launch/README.md)            | E25  | Week 4, Day 1-4 | Not Started |
-| E25-S03 | [Harness Selector Alignment](../../epics/epic-25-cli-harness-launcher/stories/E25-S03-harness-selector/README.md)    | E25  | Week 4, Day 4-5 | Not Started |
+| Story   | Name                                                                                                                 | Epic | Schedule        | Status |
+| ------- | -------------------------------------------------------------------------------------------------------------------- | ---- | --------------- | ------ |
+| E24-S03 | [Task Dependency Cascade](../../epics/epic-24-thread-intelligence/stories/E24-S03-task-dependency-cascade/README.md) | E24  | Week 3, Day 1-3 | Done   |
+| E24-S04 | [Sprint Lifecycle Automation](../../epics/epic-24-thread-intelligence/stories/E24-S04-sprint-lifecycle/README.md)    | E24  | Week 3, Day 3-5 | Done   |
+| E25-S02 | [fennec launch Command](../../epics/epic-25-cli-harness-launcher/stories/E25-S02-fennec-launch/README.md)            | E25  | Week 4, Day 1-4 | Done   |
+| E25-S03 | [Harness Selector Alignment](../../epics/epic-25-cli-harness-launcher/stories/E25-S03-harness-selector/README.md)    | E25  | Week 4, Day 4-5 | Done   |
 
 ## Dependencies
 
@@ -27,15 +27,15 @@ Complete the intelligence execution loop with task dependency cascade and sprint
 
 ## Exit Criteria
 
-- [ ] Completed tasks auto-cascade to unblock dependent tasks
-- [ ] Queue processor only claims tasks with all dependencies completed
-- [ ] Failed tasks are handled gracefully (mark failed, notify thread, don't block siblings)
-- [ ] Sprints auto-complete when all tasks reach terminal status
-- [ ] Sprint progress API returns real-time task status breakdown
-- [ ] `fennec launch claude` spawns interactive Claude Code with TTY passthrough
-- [ ] Harness session includes Fennec context (workspace, project, active thread)
-- [ ] Post-session sync pushes harness outputs back to Fennec
-- [ ] Harness selector in web UI aligns with `fennec launch` harness options
+- [x] Completed tasks auto-cascade to unblock dependent tasks
+- [x] Queue processor only claims tasks with all dependencies completed
+- [x] Failed tasks are handled gracefully (mark failed, notify thread, don't block siblings)
+- [x] Sprints auto-complete when all tasks reach terminal status
+- [x] Sprint progress API returns real-time task status breakdown
+- [x] `fennec launch claude` spawns interactive Claude Code with TTY passthrough
+- [x] Harness session includes Fennec context (workspace, project, active thread)
+- [x] Post-session sync pushes harness outputs back to Fennec
+- [x] Harness selector in web UI aligns with `fennec launch` harness options
 
 ## Risks & Mitigations
 
