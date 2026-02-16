@@ -19,10 +19,7 @@ interface ModelInfo {
   id: string;
   name: string;
 }
-interface ModelsResponse {
-  claude_code: ModelInfo[];
-  codex: ModelInfo[];
-}
+type ModelsResponse = Record<string, ModelInfo[]>;
 
 const PRIORITY_LABELS: Record<number, string> = {
   1: "Critical",
@@ -69,7 +66,7 @@ export function ProjectCard({
       .catch(() => {});
   }, [project.id]);
 
-  const executor = (detail?.executor ?? "claude_code") as ExecutorType;
+  const executor = (detail?.executor ?? "claude") as ExecutorType;
   const model =
     executor === "codex"
       ? (detail?.codex_model ?? "o4-mini")

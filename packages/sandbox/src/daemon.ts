@@ -1,9 +1,10 @@
 import type { DaemonOptions, ISandboxSession } from "./types.js";
 import { makeEmitter } from "./emitter.js";
 
-const DAEMON_DIR = "/home/user/.fennec";
+export const DAEMON_DIR = "/home/user/.fennec";
 const DAEMON_BUNDLE_PATH = `${DAEMON_DIR}/daemon.js`;
-const DAEMON_MCP_CONFIG_PATH = `${DAEMON_DIR}/mcp.json`;
+export const MCP_SERVER_PATH = `${DAEMON_DIR}/mcp-server.mjs`;
+export const DAEMON_MCP_CONFIG_PATH = `${DAEMON_DIR}/mcp.json`;
 const DAEMON_PID_PATH = `${DAEMON_DIR}/daemon.pid`;
 const DAEMON_HASH_PATH = `${DAEMON_DIR}/daemon.hash`;
 
@@ -32,6 +33,15 @@ export async function installDaemon(
   const hash = await computeHash(options.daemonBundle);
   await session.writeTextFile(DAEMON_HASH_PATH, hash);
 
+  // Write MCP server bundle if provided
+  if (options.mcpServerBundle) {
+    if (typeof options.mcpServerBundle === "string") {
+      await session.writeTextFile(MCP_SERVER_PATH, options.mcpServerBundle);
+    } else {
+      await session.writeFile(MCP_SERVER_PATH, options.mcpServerBundle);
+    }
+  }
+
   // Write MCP config if provided
   if (options.mcpConfig) {
     await session.writeTextFile(
@@ -56,9 +66,14 @@ export async function startDaemon(
     `[ -f ${DAEMON_PID_PATH} ] && kill $(cat ${DAEMON_PID_PATH}) 2>/dev/null; true`,
   );
 
+  // Build daemon start command with optional MCP config
+  const mcpFlag = options.mcpConfig
+    ? ` --mcp-config ${DAEMON_MCP_CONFIG_PATH}`
+    : "";
+
   // Start daemon in background
   await session.runBackgroundCommand(
-    `cd ${DAEMON_DIR} && node ${DAEMON_BUNDLE_PATH} > ${DAEMON_DIR}/daemon.log 2>&1 & echo $! > ${DAEMON_PID_PATH}`,
+    `cd ${DAEMON_DIR} && node ${DAEMON_BUNDLE_PATH}${mcpFlag} > ${DAEMON_DIR}/daemon.log 2>&1 & echo $! > ${DAEMON_PID_PATH}`,
   );
 
   emit("booting", "Daemon process started");

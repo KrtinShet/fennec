@@ -127,6 +127,7 @@ export interface SandboxSetupOptions {
 /** Options for daemon management inside a sandbox. */
 export interface DaemonOptions {
   daemonBundle: string | Uint8Array;
+  mcpServerBundle?: string | Uint8Array;
   mcpConfig?: Record<string, unknown>;
   onStatusUpdate?: StatusUpdateCallback;
 }

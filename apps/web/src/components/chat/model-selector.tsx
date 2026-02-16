@@ -10,10 +10,7 @@ interface ModelInfo {
   name: string;
 }
 
-interface ModelsResponse {
-  claude_code: ModelInfo[];
-  codex: ModelInfo[];
-}
+type ModelsResponse = Record<string, ModelInfo[]>;
 
 interface ProjectConfig {
   id: string;
@@ -23,10 +20,10 @@ interface ProjectConfig {
   codex_model: string;
 }
 
-type Executor = "claude_code" | "codex";
+type Executor = "claude" | "codex";
 
 const EXECUTOR_LABELS: Record<Executor, string> = {
-  claude_code: "Claude Code",
+  claude: "Claude Code",
   codex: "Codex",
 };
 
@@ -65,7 +62,7 @@ export function ModelSelector() {
 
   if (!activeProject || !models) return null;
 
-  const executor = (activeProject.executor || "claude_code") as Executor;
+  const executor = (activeProject.executor || "claude") as Executor;
   const currentModel =
     executor === "codex"
       ? activeProject.codex_model || "o4-mini"

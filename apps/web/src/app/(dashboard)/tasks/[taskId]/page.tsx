@@ -64,10 +64,16 @@ function formatShortDate(iso: string | null | undefined): string {
 function getAgentLabel(target?: string): string {
   if (!target) return "";
   switch (target) {
-    case "claude_code":
+    case "claude":
       return "Claude Code";
+    case "gemini":
+      return "Gemini CLI";
     case "codex":
       return "Codex";
+    case "amp":
+      return "Amp";
+    case "opencode":
+      return "OpenCode";
     default:
       return target;
   }

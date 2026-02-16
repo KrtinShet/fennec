@@ -31,6 +31,9 @@ export { setupSandboxOneTime, setupSandboxEveryTime } from "./setup.js";
 // Environment
 export { getSandboxEnv } from "./env.js";
 
+// MCP Config
+export { buildMcpConfig, type McpConfigOptions } from "./mcp-config.js";
+
 // Daemon
 export {
   installDaemon,
@@ -38,4 +41,7 @@ export {
   waitForDaemonReady,
   updateDaemonIfNeeded,
   sendMessageToDaemon,
+  DAEMON_DIR,
+  MCP_SERVER_PATH,
+  DAEMON_MCP_CONFIG_PATH,
 } from "./daemon.js";

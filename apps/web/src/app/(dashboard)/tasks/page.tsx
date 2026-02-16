@@ -108,10 +108,16 @@ const PRIORITY_FILTER_OPTIONS: {
 function getAgentLabel(target?: string): string {
   if (!target) return "";
   switch (target) {
-    case "claude_code":
+    case "claude":
       return "Claude Code";
+    case "gemini":
+      return "Gemini CLI";
     case "codex":
       return "Codex";
+    case "amp":
+      return "Amp";
+    case "opencode":
+      return "OpenCode";
     default:
       return target;
   }
@@ -205,7 +211,7 @@ export default function TasksPage() {
   const [newDescription, setNewDescription] = useState("");
   const [newPriority, setNewPriority] = useState<TaskPriority>("medium");
   const [newModel, setNewModel] = useState<string>("claude-sonnet-4-5");
-  const [newHarness, setNewHarness] = useState<AgentHarness>("claude_code");
+  const [newHarness, setNewHarness] = useState<AgentHarness>("claude");
 
   // Project lookup
   const { projects: projectsList } = useGetProjects(workspaceId);
@@ -236,7 +242,7 @@ export default function TasksPage() {
           setNewDescription("");
           setNewPriority("medium");
           setNewModel("claude-sonnet-4-5");
-          setNewHarness("claude_code");
+          setNewHarness("claude");
         },
       },
     );

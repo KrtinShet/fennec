@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "@/components/settings/theme-toggle";
 import { AccountTab } from "@/components/settings/account-tab";
 import { BillingTab } from "@/components/settings/billing-tab";
+import { SkillList } from "@/components/skills/skill-list";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
@@ -152,7 +153,7 @@ const defaults: AppSettings = {
   workspace: {
     defaultModel: "claude-sonnet",
     defaultModelId: "claude-sonnet-4-5",
-    defaultHarness: "claude_code",
+    defaultHarness: "claude",
     budget: { daily: 10, weekly: 50, monthly: 150, hardStop: false },
     accentColor: "#FF6B2B",
     envVars: [],
@@ -423,6 +424,7 @@ export default function SettingsPage() {
           <TabsList>
             <TabsTrigger value="workspace">Workspace</TabsTrigger>
             <TabsTrigger value="ai">AI & Agents</TabsTrigger>
+            <TabsTrigger value="skills">Skills</TabsTrigger>
             <TabsTrigger value="project">Project</TabsTrigger>
             <TabsTrigger value="global">Global</TabsTrigger>
             <TabsTrigger value="billing">Billing</TabsTrigger>
@@ -749,20 +751,43 @@ export default function SettingsPage() {
               <div className="rounded-lg border border-border/30 bg-muted/10 p-3 space-y-2">
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
                   <strong className="text-foreground">Claude Code</strong> --
-                  Anthropic&apos;s CLI agent that handles multi-file edits, git
-                  operations, and complex refactors. Best for large tasks.
+                  Anthropic&apos;s CLI agent with MCP support, session resume,
+                  and multi-file edits. Best for complex tasks.
+                </p>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  <strong className="text-foreground">Gemini CLI</strong> --
+                  Google&apos;s AI agent with streaming and session resume.
                 </p>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
                   <strong className="text-foreground">Codex CLI</strong> --
-                  OpenAI&apos;s code agent optimized for fast inline edits and
-                  single-file changes. Best for quick fixes.
+                  OpenAI&apos;s code agent optimized for fast inline edits.
                 </p>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  <strong className="text-foreground">Custom Agent</strong> --
-                  Use your own agent configuration for full control over the
-                  execution pipeline.
+                  <strong className="text-foreground">Amp</strong> --
+                  Sourcegraph&apos;s codebase-aware agent for contextual edits.
+                </p>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  <strong className="text-foreground">OpenCode</strong> --
+                  Open-source, provider-agnostic agent runtime.
                 </p>
               </div>
+            </div>
+          </TabsContent>
+
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* Tab: Skills                                                   */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          <TabsContent value="skills" className="space-y-6">
+            <div className="rounded-lg border border-border/50 bg-card p-5 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold tracking-tight">Skills</h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Skills guide agent behavior with rules, instructions, and
+                  reusable templates. Active skills are included in every agent
+                  session.
+                </p>
+              </div>
+              <SkillList />
             </div>
           </TabsContent>
 
