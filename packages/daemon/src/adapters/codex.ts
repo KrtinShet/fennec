@@ -100,6 +100,7 @@ export class CodexAdapter implements IAgentAdapter {
         return {
           type: "result",
           subtype: "success",
+          // TODO: Implement cost estimation for Codex (currently not available from CLI output)
           total_cost_usd: 0,
           duration_ms: 0,
           duration_api_ms: 0,

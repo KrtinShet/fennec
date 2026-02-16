@@ -4,6 +4,7 @@ import {
   timestamp,
   uuid,
   pgEnum,
+  integer,
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -35,6 +36,8 @@ export const threadTurn = pgTable(
       .notNull()
       .default("plan"),
     model: text("model").notNull().default("sonnet"),
+    retryCount: integer("retry_count").notNull().default(0),
+    retryAfter: timestamp("retry_after"),
     errorMessage: text("error_message"),
     failedAt: timestamp("failed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

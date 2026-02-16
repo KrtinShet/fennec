@@ -133,6 +133,7 @@ export class GeminiAdapter implements IAgentAdapter {
           type: "result",
           subtype:
             event.status === "error" ? "error_during_execution" : "success",
+          // TODO: Implement cost estimation for Gemini (currently not available from CLI output)
           total_cost_usd: 0,
           duration_ms: (stats.duration_ms as number) ?? 0,
           duration_api_ms: (stats.duration_ms as number) ?? 0,

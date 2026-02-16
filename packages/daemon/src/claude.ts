@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { execSync } from "node:child_process";
-import { nanoid } from "nanoid/non-secure";
+import { exec } from "node:child_process";
+import { promisify } from "node:util";
 import type { IDaemonRuntime } from "./runtime.js";
+
+const execAsync = promisify(exec);
 
 /**
  * Check for Anthropic API key - first from Claude CLI credentials, then env var.
@@ -39,20 +41,20 @@ const toolUseErrorStr =
  * If the user interrupted a tool use, fix the session logs so Claude
  * can continue. Every tool_use needs a corresponding tool_result.
  */
-export function maybeFixLogsForSessionId(
+export async function maybeFixLogsForSessionId(
   runtime: IDaemonRuntime,
   sessionId: string,
-): void {
+): Promise<void> {
   try {
     const homeDir = process.env.HOME ?? "";
     const escapedSessionId = sessionId.replace(/[^a-zA-Z0-9._-]/g, "");
 
     let sessionLogFile: string;
     try {
-      sessionLogFile = execSync(
+      const { stdout } = await execAsync(
         `find ${homeDir}/.claude/projects -name "${escapedSessionId}.jsonl" 2>/dev/null`,
-        { encoding: "utf-8" },
-      ).trim();
+      );
+      sessionLogFile = stdout.trim();
     } catch {
       return;
     }
@@ -138,18 +140,18 @@ export function maybeFixLogsForSessionId(
  * Check if a session log file exists for the given sessionId.
  * Session logs are at ~/.claude/projects/<project>/sessions/<sessionId>.jsonl
  */
-export function findSessionLogFile(
-  runtime: IDaemonRuntime,
+export async function findSessionLogFile(
+  _runtime: IDaemonRuntime,
   sessionId: string,
-): string | null {
+): Promise<string | null> {
   try {
     const homeDir = process.env.HOME ?? "";
     const escapedSessionId = sessionId.replace(/[^a-zA-Z0-9._-]/g, "");
 
-    const result = execSync(
+    const { stdout } = await execAsync(
       `find ${homeDir}/.claude/projects -name "${escapedSessionId}.jsonl" 2>/dev/null`,
-      { encoding: "utf-8" },
-    ).trim();
+    );
+    const result = stdout.trim();
 
     if (!result) return null;
 
@@ -159,85 +161,4 @@ export function findSessionLogFile(
   } catch {
     return null;
   }
-}
-
-/**
- * Determine the resume strategy for a given sessionId.
- * Returns the CLI flags to use: --resume, --continue, or empty (fresh session).
- */
-export function getResumeStrategy(
-  runtime: IDaemonRuntime,
-  sessionId: string | null,
-): { flag: string; strategy: "resume" | "continue" | "fresh" } {
-  if (!sessionId) {
-    return { flag: "", strategy: "fresh" };
-  }
-
-  const logFile = findSessionLogFile(runtime, sessionId);
-  if (logFile) {
-    runtime.logger.info("Session log found, using --resume", { sessionId });
-    return { flag: `--resume ${sessionId}`, strategy: "resume" };
-  }
-
-  // Session log missing — fall back to --continue (uses conversation history without session file)
-  runtime.logger.warn("Session log not found, falling back to --continue", {
-    sessionId,
-  });
-  return { flag: `--continue`, strategy: "continue" };
-}
-
-const systemPrompt = `Your name is Fennec and you are a coding agent that works for Fennec. You can use the gh cli to interact with github. You are running as part of a system that might automatically commit and push changes to the remote for you. You can use git commands to orient yourself.`;
-
-/**
- * Build the CLI command string to invoke Claude Code.
- */
-export function claudeCommand({
-  runtime,
-  prompt,
-  sessionId,
-  model,
-  mcpConfigPath,
-  permissionMode,
-}: {
-  runtime: IDaemonRuntime;
-  prompt: string;
-  sessionId: string | null;
-  model: string;
-  mcpConfigPath: string | null;
-  permissionMode?: "allowAll" | "plan";
-}): string {
-  const tmpFileName = `/tmp/fennec-prompt-${nanoid()}.txt`;
-  runtime.writeFileSync(tmpFileName, prompt);
-
-  const { flag: resumeFlag, strategy } = getResumeStrategy(runtime, sessionId);
-  runtime.logger.info("Resume strategy determined", { strategy, sessionId });
-
-  const parts = [
-    "cat",
-    tmpFileName,
-    "|",
-    "claude",
-    "-p",
-    "--model",
-    model,
-    resumeFlag,
-    "--verbose",
-    ...(permissionMode === "plan"
-      ? [
-          "--permission-mode",
-          "plan",
-          "--allowedTools",
-          "WebSearch",
-          "WebFetch",
-          "Read",
-          "Bash",
-        ]
-      : ["--dangerously-skip-permissions"]),
-    "--output-format",
-    "stream-json",
-    ...(mcpConfigPath ? ["--mcp-config", mcpConfigPath] : []),
-    "--append-system-prompt",
-    `"${systemPrompt}"`,
-  ];
-  return parts.filter(Boolean).join(" ");
 }

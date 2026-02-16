@@ -224,7 +224,14 @@ export class FennecDaemon {
     }
     const adapter = this.agentRegistry.get(activeProcessState.agentType);
     if (adapter?.onProcessKilled) {
-      adapter.onProcessKilled(this.runtime, activeProcessState.sessionId);
+      // Fire-and-forget: cleanup is best-effort during kill
+      Promise.resolve(
+        adapter.onProcessKilled(this.runtime, activeProcessState.sessionId),
+      ).catch((err) => {
+        this.runtime.logger.error("Adapter onProcessKilled error", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
     }
     this.activeProcesses.delete(threadChatId);
   }
@@ -475,10 +482,10 @@ export class FennecDaemon {
   ): Promise<void> {
     // Allow adapter to do pre-spawn cleanup (e.g. fix session logs)
     if (adapter.onProcessKilled && input.sessionId) {
-      adapter.onProcessKilled(this.runtime, input.sessionId);
+      await adapter.onProcessKilled(this.runtime, input.sessionId);
     }
 
-    const command = adapter.buildCommand({
+    const command = await adapter.buildCommand({
       runtime: this.runtime,
       prompt: input.prompt,
       sessionId: input.sessionId,
@@ -578,7 +585,6 @@ export class FennecDaemon {
 
   /** Add a message to the buffer and trigger debounced sending */
   private addMessageToBuffer(entry: MessageBufferEntry): void {
-    this.retryBackoff.reset();
     this.messageBuffer.push(entry);
 
     if (this.isFlushInProgress) {

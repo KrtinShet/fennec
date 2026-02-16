@@ -1,5 +1,5 @@
 import { WebSocketServer } from "ws";
-import type { ChannelId } from "../types";
+import type { ChannelId, ParsedChannel } from "../types";
 import { parseChannelId } from "../types";
 import { ChannelManager, type RealtimeSocket } from "../channel-manager";
 import { recordPtyActivity, updatePtySize } from "../channels/sandbox-channel";
@@ -11,12 +11,21 @@ import { recordPtyActivity, updatePtySize } from "../channels/sandbox-channel";
  *   If omitted, a new ChannelManager is created automatically.
  * @property authValidator - Async function that validates a session token and
  *   returns the authenticated user's ID and workspace ID, or null if invalid.
+ * @property authorizeChannel - Optional async function that checks whether the
+ *   authenticated user is allowed to subscribe to the given channel. Called with
+ *   the parsed channel info and the user's auth context. Return `true` to allow,
+ *   `false` to reject with close code 4003. If omitted, all channels are allowed
+ *   (user channels are always allowed regardless).
  */
 export interface RealtimeHandlerOptions {
   channelManager?: ChannelManager;
   authValidator: (
     token: string,
   ) => Promise<{ userId: string; workspaceId: string } | null>;
+  authorizeChannel?: (
+    channel: ParsedChannel,
+    auth: { userId: string; workspaceId: string },
+  ) => Promise<boolean>;
 }
 
 export interface RealtimeHandler {
@@ -71,6 +80,7 @@ function resolveChannel(pathname: string, userId: string): ChannelId | null {
  * Close codes:
  * - `4001` — Unauthorized (missing, invalid, or expired token)
  * - `4002` — Invalid channel (unrecognized path)
+ * - `4003` — Forbidden (user not authorized for this channel)
  */
 export function createRealtimeHandler(
   options: RealtimeHandlerOptions,
@@ -111,10 +121,6 @@ export function createRealtimeHandler(
           return;
         }
 
-        // TODO: Validate workspace membership — authResult.workspaceId should
-        // be checked against the user's workspace access permissions before
-        // allowing channel subscription.
-
         // Resolve channel from path
         const channelId = resolveChannel(pathname, authResult.userId);
         if (!channelId) {
@@ -122,6 +128,20 @@ export function createRealtimeHandler(
             ws.close(4002, "Invalid channel");
           });
           return;
+        }
+
+        // Authorize channel access — user channels are always allowed (scoped
+        // to the authenticated user's own ID). For thread/sandbox channels,
+        // delegate to the authorizeChannel callback to verify workspace ownership.
+        const parsed = parseChannelId(channelId);
+        if (parsed && parsed.type !== "user" && options.authorizeChannel) {
+          const allowed = await options.authorizeChannel(parsed, authResult);
+          if (!allowed) {
+            wss.handleUpgrade(req, socket, head, (ws) => {
+              ws.close(4003, "Forbidden");
+            });
+            return;
+          }
         }
 
         wss.handleUpgrade(req, socket, head, (ws) => {

@@ -1,9 +1,11 @@
 import { nanoid } from "nanoid";
-import type {
-  ISandboxSession,
-  SandboxSetupOptions,
-  StatusUpdateCallback,
-} from "./types.js";
+import type { ISandboxSession, SandboxSetupOptions } from "./types.js";
+import { makeEmitter } from "./emitter.js";
+
+/** Escape a string for safe use inside a single-quoted shell argument. */
+function shellEscape(value: string): string {
+  return "'" + value.replace(/'/g, "'\\''") + "'";
+}
 
 /**
  * One-time setup for a fresh sandbox:
@@ -41,7 +43,8 @@ export async function setupSandboxOneTime(
 
   await cloneWithRetry(
     session,
-    `git clone --filter=blob:none --no-recurse-submodules ${cloneUrl} ${session.repoDir}`,
+    `git clone --filter=blob:none --no-recurse-submodules ${shellEscape(cloneUrl)} ${shellEscape(session.repoDir)}`,
+    options.ghToken,
   );
 
   // Git config
@@ -50,11 +53,12 @@ export async function setupSandboxOneTime(
     name: "Fennec",
     email: "fennec@fennec.dev",
   };
+  const repoArg = shellEscape(session.repoDir);
   await session.runCommand(
     [
-      `git -C ${session.repoDir} config user.name "${gitUser.name}"`,
-      `git -C ${session.repoDir} config user.email "${gitUser.email}"`,
-      `git -C ${session.repoDir} config core.pager cat`,
+      `git -C ${repoArg} config user.name ${shellEscape(gitUser.name)}`,
+      `git -C ${repoArg} config user.email ${shellEscape(gitUser.email)}`,
+      `git -C ${repoArg} config core.pager cat`,
     ].join(" && "),
   );
 
@@ -65,16 +69,16 @@ export async function setupSandboxOneTime(
 
   if (options.branch) {
     await session.runCommand(
-      `git -C ${session.repoDir} checkout -b ${branchName} origin/${options.branch}`,
+      `git -C ${repoArg} checkout -b ${shellEscape(branchName)} origin/${shellEscape(options.branch)}`,
     );
   } else {
     await session.runCommand(
-      `git -C ${session.repoDir} checkout -b ${branchName}`,
+      `git -C ${repoArg} checkout -b ${shellEscape(branchName)}`,
     );
   }
 
   // Git clean
-  await session.runCommand(`git -C ${session.repoDir} clean -fxd`);
+  await session.runCommand(`git -C ${repoArg} clean -fxd`);
 
   emit("running", "One-time setup complete");
 }
@@ -106,10 +110,17 @@ export async function setupSandboxEveryTime(
   emit("running", "Every-time setup complete");
 }
 
+/** Strip tokens from a string to prevent credential leakage in logs/errors. */
+function stripToken(text: string, token?: string): string {
+  if (!token) return text;
+  return text.replaceAll(token, "***");
+}
+
 /** Retry a git clone up to maxRetries times on network-like errors. */
 async function cloneWithRetry(
   session: ISandboxSession,
   cloneCommand: string,
+  token?: string,
   maxRetries = 3,
 ): Promise<void> {
   const delays = [2000, 5000, 10000];
@@ -122,7 +133,7 @@ async function cloneWithRetry(
     const isNetworkError = isRetryableCloneError(result.stderr);
 
     if (!isNetworkError || attempt === maxRetries) {
-      throw new Error(`Git clone failed: ${result.stderr}`);
+      throw new Error(`Git clone failed: ${stripToken(result.stderr, token)}`);
     }
 
     const delay = delays[attempt] ?? delays[delays.length - 1]!;
@@ -153,15 +164,4 @@ function isRetryableCloneError(stderr: string): boolean {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function makeEmitter(session: ISandboxSession, cb?: StatusUpdateCallback) {
-  return (status: string, message: string) => {
-    cb?.({
-      sandboxId: session.sandboxId,
-      status: status as never,
-      message,
-      timestamp: new Date(),
-    });
-  };
 }

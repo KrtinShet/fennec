@@ -21,10 +21,17 @@ interface ParsedFrontmatter {
 export class AgentFrontmatterReader {
   private agentProperties: Map<string, AgentProperties> = new Map();
 
-  constructor(private runtime: IDaemonRuntime) {}
+  private workingDirectory: string;
+
+  constructor(
+    private runtime: IDaemonRuntime,
+    cwd?: string,
+  ) {
+    this.workingDirectory = cwd ?? process.cwd();
+  }
 
   async loadAgents(): Promise<void> {
-    const agentsDir = path.join(process.cwd(), ".claude", "agents");
+    const agentsDir = path.join(this.workingDirectory, ".claude", "agents");
     this.runtime.logger.info("Loading agent frontmatter", {
       directory: agentsDir,
     });

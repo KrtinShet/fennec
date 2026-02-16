@@ -34,7 +34,7 @@ export interface IAgentAdapter {
   readonly agentType: AgentType;
 
   /** Build the shell command string to spawn the agent */
-  buildCommand(options: AgentSpawnOptions): string;
+  buildCommand(options: AgentSpawnOptions): string | Promise<string>;
 
   /** Parse a single stdout line from the agent process into a structured object (or null to skip) */
   parseOutput(line: string): Record<string, unknown> | null;
@@ -49,5 +49,8 @@ export interface IAgentAdapter {
   getRequiredEnvVars(): string[];
 
   /** Called when a process is killed, for agent-specific cleanup (optional) */
-  onProcessKilled?(runtime: IDaemonRuntime, sessionId: string | null): void;
+  onProcessKilled?(
+    runtime: IDaemonRuntime,
+    sessionId: string | null,
+  ): void | Promise<void>;
 }

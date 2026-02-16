@@ -6,6 +6,7 @@ import {
   pgEnum,
   numeric,
   jsonb,
+  integer,
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -55,6 +56,8 @@ export const task = pgTable(
     acceptanceCriteria: text("acceptance_criteria"),
     tags: jsonb("tags").$type<string[]>(),
     dependencies: jsonb("dependencies").$type<string[]>(),
+    retryCount: integer("retry_count").notNull().default(0),
+    retryAfter: timestamp("retry_after"),
     errorMessage: text("error_message"),
     failedAt: timestamp("failed_at"),
     assignedTo: text("assigned_to"),

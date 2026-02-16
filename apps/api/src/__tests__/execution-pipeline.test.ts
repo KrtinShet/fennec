@@ -894,9 +894,11 @@ describe("Provider Factory", () => {
     expect(session.sandboxProvider).toBe("mock");
   });
 
-  it("should throw for unsupported provider", async () => {
+  it("should return stub for daytona provider that throws on use", async () => {
     const { getSandboxProvider } = await import("@fennec/sandbox");
-    await expect(getSandboxProvider("daytona" as any)).rejects.toThrow(
+    const provider = await getSandboxProvider("daytona" as any);
+    expect(provider).toBeDefined();
+    await expect(provider.getOrCreateSandbox(null, {} as any)).rejects.toThrow(
       "not yet implemented",
     );
   });

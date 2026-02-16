@@ -130,14 +130,14 @@ export async function handleDaemonEvent({
   // Deduplication: filter out inserts whose dedupKey already exists in recent messages
   let filteredInserts = inserts;
   if (inserts.length > 0) {
-    const thirtySecondsAgo = new Date(Date.now() - 30_000);
+    const twoMinutesAgo = new Date(Date.now() - 120_000);
     const recentMessages = await db
       .select({ metadata: threadMessage.metadata })
       .from(threadMessage)
       .where(
         and(
           eq(threadMessage.threadId, threadId),
-          gte(threadMessage.createdAt, thirtySecondsAgo),
+          gte(threadMessage.createdAt, twoMinutesAgo),
         ),
       );
 
@@ -157,77 +157,82 @@ export async function handleDaemonEvent({
     }
   }
 
-  // Batch insert messages
-  if (filteredInserts.length > 0) {
-    await db.insert(threadMessage).values(filteredInserts);
-  }
-
-  // Fetch current thread state for status transition validation
-  const [currentThread] = await db
-    .select({ sandboxStatus: thread.sandboxStatus })
-    .from(thread)
-    .where(eq(thread.id, threadId));
-
-  const currentSandboxStatus =
-    currentThread?.sandboxStatus as SandboxStatus | null;
-
-  // Update thread: increment message count, update preview, set status
-  const lastInsert = filteredInserts[filteredInserts.length - 1];
-  const threadUpdates: Record<string, unknown> = {};
-
-  if (filteredInserts.length > 0 && lastInsert) {
-    threadUpdates.messageCount = sql`${thread.messageCount} + ${filteredInserts.length}`;
-    threadUpdates.lastMessagePreview = lastInsert.content.slice(0, 200);
-  }
-
-  // Persist sessionId for --resume on subsequent messages
-  if (sessionId) {
-    threadUpdates.sessionId = sessionId;
-    console.log(`[daemon-event] Captured sessionId for thread ${threadId}`);
-  }
-
-  // On terminal events, update sandboxStatus
-  if (isTerminal) {
-    console.log(
-      `[daemon-event] Terminal event for thread ${threadId}: ${isError ? "error" : "complete"}`,
-    );
-
-    // Don't set status here — onAgentTurnComplete handles the state machine
-
-    const nextSandboxStatus: SandboxStatus = isError ? "error" : "stopped";
-
-    if (isValidSandboxTransition(currentSandboxStatus, nextSandboxStatus)) {
-      threadUpdates.sandboxStatus = nextSandboxStatus;
-      if (isError && errorMessage) {
-        threadUpdates.bootingSubstatus = errorMessage;
-      }
-    } else {
-      console.log(
-        `[daemon-event] Skipping invalid transition for thread ${threadId}: ${currentSandboxStatus} -> ${nextSandboxStatus}`,
-      );
+  // Atomic transaction: batch insert messages + read thread + update thread + update turn
+  await db.transaction(async (tx) => {
+    // Batch insert messages
+    if (filteredInserts.length > 0) {
+      await tx.insert(threadMessage).values(filteredInserts);
     }
-  }
 
-  if (Object.keys(threadUpdates).length > 0) {
-    await db.update(thread).set(threadUpdates).where(eq(thread.id, threadId));
-  }
+    // Fetch current thread state for status transition validation
+    const [currentThread] = await tx
+      .select({ sandboxStatus: thread.sandboxStatus })
+      .from(thread)
+      .where(eq(thread.id, threadId));
 
-  // Mark turn as completed/failed on terminal events
-  // threadChatId is the turn ID for chat turns; for task execution it won't match any row (safe no-op)
+    const currentSandboxStatus =
+      currentThread?.sandboxStatus as SandboxStatus | null;
+
+    // Update thread: increment message count, update preview, set status
+    const lastInsert = filteredInserts[filteredInserts.length - 1];
+    const threadUpdates: Record<string, unknown> = {};
+
+    if (filteredInserts.length > 0 && lastInsert) {
+      threadUpdates.messageCount = sql`${thread.messageCount} + ${filteredInserts.length}`;
+      threadUpdates.lastMessagePreview = lastInsert.content.slice(0, 200);
+    }
+
+    // Persist sessionId for --resume on subsequent messages
+    if (sessionId) {
+      threadUpdates.sessionId = sessionId;
+      console.log(`[daemon-event] Captured sessionId for thread ${threadId}`);
+    }
+
+    // On terminal events, update sandboxStatus
+    if (isTerminal) {
+      console.log(
+        `[daemon-event] Terminal event for thread ${threadId}: ${isError ? "error" : "complete"}`,
+      );
+
+      // Don't set status here — onAgentTurnComplete handles the state machine
+
+      const nextSandboxStatus: SandboxStatus = isError ? "error" : "stopped";
+
+      if (isValidSandboxTransition(currentSandboxStatus, nextSandboxStatus)) {
+        threadUpdates.sandboxStatus = nextSandboxStatus;
+        if (isError && errorMessage) {
+          threadUpdates.bootingSubstatus = errorMessage;
+        }
+      } else {
+        console.log(
+          `[daemon-event] Skipping invalid transition for thread ${threadId}: ${currentSandboxStatus} -> ${nextSandboxStatus}`,
+        );
+      }
+    }
+
+    if (Object.keys(threadUpdates).length > 0) {
+      await tx.update(thread).set(threadUpdates).where(eq(thread.id, threadId));
+    }
+
+    // Mark turn as completed/failed on terminal events
+    // threadChatId is the turn ID for chat turns; for task execution it won't match any row (safe no-op)
+    if (isTerminal) {
+      const turnStatus = isError ? "failed" : "completed";
+      await tx
+        .update(threadTurn)
+        .set({
+          status: turnStatus,
+          ...(isError && errorMessage
+            ? { errorMessage, failedAt: new Date() }
+            : {}),
+        })
+        .where(eq(threadTurn.id, threadChatId));
+      console.log(`[daemon-event] Turn ${threadChatId} marked ${turnStatus}`);
+    }
+  });
+
+  // Run thread status machine OUTSIDE the transaction — it may do further writes
   if (isTerminal) {
-    const turnStatus = isError ? "failed" : "completed";
-    await db
-      .update(threadTurn)
-      .set({
-        status: turnStatus,
-        ...(isError && errorMessage
-          ? { errorMessage, failedAt: new Date() }
-          : {}),
-      })
-      .where(eq(threadTurn.id, threadChatId));
-    console.log(`[daemon-event] Turn ${threadChatId} marked ${turnStatus}`);
-
-    // Run thread status machine — check for queued messages or transition to awaiting_input
     try {
       const { onAgentTurnComplete } = await import("./thread-status");
       await onAgentTurnComplete({ db, threadId });

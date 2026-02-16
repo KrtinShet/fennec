@@ -294,7 +294,7 @@ export async function createThreadFromMention({
       title,
       projectId: repo.projectId,
       workspaceId: repo.workspaceId,
-      status: "active",
+      status: "awaiting_input",
     })
     .returning();
 

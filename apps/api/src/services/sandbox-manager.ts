@@ -1,4 +1,4 @@
-import { eq, and, inArray, lt } from "drizzle-orm";
+import { eq, and, inArray, lt, sql } from "drizzle-orm";
 import { thread } from "@fennec/db";
 import type { DB } from "../lib/db";
 import type {
@@ -37,46 +37,58 @@ export async function getOrCreateSandboxForThread(
     onStatusUpdate,
   } = options;
 
-  // Check if thread already has a sandbox
-  const [row] = await db.select().from(thread).where(eq(thread.id, threadId));
-  if (!row) throw new NotFoundError("Thread", threadId);
+  // Use a transaction with FOR UPDATE to prevent concurrent sandbox creation
+  const { session, isNew } = await db.transaction(async (tx: DB) => {
+    // Lock the thread row to prevent race conditions
+    const [row] = await tx.execute(
+      sql`SELECT * FROM thread WHERE id = ${threadId} FOR UPDATE`,
+    );
+    const threadRow = row as unknown as typeof thread.$inferSelect | undefined;
+    if (!threadRow) throw new NotFoundError("Thread", threadId);
 
-  const existingSandboxId = row.sandboxId;
-  const isNew = !existingSandboxId;
+    const existingSandboxId = threadRow.sandboxId;
+    const _isNew = !existingSandboxId;
 
-  // Update status to provisioning
-  await updateSandboxStatus({ db, threadId, sandboxStatus: "provisioning" });
-  onStatusUpdate?.("provisioning", "Starting sandbox...");
+    // Update status to provisioning
+    await updateSandboxStatus({
+      db: tx,
+      threadId,
+      sandboxStatus: "provisioning",
+    });
+    onStatusUpdate?.("provisioning", "Starting sandbox...");
 
-  // Build environment
-  const sandboxEnv = getSandboxEnv({
-    ghToken: githubToken,
-    userEnvVars,
-    agentCredentials,
+    // Build environment
+    const sandboxEnv = getSandboxEnv({
+      ghToken: githubToken,
+      userEnvVars,
+      agentCredentials,
+    });
+
+    // Get or create the sandbox session
+    const _session = await getOrCreateSandbox({
+      provider,
+      sandboxId: existingSandboxId ?? undefined,
+      envVars: sandboxEnv,
+      onStatusUpdate: (update) => {
+        onStatusUpdate?.(update.status, update.message);
+      },
+    });
+
+    // Persist sandbox info to thread
+    await tx
+      .update(thread)
+      .set({
+        sandboxId: _session.sandboxId,
+        sandboxProvider: provider,
+        sandboxStatus: "running",
+        sessionId: _session.sandboxId,
+      })
+      .where(eq(thread.id, threadId));
+
+    return { session: _session, isNew: _isNew };
   });
 
-  // Get or create the sandbox session
-  const session = await getOrCreateSandbox({
-    provider,
-    sandboxId: existingSandboxId ?? undefined,
-    envVars: sandboxEnv,
-    onStatusUpdate: (update) => {
-      onStatusUpdate?.(update.status, update.message);
-    },
-  });
-
-  // Persist sandbox info to thread
-  await db
-    .update(thread)
-    .set({
-      sandboxId: session.sandboxId,
-      sandboxProvider: provider,
-      sandboxStatus: "running",
-      sessionId: session.sandboxId,
-    })
-    .where(eq(thread.id, threadId));
-
-  // Run setup
+  // Run setup outside the transaction (long-running network operations)
   if (isNew && repositoryUrl) {
     await updateSandboxStatus({
       db,
@@ -224,6 +236,10 @@ const SENSITIVE_PATTERNS = [
   "PRIVATE",
   "CREDENTIAL",
   "AUTH",
+  "DATABASE_URL",
+  "API_ENDPOINT",
+  "S3_BUCKET",
+  "REDIS_URL",
 ];
 
 /** Get filtered environment variables from a thread's running sandbox. */
@@ -275,7 +291,15 @@ export async function getThreadSandboxEnv({
   return env;
 }
 
-/** Clean up stale sandboxes that have been running too long without activity. */
+/**
+ * Clean up stale sandboxes that have been running too long without activity.
+ *
+ * NOTE: We use `updatedAt < threshold` as a heuristic since there is no dedicated
+ * `lastActivityAt` column. This works reasonably well because updatedAt is bumped on
+ * status changes, message inserts, and other thread mutations — but it can be
+ * inaccurate if unrelated column updates (e.g., title edits) refresh updatedAt.
+ * A dedicated `sandboxLastActivityAt` timestamp would be more reliable.
+ */
 export async function cleanupStaleSandboxes({
   db,
 }: {
@@ -311,7 +335,8 @@ export async function cleanupStaleSandboxes({
         sandboxStatus: "hibernated",
       });
       cleaned++;
-    } catch {
+    } catch (err) {
+      console.error("[sandbox-manager] cleanup failed:", err);
       await updateSandboxStatus({
         db,
         threadId: row.id,

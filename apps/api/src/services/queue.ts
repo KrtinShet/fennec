@@ -1,9 +1,10 @@
-import { eq, and, sql, inArray, asc } from "drizzle-orm";
-import { thread, task } from "@fennec/db";
+import { eq, and, sql, asc } from "drizzle-orm";
+import { thread, task, repository, githubPr } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
+import { getInstallationToken } from "./github";
 import { isThreadLocked } from "./thread";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 
@@ -51,10 +52,20 @@ class WorkspaceRateLimiter {
 
 // ─── Thread Queue Processor ─────────────────────────────────────────────
 
+function getDaemonToken(): string {
+  const token = process.env.DAEMON_SECRET;
+  if (!token) {
+    throw new Error(
+      "DAEMON_SECRET env var is required for queue processor to dispatch tasks",
+    );
+  }
+  return token;
+}
+
 const DEFAULT_CONFIG: QueueProcessorConfig = {
   pollIntervalMs: DEFAULT_POLL_INTERVAL_MS,
   maxConcurrent: DEFAULT_MAX_CONCURRENT,
-  daemonToken: process.env.DAEMON_SECRET ?? "",
+  daemonToken: "", // resolved lazily via getDaemonToken() at dispatch time
   defaultModel: "sonnet",
   socketPath: defaultUnixSocketPath,
 };
@@ -97,18 +108,21 @@ export class ThreadQueueProcessor {
     this.processing = true;
 
     try {
-      // Get distinct workspace IDs that have queued tasks
+      // Get distinct workspace IDs that have queued tasks ready for processing
+      // (retryAfter is null or in the past)
       const workspaces = await this.db
         .selectDistinct({ workspaceId: task.workspaceId })
         .from(task)
-        .where(eq(task.status, "queued"));
+        .where(
+          and(
+            eq(task.status, "queued"),
+            sql`(${task.retryAfter} IS NULL OR ${task.retryAfter} <= NOW())`,
+          ),
+        );
 
       for (const { workspaceId } of workspaces) {
         await this.processWorkspace(workspaceId);
       }
-
-      // Also check for tasks scheduled for retry
-      await this.processRetries();
     } catch (err) {
       console.error("[queue] Tick error:", err);
     } finally {
@@ -161,6 +175,7 @@ export class ThreadQueueProcessor {
   /**
    * Atomically claim queued tasks using SELECT FOR UPDATE SKIP LOCKED.
    * This prevents double-claiming across concurrent processors.
+   * Skips tasks that are waiting for retry (retryAfter > NOW()).
    */
   private async claimTasks(
     workspaceId: string,
@@ -174,6 +189,7 @@ export class ThreadQueueProcessor {
         SELECT id FROM task
         WHERE workspace_id = ${workspaceId}
           AND status = 'queued'
+          AND (retry_after IS NULL OR retry_after <= NOW())
         ORDER BY
           CASE priority
             WHEN 'critical' THEN 0
@@ -197,6 +213,58 @@ export class ThreadQueueProcessor {
       .update(task)
       .set({ status: "queued" })
       .where(eq(task.id, taskId));
+  }
+
+  /**
+   * Resolve repository credentials for a thread's project.
+   * Returns { repositoryUrl, branch, githubToken } or empty values if unavailable.
+   */
+  private async resolveRepoCredentials(
+    threadRow: typeof thread.$inferSelect,
+  ): Promise<{
+    repositoryUrl?: string;
+    branch?: string;
+    githubToken?: string;
+  }> {
+    const projectId = threadRow.projectId;
+    if (!projectId) return {};
+
+    // Get the first repository linked to the project
+    const [repo] = await this.db
+      .select()
+      .from(repository)
+      .where(eq(repository.projectId, projectId))
+      .limit(1);
+
+    if (!repo) return {};
+
+    const repoFullName = repo.owner ? `${repo.owner}/${repo.name}` : repo.name;
+
+    // Try to find a GitHub installation ID from a PR linked to this repo
+    let githubToken: string | undefined;
+    const [prRow] = await this.db
+      .select({ installationId: githubPr.installationId })
+      .from(githubPr)
+      .where(eq(githubPr.repoFullName, repoFullName))
+      .limit(1);
+
+    if (prRow?.installationId) {
+      try {
+        const tokenResult = await getInstallationToken(prRow.installationId);
+        githubToken = tokenResult.token;
+      } catch (err) {
+        console.warn(
+          `[queue] Failed to get installation token for ${repoFullName}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+
+    return {
+      repositoryUrl: repo.url,
+      branch: repo.defaultBranch ?? undefined,
+      githubToken,
+    };
   }
 
   /**
@@ -246,10 +314,17 @@ export class ThreadQueueProcessor {
           })
           .where(eq(thread.id, threadId));
 
+        // Resolve repo credentials from the thread's project
+        const { repositoryUrl, branch, githubToken } =
+          await this.resolveRepoCredentials(threadRow);
+
         await getOrCreateSandboxForThread({
           db: this.db,
           threadId,
           workspaceId: taskRecord.workspaceId,
+          repositoryUrl,
+          branch,
+          githubToken,
           onStatusUpdate: async (status, message) => {
             await this.db
               .update(thread)
@@ -270,7 +345,7 @@ export class ThreadQueueProcessor {
         threadId,
         threadChatId: taskRecord.id,
         prompt,
-        token: this.config.daemonToken,
+        token: getDaemonToken(),
         model: taskRecord.agentModel ?? this.config.defaultModel,
         sessionId: threadRow.sessionId,
         socketPath: this.config.socketPath,
@@ -297,7 +372,7 @@ export class ThreadQueueProcessor {
     taskRecord: typeof task.$inferSelect,
     errorMsg: string,
   ): Promise<void> {
-    const retryCount = getRetryCount(taskRecord);
+    const retryCount = taskRecord.retryCount ?? 0;
 
     if (retryCount >= MAX_RETRIES) {
       // Move to dead letter (failed)
@@ -314,23 +389,22 @@ export class ThreadQueueProcessor {
     const delayMs =
       RETRY_DELAYS_MS[retryCount] ??
       RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]!;
+    const retryAfter = new Date(Date.now() + delayMs);
+
     console.log(
-      `[queue] Task ${taskRecord.id} retry ${retryCount + 1}/${MAX_RETRIES} in ${delayMs}ms`,
+      `[queue] Task ${taskRecord.id} retry ${retryCount + 1}/${MAX_RETRIES} after ${delayMs}ms`,
     );
 
-    // Set task back to queued with retry metadata
+    // Set task back to queued with retry metadata and a future retryAfter timestamp
     await this.db
       .update(task)
       .set({
         status: "queued",
-        errorMessage: `Retry ${retryCount + 1}: ${errorMsg}`,
+        retryCount: retryCount + 1,
+        retryAfter,
+        errorMessage: errorMsg,
       })
       .where(eq(task.id, taskRecord.id));
-
-    // Schedule retry after delay
-    setTimeout(() => {
-      // The next poll tick will pick it up
-    }, delayMs);
   }
 
   /** Mark a task as failed (dead letter). */
@@ -343,13 +417,6 @@ export class ThreadQueueProcessor {
         failedAt: new Date(),
       })
       .where(eq(task.id, taskId));
-  }
-
-  /** Process tasks that were retried and are due. */
-  private async processRetries(): Promise<void> {
-    // Retries are handled by re-queuing the task, so the normal
-    // polling loop picks them up. The delay is managed by the
-    // setTimeout in handleRetry which prevents immediate re-processing.
   }
 
   // ─── Public API (for routes) ──────────────────────────────────────────
@@ -416,6 +483,8 @@ export class ThreadQueueProcessor {
       .update(task)
       .set({
         status: "queued",
+        retryCount: 0,
+        retryAfter: null,
         errorMessage: null,
         failedAt: null,
       })
@@ -524,23 +593,11 @@ export async function stopDaemonProcess({
 /** Check if an error is an auth error (no retry). */
 function isAuthError(err: unknown): boolean {
   if (err instanceof Error) {
-    const msg = err.message.toLowerCase();
-    return (
-      msg.includes("unauthorized") ||
-      msg.includes("forbidden") ||
-      msg.includes("auth") ||
-      msg.includes("401") ||
-      msg.includes("403")
+    return /\b(unauthorized|authentication failed|auth token expired|401|403)\b/i.test(
+      err.message,
     );
   }
   return false;
-}
-
-/** Extract retry count from task error message. */
-function getRetryCount(taskRecord: { errorMessage: string | null }): number {
-  if (!taskRecord.errorMessage) return 0;
-  const match = taskRecord.errorMessage.match(/^Retry (\d+):/);
-  return match ? parseInt(match[1]!, 10) : 0;
 }
 
 // ─── Singleton ───────────────────────────────────────────────────────────

@@ -10,6 +10,11 @@ import type { MessageDeliveryEntry } from "./delivery.types.js";
 /**
  * Handles batching, debouncing, and reliable delivery of daemon messages
  * to the API endpoint. Groups messages by threadChatId and retries on failure.
+ *
+ * NOTE: This class is not currently used by FennecDaemon, which has equivalent
+ * inline delivery logic in daemon.ts (flushMessageBuffer / addMessageToBuffer).
+ * This exists as a standalone, testable extraction intended to replace the
+ * inline implementation once the daemon's message pipeline stabilises.
  */
 export class MessageDelivery {
   private buffer: MessageDeliveryEntry[] = [];
@@ -39,8 +44,6 @@ export class MessageDelivery {
 
   /** Add a message entry to the buffer and schedule a debounced flush */
   addMessage(entry: MessageDeliveryEntry): void {
-    this.retryBackoff.reset();
-
     // Enforce buffer cap - drop oldest entries on overflow
     if (this.buffer.length >= this.maxBufferSize) {
       const overflow = this.buffer.length - this.maxBufferSize + 1;

@@ -37,7 +37,11 @@ router.post("/webhooks/github", async (c) => {
 
   // Fire-and-forget: process event asynchronously
   processEvent(db, eventType, payload).catch((err) => {
-    console.error(`[github-webhook] Error processing ${eventType} event:`, err);
+    console.error("[github-webhook] Failed to process event:", {
+      eventType,
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+    });
   });
 
   return c.json({ received: true }, 200);

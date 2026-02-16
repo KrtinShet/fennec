@@ -1,5 +1,5 @@
 import { eq, and, isNull, sql } from "drizzle-orm";
-import { thread, threadMessage, threadTurn } from "@fennec/db";
+import { thread, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { NotFoundError } from "../lib/errors";
 
@@ -315,19 +315,7 @@ export async function createMessage({
     })
     .where(eq(thread.id, threadId));
 
-  // Auto-create a pending turn for user messages
-  let turn = null;
-  if (role === "user") {
-    [turn] = await db
-      .insert(threadTurn)
-      .values({
-        threadId,
-        promptMessageId: message.id,
-        permissionMode: "plan",
-        model: "sonnet",
-      })
-      .returning();
-  }
-
-  return { ...message, turnId: turn?.id ?? null };
+  // Turn creation is handled by the dispatch endpoint (POST /threads/:id/dispatch)
+  // to avoid dual-dispatch race conditions.
+  return { ...message, turnId: null };
 }

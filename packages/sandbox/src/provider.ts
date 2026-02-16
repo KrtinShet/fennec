@@ -20,8 +20,10 @@ export async function getSandboxProvider(
       const { MockProvider } = await import("./providers/mock.js");
       return new MockProvider();
     }
-    case "daytona":
-      throw new Error("Daytona provider is not yet implemented");
+    case "daytona": {
+      const { DaytonaProvider } = await import("./providers/daytona.js");
+      return new DaytonaProvider();
+    }
     default:
       throw new Error(`Unknown sandbox provider: ${provider}`);
   }

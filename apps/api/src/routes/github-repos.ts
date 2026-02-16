@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
-import { sql } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
+import { account } from "@fennec/db";
 import type { AuthEnv } from "../middleware/auth";
 
 const router = new Hono<AuthEnv>();
@@ -24,12 +25,13 @@ router.get("/github/repos", async (c) => {
     const userId = c.get("userId");
 
     // Get user's GitHub access token from Better Auth account table
-    const rows = await db.execute<{ access_token: string }>(
-      sql`SELECT access_token FROM account WHERE user_id = ${userId} AND provider_id = 'github' LIMIT 1`,
-    );
+    const [row] = await db
+      .select({ accessToken: account.accessToken })
+      .from(account)
+      .where(and(eq(account.userId, userId), eq(account.providerId, "github")))
+      .limit(1);
 
-    const accessToken = (rows as unknown as { access_token: string }[])[0]
-      ?.access_token;
+    const accessToken = row?.accessToken;
 
     if (!accessToken) {
       return c.json({ data: null, error: "github_not_connected" }, 200);

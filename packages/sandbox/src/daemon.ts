@@ -1,8 +1,5 @@
-import type {
-  DaemonOptions,
-  ISandboxSession,
-  StatusUpdateCallback,
-} from "./types.js";
+import type { DaemonOptions, ISandboxSession } from "./types.js";
+import { makeEmitter } from "./emitter.js";
 
 const DAEMON_DIR = "/home/user/.fennec";
 const DAEMON_BUNDLE_PATH = `${DAEMON_DIR}/daemon.js`;
@@ -129,30 +126,23 @@ export async function sendMessageToDaemon(
 
   await session.writeTextFile(tmpFile, payload);
 
-  const result = await session.runCommand(
-    `curl -sf -X POST -H "Content-Type: application/json" -d @${tmpFile} http://localhost:7832/message && rm -f ${tmpFile}`,
-  );
+  try {
+    const result = await session.runCommand(
+      `curl -sf -X POST -H "Content-Type: application/json" -d @${tmpFile} http://localhost:7832/message`,
+    );
 
-  if (result.exitCode !== 0) {
-    throw new Error(`Failed to send message to daemon: ${result.stderr}`);
+    if (result.exitCode !== 0) {
+      throw new Error(`Failed to send message to daemon: ${result.stderr}`);
+    }
+
+    return result.stdout;
+  } finally {
+    await session.runCommand(`rm -f ${tmpFile}`).catch(() => {});
   }
-
-  return result.stdout;
 }
 
 async function computeHash(content: string | Uint8Array): Promise<string> {
   const { createHash } = await import("node:crypto");
   const data = typeof content === "string" ? Buffer.from(content) : content;
   return createHash("sha256").update(data).digest("hex").slice(0, 16);
-}
-
-function makeEmitter(session: ISandboxSession, cb?: StatusUpdateCallback) {
-  return (status: string, message: string) => {
-    cb?.({
-      sandboxId: session.sandboxId,
-      status: status as never,
-      message,
-      timestamp: new Date(),
-    });
-  };
 }

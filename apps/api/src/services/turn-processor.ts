@@ -1,9 +1,16 @@
-import { eq, sql } from "drizzle-orm";
-import { thread, threadTurn, threadMessage } from "@fennec/db";
+import { eq, and, sql } from "drizzle-orm";
+import {
+  thread,
+  threadTurn,
+  threadMessage,
+  repository,
+  githubPr,
+} from "@fennec/db";
 import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
+import { getInstallationToken } from "./github";
 import type { TurnProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -55,11 +62,13 @@ export class TurnProcessor {
     if (this.processing) return;
     this.processing = true;
     try {
+      // Only pick up turns that are ready (retryAfter is null or in the past)
       const workspaces = await this.db.execute(sql`
         SELECT DISTINCT t.workspace_id
         FROM thread_turn tt
         JOIN thread t ON tt.thread_id = t.id
         WHERE tt.status = 'pending'
+          AND (tt.retry_after IS NULL OR tt.retry_after <= NOW())
       `);
 
       for (const row of workspaces as unknown as Array<{
@@ -109,6 +118,7 @@ export class TurnProcessor {
     limit: number,
   ): Promise<Array<typeof threadTurn.$inferSelect>> {
     // Raw SQL returns snake_case columns; map to camelCase to match Drizzle types
+    // Skip turns that are waiting for retry (retry_after > NOW())
     const rows = await this.db.execute(sql`
       UPDATE thread_turn
       SET status = 'processing', updated_at = NOW()
@@ -117,6 +127,7 @@ export class TurnProcessor {
         JOIN thread t ON tt.thread_id = t.id
         WHERE t.workspace_id = ${workspaceId}
           AND tt.status = 'pending'
+          AND (tt.retry_after IS NULL OR tt.retry_after <= NOW())
         ORDER BY tt.created_at ASC
         LIMIT ${limit}
         FOR UPDATE OF tt SKIP LOCKED
@@ -132,12 +143,66 @@ export class TurnProcessor {
         promptMessageId: row.prompt_message_id as string,
         permissionMode: row.permission_mode as "plan" | "full",
         model: row.model as string,
+        retryCount: (row.retry_count as number) ?? 0,
+        retryAfter: (row.retry_after as Date) ?? null,
         errorMessage: (row.error_message as string) ?? null,
         failedAt: row.failed_at as Date | null,
         createdAt: row.created_at as Date,
         updatedAt: row.updated_at as Date,
       }),
     ) as Array<typeof threadTurn.$inferSelect>;
+  }
+
+  /**
+   * Resolve repository credentials for a thread's project.
+   * Returns { repositoryUrl, branch, githubToken } or empty values if unavailable.
+   */
+  private async resolveRepoCredentials(
+    threadRow: typeof thread.$inferSelect,
+  ): Promise<{
+    repositoryUrl?: string;
+    branch?: string;
+    githubToken?: string;
+  }> {
+    const projectId = threadRow.projectId;
+    if (!projectId) return {};
+
+    // Get the first repository linked to the project
+    const [repo] = await this.db
+      .select()
+      .from(repository)
+      .where(eq(repository.projectId, projectId))
+      .limit(1);
+
+    if (!repo) return {};
+
+    const repoFullName = repo.owner ? `${repo.owner}/${repo.name}` : repo.name;
+
+    // Try to find a GitHub installation ID from a PR linked to this repo
+    let githubToken: string | undefined;
+    const [prRow] = await this.db
+      .select({ installationId: githubPr.installationId })
+      .from(githubPr)
+      .where(eq(githubPr.repoFullName, repoFullName))
+      .limit(1);
+
+    if (prRow?.installationId) {
+      try {
+        const tokenResult = await getInstallationToken(prRow.installationId);
+        githubToken = tokenResult.token;
+      } catch (err) {
+        console.warn(
+          `[turn-processor] Failed to get installation token for ${repoFullName}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+
+    return {
+      repositoryUrl: repo.url,
+      branch: repo.defaultBranch ?? undefined,
+      githubToken,
+    };
   }
 
   private async executeTurn(
@@ -177,10 +242,17 @@ export class TurnProcessor {
           })
           .where(eq(thread.id, threadId));
 
+        // Resolve repo credentials from the thread's project
+        const { repositoryUrl, branch, githubToken } =
+          await this.resolveRepoCredentials(threadRow);
+
         await getOrCreateSandboxForThread({
           db: this.db,
           threadId,
           workspaceId: threadRow.workspaceId,
+          repositoryUrl,
+          branch,
+          githubToken,
           onStatusUpdate: async (status, message) => {
             await this.db
               .update(thread)
@@ -235,7 +307,7 @@ export class TurnProcessor {
     turnRecord: typeof threadTurn.$inferSelect,
     errorMsg: string,
   ): Promise<void> {
-    const retryCount = getRetryCount(turnRecord);
+    const retryCount = turnRecord.retryCount ?? 0;
 
     if (retryCount >= MAX_RETRIES) {
       await this.failTurn(
@@ -248,19 +320,21 @@ export class TurnProcessor {
     const delayMs =
       RETRY_DELAYS_MS[retryCount] ??
       RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]!;
+    const retryAfter = new Date(Date.now() + delayMs);
+
     console.log(
-      `[turn-processor] Turn ${turnRecord.id} retry ${retryCount + 1}/${MAX_RETRIES} in ${delayMs}ms`,
+      `[turn-processor] Turn ${turnRecord.id} retry ${retryCount + 1}/${MAX_RETRIES} after ${delayMs}ms`,
     );
 
     await this.db
       .update(threadTurn)
       .set({
         status: "pending",
-        errorMessage: `Retry ${retryCount + 1}: ${errorMsg}`,
+        retryCount: retryCount + 1,
+        retryAfter,
+        errorMessage: errorMsg,
       })
       .where(eq(threadTurn.id, turnRecord.id));
-
-    setTimeout(() => {}, delayMs);
   }
 
   private async failTurn(turnId: string, errorMessage: string): Promise<void> {
@@ -289,12 +363,6 @@ function isAuthError(err: unknown): boolean {
     );
   }
   return false;
-}
-
-function getRetryCount(record: { errorMessage: string | null }): number {
-  if (!record.errorMessage) return 0;
-  const match = record.errorMessage.match(/^Retry (\d+):/);
-  return match ? parseInt(match[1]!, 10) : 0;
 }
 
 // ─── Singleton ───────────────────────────────────────────────────────────

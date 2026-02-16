@@ -3,6 +3,7 @@ import type {
   ISandboxSession,
   SandboxOrchestrationOptions,
   SandboxProvider,
+  SandboxStatus,
 } from "./types.js";
 
 /**
@@ -14,10 +15,10 @@ export async function getOrCreateSandbox(
 ): Promise<ISandboxSession> {
   const provider = await getSandboxProvider(options.provider);
 
-  const emitStatus = (status: string, message?: string) => {
+  const emitStatus = (status: SandboxStatus, message?: string) => {
     options.onStatusUpdate?.({
       sandboxId: options.sandboxId ?? "pending",
-      status: status as never,
+      status,
       message,
       timestamp: new Date(),
     });

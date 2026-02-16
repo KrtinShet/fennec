@@ -5,6 +5,7 @@ import type { IDaemonRuntime } from "../runtime.types.js";
 import {
   getAnthropicApiKeyOrNull,
   maybeFixLogsForSessionId,
+  findSessionLogFile,
 } from "../claude.js";
 
 const systemPrompt = `Your name is Fennec and you are a coding agent that works for Fennec. You can use the gh cli to interact with github. You are running as part of a system that might automatically commit and push changes to the remote for you. You can use git commands to orient yourself.`;
@@ -16,16 +17,30 @@ const systemPrompt = `Your name is Fennec and you are a coding agent that works 
 export class ClaudeAdapter implements IAgentAdapter {
   readonly agentType = "claude" as const;
 
-  buildCommand(options: AgentSpawnOptions): string {
+  /** Track prompt temp files per invocation so they can be cleaned up */
+  private _lastTmpFile: string | null = null;
+
+  async buildCommand(options: AgentSpawnOptions): Promise<string> {
     const { runtime, prompt, sessionId, model, mcpConfigPath, permissionMode } =
       options;
 
     const tmpFileName = `/tmp/fennec-prompt-${nanoid()}.txt`;
     runtime.writeFileSync(tmpFileName, prompt);
+    this._lastTmpFile = tmpFileName;
 
     let resumeFlag = "";
     if (sessionId) {
-      resumeFlag = `--resume ${sessionId}`;
+      const logFile = await findSessionLogFile(runtime, sessionId);
+      if (logFile) {
+        runtime.logger.info("Session log found, using --resume", { sessionId });
+        resumeFlag = `--resume ${sessionId}`;
+      } else {
+        runtime.logger.warn(
+          "Session log not found, falling back to --continue",
+          { sessionId },
+        );
+        resumeFlag = `--continue`;
+      }
     }
 
     const parts = [
@@ -68,7 +83,9 @@ export class ClaudeAdapter implements IAgentAdapter {
 
   getEnvVars(runtime: IDaemonRuntime): Record<string, string> {
     const env: Record<string, string> = {
-      BASH_MAX_TIMEOUT_MS: (60 * 1000).toString(),
+      BASH_MAX_TIMEOUT_MS: (
+        parseInt(process.env.FENNEC_BASH_TIMEOUT ?? "60000", 10) || 60000
+      ).toString(),
     };
     const apiKey = getAnthropicApiKeyOrNull(runtime);
     if (apiKey) {
@@ -86,9 +103,21 @@ export class ClaudeAdapter implements IAgentAdapter {
     return ["ANTHROPIC_API_KEY"];
   }
 
-  onProcessKilled(runtime: IDaemonRuntime, sessionId: string | null): void {
+  async onProcessKilled(
+    runtime: IDaemonRuntime,
+    sessionId: string | null,
+  ): Promise<void> {
+    // Clean up prompt temp file
+    if (this._lastTmpFile) {
+      try {
+        fs.unlinkSync(this._lastTmpFile);
+      } catch {
+        // File may already be gone — ignore
+      }
+      this._lastTmpFile = null;
+    }
     if (sessionId) {
-      maybeFixLogsForSessionId(runtime, sessionId);
+      await maybeFixLogsForSessionId(runtime, sessionId);
     }
   }
 }

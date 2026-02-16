@@ -96,6 +96,7 @@ export class OpenCodeAdapter implements IAgentAdapter {
         return {
           type: "result",
           subtype: "success",
+          // TODO: Implement cost estimation for OpenCode (currently not available from CLI output)
           total_cost_usd: 0,
           duration_ms: 0,
           duration_api_ms: 0,

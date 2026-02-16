@@ -101,6 +101,7 @@ export class AmpAdapter implements IAgentAdapter {
           type: "result",
           subtype:
             event.status === "error" ? "error_during_execution" : "success",
+          // TODO: Implement cost estimation for Amp (currently not available from CLI output)
           total_cost_usd: 0,
           duration_ms: 0,
           duration_api_ms: 0,

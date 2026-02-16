@@ -7,6 +7,7 @@ import {
   thread,
   threadMessage,
   task,
+  project,
 } from "@fennec/db";
 import type { DB } from "../lib/db";
 
@@ -201,12 +202,29 @@ async function dispatchAction(
       const message =
         (node.data.message as string) ?? "Automated thread from flow";
 
+      // Resolve workspaceId from the project record
+      let workspaceId = input.workspaceId as string | undefined;
+      if (!workspaceId && projectId) {
+        const [projectRow] = await db
+          .select({ workspaceId: project.workspaceId })
+          .from(project)
+          .where(eq(project.id, projectId))
+          .limit(1);
+        workspaceId = projectRow?.workspaceId;
+      }
+
+      if (!workspaceId) {
+        throw new Error(
+          `Cannot create thread: no workspaceId found for project ${projectId}`,
+        );
+      }
+
       const [newThread] = await db
         .insert(thread)
         .values({
           title: message.slice(0, 100),
           projectId,
-          workspaceId: (input.workspaceId as string) ?? projectId,
+          workspaceId,
           status: "active",
         })
         .returning();

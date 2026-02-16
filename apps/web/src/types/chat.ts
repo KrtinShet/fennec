@@ -25,12 +25,21 @@ export interface Message {
   attachments?: MessageAttachment[];
 }
 
+export type ThreadStatus =
+  | "active"
+  | "working"
+  | "awaiting_input"
+  | "complete"
+  | "archived"
+  | "locked"
+  | "deleted";
+
 export interface Thread {
   id: string;
   workspaceId: string;
   projectId: string;
   title: string;
-  status: "active" | "archived";
+  status: ThreadStatus;
   createdAt: string;
   updatedAt: string;
 }

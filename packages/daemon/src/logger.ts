@@ -56,6 +56,6 @@ export class Logger {
   }
 
   debug(message: string, data?: LogData): void {
-    console.log(this.formatMessage("debug", message, data));
+    console.debug(this.formatMessage("debug", message, data));
   }
 }

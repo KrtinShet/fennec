@@ -1,4 +1,4 @@
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and, asc, desc, inArray, sql } from "drizzle-orm";
 import { thread, threadMessage, threadTurn } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { getChannelManager } from "../lib/realtime";
@@ -67,19 +67,18 @@ export async function onAgentTurnComplete({
   threadId: string;
 }): Promise<void> {
   // Check for queued messages (messages with metadata.queued = true)
-  const queuedMessages = await db
+  const queued = await db
     .select()
     .from(threadMessage)
     .where(
-      and(eq(threadMessage.threadId, threadId), eq(threadMessage.role, "user")),
+      and(
+        eq(threadMessage.threadId, threadId),
+        eq(threadMessage.role, "user"),
+        sql`(${threadMessage.metadata}->>'queued')::boolean = true`,
+      ),
     )
-    .orderBy(asc(threadMessage.createdAt));
-
-  // Filter to queued messages by checking metadata
-  const queued = queuedMessages.filter((m) => {
-    const meta = m.metadata as Record<string, unknown> | null;
-    return meta?.queued === true;
-  });
+    .orderBy(asc(threadMessage.createdAt))
+    .limit(10);
 
   if (queued.length > 0) {
     // Dispatch the oldest queued message
@@ -194,7 +193,7 @@ export async function handleUserMessage({
   await db
     .update(thread)
     .set({
-      messageCount: eq(thread.id, threadId) ? undefined : undefined,
+      messageCount: sql`${thread.messageCount} + 1`,
       lastMessagePreview: content.slice(0, 200),
     })
     .where(eq(thread.id, threadId));
@@ -242,6 +241,29 @@ export async function handleUserMessage({
 }
 
 /**
+ * Find the most recent pending/processing turn for a thread.
+ * The daemon indexes processes by turn ID (threadChatId), not thread ID.
+ */
+async function findActiveTurnId(
+  db: DB,
+  threadId: string,
+): Promise<string | null> {
+  const [activeTurn] = await db
+    .select({ id: threadTurn.id })
+    .from(threadTurn)
+    .where(
+      and(
+        eq(threadTurn.threadId, threadId),
+        inArray(threadTurn.status, ["pending", "processing"]),
+      ),
+    )
+    .orderBy(desc(threadTurn.createdAt))
+    .limit(1);
+
+  return activeTurn?.id ?? null;
+}
+
+/**
  * Stop a working thread's agent process and transition to awaiting_input.
  * Preserves session ID so the user can resume with --resume.
  */
@@ -268,6 +290,10 @@ export async function stopThread({
     return { status: "not_working" };
   }
 
+  // Find the active turn ID — daemon indexes processes by turn ID, not thread ID
+  const activeTurnId = await findActiveTurnId(db, threadId);
+  const threadChatId = activeTurnId ?? threadId;
+
   // Send stop signal to daemon
   try {
     const daemonToken = process.env.DAEMON_SECRET ?? "";
@@ -276,7 +302,7 @@ export async function stopThread({
       dataStr: JSON.stringify({
         type: "stop",
         threadId,
-        threadChatId: threadId,
+        threadChatId,
         token: daemonToken,
       }),
       timeout: 5000,
@@ -294,7 +320,7 @@ export async function stopThread({
   });
 
   console.log(
-    `[thread-status] Thread ${threadId}: stop requested, transitioning to awaiting_input`,
+    `[thread-status] Thread ${threadId}: stop requested (turn ${threadChatId}), transitioning to awaiting_input`,
   );
 
   return { status: "stopping" };
@@ -324,6 +350,9 @@ export async function completeThread({
 
   // Stop any running agent
   if (threadRow.sandboxStatus === "running") {
+    const activeTurnId = await findActiveTurnId(db, threadId);
+    const threadChatId = activeTurnId ?? threadId;
+
     try {
       const daemonToken = process.env.DAEMON_SECRET ?? "";
       await writeToUnixSocket({
@@ -331,7 +360,7 @@ export async function completeThread({
         dataStr: JSON.stringify({
           type: "stop",
           threadId,
-          threadChatId: threadId,
+          threadChatId,
           token: daemonToken,
         }),
         timeout: 5000,

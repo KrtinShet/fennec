@@ -26,14 +26,14 @@ const DaemonEventBodySchema = z.object({
   timezone: z.string().default("UTC"),
 });
 
-/** Constant-time string comparison to prevent timing attacks */
+/** Constant-time string comparison to prevent timing attacks.
+ *  Hashes both inputs with SHA-256 first so the comparison
+ *  always operates on fixed-length (32-byte) buffers —
+ *  no length information is leaked. */
 function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    // Still do a comparison to maintain constant time
-    crypto.timingSafeEqual(Buffer.from(a), Buffer.from(a));
-    return false;
-  }
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  const hashA = crypto.createHash("sha256").update(a).digest();
+  const hashB = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 /** Extract daemon token from request headers */
@@ -159,7 +159,20 @@ router.post("/daemon-event", async (c) => {
               : "stopped";
           broadcastStatusChange(channelManager, threadId, "running", toStatus);
         }
-        // type "system" init — not broadcast (internal only)
+        // Broadcast system init events (tools / MCP info) for UI awareness
+        if (
+          type === "system" &&
+          (m as Record<string, unknown>).subtype === "init"
+        ) {
+          const tools = (m as Record<string, unknown>).tools;
+          const mcpServers = (m as Record<string, unknown>).mcp_servers;
+          if (tools || mcpServers) {
+            broadcastAgentOutput(channelManager, threadId, "", "assistant", {
+              sessionId: m.session_id as string | undefined,
+              metadata: { event: "agent_init", tools, mcpServers },
+            });
+          }
+        }
       }
     } catch (err) {
       console.error("[daemon-event] broadcast error (non-fatal):", err);

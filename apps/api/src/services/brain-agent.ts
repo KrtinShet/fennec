@@ -1,31 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { eq, and, inArray } from "drizzle-orm";
 import { task, threadMessage } from "@fennec/db";
-// Re-defined locally to avoid @fennec/types module resolution issue in monorepo.
-// Canonical types are in packages/types/src/brain.ts.
-type TaskProposalStatus = "proposed" | "approved" | "dismissed";
-
-interface TaskProposal {
-  id: string;
-  title: string;
-  description: string;
-  dependencies: string[];
-  acceptanceCriteria: string[];
-  estimatedCost: number;
-  suggestedModel: string;
-  status: TaskProposalStatus;
-}
-
-interface TaskReviewResult {
-  taskId: string;
-  passed: boolean;
-  feedback: string;
-  criteriaResults: Array<{
-    criterion: string;
-    met: boolean;
-    notes: string;
-  }>;
-}
+import type {
+  TaskProposalStatus,
+  TaskProposal,
+  TaskReviewResult,
+} from "@fennec/types";
 import type { DB } from "../lib/db";
 import {
   buildMissionDecompositionPrompt,

@@ -77,16 +77,11 @@ const tokenCache = new Map<number, CachedToken>();
 
 function getCachedToken(installationId: number): CachedToken | null {
   const cached = tokenCache.get(installationId);
-  if (!cached) {
-    console.log(`[github] cache miss for installation ${installationId}`);
-    return null;
-  }
+  if (!cached) return null;
   if (Date.now() >= cached.expiresAt) {
-    console.log(`[github] cache expired for installation ${installationId}`);
     tokenCache.delete(installationId);
     return null;
   }
-  console.log(`[github] cache hit for installation ${installationId}`);
   return cached;
 }
 
