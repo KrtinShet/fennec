@@ -23,6 +23,7 @@ import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { apiClient } from "@/lib/client";
 import { useThreadStream } from "@/hooks/use-thread-stream";
 import { StreamingMessages } from "@/components/chat/streaming-message";
 import { SplitPanelLayout } from "@/components/thread/split-panel-layout";
@@ -587,11 +588,8 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   // ── Stop agent ─────────────────────────────────────────────────────
   const handleStop = useCallback(async () => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-      await fetch(`${apiUrl}/api/thread-queue/stop`, {
+      await apiClient(`/api/thread-queue/stop`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({ threadId, threadChatId: threadId }),
       });
     } catch {
