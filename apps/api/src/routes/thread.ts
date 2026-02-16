@@ -16,6 +16,7 @@ import { getChannelManager } from "../lib/realtime";
 import { handleError } from "../middleware/error-handler";
 import * as threadService from "../services/thread";
 import * as threadStatusService from "../services/thread-status";
+import * as projectService from "../services/project";
 
 const router = new Hono<AuthEnv>();
 
@@ -35,9 +36,14 @@ router.post("/projects/:projectId/threads", async (c) => {
     const db = getDb();
     const { projectId } = c.req.param();
     const body = await c.req.json();
+
+    // Look up the workspace from the project
+    const projectData = await projectService.getProjectById({ db, projectId });
+
     const data = await threadService.createThread({
       db,
       projectId,
+      workspaceId: projectData.workspaceId,
       ...body,
     });
 
