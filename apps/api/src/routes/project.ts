@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { eq, and } from "drizzle-orm";
+import { workspaceMember } from "@fennec/db";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
@@ -6,10 +8,33 @@ import * as projectService from "../services/project";
 
 const router = new Hono<AuthEnv>();
 
+async function verifyWorkspaceMembership(
+  db: ReturnType<typeof getDb>,
+  workspaceId: string,
+  userId: string,
+) {
+  const [member] = await db
+    .select({ id: workspaceMember.id })
+    .from(workspaceMember)
+    .where(
+      and(
+        eq(workspaceMember.workspaceId, workspaceId),
+        eq(workspaceMember.userId, userId),
+      ),
+    )
+    .limit(1);
+  return !!member;
+}
+
 router.get("/workspaces/:workspaceId/projects", async (c) => {
   try {
     const db = getDb();
     const { workspaceId } = c.req.param();
+    const userId = c.get("userId");
+    const isMember = await verifyWorkspaceMembership(db, workspaceId, userId);
+    if (!isMember) {
+      return c.json({ error: "FORBIDDEN" }, 403);
+    }
     const data = await projectService.getProjectsByWorkspace({
       db,
       workspaceId,
@@ -24,6 +49,11 @@ router.post("/workspaces/:workspaceId/projects", async (c) => {
   try {
     const db = getDb();
     const { workspaceId } = c.req.param();
+    const userId = c.get("userId");
+    const isMember = await verifyWorkspaceMembership(db, workspaceId, userId);
+    if (!isMember) {
+      return c.json({ error: "FORBIDDEN" }, 403);
+    }
     const body = await c.req.json();
     const data = await projectService.createProject({
       db,
