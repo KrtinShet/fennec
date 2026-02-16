@@ -9,11 +9,14 @@ export interface Project {
   codex_model?: string;
 }
 
-export type ExecutorType = "claude_code" | "codex";
+export type ExecutorType = "claude" | "gemini" | "codex" | "amp" | "opencode";
 
 export const EXECUTOR_LABELS: Record<ExecutorType, string> = {
-  claude_code: "Claude Code",
+  claude: "Claude Code",
+  gemini: "Gemini CLI",
   codex: "Codex",
+  amp: "Amp",
+  opencode: "OpenCode",
 };
 
 export interface ExtendedProject extends Project {

@@ -190,6 +190,7 @@ export class ThreadQueueProcessor {
     limit: number,
   ): Promise<Array<typeof task.$inferSelect>> {
     // Use raw SQL for SELECT FOR UPDATE SKIP LOCKED (not natively in Drizzle)
+    // Only claim tasks whose dependencies are all completed (or have no dependencies)
     const claimed = await this.db.execute(sql`
       UPDATE task
       SET status = 'running', updated_at = NOW()
@@ -198,6 +199,15 @@ export class ThreadQueueProcessor {
         WHERE workspace_id = ${workspaceId}
           AND status = 'queued'
           AND (retry_after IS NULL OR retry_after <= NOW())
+          AND (
+            dependencies IS NULL
+            OR dependencies = '[]'::jsonb
+            OR NOT EXISTS (
+              SELECT 1 FROM task dep
+              WHERE dep.id::text IN (SELECT jsonb_array_elements_text(task.dependencies))
+                AND dep.status != 'completed'
+            )
+          )
         ORDER BY
           CASE priority
             WHEN 'critical' THEN 0

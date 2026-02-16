@@ -8,12 +8,20 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { Terminal, Code, Settings, ChevronDown, Check } from "lucide-react";
+import {
+  Terminal,
+  Code,
+  Settings,
+  ChevronDown,
+  Check,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 // ─── Harness data ──────────────────────────────────────────────────────────
 
-export type AgentHarnessId = "claude_code" | "codex" | "custom";
+export type AgentHarnessId = "claude" | "gemini" | "codex" | "amp" | "opencode";
 
 export interface AgentHarness {
   id: AgentHarnessId;
@@ -24,10 +32,16 @@ export interface AgentHarness {
 
 export const AGENT_HARNESSES: AgentHarness[] = [
   {
-    id: "claude_code",
+    id: "claude",
     name: "Claude Code",
     icon: Terminal,
-    desc: "Anthropic CLI agent -- multi-file tasks, git integration",
+    desc: "Anthropic CLI agent -- multi-file tasks, MCP support, session resume",
+  },
+  {
+    id: "gemini",
+    name: "Gemini CLI",
+    icon: Sparkles,
+    desc: "Google AI agent -- streaming, session resume",
   },
   {
     id: "codex",
@@ -36,10 +50,16 @@ export const AGENT_HARNESSES: AgentHarness[] = [
     desc: "OpenAI code agent -- fast inline edits",
   },
   {
-    id: "custom",
-    name: "Custom Agent",
+    id: "amp",
+    name: "Amp",
+    icon: Zap,
+    desc: "Sourcegraph agent -- codebase-aware edits",
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
     icon: Settings,
-    desc: "Your own agent configuration",
+    desc: "Open-source agent -- provider-agnostic",
   },
 ];
 
@@ -47,17 +67,27 @@ const HARNESS_COLORS: Record<
   AgentHarnessId,
   { border: string; bg: string; text: string }
 > = {
-  claude_code: {
+  claude: {
     border: "border-orange-500/30",
     bg: "bg-orange-500/10",
     text: "text-orange-300",
+  },
+  gemini: {
+    border: "border-blue-500/30",
+    bg: "bg-blue-500/10",
+    text: "text-blue-300",
   },
   codex: {
     border: "border-emerald-500/30",
     bg: "bg-emerald-500/10",
     text: "text-emerald-300",
   },
-  custom: {
+  amp: {
+    border: "border-yellow-500/30",
+    bg: "bg-yellow-500/10",
+    text: "text-yellow-300",
+  },
+  opencode: {
     border: "border-violet-500/30",
     bg: "bg-violet-500/10",
     text: "text-violet-300",

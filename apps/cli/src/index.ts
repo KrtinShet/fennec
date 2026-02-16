@@ -7,6 +7,7 @@ import { workspaceCommand } from "./commands/workspace.js";
 import { statusCommand } from "./commands/status.js";
 import { sessionCommand } from "./commands/session.js";
 import { harnessCommand } from "./commands/harness.js";
+import { launchCommand } from "./commands/launch.js";
 
 const program = new Command();
 
@@ -19,5 +20,6 @@ program.addCommand(workspaceCommand);
 program.addCommand(statusCommand);
 program.addCommand(sessionCommand);
 program.addCommand(harnessCommand);
+program.addCommand(launchCommand);
 
 program.parse();

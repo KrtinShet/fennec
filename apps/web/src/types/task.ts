@@ -9,7 +9,7 @@ export type TaskStatus =
 
 export type TaskPriority = "low" | "medium" | "high" | "critical";
 
-export type AgentHarness = "claude_code" | "codex" | "custom";
+export type AgentHarness = "claude" | "gemini" | "codex" | "amp" | "opencode";
 
 export interface Task {
   id: string;

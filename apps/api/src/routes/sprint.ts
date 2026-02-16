@@ -3,6 +3,11 @@ import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
 import * as sprintService from "../services/sprint";
+import {
+  startSprintExecution,
+  getSprintProgress,
+  insertSprintCompletionMessage,
+} from "../services/sprint-executor";
 import { broadcastSprintUpdate } from "@fennec/realtime";
 import { getChannelManager } from "../lib/realtime";
 
@@ -103,12 +108,29 @@ app.delete("/projects/:projectId/sprints/:id", async (c) => {
   }
 });
 
+app.get("/projects/:projectId/sprints/:id/progress", async (c) => {
+  try {
+    const data = await getSprintProgress({
+      db: getDb(),
+      sprintId: c.req.param("id"),
+    });
+    return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
 app.post("/projects/:projectId/sprints/:id/start", async (c) => {
   try {
     const data = await sprintService.startSprint({
       db: getDb(),
       sprintId: c.req.param("id"),
       projectId: c.req.param("projectId"),
+    });
+
+    const execResult = await startSprintExecution({
+      db: getDb(),
+      sprintId: c.req.param("id"),
     });
 
     try {
@@ -119,7 +141,11 @@ app.post("/projects/:projectId/sprints/:id/start", async (c) => {
       // fire-and-forget
     }
 
-    return c.json({ data, message: "Sprint started" });
+    return c.json({
+      data,
+      message: "Sprint started",
+      execution: execResult,
+    });
   } catch (err) {
     return handleError(err as Error, c);
   }
@@ -132,6 +158,15 @@ app.post("/projects/:projectId/sprints/:id/complete", async (c) => {
       sprintId: c.req.param("id"),
       projectId: c.req.param("projectId"),
     });
+
+    try {
+      await insertSprintCompletionMessage({
+        db: getDb(),
+        sprintId: c.req.param("id"),
+      });
+    } catch {
+      // fire-and-forget
+    }
 
     try {
       const cm = getChannelManager();

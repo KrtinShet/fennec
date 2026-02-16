@@ -243,6 +243,31 @@ export async function handleDaemonEvent({
     } catch (err) {
       console.error("[daemon-event] onAgentTurnComplete error:", err);
     }
+
+    // Cascade: unblock dependent tasks or handle failure
+    try {
+      const { cascadeFromCompletedTask, handleFailedTask } =
+        await import("./task-cascade");
+      if (!isError) {
+        const result = await cascadeFromCompletedTask({
+          db,
+          taskId: threadChatId,
+        });
+        if (result.unblocked.length > 0) {
+          console.log(
+            `[daemon-event] Cascade unblocked ${result.unblocked.length} task(s): ${result.unblocked.join(", ")}`,
+          );
+        }
+      } else {
+        await handleFailedTask({
+          db,
+          taskId: threadChatId,
+          errorMessage: errorMessage ?? "Unknown error",
+        });
+      }
+    } catch (err) {
+      console.error("[daemon-event] cascade error:", err);
+    }
   }
 
   // Insert cost event from result messages (fire-and-forget)
