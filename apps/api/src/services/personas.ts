@@ -61,27 +61,32 @@ export async function createPersona({
   instructions: string;
   isDefault?: boolean;
 }): Promise<typeof persona.$inferSelect> {
-  // If setting as default, unset current default first
-  if (isDefault) {
-    await db
-      .update(persona)
-      .set({ isDefault: false })
-      .where(
-        and(eq(persona.workspaceId, workspaceId), eq(persona.isDefault, true)),
-      );
-  }
+  const [row] = await db.transaction(async (tx) => {
+    // If setting as default, unset current default first (atomic with insert)
+    if (isDefault) {
+      await tx
+        .update(persona)
+        .set({ isDefault: false })
+        .where(
+          and(
+            eq(persona.workspaceId, workspaceId),
+            eq(persona.isDefault, true),
+          ),
+        );
+    }
 
-  const [row] = await db
-    .insert(persona)
-    .values({
-      workspaceId,
-      name,
-      avatar: avatar ?? "🤖",
-      role,
-      instructions,
-      isDefault: isDefault ?? false,
-    })
-    .returning();
+    return tx
+      .insert(persona)
+      .values({
+        workspaceId,
+        name,
+        avatar: avatar ?? "🤖",
+        role,
+        instructions,
+        isDefault: isDefault ?? false,
+      })
+      .returning();
+  });
   return row!;
 }
 
@@ -102,21 +107,26 @@ export async function updatePersona({
     isDefault: boolean;
   }>;
 }): Promise<typeof persona.$inferSelect> {
-  // If setting as default, unset current default first
-  if (updates.isDefault && workspaceId) {
-    await db
-      .update(persona)
-      .set({ isDefault: false })
-      .where(
-        and(eq(persona.workspaceId, workspaceId), eq(persona.isDefault, true)),
-      );
-  }
+  const [row] = await db.transaction(async (tx) => {
+    // If setting as default, unset current default first (atomic with update)
+    if (updates.isDefault && workspaceId) {
+      await tx
+        .update(persona)
+        .set({ isDefault: false })
+        .where(
+          and(
+            eq(persona.workspaceId, workspaceId),
+            eq(persona.isDefault, true),
+          ),
+        );
+    }
 
-  const [row] = await db
-    .update(persona)
-    .set(updates)
-    .where(eq(persona.id, personaId))
-    .returning();
+    return tx
+      .update(persona)
+      .set(updates)
+      .where(eq(persona.id, personaId))
+      .returning();
+  });
   return row!;
 }
 

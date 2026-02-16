@@ -565,7 +565,8 @@ function evaluateCondition(
       return { result: actualStatus === expectedStatus };
     }
     case "output_contains": {
-      const searchText = config.searchText as string;
+      const searchText = config.searchText as string | undefined;
+      if (!searchText) return { result: false };
       const output = JSON.stringify(input);
       return { result: output.includes(searchText) };
     }
@@ -645,7 +646,8 @@ function matchesCronField(
   // Range: 1-5
   if (expr.includes("-")) {
     const [start, end] = expr.split("-").map((v) => parseInt(v.trim(), 10));
-    return value >= start && value <= end;
+    if (isNaN(start!) || isNaN(end!)) return false;
+    return value >= start! && value <= end!;
   }
 
   // Exact value

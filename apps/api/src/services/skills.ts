@@ -102,10 +102,12 @@ export async function reorderSkills({
   db: DB;
   skillIds: string[];
 }): Promise<void> {
-  for (let i = 0; i < skillIds.length; i++) {
-    await db
-      .update(skill)
-      .set({ sortOrder: i })
-      .where(eq(skill.id, skillIds[i]!));
-  }
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < skillIds.length; i++) {
+      await tx
+        .update(skill)
+        .set({ sortOrder: i })
+        .where(eq(skill.id, skillIds[i]!));
+    }
+  });
 }

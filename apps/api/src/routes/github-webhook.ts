@@ -35,7 +35,12 @@ router.post("/webhooks/github", async (c) => {
   }
 
   // Accept immediately, process async
-  const payload = JSON.parse(rawBody);
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return c.json({ error: "Invalid JSON payload" }, 400);
+  }
   const db = getDb();
 
   // Fire-and-forget: process event asynchronously

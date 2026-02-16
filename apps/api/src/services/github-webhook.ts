@@ -265,7 +265,14 @@ export async function createThreadFromMention({
   mention: FennecMentionResult;
 }): Promise<{ threadId: string } | null> {
   // Parse owner/name from repoFullName (e.g. "octocat/hello-world")
-  const [owner, name] = mention.repoFullName.split("/");
+  const parts = mention.repoFullName.split("/");
+  if (parts.length < 2 || !parts[0] || !parts[1]) {
+    console.warn(
+      `[github-webhook] Invalid repoFullName format: "${mention.repoFullName}", expected "owner/name"`,
+    );
+    return null;
+  }
+  const [owner, name] = parts;
 
   // Find the repository by owner + name, joined with project for workspaceId
   const [repo] = await db
