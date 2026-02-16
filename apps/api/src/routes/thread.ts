@@ -177,6 +177,7 @@ router.post("/threads/:threadId/messages", async (c) => {
     const data = await threadService.createMessage({
       db,
       threadId,
+      role: "user",
       ...body,
     });
     return c.json({ data }, 201);

@@ -1,7 +1,7 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import { thread, threadMessage, threadTurn } from "@fennec/db";
 import type { DB } from "../lib/db";
-import type { DaemonEventAPIBody, ClaudeMessage } from "@fennec/daemon/shared";
+import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
 import { toThreadMessageInsert } from "./daemon-event.utils";
 import { createHash } from "crypto";
 import { insertCostEvent } from "./cost";
@@ -86,6 +86,9 @@ export async function handleDaemonEvent({
         ),
       },
     }));
+
+  const UUID_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   // Extract session_id and terminal state from messages
   let sessionId: string | null = null;
@@ -215,8 +218,9 @@ export async function handleDaemonEvent({
     }
 
     // Mark turn as completed/failed on terminal events
-    // threadChatId is the turn ID for chat turns; for task execution it won't match any row (safe no-op)
-    if (isTerminal) {
+    // Only attempt update when threadChatId is a valid UUID — non-UUID values
+    // (e.g. task execution IDs) would cause a Postgres type error.
+    if (isTerminal && UUID_RE.test(threadChatId)) {
       const turnStatus = isError ? "failed" : "completed";
       await tx
         .update(threadTurn)
