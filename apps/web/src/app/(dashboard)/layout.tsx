@@ -31,8 +31,8 @@ export default async function DashboardLayout({
   return (
     <WorkspaceProvider>
       <ProjectProvider>
-        <NotificationProvider>
-          <WebSocketProvider>
+        <WebSocketProvider>
+          <NotificationProvider>
             <SidebarProvider>
               <div className="flex h-screen overflow-hidden">
                 <Sidebar />
@@ -82,8 +82,8 @@ export default async function DashboardLayout({
                 <KeyboardShortcutsProvider />
               </div>
             </SidebarProvider>
-          </WebSocketProvider>
-        </NotificationProvider>
+          </NotificationProvider>
+        </WebSocketProvider>
       </ProjectProvider>
     </WorkspaceProvider>
   );
