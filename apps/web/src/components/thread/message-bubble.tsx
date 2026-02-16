@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { User, Bot, Info } from "lucide-react";
 import { CopyButton } from "./copy-button";
 import { MessageTimestamp } from "./message-timestamp";
-import { MarkdownContent } from "./code-block";
+import { MarkdownRenderer } from "@/components/chat/chat-message";
 import type { Message } from "@/types/chat";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@ export function MessageBubble({ message, className }: MessageBubbleProps) {
             {message.content}
           </div>
         ) : (
-          <MarkdownContent content={message.content} />
+          <MarkdownRenderer text={message.content} />
         )}
 
         {/* Footer */}
