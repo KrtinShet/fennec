@@ -16,6 +16,7 @@
     "@fennec/db": "workspace:*",
     "@fennec/realtime": "workspace:*",
     "@fennec/sandbox": "workspace:*",
+    "@fennec/templates": "workspace:*",
     "@fennec/types": "workspace:*",
     "@fennec/utils": "workspace:*",
     "@hono/node-server": "^1.19.9",

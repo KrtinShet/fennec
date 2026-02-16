@@ -9,6 +9,7 @@ import {
 } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { resolveSkills, type ResolvedSkill } from "./skills-resolver";
+import { getPersona, getDefaultPersona } from "./personas";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
@@ -17,6 +18,7 @@ export interface CompileContextOptions {
   workspaceId: string;
   projectId?: string | null;
   threadId: string;
+  personaId?: string | null;
   maxTokenBudget?: number;
 }
 
@@ -45,6 +47,14 @@ function truncateToTokenBudget(text: string, maxTokens: number): string {
 }
 
 // ─── Section Builders ───────────────────────────────────────────────────
+
+function buildPersonaSection(persona: {
+  name: string;
+  role: string;
+  instructions: string;
+}): string {
+  return `## Persona: ${persona.name}\nRole: ${persona.role}\n\n${persona.instructions}`;
+}
 
 function buildSkillsSection(skills: ResolvedSkill[]): string {
   if (skills.length === 0) return "";
@@ -188,12 +198,29 @@ export async function compileContext(
     workspaceId,
     projectId,
     threadId,
+    personaId,
     maxTokenBudget = DEFAULT_MAX_TOKENS,
   } = options;
 
-  // Priority order: base identity > skills (rules first) > project > thread
+  // Priority order: base identity > persona > skills (rules first) > project > thread
   const baseTokens = estimateTokens(BASE_IDENTITY);
   let remainingBudget = maxTokenBudget - baseTokens;
+
+  // 0. Resolve persona (explicit ID or workspace default)
+  let personaSection = "";
+  const resolvedPersona = personaId
+    ? await getPersona({ db, personaId })
+    : await getDefaultPersona({ db, workspaceId });
+  if (resolvedPersona) {
+    personaSection = buildPersonaSection(resolvedPersona);
+    const personaTokens = estimateTokens(personaSection);
+    const personaBudget = Math.min(
+      personaTokens,
+      Math.floor(remainingBudget * 0.15),
+    );
+    personaSection = truncateToTokenBudget(personaSection, personaBudget);
+    remainingBudget -= estimateTokens(personaSection);
+  }
 
   // 1. Resolve skills
   const skills = await resolveSkills({ db, workspaceId, projectId });
@@ -242,9 +269,10 @@ export async function compileContext(
   const threadSection = await buildThreadContext(db, threadId);
   const truncatedThread = truncateToTokenBudget(threadSection, remainingBudget);
 
-  // Assemble final prompt
+  // Assemble final prompt: base identity > persona > skills > knowledge > project > thread
   const sections = [
     BASE_IDENTITY,
+    personaSection,
     truncatedSkills,
     truncatedKnowledge,
     projectSection,

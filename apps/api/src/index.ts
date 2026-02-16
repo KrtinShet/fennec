@@ -42,6 +42,9 @@ import { harnessRoutes } from "./routes/harnesses";
 import { skillRoutes } from "./routes/skills";
 import { knowledgeRoutes } from "./routes/knowledge";
 import { integrationRoutes } from "./routes/integrations";
+import { webhookFlowRoutes } from "./routes/webhook-flow";
+import { personaRoutes } from "./routes/personas";
+import { templateRoutes } from "./routes/templates";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
@@ -168,6 +171,9 @@ app.route("/", harnessRoutes);
 app.route("/", skillRoutes);
 app.route("/", knowledgeRoutes);
 app.route("/", integrationRoutes);
+app.route("/", webhookFlowRoutes);
+app.route("/", templateRoutes);
+app.route("/", personaRoutes);
 
 const server = serve(
   {

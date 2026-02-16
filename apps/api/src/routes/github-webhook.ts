@@ -6,7 +6,10 @@ import {
   handleCommentEvent,
   handleCheckRunEvent,
   createThreadFromMention,
+  triggerFlowsFromWebhook,
 } from "../services/github-webhook";
+import { repository, project } from "@fennec/db";
+import { eq, and } from "drizzle-orm";
 
 const router = new Hono();
 
@@ -52,6 +55,7 @@ async function processEvent(
   eventType: string,
   payload: any,
 ) {
+  // Process standard event handlers
   switch (eventType) {
     case "pull_request":
       await handlePullRequestEvent({ db, payload });
@@ -72,6 +76,106 @@ async function processEvent(
 
     default:
       console.log(`[github-webhook] Unhandled event type: ${eventType}`);
+  }
+
+  // After processing standard handlers, check for webhook-flow mappings
+  await triggerFlowsForEvent(db, eventType, payload);
+}
+
+async function triggerFlowsForEvent(
+  db: ReturnType<typeof getDb>,
+  eventType: string,
+  payload: any,
+) {
+  // Extract repository info from payload
+  const repoFullName = payload.repository?.full_name;
+  if (!repoFullName) {
+    return; // No repository info, can't determine workspace
+  }
+
+  const [owner, name] = repoFullName.split("/");
+  if (!owner || !name) {
+    return;
+  }
+
+  // Find the repository and its workspace
+  const [repo] = await db
+    .select({
+      workspaceId: project.workspaceId,
+    })
+    .from(repository)
+    .innerJoin(project, eq(repository.projectId, project.id))
+    .where(and(eq(repository.owner, owner), eq(repository.name, name)))
+    .limit(1);
+
+  if (!repo) {
+    return; // Repository not found in our system
+  }
+
+  // Build event-specific data
+  const eventData = buildEventData(eventType, payload);
+
+  // Trigger flows mapped to this event
+  await triggerFlowsFromWebhook({
+    db,
+    workspaceId: repo.workspaceId,
+    eventType: `github.${eventType}`,
+    eventData,
+  });
+}
+
+function buildEventData(
+  eventType: string,
+  payload: any,
+): Record<string, unknown> {
+  const baseData = {
+    repository: payload.repository?.full_name,
+    sender: payload.sender?.login,
+  };
+
+  switch (eventType) {
+    case "pull_request":
+      return {
+        ...baseData,
+        action: payload.action,
+        prNumber: payload.pull_request?.number,
+        prTitle: payload.pull_request?.title,
+        prState: payload.pull_request?.state,
+        headBranch: payload.pull_request?.head?.ref,
+        baseBranch: payload.pull_request?.base?.ref,
+        author: payload.pull_request?.user?.login,
+      };
+
+    case "push":
+      return {
+        ...baseData,
+        ref: payload.ref,
+        before: payload.before,
+        after: payload.after,
+        commits: payload.commits?.length ?? 0,
+      };
+
+    case "issue_comment":
+    case "pull_request_review_comment":
+      return {
+        ...baseData,
+        action: payload.action,
+        commentBody: payload.comment?.body,
+        commentAuthor: payload.comment?.user?.login,
+        issueNumber: payload.issue?.number,
+      };
+
+    case "check_run":
+      return {
+        ...baseData,
+        action: payload.action,
+        checkRunName: payload.check_run?.name,
+        checkRunStatus: payload.check_run?.status,
+        checkRunConclusion: payload.check_run?.conclusion,
+      };
+
+    default:
+      return baseData;
   }
 }
 

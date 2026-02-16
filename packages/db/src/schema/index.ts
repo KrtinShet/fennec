@@ -23,3 +23,5 @@ export * from "./skills";
 export * from "./workspace-settings";
 export * from "./integration";
 export * from "./knowledge";
+export * from "./webhook-flow";
+export * from "./personas";

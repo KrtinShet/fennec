@@ -10,6 +10,7 @@ import {
   Github,
   FolderKanban,
   MessageSquare,
+  LayoutTemplate,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +19,7 @@ import {
   useSkipOnboardingStep,
   useDismissOnboarding,
 } from "@/api/onboarding";
+import { useGetTemplates } from "@/api/templates";
 
 // ─── Step definitions ─────────────────────────────────────────────────────────
 
@@ -28,6 +30,13 @@ const STEPS = [
     description:
       "Workspaces isolate your projects, teams, and costs. Give yours a name to get started.",
     icon: Building2,
+  },
+  {
+    id: "choose_template",
+    title: "Choose a Template",
+    description:
+      "Templates pre-configure your workspace with projects, skills, and agent personas. Pick one to get started quickly, or start blank.",
+    icon: LayoutTemplate,
   },
   {
     id: "connect_github",
@@ -52,6 +61,75 @@ const STEPS = [
   },
 ] as const;
 
+// ─── Template Selector ───────────────────────────────────────────────────────
+
+function TemplateSelector({
+  selectedId,
+  onSelect,
+}: {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const { templates, templatesLoading } = useGetTemplates();
+
+  if (templatesLoading) {
+    return (
+      <div className="grid gap-2">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-16 animate-pulse rounded-lg bg-muted/50" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-2">
+      {templates.map((template) => (
+        <button
+          key={template.id}
+          onClick={() =>
+            onSelect(selectedId === template.id ? null : template.id)
+          }
+          className={cn(
+            "flex items-start gap-3 rounded-lg border p-3 text-left transition-all",
+            selectedId === template.id
+              ? "border-[var(--fennec-orange)] bg-[var(--fennec-orange)]/5"
+              : "border-border/50 hover:border-border hover:bg-muted/30",
+          )}
+        >
+          <span className="mt-0.5 text-lg">{template.icon}</span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium">{template.name}</div>
+            <div className="text-xs text-muted-foreground line-clamp-1">
+              {template.description}
+            </div>
+          </div>
+          {selectedId === template.id && (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fennec-orange)]" />
+          )}
+        </button>
+      ))}
+      <button
+        onClick={() => onSelect(null)}
+        className={cn(
+          "flex items-start gap-3 rounded-lg border p-3 text-left transition-all",
+          selectedId === null
+            ? "border-border bg-muted/30"
+            : "border-border/50 hover:border-border hover:bg-muted/30",
+        )}
+      >
+        <span className="mt-0.5 text-lg">📄</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">Blank Workspace</div>
+          <div className="text-xs text-muted-foreground">
+            Start from scratch with an empty workspace
+          </div>
+        </div>
+      </button>
+    </div>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function OnboardingWizard() {
@@ -60,6 +138,9 @@ export function OnboardingWizard() {
   const skipStep = useSkipOnboardingStep();
   const dismiss = useDismissOnboarding();
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
+    null,
+  );
 
   const handleDismiss = useCallback(() => {
     dismiss.mutate();
@@ -99,6 +180,7 @@ export function OnboardingWizard() {
   const CurrentIcon = currentStep.icon;
   const isCurrentComplete = completedSteps.has(currentStep.id);
   const isCurrentSkipped = skippedSteps.has(currentStep.id);
+  const isTemplateStep = currentStep.id === "choose_template";
   const progressPercent = Math.round((completedCount / STEPS.length) * 100);
 
   return (
@@ -172,6 +254,13 @@ export function OnboardingWizard() {
           <p className="text-sm text-muted-foreground leading-relaxed">
             {currentStep.description}
           </p>
+
+          {isTemplateStep && !isCurrentComplete && !isCurrentSkipped && (
+            <TemplateSelector
+              selectedId={selectedTemplateId}
+              onSelect={setSelectedTemplateId}
+            />
+          )}
 
           {(isCurrentComplete || isCurrentSkipped) && (
             <div className="rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
