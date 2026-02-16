@@ -91,6 +91,50 @@ export function useGetFlowRuns(flowId: string) {
 
 // ----------------------------------------------------------------------
 
+export interface FlowRunStepRecord {
+  id: string;
+  flowRunId: string;
+  nodeId: string;
+  nodeName: string | null;
+  nodeType: string | null;
+  status: "pending" | "running" | "completed" | "failed" | "skipped";
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export function useGetFlowRunSteps(flowRunId: string) {
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: ["flow-run-steps", flowRunId],
+    queryFn: async () => {
+      const res = await apiClient<{ data: FlowRunStepRecord[] }>(
+        `/api/flow-runs/${flowRunId}/steps`,
+      );
+      return res.data;
+    },
+    enabled: !!flowRunId,
+    refetchInterval: 3000,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      steps: (data as FlowRunStepRecord[]) ?? [],
+      stepsLoading: isLoading,
+      stepsError: error,
+      stepsValidating: isRefetching,
+      stepsEmpty: !isLoading && !data?.length,
+    }),
+    [data, error, isLoading, isRefetching],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
 export function useGetFlowApprovals(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
     queryKey: ["flow-approvals", projectId],

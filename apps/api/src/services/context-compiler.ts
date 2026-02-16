@@ -1,5 +1,12 @@
-import { eq } from "drizzle-orm";
-import { project, repository, thread, task, sprint } from "@fennec/db";
+import { eq, and, isNull, or } from "drizzle-orm";
+import {
+  project,
+  repository,
+  thread,
+  task,
+  sprint,
+  knowledgeDocument,
+} from "@fennec/db";
 import type { DB } from "../lib/db";
 import { resolveSkills, type ResolvedSkill } from "./skills-resolver";
 
@@ -68,6 +75,43 @@ function buildSkillsSection(skills: ResolvedSkill[]): string {
   }
 
   return sections.join("\n\n");
+}
+
+async function buildKnowledgeSection(
+  db: DB,
+  workspaceId: string,
+  projectId?: string | null,
+): Promise<string> {
+  // Fetch project-level docs first (higher relevance), then workspace-level
+  const conditions = [eq(knowledgeDocument.workspaceId, workspaceId)];
+  if (projectId) {
+    conditions.push(
+      or(
+        eq(knowledgeDocument.projectId, projectId),
+        isNull(knowledgeDocument.projectId),
+      )!,
+    );
+  } else {
+    conditions.push(isNull(knowledgeDocument.projectId));
+  }
+
+  const docs = await db
+    .select()
+    .from(knowledgeDocument)
+    .where(and(...conditions));
+
+  if (docs.length === 0) return "";
+
+  // Sort: project-level docs first, then workspace-level
+  const sorted = docs.sort((a, b) => {
+    if (a.projectId && !b.projectId) return -1;
+    if (!a.projectId && b.projectId) return 1;
+    return 0;
+  });
+
+  const docSections = sorted.map((d) => `### ${d.title}\n${d.content}`);
+
+  return "## Knowledge Base\n" + docSections.join("\n\n");
 }
 
 async function buildProjectContext(db: DB, projectId: string): Promise<string> {
@@ -164,7 +208,24 @@ export async function compileContext(
   const truncatedSkills = truncateToTokenBudget(skillsSection, skillsBudget);
   remainingBudget -= estimateTokens(truncatedSkills);
 
-  // 2. Build project context
+  // 2. Build knowledge section (~20% of remaining budget after skills)
+  const knowledgeSection = await buildKnowledgeSection(
+    db,
+    workspaceId,
+    projectId,
+  );
+  const knowledgeTokens = estimateTokens(knowledgeSection);
+  const knowledgeBudget = Math.min(
+    knowledgeTokens,
+    Math.floor(remainingBudget * 0.2),
+  );
+  const truncatedKnowledge = truncateToTokenBudget(
+    knowledgeSection,
+    knowledgeBudget,
+  );
+  remainingBudget -= estimateTokens(truncatedKnowledge);
+
+  // 3. Build project context
   let projectSection = "";
   if (projectId) {
     projectSection = await buildProjectContext(db, projectId);
@@ -177,7 +238,7 @@ export async function compileContext(
     remainingBudget -= estimateTokens(projectSection);
   }
 
-  // 3. Build thread context
+  // 4. Build thread context
   const threadSection = await buildThreadContext(db, threadId);
   const truncatedThread = truncateToTokenBudget(threadSection, remainingBudget);
 
@@ -185,6 +246,7 @@ export async function compileContext(
   const sections = [
     BASE_IDENTITY,
     truncatedSkills,
+    truncatedKnowledge,
     projectSection,
     truncatedThread,
   ].filter(Boolean);

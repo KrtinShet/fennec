@@ -40,6 +40,8 @@ import { cliRoutes } from "./routes/cli";
 import settingsRoutes from "./routes/settings";
 import { harnessRoutes } from "./routes/harnesses";
 import { skillRoutes } from "./routes/skills";
+import { knowledgeRoutes } from "./routes/knowledge";
+import { integrationRoutes } from "./routes/integrations";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
@@ -164,6 +166,8 @@ app.route("/", cliRoutes);
 app.route("/", settingsRoutes);
 app.route("/", harnessRoutes);
 app.route("/", skillRoutes);
+app.route("/", knowledgeRoutes);
+app.route("/", integrationRoutes);
 
 const server = serve(
   {

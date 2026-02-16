@@ -20,6 +20,8 @@ import { ThemeToggle } from "@/components/settings/theme-toggle";
 import { AccountTab } from "@/components/settings/account-tab";
 import { BillingTab } from "@/components/settings/billing-tab";
 import { SkillList } from "@/components/skills/skill-list";
+import { KnowledgeList } from "@/components/knowledge/knowledge-list";
+import { IntegrationList } from "@/components/integrations/integration-list";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
@@ -425,6 +427,8 @@ export default function SettingsPage() {
             <TabsTrigger value="workspace">Workspace</TabsTrigger>
             <TabsTrigger value="ai">AI & Agents</TabsTrigger>
             <TabsTrigger value="skills">Skills</TabsTrigger>
+            <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
+            <TabsTrigger value="integrations">Integrations</TabsTrigger>
             <TabsTrigger value="project">Project</TabsTrigger>
             <TabsTrigger value="global">Global</TabsTrigger>
             <TabsTrigger value="billing">Billing</TabsTrigger>
@@ -788,6 +792,34 @@ export default function SettingsPage() {
                 </p>
               </div>
               <SkillList />
+            </div>
+          </TabsContent>
+
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* Tab: Knowledge                                                */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          <TabsContent value="knowledge" className="space-y-6">
+            <div className="rounded-lg border border-border/50 bg-card p-5 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold tracking-tight">
+                  Knowledge Base
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Knowledge documents provide additional context to agents
+                  during task execution. Documents are injected into the agent
+                  system prompt.
+                </p>
+              </div>
+              <KnowledgeList />
+            </div>
+          </TabsContent>
+
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* Tab: Integrations                                             */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          <TabsContent value="integrations" className="space-y-6">
+            <div className="rounded-lg border border-border/50 bg-card p-5 space-y-4">
+              <IntegrationList />
             </div>
           </TabsContent>
 

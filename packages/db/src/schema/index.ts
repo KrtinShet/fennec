@@ -21,3 +21,5 @@ export * from "./billing";
 export * from "./flow-run-step";
 export * from "./skills";
 export * from "./workspace-settings";
+export * from "./integration";
+export * from "./knowledge";

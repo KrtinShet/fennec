@@ -13,6 +13,7 @@ import {
   HARNESS_DEFINITIONS,
   detectAvailableHarnesses,
 } from "../harness/index.js";
+import { generateMcpConfig } from "../lib/mcp-config.js";
 
 export const launchCommand = new Command("launch")
   .description("Launch an agent harness with Fennec context")
@@ -24,6 +25,10 @@ export const launchCommand = new Command("launch")
   .option("-t, --thread <id>", "Thread ID")
   .option("-w, --workspace <id>", "Workspace ID")
   .option("--no-context", "Launch without injecting Fennec context")
+  .option(
+    "--mcp",
+    "Enable Fennec MCP server for bidirectional agent communication",
+  )
   .action(async (harness: string, options) => {
     // Validate harness
     const def = HARNESS_DEFINITIONS.find((h) => h.id === harness);
@@ -56,6 +61,23 @@ export const launchCommand = new Command("launch")
       contextFilePath = generateContextFile(harness, context);
     }
 
+    // Generate MCP config file
+    let mcpConfigPath: string | null = null;
+    if (options.mcp) {
+      try {
+        mcpConfigPath = generateMcpConfig({
+          workspaceId: context?.workspaceId,
+          projectId: context?.projectId,
+          threadId: context?.threadId,
+        });
+      } catch (error) {
+        console.error(
+          `Failed to generate MCP config: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        process.exit(1);
+      }
+    }
+
     console.log(
       `Launching ${def.name}${harnessInfo.version ? ` v${harnessInfo.version}` : ""}...`,
     );
@@ -64,13 +86,44 @@ export const launchCommand = new Command("launch")
       console.log(`  Project: ${context.projectId ?? "auto"}`);
       console.log(`  Thread: ${context.threadId ?? "none"}`);
     }
+    if (options.mcp) {
+      console.log(`  MCP: enabled`);
+    }
     console.log("");
 
     // Build command args
-    const args = buildLaunchArgs(harness, contextFilePath);
+    const args = buildLaunchArgs(harness, contextFilePath, mcpConfigPath);
 
     // Record start time
     const startTime = Date.now();
+
+    // Cleanup function for signal handlers
+    const cleanup = () => {
+      if (contextFilePath) {
+        try {
+          unlinkSync(contextFilePath);
+        } catch {
+          // ignore
+        }
+      }
+      if (mcpConfigPath) {
+        try {
+          unlinkSync(mcpConfigPath);
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    // Register signal handlers for cleanup
+    process.on("SIGINT", () => {
+      cleanup();
+      process.exit(130); // Standard exit code for SIGINT
+    });
+    process.on("SIGTERM", () => {
+      cleanup();
+      process.exit(143); // Standard exit code for SIGTERM
+    });
 
     // Spawn with TTY passthrough
     const result = spawnSync(def.command, args, {
@@ -88,14 +141,8 @@ export const launchCommand = new Command("launch")
 
     const durationMs = Date.now() - startTime;
 
-    // Cleanup context file
-    if (contextFilePath) {
-      try {
-        unlinkSync(contextFilePath);
-      } catch {
-        // ignore
-      }
-    }
+    // Cleanup temp files
+    cleanup();
 
     // Post-session summary
     console.log(
@@ -198,10 +245,28 @@ function generateContextFile(harness: string, context: LaunchContext): string {
 function buildLaunchArgs(
   harness: string,
   contextFilePath: string | null,
+  mcpConfigPath: string | null,
 ): string[] {
+  // Handle MCP config
+  if (mcpConfigPath) {
+    if (harness !== "claude") {
+      console.warn(
+        `⚠️  MCP server is currently only supported for Claude harness. The --mcp flag will be ignored.`,
+      );
+      console.warn("");
+    }
+  }
+
   switch (harness) {
-    case "claude":
-      return []; // Claude reads CLAUDE.md automatically
+    case "claude": {
+      const args: string[] = [];
+      // Claude reads CLAUDE.md automatically, so no context file needed
+      // Add MCP config if provided
+      if (mcpConfigPath) {
+        args.push("--mcp-config", mcpConfigPath);
+      }
+      return args;
+    }
     case "gemini":
       return contextFilePath ? ["--system-instruction", contextFilePath] : [];
     case "codex":

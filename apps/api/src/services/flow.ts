@@ -1,7 +1,14 @@
 import { type DB } from "../lib/db";
-import { flow, flowTemplate, flowRun, flowApproval } from "@fennec/db";
+import {
+  flow,
+  flowTemplate,
+  flowRun,
+  flowRunStep,
+  flowApproval,
+} from "@fennec/db";
 import { eq, and } from "drizzle-orm";
 import { NotFoundError } from "../lib/errors";
+import { resumeFlowAfterApproval } from "./flow-engine";
 
 export async function getFlowTemplates({ db }: { db: DB }) {
   return db.select().from(flowTemplate);
@@ -122,6 +129,19 @@ export async function getFlowRuns({ db, flowId }: { db: DB; flowId: string }) {
   return db.select().from(flowRun).where(eq(flowRun.flowId, flowId));
 }
 
+export async function getFlowRunSteps({
+  db,
+  flowRunId,
+}: {
+  db: DB;
+  flowRunId: string;
+}) {
+  return db
+    .select()
+    .from(flowRunStep)
+    .where(eq(flowRunStep.flowRunId, flowRunId));
+}
+
 export async function getFlowApprovals({
   db,
   projectId,
@@ -163,6 +183,13 @@ export async function approveFlowRun({
     .update(flowRun)
     .set({ status: "approved" })
     .where(eq(flowRun.id, approval.flowRunId));
+
+  // Resume flow execution after approval
+  try {
+    await resumeFlowAfterApproval({ db, flowRunId: approval.flowRunId });
+  } catch {
+    // Resume errors are captured in the flow run status
+  }
 
   return approval;
 }

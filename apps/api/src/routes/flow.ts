@@ -10,6 +10,7 @@ import {
   deleteFlow,
   triggerFlowRun,
   getFlowRuns,
+  getFlowRunSteps,
   getFlowApprovals,
   approveFlowRun,
   rejectFlowRun,
@@ -98,6 +99,14 @@ flowRoutes.get("/flows/:id/runs", async (c) => {
   const db = getDb();
   const runs = await getFlowRuns({ db, flowId: id });
   return c.json({ data: runs });
+});
+
+// GET /flow-runs/:id/steps
+flowRoutes.get("/flow-runs/:id/steps", async (c) => {
+  const { id } = c.req.param();
+  const db = getDb();
+  const steps = await getFlowRunSteps({ db, flowRunId: id });
+  return c.json({ data: steps });
 });
 
 // GET /projects/:projectId/flow-approvals
