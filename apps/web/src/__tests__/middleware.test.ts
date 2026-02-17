@@ -14,7 +14,7 @@ import { middleware } from "@/middleware";
 function createMockRequest(pathname: string, hasSession = false) {
   return {
     nextUrl: { pathname },
-    url: `http://localhost:3000${pathname}`,
+    url: `http://localhost:8888${pathname}`,
     cookies: {
       get: (name: string) =>
         hasSession && name === "better-auth.session_token"
@@ -66,7 +66,7 @@ describe("middleware", () => {
       url: string;
     };
     expect(NextResponse.redirect).toHaveBeenCalled();
-    expect(result.url).toContain("http://localhost:3000/");
+    expect(result.url).toContain("http://localhost:8888/");
   });
 
   it("redirects /signup to / when session present", () => {
@@ -74,6 +74,6 @@ describe("middleware", () => {
       createMockRequest("/signup", true),
     ) as unknown as { url: string };
     expect(NextResponse.redirect).toHaveBeenCalled();
-    expect(result.url).toContain("http://localhost:3000/");
+    expect(result.url).toContain("http://localhost:8888/");
   });
 });

@@ -9,7 +9,7 @@ export function createAuth(db: DB) {
     basePath: "/api/auth",
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: [
-      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:8888",
     ],
     database: drizzleAdapter(db, {
       provider: "pg",

@@ -55,7 +55,7 @@ const app = new Hono<AuthEnv>().basePath("/api");
 
 // ─── CORS ────────────────────────────────────────────────────────────────
 function parseCorsOrigin(envValue?: string): string | string[] {
-  const value = envValue || "http://localhost:3000";
+  const value = envValue || "http://localhost:8888";
   if (value.includes(",")) {
     return value.split(",").map((s) => s.trim());
   }

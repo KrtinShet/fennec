@@ -33,7 +33,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5434/fennec_test
       BETTER_AUTH_SECRET: ci-test-secret-do-not-use-in-production
-      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:8888
 
     steps:
       - uses: actions/checkout@v4
