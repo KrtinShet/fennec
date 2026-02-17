@@ -437,3 +437,30 @@ describe("context-compiler: assembly order", () => {
     expect(totalAllocated).toBeLessThanOrEqual(maxBudget);
   });
 });
+
+// ─── Brain Agent Removal Verification ────────────────────────────────
+describe("brain-agent: removed dead code", () => {
+  it("brain-agent service file does not exist", async () => {
+    const fs = await import("node:fs");
+    const exists = fs.existsSync(
+      new URL("../services/brain-agent.ts", import.meta.url),
+    );
+    expect(exists).toBe(false);
+  });
+
+  it("brain routes file does not exist", async () => {
+    const fs = await import("node:fs");
+    const exists = fs.existsSync(
+      new URL("../routes/brain.ts", import.meta.url),
+    );
+    expect(exists).toBe(false);
+  });
+
+  it("mission-decomposition prompt file does not exist", async () => {
+    const fs = await import("node:fs");
+    const exists = fs.existsSync(
+      new URL("../prompts/mission-decomposition.ts", import.meta.url),
+    );
+    expect(exists).toBe(false);
+  });
+});
