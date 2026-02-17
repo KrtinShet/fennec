@@ -66,7 +66,7 @@ fennec-v2/
 
 ## Conventions
 
-- **Git commits**: Do NOT include `Co-Authored-By` lines in commit messages
+- **Git commits**: Do NOT include `Co-Authored-By` lines in commit messages. Commit in bite-size chunks — one commit per epic, feature, or logical unit of work. Never accumulate 100+ file changes into a single commit. When using agent teams, commit each agent's completed work before moving on.
 - Use `@fennec/*` package naming
 - Exports via `src/index.ts` in each package
 - Strict TypeScript (`strict: true`)
