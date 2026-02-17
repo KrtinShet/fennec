@@ -3,7 +3,7 @@ import {
   text,
   timestamp,
   uuid,
-  real,
+  numeric,
   integer,
   jsonb,
   index,
@@ -36,7 +36,7 @@ export const costEvent = pgTable(
     model: text("model"),
     inputTokens: integer("input_tokens").default(0),
     outputTokens: integer("output_tokens").default(0),
-    amountUsd: real("amount_usd").notNull(),
+    amountUsd: numeric("amount_usd", { precision: 10, scale: 2 }).notNull(),
     metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

@@ -4,7 +4,7 @@ export interface Repository {
   url: string;
   owner: string | null;
   name: string;
-  defaultBranch: string;
+  defaultBranch: string | null;
   label: string | null;
   languages: string[] | null;
   lastCommit: string | null;

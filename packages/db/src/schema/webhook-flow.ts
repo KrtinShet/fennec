@@ -26,8 +26,10 @@ export const webhookFlowMapping = pgTable(
       .references(() => flow.id, { onDelete: "cascade" }),
     enabled: boolean("enabled").notNull().default(true),
     config: jsonb("config"), // Additional configuration (filters, mappings)
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

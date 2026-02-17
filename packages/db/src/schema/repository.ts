@@ -25,10 +25,12 @@ export const repository = pgTable(
     label: text("label"),
     languages: jsonb("languages").$type<string[]>(),
     lastCommit: text("last_commit"),
-    lastCommitAt: timestamp("last_commit_at"),
+    lastCommitAt: timestamp("last_commit_at", { withTimezone: true }),
     status: text("status").default("active").notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

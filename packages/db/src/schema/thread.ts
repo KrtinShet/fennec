@@ -104,12 +104,14 @@ export const thread = pgTable(
       onDelete: "set null",
     }),
     lockType: lockTypeEnum("lock_type"),
-    lockedAt: timestamp("locked_at"),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
     diffFilesChanged: integer("diff_files_changed"),
     diffInsertions: integer("diff_insertions"),
     diffDeletions: integer("diff_deletions"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -135,7 +137,9 @@ export const threadMessage = pgTable(
     metadata: jsonb("metadata"),
     source: messageSourceEnum("source").notNull().default("web"),
     agentSessionId: text("agent_session_id"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [index("thread_message_thread_id_idx").on(table.threadId)],
 );

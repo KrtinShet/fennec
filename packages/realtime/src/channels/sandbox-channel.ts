@@ -15,6 +15,7 @@ interface PtySession {
   rows: number;
   lastActivity: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
+  warningTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const PTY_IDLE_TIMEOUT_MS = 5 * 60_000; // 5 minutes
@@ -99,6 +100,7 @@ export function registerPtySession(
     rows,
     lastActivity: Date.now(),
     idleTimer: null,
+    warningTimer: null,
   };
   activeSessions.set(sandboxId, session);
   resetIdleTimer(channelManager, sandboxId, provider);
@@ -148,6 +150,9 @@ export function cleanupPtySession(
   if (session.idleTimer) {
     clearTimeout(session.idleTimer);
   }
+  if (session.warningTimer) {
+    clearTimeout(session.warningTimer);
+  }
   activeSessions.delete(sandboxId);
   console.log(`[realtime] pty session cleaned up sandbox=${sandboxId}`);
 }
@@ -169,9 +174,12 @@ function resetIdleTimer(
   if (session.idleTimer) {
     clearTimeout(session.idleTimer);
   }
+  if (session.warningTimer) {
+    clearTimeout(session.warningTimer);
+  }
 
   // Warning at 4 minutes
-  const warningTimer = setTimeout(() => {
+  session.warningTimer = setTimeout(() => {
     const s = activeSessions.get(sandboxId);
     if (!s) return;
     const elapsed = Date.now() - s.lastActivity;
@@ -188,7 +196,6 @@ function resetIdleTimer(
 
   // Disconnect at 5 minutes
   session.idleTimer = setTimeout(() => {
-    clearTimeout(warningTimer);
     const s = activeSessions.get(sandboxId);
     if (!s) return;
     const elapsed = Date.now() - s.lastActivity;

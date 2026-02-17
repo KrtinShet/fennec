@@ -42,8 +42,10 @@ export const githubPr = pgTable(
     draft: boolean("draft").notNull().default(false),
     installationId: integer("installation_id").notNull(),
     repoFullName: text("repo_full_name").notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -71,8 +73,10 @@ export const githubCheckRun = pgTable(
     conclusion: text("conclusion"),
     headSha: text("head_sha").notNull(),
     htmlUrl: text("html_url"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

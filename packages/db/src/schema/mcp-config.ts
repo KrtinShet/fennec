@@ -23,8 +23,10 @@ export const mcpServer = pgTable(
     args: jsonb("args").$type<string[]>().default([]),
     env: jsonb("env").$type<Record<string, string>>().default({}),
     transport: text("transport").default("stdio"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

@@ -10,6 +10,18 @@ import type {
 // ─── Debounce ────────────────────────────────────────────────
 const lastBroadcast = new Map<string, number>();
 const DEBOUNCE_MS = 1_000;
+const CLEANUP_INTERVAL_MS = 5 * 60_000; // 5 minutes
+const ENTRY_TTL_MS = 5 * 60_000; // 5 minutes
+
+// Periodic cleanup to prevent unbounded Map growth
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, timestamp] of lastBroadcast.entries()) {
+    if (now - timestamp > ENTRY_TTL_MS) {
+      lastBroadcast.delete(key);
+    }
+  }
+}, CLEANUP_INTERVAL_MS);
 
 function shouldBroadcast(key: string): boolean {
   const now = Date.now();

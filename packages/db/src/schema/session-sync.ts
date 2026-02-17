@@ -26,7 +26,9 @@ export const sessionSync = pgTable(
     sessionId: text("session_id").notNull(),
     commitSha: text("commit_sha"),
     messageCount: integer("message_count").notNull().default(0),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     index("session_sync_thread_id_idx").on(table.threadId),

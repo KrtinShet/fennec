@@ -22,8 +22,10 @@ export const environmentVariable = pgTable(
     encryptedValue: text("encrypted_value").notNull(),
     isSecret: boolean("is_secret").default(true).notNull(),
     description: text("description"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

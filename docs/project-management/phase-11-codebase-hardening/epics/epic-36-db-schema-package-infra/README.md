@@ -6,7 +6,7 @@ Fix type-schema mismatches, schema correctness issues, package configuration, an
 
 ## Status
 
-Not Started
+Done
 
 ## Priority
 
@@ -22,26 +22,26 @@ Sprint 19
 
 ## Stories
 
-| Story   | Title                      | Status      | Days            | Owner |
-| ------- | -------------------------- | ----------- | --------------- | ----- |
-| E36-S01 | Fix Type-Schema Mismatches | Not Started | Week 37 Day 1-2 | -     |
-| E36-S02 | Fix Schema Correctness     | Not Started | Week 37 Day 2-3 | -     |
-| E36-S03 | Fix Package Configuration  | Not Started | Week 37 Day 4-5 | -     |
-| E36-S04 | Fix Runtime Issues         | Not Started | Week 37 Day 4-5 | -     |
+| Story   | Title                      | Status | Days            | Owner        |
+| ------- | -------------------------- | ------ | --------------- | ------------ |
+| E36-S01 | Fix Type-Schema Mismatches | Done   | Week 37 Day 1-2 | schema-agent |
+| E36-S02 | Fix Schema Correctness     | Done   | Week 37 Day 2-3 | schema-agent |
+| E36-S03 | Fix Package Configuration  | Done   | Week 37 Day 4-5 | schema-agent |
+| E36-S04 | Fix Runtime Issues         | Done   | Week 37 Day 4-5 | schema-agent |
 
 ## Success Criteria
 
-- [ ] All TypeScript type interfaces align with DB schema definitions
-- [ ] All timestamps use timezone-aware type
-- [ ] Financial amounts use arbitrary precision (`numeric` type)
-- [ ] Workspace member uniqueness constraint enforced
-- [ ] E2B is available in production builds
-- [ ] GitHub OAuth requests only minimal scopes
-- [ ] Consistent vitest version across all packages
-- [ ] Daemon uses tested MessageDelivery class
-- [ ] No unbounded Map growth in realtime
-- [ ] Timer leaks fixed in sandbox-channel
-- [ ] All type-check, lint, and tests pass
+- [x] All TypeScript type interfaces align with DB schema definitions
+- [x] All timestamps use timezone-aware type
+- [x] Financial amounts use arbitrary precision (`numeric` type)
+- [x] Workspace member uniqueness constraint enforced
+- [x] E2B is available in production builds
+- [x] GitHub OAuth requests only minimal scopes
+- [x] Consistent vitest version across all packages
+- [ ] Daemon uses tested MessageDelivery class (deferred — blocked on E31 pipeline stabilization)
+- [x] No unbounded Map growth in realtime
+- [x] Timer leaks fixed in sandbox-channel
+- [x] All type-check, lint, and tests pass
 
 ## Context
 

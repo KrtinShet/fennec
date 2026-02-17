@@ -3,7 +3,7 @@ export interface Project {
   workspaceId: string;
   name: string;
   description: string | null;
-
+  status: "active" | "archived";
   createdAt: Date;
   updatedAt: Date;
 }

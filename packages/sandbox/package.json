@@ -16,14 +16,14 @@
     "lint": "eslint src/"
   },
   "dependencies": {
+    "@e2b/code-interpreter": "^1.0.0",
     "execa": "^9.0.0",
     "nanoid": "^5.0.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {
-    "@e2b/code-interpreter": "^1.0.0",
     "typescript": "^5.8.2",
-    "vitest": "^2.0.0",
+    "vitest": "^4.0.18",
     "@types/node": "^22.0.0"
   }
 }

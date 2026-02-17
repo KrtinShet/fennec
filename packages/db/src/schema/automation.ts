@@ -40,10 +40,12 @@ export const automation = pgTable(
     actionType: automationActionTypeEnum("action_type").notNull(),
     actionConfig: jsonb("action_config").notNull().default({}),
     enabled: boolean("enabled").notNull().default(false),
-    nextRunAt: timestamp("next_run_at"),
-    lastRunAt: timestamp("last_run_at"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

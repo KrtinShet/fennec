@@ -13,9 +13,9 @@
 
 **Verification**: After fix, `pnpm typecheck` should pass.
 
-- [ ] Reviewed both enum definitions
-- [ ] Aligned enum values between DB and types
-- [ ] Verified consistency
+- [x] Reviewed both enum definitions
+- [x] Aligned enum values between DB and types
+- [x] Verified consistency
 
 ---
 
@@ -31,9 +31,9 @@
 
 **Verification**: Type should match DB schema in `packages/db/src/schema/sprint.ts`.
 
-- [ ] Added `workspaceId: string` to Sprint interface
-- [ ] Verified alignment with DB schema
-- [ ] Checked all usages don't break
+- [x] Added `workspaceId: string` to Sprint interface
+- [x] Verified alignment with DB schema
+- [x] Checked all usages don't break
 
 ---
 
@@ -45,9 +45,9 @@
 
 - `description: string | null`
 - `accentColor: string | null`
-- `budgetDailyUsd: number | null`
-- `budgetWeeklyUsd: number | null`
-- `budgetMonthlyUsd: number | null`
+- `budgetDailyUsd: string | null`
+- `budgetWeeklyUsd: string | null`
+- `budgetMonthlyUsd: string | null`
 - `budgetHardStop: boolean`
 - `budgetAutoDowngrade: boolean`
 
@@ -55,14 +55,14 @@
 
 **Verification**: Type should match DB schema in `packages/db/src/schema/workspace.ts`.
 
-- [ ] Added `description: string | null`
-- [ ] Added `accentColor: string | null`
-- [ ] Added `budgetDailyUsd: number | null`
-- [ ] Added `budgetWeeklyUsd: number | null`
-- [ ] Added `budgetMonthlyUsd: number | null`
-- [ ] Added `budgetHardStop: boolean`
-- [ ] Added `budgetAutoDowngrade: boolean`
-- [ ] Verified alignment with DB schema
+- [x] Added `description: string | null`
+- [x] Added `accentColor: string | null`
+- [x] Added `budgetDailyUsd: string | null`
+- [x] Added `budgetWeeklyUsd: string | null`
+- [x] Added `budgetMonthlyUsd: string | null`
+- [x] Added `budgetHardStop: boolean`
+- [x] Added `budgetAutoDowngrade: boolean`
+- [x] Verified alignment with DB schema
 
 ---
 
@@ -78,9 +78,9 @@
 
 **Verification**: Type should match DB schema in `packages/db/src/schema/project.ts`.
 
-- [ ] Added `status: "active" | "archived"` to Project interface
-- [ ] Verified alignment with DB schema
-- [ ] Checked all usages handle the field
+- [x] Added `status: "active" | "archived"` to Project interface
+- [x] Verified alignment with DB schema
+- [x] Checked all usages handle the field
 
 ---
 
@@ -97,9 +97,9 @@
 
 **Verification**: Type should match DB schema.
 
-- [ ] Checked DB schema nullability for `defaultBranch`
-- [ ] Updated type to match schema
-- [ ] Verified consistency
+- [x] Checked DB schema nullability for `defaultBranch`
+- [x] Updated type to match schema
+- [x] Verified consistency
 
 ---
 
@@ -109,18 +109,18 @@
 
 **Issue**: Message type is missing fields:
 
-- `metadata: Record<string, any> | null`
-- `source: "user" | "agent" | "system" | null`
+- `metadata: Record<string, unknown> | null`
+- `source: MessageSource`
 - `agentSessionId: string | null`
 
 **Resolution**: Add all missing fields to the Message interface.
 
-**Verification**: Type should match DB schema in `packages/db/src/schema/message.ts`.
+**Verification**: Type should match DB schema in `packages/db/src/schema/thread.ts` (threadMessage table).
 
-- [ ] Added `metadata: Record<string, any> | null`
-- [ ] Added `source: "user" | "agent" | "system" | null`
-- [ ] Added `agentSessionId: string | null`
-- [ ] Verified alignment with DB schema
+- [x] Added `metadata: Record<string, unknown> | null`
+- [x] Added `source: MessageSource`
+- [x] Added `agentSessionId: string | null`
+- [x] Verified alignment with DB schema
 
 ---
 
@@ -136,6 +136,6 @@
 2. Fix in the relevant type file
 3. Re-run typecheck
 
-- [ ] Ran `pnpm typecheck`
-- [ ] All checks pass
-- [ ] No type-schema mismatch errors remaining
+- [x] Ran `pnpm typecheck`
+- [x] All checks pass
+- [x] No type-schema mismatch errors remaining

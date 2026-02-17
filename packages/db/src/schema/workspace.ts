@@ -5,8 +5,9 @@ import {
   uuid,
   pgEnum,
   index,
-  real,
+  numeric,
   boolean,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "./auth";
@@ -28,13 +29,15 @@ export const workspace = pgTable("workspace", {
   ownerId: text("owner_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  budgetDailyUsd: real("budget_daily_usd"),
-  budgetWeeklyUsd: real("budget_weekly_usd"),
-  budgetMonthlyUsd: real("budget_monthly_usd"),
+  budgetDailyUsd: numeric("budget_daily_usd", { precision: 10, scale: 2 }),
+  budgetWeeklyUsd: numeric("budget_weekly_usd", { precision: 10, scale: 2 }),
+  budgetMonthlyUsd: numeric("budget_monthly_usd", { precision: 10, scale: 2 }),
   budgetHardStop: boolean("budget_hard_stop").default(false),
   budgetAutoDowngrade: boolean("budget_auto_downgrade").default(false),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at")
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
@@ -53,10 +56,16 @@ export const workspaceMember = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     role: workspaceMemberRoleEnum("role").notNull().default("member"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     index("workspace_member_workspace_id_idx").on(table.workspaceId),
     index("workspace_member_user_id_idx").on(table.userId),
+    uniqueIndex("workspace_member_workspace_user_idx").on(
+      table.workspaceId,
+      table.userId,
+    ),
   ],
 );

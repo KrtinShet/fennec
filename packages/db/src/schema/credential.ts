@@ -34,9 +34,11 @@ export const credential = pgTable(
     type: credentialTypeEnum("type").notNull(),
     encryptedValue: text("encrypted_value"),
     status: credentialStatusEnum("status").notNull().default("untested"),
-    lastValidatedAt: timestamp("last_validated_at"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    lastValidatedAt: timestamp("last_validated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

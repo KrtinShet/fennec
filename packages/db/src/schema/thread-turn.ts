@@ -37,11 +37,13 @@ export const threadTurn = pgTable(
       .default("plan"),
     model: text("model").notNull().default("sonnet"),
     retryCount: integer("retry_count").notNull().default(0),
-    retryAfter: timestamp("retry_after"),
+    retryAfter: timestamp("retry_after", { withTimezone: true }),
     errorMessage: text("error_message"),
-    failedAt: timestamp("failed_at"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at")
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),

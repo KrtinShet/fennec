@@ -4,7 +4,7 @@ import {
   timestamp,
   uuid,
   pgEnum,
-  real,
+  numeric,
   integer,
   boolean,
   index,
@@ -91,7 +91,7 @@ export const userCredit = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    amount: real("amount").notNull(),
+    amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
     type: creditTypeEnum("type").notNull(),
     description: text("description"),
     taskId: uuid("task_id").references(() => task.id, {
@@ -112,9 +112,14 @@ export const userCreditBalance = pgTable("user_credit_balance", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
-  balance: real("balance").notNull().default(0),
+  balance: numeric("balance", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
   autoReloadEnabled: boolean("auto_reload_enabled").default(false),
-  autoReloadThreshold: real("auto_reload_threshold").default(10),
+  autoReloadThreshold: numeric("auto_reload_threshold", {
+    precision: 10,
+    scale: 2,
+  }).default("10"),
   autoReloadAmount: integer("auto_reload_amount").default(100),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -139,7 +144,9 @@ export const usageRecord = pgTable(
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
     totalTokens: integer("total_tokens").notNull().default(0),
-    totalCostUsd: real("total_cost_usd").notNull().default(0),
+    totalCostUsd: numeric("total_cost_usd", { precision: 10, scale: 2 })
+      .notNull()
+      .default("0"),
     taskCount: integer("task_count").notNull().default(0),
     reportedToStripe: boolean("reported_to_stripe").default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
