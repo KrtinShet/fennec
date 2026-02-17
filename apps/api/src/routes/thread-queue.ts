@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
+import { requireWorkspaceMember } from "../lib/workspace-auth";
 import { handleError } from "../middleware/error-handler";
 import { getQueueProcessor, stopDaemonProcess } from "../services/queue";
 
@@ -14,6 +15,8 @@ threadQueueRoutes.post("/thread-queue/process/:workspaceId", async (c) => {
   try {
     const db = getDb();
     const { workspaceId } = c.req.param();
+    const userId = c.get("userId");
+    await requireWorkspaceMember(db, userId, workspaceId);
     const processor = getQueueProcessor(db);
     const result = await processor.processWorkspaceQueue(workspaceId);
     return c.json({ data: result });
@@ -30,6 +33,8 @@ threadQueueRoutes.get("/thread-queue/status/:workspaceId", async (c) => {
   try {
     const db = getDb();
     const { workspaceId } = c.req.param();
+    const userId = c.get("userId");
+    await requireWorkspaceMember(db, userId, workspaceId);
     const processor = getQueueProcessor(db);
     const status = await processor.getQueueStatus(workspaceId);
     return c.json({ data: status });
@@ -46,6 +51,8 @@ threadQueueRoutes.get("/thread-queue/failed/:workspaceId", async (c) => {
   try {
     const db = getDb();
     const { workspaceId } = c.req.param();
+    const userId = c.get("userId");
+    await requireWorkspaceMember(db, userId, workspaceId);
     const processor = getQueueProcessor(db);
     const failed = await processor.getFailedTasks(workspaceId);
     return c.json({ data: failed });

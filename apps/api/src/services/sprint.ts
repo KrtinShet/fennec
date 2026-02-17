@@ -9,8 +9,10 @@ async function attachTasks(db: DB, sprintIds: string[]) {
     .select({
       id: task.id,
       title: task.title,
+      description: task.description,
       status: task.status,
       priority: task.priority,
+      threadId: task.threadId,
       sprintId: task.sprintId,
     })
     .from(task)

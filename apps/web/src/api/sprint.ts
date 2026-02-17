@@ -63,7 +63,7 @@ export function useGetSprint(sprintId: string, projectId: string) {
 
 // ----------------------------------------------------------------------
 
-export function useCreateSprint(workspaceId: string, projectId: string) {
+export function useCreateSprint(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -79,7 +79,6 @@ export function useCreateSprint(workspaceId: string, projectId: string) {
         {
           method: "POST",
           body: JSON.stringify({
-            workspaceId,
             name: data.name,
             goal: data.goal,
             taskIds: data.taskIds,

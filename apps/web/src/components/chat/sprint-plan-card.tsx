@@ -14,7 +14,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { useCreateSprint } from "@/api/sprint";
 import type {
@@ -156,9 +155,6 @@ export function SprintPlanCard({
   onAdjust,
   onCreate,
 }: SprintPlanCardProps) {
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
-  const workspaceId = currentWorkspace?.id || "";
   const { currentProject } = useProject();
   const projectId = currentProject?.id || "";
 
@@ -180,7 +176,7 @@ export function SprintPlanCard({
     .map((p) => `${priorityCounts[p]} ${p}`)
     .join(" \u00b7 ");
 
-  const createSprintMutation = useCreateSprint(workspaceId, projectId);
+  const createSprintMutation = useCreateSprint(projectId);
 
   const handleCreate = useCallback(async () => {
     setCreating(true);

@@ -2,6 +2,9 @@ import { eq, and, sql, inArray, asc } from "drizzle-orm";
 import { task, sprint, thread, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 
+const DEFAULT_THREAD_TYPE = "freeform";
+const DEFAULT_AGENT_TYPE = "claude";
+
 /**
  * Start executing a sprint: queue all tasks with no unmet dependencies.
  * Creates threads for tasks that don't have one.
@@ -58,8 +61,8 @@ export async function startSprintExecution({
           projectId: sprintRow.projectId,
           workspaceId: sprintRow.workspaceId,
           title: t.title,
-          type: "freeform",
-          agentType: "claude",
+          type: DEFAULT_THREAD_TYPE,
+          agentType: DEFAULT_AGENT_TYPE,
           agentModel: t.agentModel ?? undefined,
           messageCount: 1,
           lastMessagePreview: t.description?.slice(0, 200) ?? t.title,

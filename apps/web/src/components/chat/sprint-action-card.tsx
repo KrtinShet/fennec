@@ -30,7 +30,7 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
   const { currentProject } = useProject();
   const projectId = currentProject?.id || "";
   const createTask = useCreateTask(projectId, workspaceId);
-  const createSprint = useCreateSprint(workspaceId, projectId);
+  const createSprint = useCreateSprint(projectId);
 
   const [name, setName] = useState(data.name);
   const [goal, setGoal] = useState(data.goal);

@@ -71,7 +71,7 @@ const DEFAULT_CONFIG: QueueProcessorConfig = {
   maxConcurrent: DEFAULT_MAX_CONCURRENT,
   daemonToken: "", // resolved lazily via getDaemonToken() at dispatch time
   defaultModel: "sonnet",
-  socketPath: defaultUnixSocketPath,
+  socketPath: process.env.DAEMON_SOCKET_PATH || defaultUnixSocketPath,
 };
 
 export class ThreadQueueProcessor {
@@ -302,12 +302,15 @@ export class ThreadQueueProcessor {
       }
     }
 
-    // Fallback: use workspace member's GitHub OAuth token
+    // Fallback: use workspace member's GitHub OAuth token (prefer owner > admin > member)
     if (!githubToken && threadRow.workspaceId) {
       const [member] = await this.db
-        .select({ userId: workspaceMember.userId })
+        .select({ userId: workspaceMember.userId, role: workspaceMember.role })
         .from(workspaceMember)
         .where(eq(workspaceMember.workspaceId, threadRow.workspaceId))
+        .orderBy(
+          sql`CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END`,
+        )
         .limit(1);
 
       if (member) {

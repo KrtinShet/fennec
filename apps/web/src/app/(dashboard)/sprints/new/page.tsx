@@ -93,7 +93,7 @@ export default function NewSprintPage() {
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
   const { tasks, tasksLoading } = useGetTasks(projectId, workspaceId);
-  const createSprint = useCreateSprint(workspaceId, projectId);
+  const createSprint = useCreateSprint(projectId);
 
   // Form state
   const [name, setName] = useState("");

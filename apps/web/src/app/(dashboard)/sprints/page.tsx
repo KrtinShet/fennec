@@ -122,9 +122,10 @@ function getTaskBreakdown(tasks: SprintWithTasks["tasks"]) {
 }
 
 function generateBurndown(sprint: SprintWithTasks) {
+  if (!sprint.startDate || !sprint.endDate) return [];
   const totalTasks = sprint.tasks.length;
-  const startDate = new Date(sprint.startDate!);
-  const endDate = new Date(sprint.endDate!);
+  const startDate = new Date(sprint.startDate);
+  const endDate = new Date(sprint.endDate);
   const totalDays = Math.ceil(
     (endDate.getTime() - startDate.getTime()) / 86400000,
   );
@@ -433,7 +434,7 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
       groups[status].push(task);
     }
     return groups;
-  }, [sortedTasks, sprint]);
+  }, [sortedTasks]);
 
   return (
     <div className="space-y-5 pt-1 animate-fade-in">

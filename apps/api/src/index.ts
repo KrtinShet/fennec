@@ -53,10 +53,18 @@ import { getRealtimeHandler, getChannelManager } from "./lib/realtime";
 const app = new Hono<AuthEnv>().basePath("/api");
 
 // ─── CORS ────────────────────────────────────────────────────────────────
+function parseCorsOrigin(envValue?: string): string | string[] {
+  const value = envValue || "http://localhost:3000";
+  if (value.includes(",")) {
+    return value.split(",").map((s) => s.trim());
+  }
+  return value;
+}
+
 app.use(
   "*",
   cors({
-    origin: process.env.CORS_ORIGIN || "http://localhost:3000",
+    origin: parseCorsOrigin(process.env.CORS_ORIGIN),
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization", "X-Daemon-Token"],

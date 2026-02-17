@@ -111,6 +111,7 @@ const ACTIVITY_COLORS: Record<ActivityType, string> = {
 
 const STATUS_DOT_COLORS: Record<string, string> = {
   done: "bg-emerald-400",
+  completed: "bg-emerald-400",
   running: "bg-blue-400",
   pending: "bg-amber-400",
   queued: "bg-amber-400",
@@ -768,7 +769,8 @@ export default function CockpitDashboard() {
                           <span
                             className={cn(
                               "text-xs truncate flex-1",
-                              task.status === "done"
+                              task.status === "done" ||
+                                task.status === "completed"
                                 ? "text-muted-foreground line-through"
                                 : "text-foreground/90",
                             )}
