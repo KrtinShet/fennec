@@ -14,6 +14,7 @@ import {
   setupSandboxOneTime,
   setupSandboxEveryTime,
   getSandboxProvider,
+  buildMcpConfig,
 } from "@fennec/sandbox";
 import { NotFoundError } from "../lib/errors";
 import type {
@@ -38,7 +39,7 @@ export async function getOrCreateSandboxForThread(
   } = options;
 
   // Use a transaction with FOR UPDATE to prevent concurrent sandbox creation
-  const { session, isNew } = await db.transaction(async (tx: DB) => {
+  const { session, isNew, projectId } = await db.transaction(async (tx: DB) => {
     // Lock the thread row to prevent race conditions
     const [row] = await tx.execute(
       sql`SELECT * FROM thread WHERE id = ${threadId} FOR UPDATE`,
@@ -103,7 +104,11 @@ export async function getOrCreateSandboxForThread(
       })
       .where(eq(thread.id, threadId));
 
-    return { session: _session, isNew: _isNew };
+    return {
+      session: _session,
+      isNew: _isNew,
+      projectId: threadRow.projectId ?? undefined,
+    };
   });
 
   // Run setup outside the transaction (long-running network operations)
@@ -163,6 +168,20 @@ export async function getOrCreateSandboxForThread(
       .where(eq(thread.id, threadId));
     throw setupErr;
   }
+
+  // Write MCP config for agent to use Fennec tools
+  const apiUrl = process.env.API_URL || "http://localhost:3001/api";
+  const mcpConfig = buildMcpConfig({
+    token: process.env.DAEMON_SECRET ?? "",
+    apiUrl,
+    workspaceId: options.workspaceId,
+    projectId,
+    threadId,
+  });
+  await session.writeTextFile(
+    "/home/user/.fennec/mcp.json",
+    JSON.stringify(mcpConfig, null, 2),
+  );
 
   await updateSandboxStatus({ db, threadId, sandboxStatus: "running" });
   onStatusUpdate?.("running", "Sandbox ready");

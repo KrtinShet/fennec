@@ -321,6 +321,7 @@ export class TurnProcessor {
         threadChatId: turnRecord.id,
         permissionMode: daemonPermissionMode,
         systemPrompt: compiledCtx.systemPrompt,
+        mcpConfigPath: "/home/user/.fennec/mcp.json",
       });
 
       await writeToUnixSocket({
