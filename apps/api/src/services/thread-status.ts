@@ -109,7 +109,7 @@ export async function onAgentTurnComplete({
         threadId,
         promptMessageId: oldest.id,
         status: "pending",
-        permissionMode: "plan",
+        permissionMode: "full",
         model: threadSettings?.agentModel ?? "sonnet",
       })
       .returning();
@@ -236,7 +236,7 @@ export async function handleUserMessage({
       threadId,
       promptMessageId: message!.id,
       status: "pending",
-      permissionMode: "plan",
+      permissionMode: "full",
       model: threadAgentSettings?.agentModel ?? "sonnet",
     })
     .returning();
