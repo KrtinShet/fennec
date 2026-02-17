@@ -129,7 +129,7 @@ export async function getOrCreateSandboxForThread(
         sandboxStatus: "booting",
         bootingSubstatus: "Cloning repository...",
       });
-      await setupSandboxOneTime(session, {
+      const setupResult = await setupSandboxOneTime(session, {
         repoUrl: repositoryUrl,
         branch,
         threadId,
@@ -138,6 +138,12 @@ export async function getOrCreateSandboxForThread(
           onStatusUpdate?.(update.status, update.message);
         },
       });
+
+      // Persist feature branch name to thread
+      await db
+        .update(thread)
+        .set({ featureBranch: setupResult.branchName })
+        .where(eq(thread.id, threadId));
     } else if (repositoryUrl) {
       await updateSandboxStatus({
         db,

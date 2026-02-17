@@ -109,6 +109,7 @@ export const thread = pgTable(
     diffFilesChanged: integer("diff_files_changed"),
     diffInsertions: integer("diff_insertions"),
     diffDeletions: integer("diff_deletions"),
+    featureBranch: text("feature_branch"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

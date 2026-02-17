@@ -18,7 +18,7 @@ function shellEscape(value: string): string {
 export async function setupSandboxOneTime(
   session: ISandboxSession,
   options: SandboxSetupOptions,
-): Promise<void> {
+): Promise<{ branchName: string }> {
   const emit = makeEmitter(session, options.onStatusUpdate);
 
   emit("provisioning", "Writing shell profile...");
@@ -81,6 +81,7 @@ export async function setupSandboxOneTime(
   await session.runCommand(`git -C ${repoArg} clean -fxd`);
 
   emit("running", "One-time setup complete");
+  return { branchName };
 }
 
 /**
