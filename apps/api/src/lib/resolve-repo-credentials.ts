@@ -84,6 +84,11 @@ export async function resolveRepoCredentials(
     }
   }
 
+  // Final fallback: GITHUB_TOKEN env var (for local dev / CI)
+  if (!githubToken && process.env.GITHUB_TOKEN) {
+    githubToken = process.env.GITHUB_TOKEN;
+  }
+
   return {
     repositoryUrl: repo.url,
     branch: repo.defaultBranch ?? undefined,
