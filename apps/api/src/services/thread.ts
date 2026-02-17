@@ -1,7 +1,7 @@
 import { eq, and, isNull, sql } from "drizzle-orm";
 import { thread, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
-import { NotFoundError } from "../lib/errors";
+import { NotFoundError, ConflictError, ForbiddenError } from "../lib/errors";
 
 // ─── Lock Constants ──────────────────────────────────────────────────────
 
@@ -124,22 +124,6 @@ export function isThreadLocked(threadRow: {
 }): boolean {
   if (!threadRow.lockedBy || !threadRow.lockedAt) return false;
   return !isLockStale(threadRow.lockedAt);
-}
-
-class ConflictError extends Error {
-  status = 409;
-  constructor(message: string) {
-    super(message);
-    this.name = "ConflictError";
-  }
-}
-
-class ForbiddenError extends Error {
-  status = 403;
-  constructor(message: string) {
-    super(message);
-    this.name = "ForbiddenError";
-  }
 }
 
 export async function getThreadsByProject({

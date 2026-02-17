@@ -3,6 +3,9 @@ import { implement } from "@orpc/server";
 import { cliAPIContract } from "@fennec/cli-api-contract";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
+import { eq } from "drizzle-orm";
+import { project as projectTable } from "@fennec/db";
+import { NotFoundError } from "../lib/errors";
 import * as threadService from "../services/thread";
 import { getTasksByProject, getTaskById } from "../services/task";
 import { getDashboard } from "../services/dashboard";
@@ -61,10 +64,22 @@ const listThreads = os.threads.list.handler(async ({ input, context }) => {
 
 const createThread = os.threads.create.handler(async ({ input }) => {
   const db = getDb();
+
+  // Look up the project to get its workspaceId
+  const [proj] = await db
+    .select({ workspaceId: projectTable.workspaceId })
+    .from(projectTable)
+    .where(eq(projectTable.id, input.projectId))
+    .limit(1);
+
+  if (!proj) {
+    throw new NotFoundError("Project", input.projectId);
+  }
+
   const created = await threadService.createThread({
     db,
     projectId: input.projectId,
-    workspaceId: "", // Will be resolved from project
+    workspaceId: proj.workspaceId,
     title: input.message.slice(0, 100),
     initialMessage: input.message,
   });

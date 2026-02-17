@@ -6,7 +6,7 @@ import {
   usageRecord,
   costEvent,
 } from "@fennec/db";
-import type { DB } from "@fennec/db";
+import type { DB } from "../lib/db";
 
 type SubscriptionTier = "free" | "pro" | "team";
 type SubscriptionStatus =

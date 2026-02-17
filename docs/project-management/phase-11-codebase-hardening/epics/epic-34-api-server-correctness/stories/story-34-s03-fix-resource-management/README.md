@@ -8,7 +8,7 @@ Fix resource leaks and null-safety issues in the API server. Specifically, clean
 
 | Field          | Value                        |
 | -------------- | ---------------------------- |
-| **Status**     | Not Started                  |
+| **Status**     | Done                         |
 | **Epic**       | E34 - API Server Correctness |
 | **Sprint**     | Sprint 18                    |
 | **Assignee**   | TBD                          |

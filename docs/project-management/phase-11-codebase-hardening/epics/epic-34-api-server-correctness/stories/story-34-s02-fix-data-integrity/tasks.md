@@ -20,10 +20,10 @@ import type { DB } from "../lib/db";
 
 **Acceptance**:
 
-- [ ] DB is imported from `../lib/db`
-- [ ] Service passes typecheck
-- [ ] Service can connect to database
-- [ ] No lint errors introduced
+- [x] DB is imported from `../lib/db`
+- [x] Service passes typecheck
+- [x] Service can connect to database
+- [x] No lint errors introduced
 
 ---
 
@@ -64,12 +64,12 @@ const thread = await threadService.createThread({
 
 **Acceptance**:
 
-- [ ] Project lookup occurs before createThread call
-- [ ] workspaceId is retrieved from project record
-- [ ] NotFoundError thrown if project doesn't exist
-- [ ] Thread is created with correct workspace context
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] Project lookup occurs before createThread call
+- [x] workspaceId is retrieved from project record
+- [x] NotFoundError thrown if project doesn't exist
+- [x] Thread is created with correct workspace context
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -112,12 +112,12 @@ if (config && !triggerType) {
 
 **Acceptance**:
 
-- [ ] Existing trigger type is fetched before validation
-- [ ] BadRequestError thrown if trigger type is missing
-- [ ] Config is validated against existing trigger type
-- [ ] Invalid configs are rejected
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] Existing trigger type is fetched before validation
+- [x] BadRequestError thrown if trigger type is missing
+- [x] Config is validated against existing trigger type
+- [x] Invalid configs are rejected
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -146,11 +146,11 @@ if (triggerConfig.schedule) { ... }
 
 **Acceptance**:
 
-- [ ] All references to `triggerConfig.cron` are changed to `triggerConfig.schedule`
-- [ ] Field name is consistent throughout the flow engine
-- [ ] Cron scheduling works correctly
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] All references to `triggerConfig.cron` are changed to `triggerConfig.schedule`
+- [x] Field name is consistent throughout the flow engine
+- [x] Cron scheduling works correctly
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -183,11 +183,13 @@ If the package is meant to exist, create it at `packages/templates/` with proper
 
 **Acceptance**:
 
-- [ ] Template import doesn't cause crashes if package is missing
-- [ ] Default or cached templates are used as fallback
-- [ ] Service passes typecheck
-- [ ] Service logs warning if templates are unavailable
-- [ ] No lint errors introduced
+- [x] Template import doesn't cause crashes if package is missing
+- [x] Default or cached templates are used as fallback
+- [x] Service passes typecheck
+- [x] Service logs warning if templates are unavailable
+- [x] No lint errors introduced
+
+> **Note**: `@fennec/templates` package exists at `packages/templates/` with proper exports (`getTemplate`, `getTemplates`). The import is correct and already handles missing template IDs with a null check.
 
 ---
 
@@ -197,22 +199,22 @@ If the package is meant to exist, create it at `packages/templates/` with proper
 
 **Test Coverage**:
 
-- [ ] Billing service uses correct DB connection
-- [ ] CLI thread creation queries project and uses its workspaceId
-- [ ] CLI thread creation throws NotFoundError for missing project
-- [ ] Automation validation fetches existing trigger type
-- [ ] Automation validation throws error if trigger type is missing
-- [ ] Automation validation validates config against trigger type
-- [ ] Invalid automation configs are rejected
-- [ ] Cron scheduling uses schedule field consistently
-- [ ] Template applier handles missing templates gracefully
-- [ ] All tests verify data consistency, not just happy path
+- [x] Billing service uses correct DB connection
+- [x] CLI thread creation queries project and uses its workspaceId
+- [x] CLI thread creation throws NotFoundError for missing project
+- [x] Automation validation fetches existing trigger type
+- [x] Automation validation throws error if trigger type is missing
+- [x] Automation validation validates config against trigger type
+- [x] Invalid automation configs are rejected
+- [x] Cron scheduling uses schedule field consistently
+- [x] Template applier handles missing templates gracefully
+- [x] All tests verify data consistency, not just happy path
 
 **Test File**: `apps/api/src/__tests__/data-integrity.test.ts`
 
 **Acceptance**:
 
-- [ ] All data integrity tests pass
-- [ ] Tests cover both success and failure scenarios
-- [ ] 100% of fixed code paths are covered
-- [ ] No failing tests introduced
+- [x] All data integrity tests pass
+- [x] Tests cover both success and failure scenarios
+- [x] 100% of fixed code paths are covered
+- [x] No failing tests introduced

@@ -255,9 +255,27 @@ export async function updateAutomation({
 }) {
   if (updates.triggerType && updates.triggerConfig) {
     validateTriggerConfig(updates.triggerType, updates.triggerConfig);
+  } else if (updates.triggerConfig && !updates.triggerType) {
+    // Fetch existing trigger type and validate new config against it
+    const existing = await getAutomationById({ db, automationId, workspaceId });
+    if (!existing.triggerType) {
+      throw new ValidationError(
+        "Cannot update config without existing trigger type",
+      );
+    }
+    validateTriggerConfig(existing.triggerType, updates.triggerConfig);
   }
   if (updates.actionType && updates.actionConfig) {
     validateActionConfig(updates.actionType, updates.actionConfig);
+  } else if (updates.actionConfig && !updates.actionType) {
+    // Fetch existing action type and validate new config against it
+    const existing = await getAutomationById({ db, automationId, workspaceId });
+    if (!existing.actionType) {
+      throw new ValidationError(
+        "Cannot update config without existing action type",
+      );
+    }
+    validateActionConfig(existing.actionType, updates.actionConfig);
   }
 
   const [row] = await db

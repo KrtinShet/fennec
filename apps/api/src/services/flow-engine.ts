@@ -34,27 +34,29 @@ interface FlowDefinition {
 
 // ─── Errors ─────────────────────────────────────────────────────────────────
 
-export class FlowPausedError extends Error {
+import { AppError } from "../lib/errors";
+
+export class FlowPausedError extends AppError {
   constructor(
     public flowRunId: string,
     public stepId: string,
     public approvalId: string,
   ) {
-    super(`Flow paused at approval gate (step ${stepId})`);
+    super(425, `Flow paused at approval gate (step ${stepId})`, "FLOW_PAUSED");
     this.name = "FlowPausedError";
   }
 }
 
-class StepTimeoutError extends Error {
+class StepTimeoutError extends AppError {
   constructor(nodeId: string, timeoutMs: number) {
-    super(`Step ${nodeId} timed out after ${timeoutMs}ms`);
+    super(408, `Step ${nodeId} timed out after ${timeoutMs}ms`, "STEP_TIMEOUT");
     this.name = "StepTimeoutError";
   }
 }
 
-class FlowTimeoutError extends Error {
+class FlowTimeoutError extends AppError {
   constructor(flowId: string, timeoutMs: number) {
-    super(`Flow ${flowId} timed out after ${timeoutMs}ms`);
+    super(408, `Flow ${flowId} timed out after ${timeoutMs}ms`, "FLOW_TIMEOUT");
     this.name = "FlowTimeoutError";
   }
 }
@@ -99,6 +101,7 @@ export async function executeFlow({
     .returning();
 
   const flowTimeoutMs = DEFAULT_FLOW_TIMEOUT_MS;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
   try {
     // Find trigger node (entry point)
@@ -116,12 +119,12 @@ export async function executeFlow({
         nodeId: startNodeId,
         input: input ?? {},
       }),
-      new Promise<never>((_, reject) =>
-        setTimeout(
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
           () => reject(new FlowTimeoutError(flowId, flowTimeoutMs)),
           flowTimeoutMs,
-        ),
-      ),
+        );
+      }),
     ]);
 
     // Mark run as completed
@@ -156,6 +159,10 @@ export async function executeFlow({
       .where(eq(flowRun.id, run.id));
 
     throw error;
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
   }
 }
 
@@ -671,7 +678,7 @@ export async function processDueAutomations({ db }: { db: DB }) {
     try {
       const triggerConfig = auto.triggerConfig as Record<string, unknown>;
       const actionConfig = auto.actionConfig as Record<string, unknown>;
-      const cronExpression = (triggerConfig.cron as string) ?? null;
+      const cronExpression = (triggerConfig.schedule as string) ?? null;
 
       // Calculate next run time from cron expression
       const nextRunAt = cronExpression

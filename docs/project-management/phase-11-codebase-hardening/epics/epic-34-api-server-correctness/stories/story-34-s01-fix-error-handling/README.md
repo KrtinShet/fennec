@@ -8,7 +8,7 @@ Ensure all custom error classes extend AppError so that correct HTTP status code
 
 | Field          | Value                        |
 | -------------- | ---------------------------- |
-| **Status**     | Not Started                  |
+| **Status**     | Done                         |
 | **Epic**       | E34 - API Server Correctness |
 | **Sprint**     | Sprint 18                    |
 | **Assignee**   | TBD                          |

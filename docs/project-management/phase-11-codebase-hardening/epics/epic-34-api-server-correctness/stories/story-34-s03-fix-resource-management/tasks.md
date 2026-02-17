@@ -41,12 +41,12 @@ try {
 
 **Acceptance**:
 
-- [ ] setTimeout timer is stored in a variable
-- [ ] Finally block exists and always executes
-- [ ] clearTimeout is called on the timer ID
-- [ ] Timer is cleared whether flow completes successfully or errors
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] setTimeout timer is stored in a variable
+- [x] Finally block exists and always executes
+- [x] clearTimeout is called on the timer ID
+- [x] Timer is cleared whether flow completes successfully or errors
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -82,11 +82,11 @@ return row;
 
 **Acceptance**:
 
-- [ ] Query result is checked for null/undefined
-- [ ] NotFoundError is thrown if row is missing
-- [ ] Function never returns undefined
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] Query result is checked for null/undefined
+- [x] NotFoundError is thrown if row is missing
+- [x] Function never returns undefined
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -121,12 +121,12 @@ if (result.length === 0) {
 
 **Acceptance**:
 
-- [ ] Delete uses .returning() to get affected rows
-- [ ] Result is checked for empty array
-- [ ] NotFoundError is thrown if nothing was deleted
-- [ ] Clients receive proper 404 for missing resources
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] Delete uses .returning() to get affected rows
+- [x] Result is checked for empty array
+- [x] NotFoundError is thrown if nothing was deleted
+- [x] Clients receive proper 404 for missing resources
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -136,20 +136,20 @@ if (result.length === 0) {
 
 **Test Coverage**:
 
-- [ ] Flow timeout timer is cleared when flow completes successfully
-- [ ] Flow timeout timer is cleared when flow errors
-- [ ] Webhook mapping retrieval throws NotFoundError for missing ID
-- [ ] Webhook mapping retrieval never returns undefined
-- [ ] Webhook delete throws NotFoundError for missing ID
-- [ ] Webhook delete doesn't silently succeed for missing resources
-- [ ] No timer accumulation over repeated flow executions
-- [ ] Memory usage is stable during long-running tests
+- [x] Flow timeout timer is cleared when flow completes successfully
+- [x] Flow timeout timer is cleared when flow errors
+- [x] Webhook mapping retrieval throws NotFoundError for missing ID
+- [x] Webhook mapping retrieval never returns undefined
+- [x] Webhook delete throws NotFoundError for missing ID
+- [x] Webhook delete doesn't silently succeed for missing resources
+- [x] No timer accumulation over repeated flow executions
+- [x] Memory usage is stable during long-running tests
 
 **Test File**: `apps/api/src/__tests__/resource-management.test.ts`
 
 **Acceptance**:
 
-- [ ] All resource management tests pass
-- [ ] Tests verify cleanup, not just execution
-- [ ] 100% of fixed code paths are covered
-- [ ] No failing tests introduced
+- [x] All resource management tests pass
+- [x] Tests verify cleanup, not just execution
+- [x] 100% of fixed code paths are covered
+- [x] No failing tests introduced

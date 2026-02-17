@@ -8,7 +8,7 @@ Fix error handling, data integrity, and resource management issues in the API se
 
 | Field            | Value                                    |
 | ---------------- | ---------------------------------------- |
-| **Status**       | Not Started                              |
+| **Status**       | Done                                     |
 | **Priority**     | MEDIUM                                   |
 | **Sprint**       | Sprint 18                                |
 | **Phase**        | Phase 11 - Codebase Hardening            |
@@ -24,11 +24,11 @@ Fix error handling, data integrity, and resource management issues in the API se
 
 ## Stories
 
-| Story                                                      | Title                   | Days    | Status      |
-| ---------------------------------------------------------- | ----------------------- | ------- | ----------- |
-| [E34-S01](./stories/story-34-s01-fix-error-handling/)      | Fix Error Handling      | Day 1-2 | Not Started |
-| [E34-S02](./stories/story-34-s02-fix-data-integrity/)      | Fix Data Integrity      | Day 3-5 | Not Started |
-| [E34-S03](./stories/story-34-s03-fix-resource-management/) | Fix Resource Management | Day 5   | Not Started |
+| Story                                                      | Title                   | Days    | Status |
+| ---------------------------------------------------------- | ----------------------- | ------- | ------ |
+| [E34-S01](./stories/story-34-s01-fix-error-handling/)      | Fix Error Handling      | Day 1-2 | Done   |
+| [E34-S02](./stories/story-34-s02-fix-data-integrity/)      | Fix Data Integrity      | Day 3-5 | Done   |
+| [E34-S03](./stories/story-34-s03-fix-resource-management/) | Fix Resource Management | Day 5   | Done   |
 
 ## Technical Context
 
@@ -40,11 +40,11 @@ The API server spans multiple services with inconsistent error handling and reso
 
 ## Success Criteria
 
-- [ ] All error classes extend AppError; HTTP status codes are correct and consistent
-- [ ] Billing, CLI, automation, and flow services use correct data paths and types
-- [ ] Flow engine timers are properly cleaned up; webhook operations validate existence
-- [ ] All fixes have passing tests
-- [ ] No new lint, typecheck, or test failures introduced
+- [x] All error classes extend AppError; HTTP status codes are correct and consistent
+- [x] Billing, CLI, automation, and flow services use correct data paths and types
+- [x] Flow engine timers are properly cleaned up; webhook operations validate existence
+- [x] All fixes have passing tests
+- [x] No new lint, typecheck, or test failures introduced
 
 ## Implementation Notes
 

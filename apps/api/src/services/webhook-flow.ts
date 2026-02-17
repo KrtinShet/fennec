@@ -1,6 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import { webhookFlowMapping } from "@fennec/db";
 import type { DB } from "../lib/db";
+import { NotFoundError } from "../lib/errors";
 
 export async function getWebhookMappings({
   db,
@@ -64,6 +65,26 @@ export async function createWebhookMapping({
   return row!;
 }
 
+export async function getWebhookMappingById({
+  db,
+  mappingId,
+}: {
+  db: DB;
+  mappingId: string;
+}): Promise<typeof webhookFlowMapping.$inferSelect> {
+  const [row] = await db
+    .select()
+    .from(webhookFlowMapping)
+    .where(eq(webhookFlowMapping.id, mappingId))
+    .limit(1);
+
+  if (!row) {
+    throw new NotFoundError("Webhook mapping", mappingId);
+  }
+
+  return row;
+}
+
 export async function updateWebhookMapping({
   db,
   mappingId,
@@ -83,7 +104,12 @@ export async function updateWebhookMapping({
     .set(updates)
     .where(eq(webhookFlowMapping.id, mappingId))
     .returning();
-  return row!;
+
+  if (!row) {
+    throw new NotFoundError("Webhook mapping", mappingId);
+  }
+
+  return row;
 }
 
 export async function deleteWebhookMapping({
@@ -93,7 +119,12 @@ export async function deleteWebhookMapping({
   db: DB;
   mappingId: string;
 }): Promise<void> {
-  await db
+  const result = await db
     .delete(webhookFlowMapping)
-    .where(eq(webhookFlowMapping.id, mappingId));
+    .where(eq(webhookFlowMapping.id, mappingId))
+    .returning();
+
+  if (result.length === 0) {
+    throw new NotFoundError("Webhook mapping", mappingId);
+  }
 }

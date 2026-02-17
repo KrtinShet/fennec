@@ -21,10 +21,10 @@ import { ConflictError, ForbiddenError } from "../lib/errors";
 
 **Acceptance**:
 
-- [ ] ConflictError and ForbiddenError are imported from `../lib/errors`
-- [ ] No local error class definitions remain in thread service
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] ConflictError and ForbiddenError are imported from `../lib/errors`
+- [x] No local error class definitions remain in thread service
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -67,10 +67,10 @@ class FlowTimeoutError extends AppError {
 
 **Acceptance**:
 
-- [ ] All three error classes extend AppError
-- [ ] Each error has appropriate HTTP status code (425, 408, or 408)
-- [ ] Service passes typecheck
-- [ ] No lint errors introduced
+- [x] All three error classes extend AppError
+- [x] Each error has appropriate HTTP status code (425, 408, or 408)
+- [x] Service passes typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -111,10 +111,10 @@ router.post("/start", async (c) => {
 
 **Acceptance**:
 
-- [ ] All 13 handlers have try/catch with handleError()
-- [ ] No handler throws uncaught exceptions
-- [ ] Routes pass typecheck
-- [ ] No lint errors introduced
+- [x] All 13 handlers have try/catch with handleError()
+- [x] No handler throws uncaught exceptions
+- [x] Routes pass typecheck
+- [x] No lint errors introduced
 
 ---
 
@@ -124,19 +124,19 @@ router.post("/start", async (c) => {
 
 **Test Coverage**:
 
-- [ ] ConflictError (thread lock) returns 409
-- [ ] ForbiddenError (thread access) returns 403
-- [ ] FlowPausedError returns 425
-- [ ] StepTimeoutError returns 408
-- [ ] FlowTimeoutError returns 408
-- [ ] AppError with custom status codes returns correct status
-- [ ] Unknown errors fall back to 500
+- [x] ConflictError (thread lock) returns 409
+- [x] ForbiddenError (thread access) returns 403
+- [x] FlowPausedError returns 425
+- [x] StepTimeoutError returns 408
+- [x] FlowTimeoutError returns 408
+- [x] AppError with custom status codes returns correct status
+- [x] Unknown errors fall back to 500
 
 **Test File**: `apps/api/src/__tests__/error-handling.test.ts`
 
 **Acceptance**:
 
-- [ ] All error type tests pass
-- [ ] Tests verify HTTP status code, not just error type
-- [ ] 100% of error paths are covered
-- [ ] No failing tests introduced
+- [x] All error type tests pass
+- [x] Tests verify HTTP status code, not just error type
+- [x] 100% of error paths are covered
+- [x] No failing tests introduced

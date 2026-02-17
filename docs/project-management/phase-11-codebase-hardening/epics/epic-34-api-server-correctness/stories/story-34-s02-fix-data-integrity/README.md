@@ -8,7 +8,7 @@ Fix critical data integrity issues affecting billing queries, CLI thread creatio
 
 | Field          | Value                        |
 | -------------- | ---------------------------- |
-| **Status**     | Not Started                  |
+| **Status**     | Done                         |
 | **Epic**       | E34 - API Server Correctness |
 | **Sprint**     | Sprint 18                    |
 | **Assignee**   | TBD                          |
