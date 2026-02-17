@@ -133,9 +133,16 @@ export async function updatePersona({
 export async function deletePersona({
   db,
   personaId,
+  workspaceId,
 }: {
   db: DB;
   personaId: string;
+  workspaceId: string;
 }): Promise<void> {
-  await db.delete(persona).where(eq(persona.id, personaId));
+  // Ownership check: only delete if persona belongs to the workspace
+  await db
+    .delete(persona)
+    .where(
+      and(eq(persona.id, personaId), eq(persona.workspaceId, workspaceId)),
+    );
 }

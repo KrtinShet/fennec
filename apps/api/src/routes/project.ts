@@ -70,7 +70,17 @@ router.get("/projects/:id", async (c) => {
   try {
     const db = getDb();
     const { id } = c.req.param();
+    const userId = c.get("userId");
     const data = await projectService.getProjectById({ db, projectId: id });
+    // Verify the requesting user is a member of the project's workspace
+    const isMember = await verifyWorkspaceMembership(
+      db,
+      data.workspaceId,
+      userId,
+    );
+    if (!isMember) {
+      return c.json({ error: "FORBIDDEN" }, 403);
+    }
     return c.json({ data });
   } catch (err) {
     return handleError(err as Error, c);
@@ -81,6 +91,17 @@ router.put("/projects/:id", async (c) => {
   try {
     const db = getDb();
     const { id } = c.req.param();
+    const userId = c.get("userId");
+    // Look up project to get workspaceId, then verify membership
+    const existing = await projectService.getProjectById({ db, projectId: id });
+    const isMember = await verifyWorkspaceMembership(
+      db,
+      existing.workspaceId,
+      userId,
+    );
+    if (!isMember) {
+      return c.json({ error: "FORBIDDEN" }, 403);
+    }
     const body = await c.req.json();
     const data = await projectService.updateProject({
       db,
@@ -97,6 +118,16 @@ router.delete("/projects/:id", async (c) => {
   try {
     const db = getDb();
     const { id } = c.req.param();
+    const userId = c.get("userId");
+    const existing = await projectService.getProjectById({ db, projectId: id });
+    const isMember = await verifyWorkspaceMembership(
+      db,
+      existing.workspaceId,
+      userId,
+    );
+    if (!isMember) {
+      return c.json({ error: "FORBIDDEN" }, 403);
+    }
     const data = await projectService.deleteProject({ db, projectId: id });
     return c.json({ data });
   } catch (err) {
@@ -108,6 +139,16 @@ router.post("/projects/:id/archive", async (c) => {
   try {
     const db = getDb();
     const { id } = c.req.param();
+    const userId = c.get("userId");
+    const existing = await projectService.getProjectById({ db, projectId: id });
+    const isMember = await verifyWorkspaceMembership(
+      db,
+      existing.workspaceId,
+      userId,
+    );
+    if (!isMember) {
+      return c.json({ error: "FORBIDDEN" }, 403);
+    }
     const data = await projectService.archiveProject({ db, projectId: id });
     return c.json({ data });
   } catch (err) {

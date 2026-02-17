@@ -82,11 +82,12 @@ router.post("/workspaces/:workspaceId/knowledge", async (c) => {
 router.put("/workspaces/:workspaceId/knowledge/:id", async (c) => {
   try {
     const db = getDb();
-    const { id } = c.req.param();
+    const { workspaceId, id } = c.req.param();
     const body = await c.req.json();
     const data = await knowledgeService.updateDocument({
       db,
       documentId: id,
+      workspaceId,
       updates: body,
     });
     return c.json({ data });
@@ -99,8 +100,8 @@ router.put("/workspaces/:workspaceId/knowledge/:id", async (c) => {
 router.delete("/workspaces/:workspaceId/knowledge/:id", async (c) => {
   try {
     const db = getDb();
-    const { id } = c.req.param();
-    await knowledgeService.deleteDocument({ db, documentId: id });
+    const { workspaceId, id } = c.req.param();
+    await knowledgeService.deleteDocument({ db, documentId: id, workspaceId });
     return c.json({ data: { success: true } });
   } catch (err) {
     return handleError(err as Error, c);

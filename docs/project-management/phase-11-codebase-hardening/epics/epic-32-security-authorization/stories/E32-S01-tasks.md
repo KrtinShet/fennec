@@ -10,24 +10,24 @@
 
 **File**: `apps/api/src/routes/project.ts` (lines 69-116)
 **Estimate**: 1 hour
-**Status**: Not Started
+**Status**: Done
 
 Add `verifyWorkspaceMembership()` to GET/PUT/DELETE `/projects/:id` and POST `/projects/:id/archive` endpoints.
 
 **Steps**:
 
-- [ ] Identify GET, PUT, DELETE, and POST (archive) project handlers (lines 69-116)
-- [ ] For each handler, query projects table to get workspaceId before accessing resource
-- [ ] Call `verifyWorkspaceMembership(userId, workspaceId)` after lookup
-- [ ] Return 403 Forbidden if user not in workspace
-- [ ] Add inline comments explaining authorization check
-- [ ] Verify existing tests still pass
+- [x] Identify GET, PUT, DELETE, and POST (archive) project handlers (lines 69-116)
+- [x] For each handler, query projects table to get workspaceId before accessing resource
+- [x] Call `verifyWorkspaceMembership(userId, workspaceId)` after lookup
+- [x] Return 403 Forbidden if user not in workspace
+- [x] Add inline comments explaining authorization check
+- [x] Verify existing tests still pass
 
 **Acceptance**:
 
-- [ ] All 4 endpoints (GET, PUT, DELETE, POST /archive) have membership check
-- [ ] Unauthorized access returns 403 with appropriate error
-- [ ] Authorized access returns 200 with resource/success
+- [x] All 4 endpoints (GET, PUT, DELETE, POST /archive) have membership check
+- [x] Unauthorized access returns 403 with appropriate error
+- [x] Authorized access returns 200 with resource/success
 
 **Notes**:
 
@@ -41,24 +41,24 @@ Add `verifyWorkspaceMembership()` to GET/PUT/DELETE `/projects/:id` and POST `/p
 
 **File**: `apps/api/src/routes/thread-queue.ts` (lines 68-91)
 **Estimate**: 0.5 hours
-**Status**: Not Started
+**Status**: Done
 
 Add workspace membership check to POST `/thread-queue/retry/:taskId` endpoint.
 
 **Steps**:
 
-- [ ] Locate retry endpoint handler (lines 68-91)
-- [ ] Query tasks table to get the task's workspaceId
-- [ ] Call `verifyWorkspaceMembership(userId, workspaceId)`
-- [ ] Return 403 if user not in task's workspace
-- [ ] Add explanatory comment
-- [ ] Update tests if present
+- [x] Locate retry endpoint handler (lines 68-91)
+- [x] Query tasks table to get the task's workspaceId
+- [x] Call `verifyWorkspaceMembership(userId, workspaceId)`
+- [x] Return 403 if user not in task's workspace
+- [x] Add explanatory comment
+- [x] Update tests if present
 
 **Acceptance**:
 
-- [ ] Endpoint has workspace membership check
-- [ ] 403 returned for cross-workspace retry attempts
-- [ ] 200 returned for in-workspace retry
+- [x] Endpoint has workspace membership check
+- [x] 403 returned for cross-workspace retry attempts
+- [x] 200 returned for in-workspace retry
 
 **Notes**:
 
@@ -154,8 +154,8 @@ POST /thread-queue/retry/:taskId (authorized) → 200
 
 ## Completion Checklist
 
-- [ ] All tasks marked complete
-- [ ] All code changes tested
-- [ ] No regressions in existing tests
-- [ ] Authorization pattern consistent with codebase
+- [x] All tasks marked complete
+- [x] All code changes tested
+- [x] No regressions in existing tests
+- [x] Authorization pattern consistent with codebase
 - [ ] Story status updated to "Done"

@@ -86,10 +86,12 @@ export async function createDocument({
 export async function updateDocument({
   db,
   documentId,
+  workspaceId,
   updates,
 }: {
   db: DB;
   documentId: string;
+  workspaceId: string;
   updates: Partial<{
     title: string;
     content: string;
@@ -101,10 +103,16 @@ export async function updateDocument({
   if (updates.content) {
     setValues.tokenCount = Math.ceil(updates.content.length / 4);
   }
+  // Ownership check: only update if document belongs to the workspace
   const [row] = await db
     .update(knowledgeDocument)
     .set(setValues)
-    .where(eq(knowledgeDocument.id, documentId))
+    .where(
+      and(
+        eq(knowledgeDocument.id, documentId),
+        eq(knowledgeDocument.workspaceId, workspaceId),
+      ),
+    )
     .returning();
   return row!;
 }
@@ -112,13 +120,21 @@ export async function updateDocument({
 export async function deleteDocument({
   db,
   documentId,
+  workspaceId,
 }: {
   db: DB;
   documentId: string;
+  workspaceId: string;
 }): Promise<void> {
+  // Ownership check: only delete if document belongs to the workspace
   await db
     .delete(knowledgeDocument)
-    .where(eq(knowledgeDocument.id, documentId));
+    .where(
+      and(
+        eq(knowledgeDocument.id, documentId),
+        eq(knowledgeDocument.workspaceId, workspaceId),
+      ),
+    );
 }
 
 export async function searchDocuments({

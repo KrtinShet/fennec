@@ -131,11 +131,13 @@ export async function createCredential({
 export async function updateCredential({
   db,
   credentialId,
+  workspaceId,
   value,
   type,
 }: {
   db: DB;
   credentialId: string;
+  workspaceId: string;
   value?: string;
   type?: string;
 }) {
@@ -160,10 +162,16 @@ export async function updateCredential({
     throw new ValidationError("No fields to update");
   }
 
+  // Ownership check: only update if credential belongs to the workspace
   const [row] = await db
     .update(credential)
     .set(updates)
-    .where(eq(credential.id, credentialId))
+    .where(
+      and(
+        eq(credential.id, credentialId),
+        eq(credential.workspaceId, workspaceId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("Credential", credentialId);
@@ -188,13 +196,21 @@ export async function updateCredential({
 export async function deleteCredential({
   db,
   credentialId,
+  workspaceId,
 }: {
   db: DB;
   credentialId: string;
+  workspaceId: string;
 }) {
+  // Ownership check: only delete if credential belongs to the workspace
   const [row] = await db
     .delete(credential)
-    .where(eq(credential.id, credentialId))
+    .where(
+      and(
+        eq(credential.id, credentialId),
+        eq(credential.workspaceId, workspaceId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("Credential", credentialId);

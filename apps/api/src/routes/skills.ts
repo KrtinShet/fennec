@@ -61,11 +61,12 @@ router.put("/workspaces/:workspaceId/skills/reorder", async (c) => {
 router.put("/workspaces/:workspaceId/skills/:skillId", async (c) => {
   try {
     const db = getDb();
-    const { skillId } = c.req.param();
+    const { workspaceId, skillId } = c.req.param();
     const body = await c.req.json();
     const data = await skillsService.updateSkill({
       db,
       skillId,
+      workspaceId,
       updates: body,
     });
     return c.json({ data });
@@ -78,8 +79,8 @@ router.put("/workspaces/:workspaceId/skills/:skillId", async (c) => {
 router.delete("/workspaces/:workspaceId/skills/:skillId", async (c) => {
   try {
     const db = getDb();
-    const { skillId } = c.req.param();
-    await skillsService.deleteSkill({ db, skillId });
+    const { workspaceId, skillId } = c.req.param();
+    await skillsService.deleteSkill({ db, skillId, workspaceId });
     return c.json({ data: { success: true } });
   } catch (err) {
     return handleError(err as Error, c);

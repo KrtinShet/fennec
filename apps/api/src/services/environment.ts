@@ -115,12 +115,14 @@ export async function createEnvVar({
 export async function updateEnvVar({
   db,
   envVarId,
+  repositoryId,
   value,
   isSecret,
   description,
 }: {
   db: DB;
   envVarId: string;
+  repositoryId: string;
   value?: string;
   isSecret?: boolean;
   description?: string;
@@ -138,10 +140,16 @@ export async function updateEnvVar({
     throw new ValidationError("No fields to update");
   }
 
+  // Ownership check: only update if env var belongs to the repository
   const [row] = await db
     .update(environmentVariable)
     .set(updates)
-    .where(eq(environmentVariable.id, envVarId))
+    .where(
+      and(
+        eq(environmentVariable.id, envVarId),
+        eq(environmentVariable.repositoryId, repositoryId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("EnvironmentVariable", envVarId);
@@ -164,13 +172,21 @@ export async function updateEnvVar({
 export async function deleteEnvVar({
   db,
   envVarId,
+  repositoryId,
 }: {
   db: DB;
   envVarId: string;
+  repositoryId: string;
 }) {
+  // Ownership check: only delete if env var belongs to the repository
   const [row] = await db
     .delete(environmentVariable)
-    .where(eq(environmentVariable.id, envVarId))
+    .where(
+      and(
+        eq(environmentVariable.id, envVarId),
+        eq(environmentVariable.repositoryId, repositoryId),
+      ),
+    )
     .returning();
 
   if (!row) throw new NotFoundError("EnvironmentVariable", envVarId);

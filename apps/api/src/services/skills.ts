@@ -64,10 +64,12 @@ export async function createSkill({
 export async function updateSkill({
   db,
   skillId,
+  workspaceId,
   updates,
 }: {
   db: DB;
   skillId: string;
+  workspaceId: string;
   updates: Partial<{
     name: string;
     slug: string;
@@ -77,10 +79,11 @@ export async function updateSkill({
     sortOrder: number;
   }>;
 }): Promise<typeof skill.$inferSelect> {
+  // Ownership check: only update if skill belongs to the workspace
   const [row] = await db
     .update(skill)
     .set(updates)
-    .where(eq(skill.id, skillId))
+    .where(and(eq(skill.id, skillId), eq(skill.workspaceId, workspaceId)))
     .returning();
   return row!;
 }
@@ -88,11 +91,16 @@ export async function updateSkill({
 export async function deleteSkill({
   db,
   skillId,
+  workspaceId,
 }: {
   db: DB;
   skillId: string;
+  workspaceId: string;
 }): Promise<void> {
-  await db.delete(skill).where(eq(skill.id, skillId));
+  // Ownership check: only delete if skill belongs to the workspace
+  await db
+    .delete(skill)
+    .where(and(eq(skill.id, skillId), eq(skill.workspaceId, workspaceId)));
 }
 
 export async function reorderSkills({

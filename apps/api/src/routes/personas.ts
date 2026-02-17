@@ -74,8 +74,8 @@ router.put("/workspaces/:workspaceId/personas/:personaId", async (c) => {
 router.delete("/workspaces/:workspaceId/personas/:personaId", async (c) => {
   try {
     const db = getDb();
-    const { personaId } = c.req.param();
-    await personasService.deletePersona({ db, personaId });
+    const { workspaceId, personaId } = c.req.param();
+    await personasService.deletePersona({ db, personaId, workspaceId });
     return c.json({ data: { success: true } });
   } catch (err) {
     return handleError(err as Error, c);

@@ -1,9 +1,19 @@
 import { Hono } from "hono";
+import { eq } from "drizzle-orm";
+import { task } from "@fennec/db";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { requireWorkspaceMember } from "../lib/workspace-auth";
 import { handleError } from "../middleware/error-handler";
 import { getQueueProcessor, stopDaemonProcess } from "../services/queue";
+
+// Validate DAEMON_SECRET is set at module load time (server startup)
+const daemonSecret = process.env.DAEMON_SECRET;
+if (!daemonSecret || daemonSecret.trim() === "") {
+  console.warn(
+    "[thread-queue] WARNING: DAEMON_SECRET environment variable is not set or empty. Daemon authentication will fail.",
+  );
+}
 
 const threadQueueRoutes = new Hono<AuthEnv>();
 
@@ -69,6 +79,22 @@ threadQueueRoutes.post("/thread-queue/retry/:taskId", async (c) => {
   try {
     const db = getDb();
     const { taskId } = c.req.param();
+    const userId = c.get("userId");
+
+    // Verify user is a member of the task's workspace before retrying
+    const [taskRow] = await db
+      .select({ workspaceId: task.workspaceId })
+      .from(task)
+      .where(eq(task.id, taskId))
+      .limit(1);
+    if (!taskRow) {
+      return c.json(
+        { error: { code: "NOT_FOUND", message: "Task not found" } },
+        404,
+      );
+    }
+    await requireWorkspaceMember(db, userId, taskRow.workspaceId);
+
     const processor = getQueueProcessor(db);
     const retried = await processor.retryFailedTask(taskId);
 

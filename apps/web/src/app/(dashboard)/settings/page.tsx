@@ -28,6 +28,11 @@ import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
 import { AgentHarnessSelector } from "@/components/agent-harness-selector";
 import type { AgentHarness as AgentHarnessType } from "@/types/task";
+import {
+  useGetCredentials,
+  useCreateCredential,
+  useUpdateCredential,
+} from "@/api/credentials";
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
@@ -87,8 +92,6 @@ interface WorkspaceSettings {
 }
 
 interface GlobalSettings {
-  anthropicKey: string;
-  openaiKey: string;
   daemonUrl: string;
 }
 
@@ -180,8 +183,6 @@ const defaults: AppSettings = {
       "TypeScript with strict mode. Prefer functional components, named exports. Use Tailwind CSS for styling.",
   },
   global: {
-    anthropicKey: "",
-    openaiKey: "",
     daemonUrl: "http://localhost:7777",
   },
 };
@@ -213,13 +214,6 @@ function loadSettings(): AppSettings {
 
 function saveSettings(settings: AppSettings) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function maskKey(key: string): string {
-  if (!key || key.length < 8) return key ? "****" : "";
-  return key.slice(0, 4) + "****" + key.slice(-4);
 }
 
 // ─── Section Header ───────────────────────────────────────────────────────────
@@ -254,13 +248,24 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  useWorkspace();
+  const { currentWorkspace } = useWorkspace();
+  const workspaceId = currentWorkspace?.id ?? "";
   const [settings, setSettings] = useState<AppSettings>(defaults);
   const [mounted, setMounted] = useState(false);
   const [showAnthropicKey, setShowAnthropicKey] = useState(false);
   const [showOpenAIKey, setShowOpenAIKey] = useState(false);
+  const [anthropicKeyInput, setAnthropicKeyInput] = useState("");
+  const [openaiKeyInput, setOpenaiKeyInput] = useState("");
   const defaultModelId = settings.workspace.defaultModelId;
   const defaultHarness = settings.workspace.defaultHarness as AgentHarnessType;
+
+  // Server-side credential management (replaces localStorage API key storage)
+  const { credentials } = useGetCredentials(workspaceId);
+  const createCredential = useCreateCredential();
+  const updateCredential = useUpdateCredential();
+
+  const anthropicCred = credentials.find((c) => c.provider === "claude");
+  const openaiCred = credentials.find((c) => c.provider === "codex");
 
   /* eslint-disable react-hooks/set-state-in-effect -- loading persisted settings on mount */
   useEffect(() => {
@@ -981,24 +986,22 @@ export default function SettingsPage() {
             <div className="rounded-lg border border-border/50 bg-card p-5 space-y-4">
               <SectionHeader
                 title="API Keys"
-                description="Manage API keys for LLM providers. Keys are stored locally in your browser."
+                description="Manage API keys for LLM providers. Keys are stored securely on the server."
               />
 
               {/* Anthropic */}
               <div className="space-y-2">
                 <FieldLabel>Anthropic API Key</FieldLabel>
                 <div className="font-mono text-[11px] text-muted-foreground mb-1">
-                  {settings.global.anthropicKey
-                    ? `Current: ${maskKey(settings.global.anthropicKey)}`
+                  {anthropicCred
+                    ? `Current: ${anthropicCred.maskedValue ?? "****"}`
                     : "Not configured"}
                 </div>
                 <div className="flex items-center gap-2">
                   <Input
                     type={showAnthropicKey ? "text" : "password"}
-                    value={settings.global.anthropicKey}
-                    onChange={(e) =>
-                      updateGlobal({ anthropicKey: e.target.value })
-                    }
+                    value={anthropicKeyInput}
+                    onChange={(e) => setAnthropicKeyInput(e.target.value)}
                     placeholder="sk-ant-..."
                     className="flex-1 border-border/50 bg-card"
                   />
@@ -1021,17 +1024,15 @@ export default function SettingsPage() {
               <div className="space-y-2">
                 <FieldLabel>OpenAI API Key</FieldLabel>
                 <div className="font-mono text-[11px] text-muted-foreground mb-1">
-                  {settings.global.openaiKey
-                    ? `Current: ${maskKey(settings.global.openaiKey)}`
+                  {openaiCred
+                    ? `Current: ${openaiCred.maskedValue ?? "****"}`
                     : "Not configured"}
                 </div>
                 <div className="flex items-center gap-2">
                   <Input
                     type={showOpenAIKey ? "text" : "password"}
-                    value={settings.global.openaiKey}
-                    onChange={(e) =>
-                      updateGlobal({ openaiKey: e.target.value })
-                    }
+                    value={openaiKeyInput}
+                    onChange={(e) => setOpenaiKeyInput(e.target.value)}
                     placeholder="sk-..."
                     className="flex-1 border-border/50 bg-card"
                   />
@@ -1053,7 +1054,47 @@ export default function SettingsPage() {
               <Button
                 size="sm"
                 className="text-xs"
-                onClick={() => saveGlobal("API keys saved")}
+                onClick={async () => {
+                  try {
+                    if (anthropicKeyInput) {
+                      if (anthropicCred) {
+                        await updateCredential.mutateAsync({
+                          id: anthropicCred.id,
+                          workspaceId,
+                          value: anthropicKeyInput,
+                        });
+                      } else {
+                        await createCredential.mutateAsync({
+                          workspaceId,
+                          provider: "claude",
+                          type: "api_key",
+                          value: anthropicKeyInput,
+                        });
+                      }
+                      setAnthropicKeyInput("");
+                    }
+                    if (openaiKeyInput) {
+                      if (openaiCred) {
+                        await updateCredential.mutateAsync({
+                          id: openaiCred.id,
+                          workspaceId,
+                          value: openaiKeyInput,
+                        });
+                      } else {
+                        await createCredential.mutateAsync({
+                          workspaceId,
+                          provider: "codex",
+                          type: "api_key",
+                          value: openaiKeyInput,
+                        });
+                      }
+                      setOpenaiKeyInput("");
+                    }
+                    toast({ title: "API keys saved securely" });
+                  } catch {
+                    toast({ title: "Failed to save API keys" });
+                  }
+                }}
               >
                 Save Keys
               </Button>
