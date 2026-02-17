@@ -3,6 +3,7 @@ import { integration, integrationNotification } from "@fennec/db";
 import type { DB } from "../../lib/db";
 import type { IIntegration, NotificationPayload } from "./base";
 import { SlackIntegration } from "./slack";
+import { TelegramIntegration } from "./telegram";
 
 export type { IIntegration, NotificationPayload } from "./base";
 
@@ -10,6 +11,7 @@ export type { IIntegration, NotificationPayload } from "./base";
 
 const INTEGRATION_TYPES: Record<string, () => IIntegration> = {
   slack: () => new SlackIntegration(),
+  telegram: () => new TelegramIntegration(),
 };
 
 export function createIntegrationInstance(type: string): IIntegration {
