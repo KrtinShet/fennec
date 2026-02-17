@@ -148,6 +148,9 @@ app.route("/", daemonEventRoutes);
 // ─── GitHub Webhook Route (Webhook Signature Auth, no user session) ─────
 app.route("/", githubWebhookRoutes);
 
+// ─── Telegram Webhook Route (Secret Token Auth, no user session) ────────
+app.route("/", telegramWebhookRoutes);
+
 // ─── Stripe Webhook Route (Signature Auth, no user session) ─────────────
 app.route("/", billingWebhookRoutes);
 
