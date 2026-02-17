@@ -1,0 +1,92 @@
+import { eq, and, sql } from "drizzle-orm";
+import {
+  thread,
+  repository,
+  githubPr,
+  workspaceMember,
+  account,
+} from "@fennec/db";
+import type { DB } from "./db";
+import { getInstallationToken } from "../services/github";
+
+/**
+ * Resolve repository credentials for a thread's project.
+ * Returns { repositoryUrl, branch, githubToken } or empty values if unavailable.
+ */
+export async function resolveRepoCredentials(
+  db: DB,
+  threadRow: typeof thread.$inferSelect,
+): Promise<{
+  repositoryUrl?: string;
+  branch?: string;
+  githubToken?: string;
+}> {
+  const projectId = threadRow.projectId;
+  if (!projectId) return {};
+
+  // Get the first repository linked to the project
+  const [repo] = await db
+    .select()
+    .from(repository)
+    .where(eq(repository.projectId, projectId))
+    .limit(1);
+
+  if (!repo) return {};
+
+  const repoFullName = repo.owner ? `${repo.owner}/${repo.name}` : repo.name;
+
+  // Try to find a GitHub installation ID from a PR linked to this repo
+  let githubToken: string | undefined;
+  const [prRow] = await db
+    .select({ installationId: githubPr.installationId })
+    .from(githubPr)
+    .where(eq(githubPr.repoFullName, repoFullName))
+    .limit(1);
+
+  if (prRow?.installationId) {
+    try {
+      const tokenResult = await getInstallationToken(prRow.installationId);
+      githubToken = tokenResult.token;
+    } catch (err) {
+      console.warn(
+        `Failed to get installation token for ${repoFullName}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
+  // Fallback: use workspace member's GitHub OAuth token (prefer owner > admin > member)
+  if (!githubToken && threadRow.workspaceId) {
+    const [member] = await db
+      .select({ userId: workspaceMember.userId, role: workspaceMember.role })
+      .from(workspaceMember)
+      .where(eq(workspaceMember.workspaceId, threadRow.workspaceId))
+      .orderBy(
+        sql`CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END`,
+      )
+      .limit(1);
+
+    if (member) {
+      const [ghAccount] = await db
+        .select({ accessToken: account.accessToken })
+        .from(account)
+        .where(
+          and(
+            eq(account.userId, member.userId),
+            eq(account.providerId, "github"),
+          ),
+        )
+        .limit(1);
+
+      if (ghAccount?.accessToken) {
+        githubToken = ghAccount.accessToken;
+      }
+    }
+  }
+
+  return {
+    repositoryUrl: repo.url,
+    branch: repo.defaultBranch ?? undefined,
+    githubToken,
+  };
+}
