@@ -8,7 +8,7 @@
 When the daemon spawns an agent harness (e.g., Claude CLI) inside a sandbox, the agent runs in **pipe mode** — no PTY is allocated:
 
 ```
-Daemon (sandbox entrypoint)
+Fennec Daemon (sandbox entrypoint)
   └─ cat prompt.txt | claude -p --output-format stream-json
        ↑ stdin: pipe (prompt file)         ↑ stdout: pipe (JSON events → API)
 ```
@@ -38,24 +38,31 @@ This is a **core differentiator** — most agent platforms treat execution as a 
 ## Current Architecture Constraint
 
 ```
-┌──────────────────────────────────┐
-│          Sandbox (VM/Container)  │
-│                                  │
-│  ┌─────────────┐                 │
-│  │   Daemon     │ ← Unix socket  │
-│  │  (node)      │   (commands)   │
-│  │    │         │                │
-│  │    └─ Agent  │ ← pipe mode   │
-│  │      (claude)│   (no PTY)    │
-│  └─────────────┘                 │
-│                                  │
-│  No shell server running.        │
-│  No way to open a second         │
-│  interactive session.            │
-└──────────────────────────────────┘
+┌──────────────────────────────────────┐
+│          Sandbox (VM/Container)      │
+│                                      │
+│  ┌──────────────────────┐            │
+│  │   Fennec Daemon      │            │
+│  │  (node, /home/user/  │            │
+│  │   .fennec/daemon.js) │            │
+│  │    │                 │            │
+│  │    └─ Agent          │ ← pipe     │
+│  │      (claude CLI)    │   mode     │
+│  └──────────┬───────────┘            │
+│             │                        │
+│     Unix socket                      │
+│  /tmp/fennec-daemon.sock             │
+│             │                        │
+│  Receives commands from API          │
+│  POSTs results to /api/daemon-event  │
+│                                      │
+│  No shell server running.            │
+│  No way to open a second             │
+│  interactive session.                │
+└──────────────────────────────────────┘
 ```
 
-The daemon is the sole entrypoint. It communicates with the API via HTTP and receives commands via a Unix socket. The agent process is its child, using piped stdio. There is no PTY server, no SSH daemon, and no terminal multiplexer running alongside.
+The Fennec daemon is the sole entrypoint. It communicates with the API server via HTTP POST (outbound results) and receives commands via a Unix socket at `/tmp/fennec-daemon.sock`. The agent process is its child, using piped stdio. The constraint is specifically about **interactive terminal access** — there is no PTY server, no SSH daemon, and no terminal multiplexer running alongside the daemon.
 
 ## Proposed Solution
 
@@ -68,11 +75,12 @@ Add a lightweight **WebSocket-to-PTY bridge** that runs alongside the daemon ins
 │              Sandbox (VM/Container)       │
 │                                          │
 │  ┌─────────────┐    ┌─────────────────┐  │
-│  │   Daemon     │    │  PTY Server     │  │
-│  │  (node)      │    │  (node)         │  │
-│  │    │         │    │    │            │  │
-│  │    └─ Agent  │    │    └─ /bin/bash │  │
-│  │      (claude)│    │      (PTY)      │  │
+│  │ Fennec       │    │  PTY Server     │  │
+│  │ Daemon       │    │  (node)         │  │
+│  │  (node)      │    │    │            │  │
+│  │    │         │    │    └─ /bin/bash │  │
+│  │    └─ Agent  │    │      (PTY)      │  │
+│  │      (claude)│    │                 │  │
 │  └─────────────┘    └────────┬────────┘  │
 │                              │ WebSocket  │
 └──────────────────────────────┼────────────┘

@@ -8,7 +8,9 @@
 File: `packages/sandbox/src/provider.ts`
 
 ```typescript
-function getSandboxProvider(provider: SandboxProvider): ISandboxProvider {
+async function getSandboxProvider(
+  provider: SandboxProvider,
+): Promise<ISandboxProvider> {
   switch (provider) {
     case "e2b":
       return new E2BProvider();
@@ -21,6 +23,8 @@ function getSandboxProvider(provider: SandboxProvider): ISandboxProvider {
   }
 }
 ```
+
+Providers are lazy-loaded via dynamic `import()` to avoid loading unused SDKs.
 
 ### Provider Interface
 
@@ -43,7 +47,7 @@ interface ISandboxSession {
   readonly homeDir: string;
   readonly repoDir: string;
   hibernate(): Promise<void>;
-  runCommand(command: string, options?): Promise<string>;
+  runCommand(command: string, options?): Promise<CommandResult>;
   runBackgroundCommand(command: string, options?): Promise<void>;
   shutdown(): Promise<void>;
   readTextFile(path: string): Promise<string>;
@@ -60,9 +64,11 @@ interface ISandboxSession {
 ### Providers
 
 - **E2B** — primary production provider, cloud VMs with auto-pause
-- **Daytona** — alternative cloud provider
+- **Daytona** — alternative cloud provider (`packages/sandbox/src/providers/daytona.ts`)
 - **Docker** — local development/testing
 - **Mock** — unit tests
+
+Default provider is read from `SANDBOX_PROVIDER` env var, falling back to `"docker"`.
 
 ## Lifecycle Flow
 
@@ -70,11 +76,12 @@ interface ISandboxSession {
 stateDiagram-v2
     [*] --> Provisioning: getOrCreateSandbox(null)
     Provisioning --> ProvisioningDone: VM created
-    ProvisioningDone --> CloningRepo: gitCloneRepo()
-    CloningRepo --> InstallingAgent: setupSandboxOneTime()
-    InstallingAgent --> InstallingSandboxScripts: installDaemon()
-    InstallingSandboxScripts --> RunningSetupScript: terragon-setup.sh
-    RunningSetupScript --> Running: Setup complete
+    ProvisioningDone --> CloningRepo: setupSandboxOneTime()
+    CloningRepo --> ConfiguringGit: git config + branch
+    ConfiguringGit --> InstallingDaemon: installDaemon()
+    InstallingDaemon --> StartingDaemon: startDaemon()
+    StartingDaemon --> WaitingReady: waitForDaemonReady()
+    WaitingReady --> Running: Daemon ready via Unix socket ping
     Running --> Running: Agent working
     Running --> Paused: Sandbox hibernated
     Paused --> Running: Resume (getOrCreateSandbox(id))
@@ -82,66 +89,97 @@ stateDiagram-v2
     state Running {
         [*] --> EveryTimeSetup: setupSandboxEveryTime()
         EveryTimeSetup --> DaemonRunning: Daemon active
-        DaemonRunning --> AgentExecuting: Command received
+        DaemonRunning --> AgentExecuting: Command received via Unix socket
         AgentExecuting --> DaemonRunning: Agent complete
     }
 ```
 
 ## Status Tracking
 
-Stored in `thread.sandbox_status` and `thread.booting_substatus`:
+Stored in `thread.sandbox_status`:
 
 ```
-sandbox_status: "provisioning" → "booting" → "running" → "paused" → "killed"
-
-booting_substatus:
-  "provisioning" → "provisioning-done" → "cloning-repo" →
-  "installing-agent" → "installing-sandbox-scripts" →
-  "running-setup-script" → "booting-done"
+sandbox_status: "provisioning" → "booting" → "running" → "paused" → "hibernated" → "stopped" → "error"
 ```
 
-Status updates are pushed via `onStatusUpdate` callback → updates DB → broadcasts via PartyKit.
+The `bootingSubstatus` field provides detailed progress messages during setup (e.g., "Cloning repository...", "Installing daemon...", "Starting daemon...").
+
+Status updates are pushed via `onStatusUpdate` callback → updates DB → broadcasts via WebSocket.
+
+## Sandbox Manager
+
+File: `apps/api/src/services/sandbox-manager.ts` — `getOrCreateSandboxForThread()`
+
+This is the API-level orchestrator that wraps provider calls:
+
+1. Opens a DB transaction with `FOR UPDATE` lock on the thread row (prevents concurrent sandbox creation)
+2. Checks for existing sandbox in error/stopped state → marks for cleanup
+3. Updates thread status to `provisioning`
+4. Calls `getOrCreateSandbox()` from `@fennec/sandbox`
+5. Runs one-time setup (new sandbox) or every-time setup (resume)
+6. Installs and starts daemon
+7. Returns sandbox session
 
 ## Create Flow (New Sandbox)
-
-File: `packages/sandbox/src/sandbox.ts` → `getOrCreateSandbox()`
 
 ### 1. Provision VM
 
 ```typescript
 const sandbox = await provider.getOrCreateSandbox(null, options);
-// → onStatusUpdate({ sandboxStatus: "booting", bootingStatus: "provisioning-done" })
 ```
 
-### 2. Every-Time Setup (`setupSandboxEveryTime`)
+### 2. One-Time Setup (`setupSandboxOneTime`)
 
-File: `packages/sandbox/src/setup.ts:204-233`
-
-Runs on both create and resume:
-
-1. **Git credentials**: Writes `~/.git-credentials` with GitHub token
-2. **Agent config files**: Updates credentials, system prompt, MCP config
-3. **Daemon update**: Checks hash, updates if outdated (resume only)
-4. **Daemon restart**: Restarts if not running (resume only)
-
-### 3. One-Time Setup (`setupSandboxOneTime`)
-
-File: `packages/sandbox/src/setup.ts:74-145`
+File: `packages/sandbox/src/setup.ts`
 
 Only runs on sandbox creation:
 
-1. **Profile setup**: Writes `~/.profile` with `ulimit -c 0`
-2. **Git clone**: `git clone --filter=blob:none --no-recurse-submodules --branch {base} https://github.com/{repo}.git {repoDir}`
-3. **Git config**: Sets user.name, user.email, core.pager=cat
-4. **Branch creation**: Creates unique branch `{smartName}-{hash}` (or checks out existing)
+1. **Profile setup**: Writes `~/.profile` with `export FENNEC=true`, PATH setup
+2. **Git clone**: `git clone --filter=blob:none --no-recurse-submodules {url} {repoDir}` with retry (3 attempts with 2s/5s/10s delays on network errors)
+3. **Git config**: Sets `user.name` (default: "Fennec"), `user.email` (default: "fennec@fennec.dev"), `core.pager=cat`
+4. **Branch creation**: Creates `fennec/{threadId}-{nanoid(6)}` branch (from `origin/{branch}` if specified)
 5. **Git clean**: `git clean -fxd`
-6. **Daemon install** (parallel with setup script):
-   - Write daemon binary to `/tmp/terragon-daemon.mjs`
-   - Write MCP server to `/tmp/terry-mcp-server.mjs`
-   - Write MCP config JSON
-   - Start daemon process (background)
-   - Wait for daemon ready (ping check, 20 attempts × 500ms)
-7. **Setup script**: Run `terragon-setup.sh` (or custom script) with timeout
+
+### 3. Every-Time Setup (`setupSandboxEveryTime`)
+
+File: `packages/sandbox/src/setup.ts`
+
+Runs on both create and resume:
+
+1. **Git credentials**: Writes `~/.git-credentials` with GitHub token, configures `credential.helper store`
+
+### 4. Daemon Installation
+
+File: `packages/sandbox/src/daemon.ts`
+
+Files installed to `/home/user/.fennec/` (`DAEMON_DIR`):
+
+| File                                | Content                                              |
+| ----------------------------------- | ---------------------------------------------------- |
+| `/home/user/.fennec/daemon.js`      | Bundled daemon binary                                |
+| `/home/user/.fennec/mcp-server.mjs` | Bundled MCP server                                   |
+| `/home/user/.fennec/mcp.json`       | MCP config (Fennec server + user-configured servers) |
+| `/home/user/.fennec/daemon.hash`    | SHA-256 hash for update detection                    |
+| `/home/user/.fennec/daemon.pid`     | PID file for process management                      |
+| `/home/user/.fennec/daemon.log`     | Daemon stdout/stderr                                 |
+
+### 5. Daemon Start
+
+```bash
+cd /home/user/.fennec && node /home/user/.fennec/daemon.js \
+  [--mcp-config /home/user/.fennec/mcp.json] \
+  > /home/user/.fennec/daemon.log 2>&1 &
+```
+
+PID is written to `/home/user/.fennec/daemon.pid`.
+
+### 6. Daemon Ready Check
+
+`waitForDaemonReady()` probes the Unix socket at `/tmp/fennec-daemon.sock`:
+
+- Sends a `{"type":"ping"}` message via `socat`
+- Retries up to 20 times with 500ms intervals (10s total timeout)
+- Fails with error if daemon doesn't respond
 
 ## Resume Flow (Existing Sandbox)
 
@@ -150,60 +188,55 @@ const sandbox = await provider.getOrCreateSandbox(existingId, options);
 ```
 
 1. Provider resumes/wakes the VM
-2. `setupSandboxEveryTime()` runs (git creds, agent config, daemon check)
-3. Skip one-time setup (no clone, no branch, no daemon install)
-4. If `fastResume` option: skip agent config and daemon update too
+2. `setupSandboxEveryTime()` runs (git credentials refresh)
+3. Skip one-time setup (no clone, no branch)
+4. Daemon update check: compares SHA-256 hash of current daemon file vs new one
+5. If hash differs: write new bundle + hash, kill and restart daemon
 
-## Daemon Installation
+## Communication with Daemon
 
-File: `packages/sandbox/src/daemon.ts`
+Messages are sent to the daemon via Unix socket at `/tmp/fennec-daemon.sock`:
 
-### Files Written
+**From API server (turn processor / queue processor):**
 
-| File                        | Content                                         |
-| --------------------------- | ----------------------------------------------- |
-| `/tmp/terragon-daemon.mjs`  | Bundled daemon binary (from `packages/bundled`) |
-| `/tmp/terry-mcp-server.mjs` | Bundled MCP server                              |
-| `/tmp/mcp-server.json`      | Merged MCP config (user + built-in terry)       |
-| `/tmp/terragon-daemon.log`  | Daemon stdout/stderr                            |
+- Uses `writeToUnixSocket()` from `@fennec/daemon/runtime` directly
 
-### Daemon Start Command
+**From sandbox package (during setup):**
 
-```bash
-node /tmp/terragon-daemon.mjs \
-  --output-format json \
-  -u {publicUrl} \
-  --mcp-config-path /tmp/mcp-server.json \
-  >> /tmp/terragon-daemon.log 2>&1
+- Uses `sendMessageToDaemon()` from `packages/sandbox/src/daemon.ts`
+- Writes JSON envelope to temp file → pipes via `socat` to Unix socket
+
+Message envelope format:
+
+```json
+{ "id": "msg-{timestamp}-{random}", "data": "{\"type\":\"claude\",...}" }
 ```
 
-Environment vars passed: user env vars, `GH_TOKEN`, agent credentials, `BASH_MAX_TIMEOUT_MS=60000`, `TERRAGON_FEATURE_FLAGS`
+## MCP Configuration
 
-### Daemon Update Check
+File: `packages/sandbox/src/mcp-config.ts` — `buildMcpConfig()`
 
-On resume, compares SHA-256 hash of current daemon file vs new one. If different:
+Generates MCP config that tells the Claude CLI about the Fennec MCP server:
 
-1. Kill existing daemon
-2. Remove old files
-3. Install new daemon
-
-### Communication with Daemon
-
-Messages sent via writing JSON to temp file → piping to daemon's `--write` mode:
-
-```bash
-timeout 5s cat /tmp/terragon-msg-{ts}.json | node /tmp/terragon-daemon.mjs --write --timeout=5000
+```json
+{
+  "mcpServers": {
+    "fennec": {
+      "command": "node",
+      "args": ["/home/user/.fennec/mcp-server.mjs"],
+      "env": {
+        "FENNEC_TOKEN": "{daemonToken}",
+        "FENNEC_API_URL": "{apiUrl}",
+        "FENNEC_WORKSPACE_ID": "{workspaceId}",
+        "FENNEC_PROJECT_ID": "{projectId}",
+        "FENNEC_THREAD_ID": "{threadId}"
+      }
+    }
+  }
+}
 ```
 
-## Setup Script
-
-File: `packages/sandbox/src/setup.ts` → `runSetupScript()`
-
-1. Checks for `terragon-setup.sh` in repo root (or uses custom script from environment settings)
-2. Runs with timeout (`terragonSetupScriptTimeoutMs`)
-3. Environment includes: user env vars, `GH_TOKEN`, agent credentials, `CI=true`, `TERM=xterm`
-4. Stdout/stderr captured and reported on failure
-5. Git status logged before and after for debugging
+Written to `/home/user/.fennec/mcp.json` during daemon installation.
 
 ## Agent Config Files
 
@@ -247,22 +280,16 @@ After agent completes, the server:
 File: `packages/sandbox/src/env.ts`
 
 ```typescript
-function getEnv({ userEnv, githubAccessToken, agentCredentials, overrides }) {
+function getSandboxEnv({ ghToken, userEnvVars, agentCredentials, overrides }) {
   return {
-    TERRAGON: "true", // Indicates running in Terragon sandbox
-    GH_TOKEN: githubAccessToken, // Default GitHub token
-    ...userEnv, // User-defined env vars (override defaults)
+    FENNEC: "true", // Indicates running in Fennec sandbox
+    TERM: "xterm-256color",
+    LANG: "en_US.UTF-8",
+    GH_TOKEN: ghToken, // GitHub token
+    GITHUB_TOKEN: ghToken, // GitHub token (alt name)
+    ...userEnvVars, // User-defined env vars
     ...agentCredentials, // Agent API keys
-    ...overrides, // CI=true, TERM=xterm, etc
+    ...overrides, // Explicit overrides (highest priority)
   };
 }
 ```
-
-## Fennec-v2 Notes
-
-- The provider abstraction is clean — lift the interface, implement providers as needed
-- E2B is the production standard but consider alternatives for cost
-- The daemon installation pattern (bundled binary written to /tmp) is practical
-- Setup script convention (`terragon-setup.sh` → `fennec-setup.sh`) is user-friendly
-- Consider container images with pre-installed tools to reduce boot time
-- The blobless clone (`--filter=blob:none`) is important for large repos

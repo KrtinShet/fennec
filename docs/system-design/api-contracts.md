@@ -1,266 +1,248 @@
 # API Contracts
 
-> Key API endpoints and contracts.
-> Primary sources: `packages/cli-api-contract/src/index.ts`, `apps/www/src/app/api/`, `apps/www/src/server-actions/`
+> REST API surface, daemon message protocol, MCP server tools, and CLI API.
+> Primary sources: `apps/api/src/routes/`, `packages/mcp-server/src/`, `packages/daemon/`
 
-## CLI API (ORPC Contract)
+## API Architecture
 
-File: `packages/cli-api-contract/src/index.ts`
-Route: `apps/www/src/app/api/cli/[[...slug]]/route.ts`
-Router: `apps/www/src/server/orpc/cli-router.ts`
+Fennec v2 uses a **Hono.js REST API** server running on port 3001. The Next.js frontend on port 3000 proxies `/api/*` requests to the API server.
 
-### `threads.list`
+Route files live in `apps/api/src/routes/`. Each route delegates to a service in `apps/api/src/services/` for business logic.
 
-```typescript
-Input:  { repo?: string }
-Output: Array<{
-  id: string;
-  name: string | null;
-  branchName: string | null;
-  githubRepoFullName: string | null;
-  githubPRNumber: number | null;
-  status: string;
-  updatedAt: Date;
-  isUnread: boolean;
-  hasChanges?: boolean;
-}>
-```
+## Authentication Patterns
 
-### `threads.detail`
+| Auth Type      | Mechanism                                        | Routes                                                |
+| -------------- | ------------------------------------------------ | ----------------------------------------------------- |
+| Public         | None                                             | `/health`, `/ready`, `/metrics`, `/auth/**`, `/ws/**` |
+| Daemon token   | `X-Daemon-Token` or `Bearer` header              | `POST /daemon-event`                                  |
+| Webhook        | HMAC-SHA256 signature                            | `POST /webhooks/github`                               |
+| Session cookie | `better-auth.session_token` via `authMiddleware` | All other routes                                      |
 
-```typescript
-Input:  { threadId: string }
-Output: {
-  threadId: string;
-  sessionId: string | null;
-  name: string | null;
-  branchName: string | null;
-  baseBranchName: string | null;
-  githubRepoFullName: string | null;
-  githubPRNumber: number | null;
-  jsonl: any[] | null;  // Full message history
-  agent: AIAgent;
-  hasChanges?: boolean;
-}
-```
+See [auth-flow.md](./auth-flow.md) for details.
 
-### `threads.create`
+## REST API Routes
 
-```typescript
-Input:  {
-  message: string;
-  githubRepoFullName: string;
-  repoBaseBranchName?: string;
-  createNewBranch?: boolean;
-  mode?: "plan" | "execute";
-  model?: AIModelExternal;
-}
-Output: {
-  threadId: string;
-  branchName: string | null;
-}
-```
+### Health & Monitoring
 
-### `auth.whoami`
+| Method | Path           | Description      |
+| ------ | -------------- | ---------------- |
+| GET    | `/api/health`  | Health check     |
+| GET    | `/api/ready`   | Readiness check  |
+| GET    | `/api/metrics` | Metrics endpoint |
 
-```typescript
-Input:  void
-Output: { userId: string }
-```
+### Workspaces
 
-### Error Types
+| Method | Path                               | Description            |
+| ------ | ---------------------------------- | ---------------------- |
+| GET    | `/api/workspaces`                  | List user's workspaces |
+| POST   | `/api/workspaces`                  | Create workspace       |
+| GET    | `/api/workspaces/:id`              | Get workspace by ID    |
+| PUT    | `/api/workspaces/:id`              | Update workspace       |
+| DELETE | `/api/workspaces/:id`              | Delete workspace       |
+| GET    | `/api/workspaces/:id/members`      | List workspace members |
+| POST   | `/api/workspaces/:id/members`      | Add member             |
+| PUT    | `/api/workspaces/:id/members/:mid` | Update member role     |
+| DELETE | `/api/workspaces/:id/members/:mid` | Remove member          |
 
-```typescript
-errors: {
-  UNAUTHORIZED: "Unauthorized",
-  NOT_FOUND: "Not found",
-  INTERNAL_ERROR: "Internal server error",
-  RATE_LIMIT_EXCEEDED: "Rate limit exceeded",
-}
-```
+### Projects
+
+| Method | Path                            | Description       |
+| ------ | ------------------------------- | ----------------- |
+| GET    | `/api/workspaces/:wid/projects` | List projects     |
+| POST   | `/api/workspaces/:wid/projects` | Create project    |
+| GET    | `/api/projects/:id`             | Get project by ID |
+| PUT    | `/api/projects/:id`             | Update project    |
+| DELETE | `/api/projects/:id`             | Delete project    |
+| POST   | `/api/projects/:id/archive`     | Archive project   |
+
+### Threads
+
+| Method | Path                                           | Description                             |
+| ------ | ---------------------------------------------- | --------------------------------------- |
+| GET    | `/api/projects/:pid/threads`                   | List threads in project                 |
+| POST   | `/api/projects/:pid/threads`                   | Create thread                           |
+| GET    | `/api/projects/:pid/threads/:id`               | Get thread by ID                        |
+| PUT    | `/api/projects/:pid/threads/:id`               | Update thread                           |
+| DELETE | `/api/projects/:pid/threads/:id`               | Delete thread                           |
+| POST   | `/api/projects/:pid/threads/:id/archive`       | Archive thread                          |
+| GET    | `/api/threads/:id`                             | Get thread (CLI-friendly, no projectId) |
+| PUT    | `/api/threads/:id`                             | Update thread (CLI-friendly)            |
+| GET    | `/api/threads/:id/messages`                    | Get thread messages                     |
+| POST   | `/api/threads/:id/messages`                    | Create message                          |
+| GET    | `/api/threads/:id/turns`                       | Get thread turns                        |
+| POST   | `/api/threads/:id/dispatch`                    | Send message & dispatch to agent        |
+| POST   | `/api/threads/:id/stop`                        | Stop running agent                      |
+| POST   | `/api/threads/:id/complete`                    | Mark thread complete                    |
+| POST   | `/api/threads/:id/reopen`                      | Reopen completed thread                 |
+| POST   | `/api/threads/:id/messages/sync`               | Sync local CLI messages                 |
+| POST   | `/api/projects/:pid/threads/:id/messages/sync` | Sync messages (project-scoped)          |
+| GET    | `/api/projects/:pid/threads/:id/session`       | Get session data                        |
+
+### Thread Locking
+
+| Method | Path                                  | Description                      |
+| ------ | ------------------------------------- | -------------------------------- |
+| POST   | `/api/threads/:id/lock`               | Acquire lock                     |
+| DELETE | `/api/threads/:id/lock`               | Release lock                     |
+| GET    | `/api/threads/:id/lock`               | Get lock status                  |
+| GET    | `/api/projects/:pid/threads/:id/lock` | Get lock status (project-scoped) |
+
+### Thread GitHub Integration
+
+| Method | Path                          | Description     |
+| ------ | ----------------------------- | --------------- |
+| GET    | `/api/threads/:id/pr`         | Get PR info     |
+| GET    | `/api/threads/:id/prs`        | List PRs        |
+| GET    | `/api/threads/:id/check-runs` | List check runs |
+
+### Tasks
+
+| Method | Path                                  | Description                                 |
+| ------ | ------------------------------------- | ------------------------------------------- |
+| GET    | `/api/projects/:pid/tasks`            | List tasks (filterable by status, priority) |
+| POST   | `/api/projects/:pid/tasks`            | Create task                                 |
+| GET    | `/api/projects/:pid/tasks/:id`        | Get task                                    |
+| PUT    | `/api/projects/:pid/tasks/:id`        | Update task                                 |
+| DELETE | `/api/projects/:pid/tasks/:id`        | Delete task                                 |
+| POST   | `/api/projects/:pid/tasks/:id/assign` | Assign task                                 |
+| POST   | `/api/projects/:pid/tasks/:id/retry`  | Retry failed task                           |
+
+### Sprints
+
+| Method | Path                                      | Description         |
+| ------ | ----------------------------------------- | ------------------- |
+| GET    | `/api/projects/:pid/sprints`              | List sprints        |
+| POST   | `/api/projects/:pid/sprints`              | Create sprint       |
+| GET    | `/api/projects/:pid/sprints/:id`          | Get sprint          |
+| PUT    | `/api/projects/:pid/sprints/:id`          | Update sprint       |
+| DELETE | `/api/projects/:pid/sprints/:id`          | Delete sprint       |
+| GET    | `/api/projects/:pid/sprints/:id/progress` | Get sprint progress |
+| POST   | `/api/projects/:pid/sprints/:id/start`    | Start sprint        |
+| POST   | `/api/projects/:pid/sprints/:id/complete` | Complete sprint     |
+
+### Credentials
+
+| Method | Path                               | Description       |
+| ------ | ---------------------------------- | ----------------- |
+| GET    | `/api/workspaces/:wid/credentials` | List credentials  |
+| POST   | `/api/workspaces/:wid/credentials` | Create credential |
+| PUT    | `/api/credentials/:id`             | Update credential |
+| DELETE | `/api/credentials/:id`             | Delete credential |
+
+### Settings
+
+| Method | Path                                 | Description           |
+| ------ | ------------------------------------ | --------------------- |
+| GET    | `/api/workspaces/:wid/settings`      | Get all settings      |
+| GET    | `/api/workspaces/:wid/settings/:key` | Get single setting    |
+| PUT    | `/api/workspaces/:wid/settings`      | Bulk update settings  |
+| PUT    | `/api/workspaces/:wid/settings/:key` | Update single setting |
+| DELETE | `/api/workspaces/:wid/settings/:key` | Delete setting        |
+
+### Knowledge Base
+
+| Method | Path                                          | Description      |
+| ------ | --------------------------------------------- | ---------------- |
+| GET    | `/api/workspaces/:wid/knowledge`              | List documents   |
+| GET    | `/api/workspaces/:wid/knowledge/search?q=...` | Search documents |
+| GET    | `/api/workspaces/:wid/knowledge/:id`          | Get document     |
+| POST   | `/api/workspaces/:wid/knowledge`              | Create document  |
+| PUT    | `/api/workspaces/:wid/knowledge/:id`          | Update document  |
+| DELETE | `/api/workspaces/:wid/knowledge/:id`          | Delete document  |
+
+### Environment Variables
+
+| Method | Path                         | Description    |
+| ------ | ---------------------------- | -------------- |
+| GET    | `/api/repositories/:rid/env` | List env vars  |
+| POST   | `/api/repositories/:rid/env` | Create env var |
+| PUT    | `/api/env/:id`               | Update env var |
+| DELETE | `/api/env/:id`               | Delete env var |
+
+### Sandbox Management
+
+| Method | Path                                  | Description          |
+| ------ | ------------------------------------- | -------------------- |
+| GET    | `/api/threads/:tid/sandbox/status`    | Get sandbox status   |
+| POST   | `/api/threads/:tid/sandbox/extend`    | Extend sandbox life  |
+| POST   | `/api/threads/:tid/sandbox/hibernate` | Hibernate sandbox    |
+| GET    | `/api/threads/:tid/sandbox/env`       | Get sandbox env vars |
+| POST   | `/api/threads/:tid/sandbox/keepalive` | Keepalive heartbeat  |
+
+### Other Routes
+
+| File              | Path prefix | Description                  |
+| ----------------- | ----------- | ---------------------------- |
+| `activity.ts`     | `/api/...`  | Activity feed                |
+| `admin.ts`        | `/api/...`  | Admin operations             |
+| `automation.ts`   | `/api/...`  | Workflow automations         |
+| `billing.ts`      | `/api/...`  | Billing management           |
+| `budget.ts`       | `/api/...`  | Budget tracking              |
+| `cost.ts`         | `/api/...`  | Cost tracking                |
+| `dashboard.ts`    | `/api/...`  | Dashboard data               |
+| `flow.ts`         | `/api/...`  | Workflow flows               |
+| `github-repos.ts` | `/api/...`  | GitHub repository management |
+| `harnesses.ts`    | `/api/...`  | Test harness configuration   |
+| `integrations.ts` | `/api/...`  | Third-party integrations     |
+| `mcp-config.ts`   | `/api/...`  | MCP server configuration     |
+| `onboarding.ts`   | `/api/...`  | Onboarding flow              |
+| `personas.ts`     | `/api/...`  | Agent personas               |
+| `repository.ts`   | `/api/...`  | Repository management        |
+| `setup-script.ts` | `/api/...`  | Sandbox setup scripts        |
+| `skills.ts`       | `/api/...`  | Agent skills                 |
+| `templates.ts`    | `/api/...`  | Thread/task templates        |
+| `thread-queue.ts` | `/api/...`  | Thread queue management      |
+| `webhook-flow.ts` | `/api/...`  | Webhook-triggered flows      |
+
+### GitHub Webhooks
+
+| Method | Path                   | Auth           | Description                 |
+| ------ | ---------------------- | -------------- | --------------------------- |
+| POST   | `/api/webhooks/github` | HMAC signature | GitHub App webhook receiver |
+
+Handles: PR events, comment events (mentions), check run events. Creates threads from `@fennec` mentions and triggers workflow automations.
+
+### CLI Auth
+
+| Method | Path            | Auth   | Description             |
+| ------ | --------------- | ------ | ----------------------- |
+| GET    | `/api/auth/cli` | Cookie | Browser-based CLI login |
+
+### CLI API (ORPC)
+
+File: `apps/api/src/routes/cli.ts`
+
+An ORPC contract is defined at `/api/cli/*` for structured CLI-to-server communication. Currently returns 501 — CLI commands use the standard REST routes directly.
+
+The ORPC router defines handlers for:
+
+- `auth.{login, status, session}` — identity
+- `threads.{list, create, show, getMessages}` — thread operations
+- `tasks.{list, show}` — task queries
+- `session.{lock, unlock, status, pull, push, sync}` — session management
+- `dashboard.overview` — project overview
 
 ## Daemon Event API
 
 Route: `POST /api/daemon-event`
-Auth: `X-Daemon-Token` header
+Auth: `X-Daemon-Token` header (or `Authorization: Bearer`)
 
 ```typescript
 // Request body
-type DaemonEventAPIBody = {
+{
   threadId: string;
   threadChatId: string;
   messages: ClaudeMessage[];
-  timezone: string;
-};
-```
-
-This is the primary data ingestion endpoint. The daemon inside each sandbox POSTs batched agent output here.
-
-## Internal APIs
-
-### Broadcast Auth
-
-Route: `GET /api/internal/broadcast?channel={channel}`
-Auth: `X-Daemon-Token` or `Authorization: Bearer <token>`
-Purpose: Validates whether a client can connect to a broadcast channel
-
-### Daemon Token
-
-Route: `/api/internal/daemon-token`
-Purpose: Issue/validate daemon authentication tokens
-
-### Sandbox Keepalive
-
-Route: `POST /api/internal/broadcast/sandbox/keepalive`
-Auth: `Authorization: Bearer <token>`
-
-```typescript
-Body: {
-  sandboxId: string;
-  threadId: string;
+  timezone: string;        // default "UTC"
+  messageId?: string;      // idempotency key
 }
 ```
 
-### Sandbox Environment
+Features:
 
-Route: `POST /api/internal/broadcast/sandbox/env`
-Auth: `Authorization: Bearer <token>`
-
-```typescript
-Body: {
-  sandboxId: string;
-  threadId: string;
-}
-Response: {
-  environmentVariables: Record<string, string>;
-}
-```
-
-## Proxy APIs
-
-These proxy agent API calls through the server for billing/metering:
-
-| Route                   | Target         | Purpose                    |
-| ----------------------- | -------------- | -------------------------- |
-| `/api/proxy/anthropic`  | Anthropic API  | Claude usage metering      |
-| `/api/proxy/google`     | Google AI API  | Gemini usage metering      |
-| `/api/proxy/openai`     | OpenAI API     | Codex usage metering       |
-| `/api/proxy/openrouter` | OpenRouter API | Multi-model usage metering |
-
-Each proxy:
-
-1. Authenticates the request (daemon token)
-2. Forwards to the provider API
-3. Logs usage events to `usage_events` table
-4. Returns the response
-
-## Webhook APIs
-
-### GitHub Webhooks
-
-Route: `POST /api/webhooks/github`
-Handles:
-
-- `@terragon` mentions in issues/PRs/comments → creates threads
-- PR events (opened, closed, merged) → updates `github_pr` table, triggers automations
-- Check run events → updates `github_check_run` table
-
-### Slack Webhooks
-
-Route: `POST /api/webhooks/slack`
-Handles:
-
-- `@terragon` mentions → creates threads
-- Slash commands
-
-### Stripe Webhooks
-
-Handled by Better Auth's Stripe plugin:
-
-- Subscription events
-- Credit top-up events
-- Checkout session events (promo codes)
-
-## Server Actions (Next.js)
-
-Server actions are the primary API surface for the web app. Located in `apps/www/src/server-actions/`.
-
-### Thread Operations
-
-| Action             | File                    | Purpose                   |
-| ------------------ | ----------------------- | ------------------------- |
-| `newThread`        | `new-thread.ts`         | Create new thread         |
-| `followUp`         | `follow-up.ts`          | Send follow-up message    |
-| `stopThread`       | `stop-thread.ts`        | Stop running agent        |
-| `deleteThread`     | `delete-thread.ts`      | Delete thread             |
-| `archiveThread`    | `archive-thread.ts`     | Archive thread            |
-| `retryThread`      | `retry-thread.ts`       | Retry failed thread       |
-| `redoThread`       | `redo-thread.ts`        | Redo thread from scratch  |
-| `forkThread`       | `fork-thread.ts`        | Fork into new thread      |
-| `getThread`        | `get-thread.ts`         | Get thread details        |
-| `getThreads`       | `get-threads.ts`        | List user's threads       |
-| `readThread`       | `read-thread.ts`        | Mark as read              |
-| `updateThreadName` | `update-thread-name.ts` | Rename thread             |
-| `draftThread`      | `draft-thread.ts`       | Save/update draft         |
-| `scheduledThread`  | `scheduled-thread.ts`   | Schedule thread execution |
-| `approvePlan`      | `approve-plan.ts`       | Approve agent's plan      |
-
-### Settings & Config
-
-| Action                   | Purpose                        |
-| ------------------------ | ------------------------------ |
-| `userSettings`           | Update user preferences        |
-| `userFlags`              | Update feature flags           |
-| `userRepos`              | List accessible GitHub repos   |
-| `createEnvironment`      | Create repo environment config |
-| `deleteEnvironment`      | Delete environment             |
-| `environmentVariables`   | Manage env vars                |
-| `environmentSetupScript` | Manage setup script            |
-| `mcpConfig`              | Manage MCP server config       |
-| `threadVisibility`       | Set thread visibility          |
-
-### Credentials
-
-| Action            | Purpose                           |
-| ----------------- | --------------------------------- |
-| `credentials`     | Manage agent provider credentials |
-| `userCredentials` | Get credential status             |
-| `claudeOauth`     | Claude OAuth flow                 |
-| `codexAuth`       | Codex/OpenAI OAuth flow           |
-| `cliApiToken`     | CLI API token management          |
-
-### Billing
-
-| Action              | Purpose             |
-| ------------------- | ------------------- |
-| `billing`           | Billing info        |
-| `subscription`      | Manage subscription |
-| `credits`           | Credit operations   |
-| `creditBreakdown`   | Usage breakdown     |
-| `userCreditBalance` | Current balance     |
-
-### GitHub Integration
-
-| Action              | Purpose                |
-| ------------------- | ---------------------- |
-| `pullRequest`       | PR operations          |
-| `markPrReady`       | Mark draft PR as ready |
-| `fixGithubChecks`   | Re-run check runs      |
-| `githubFileContent` | Read file from GitHub  |
-| `githubTreeSearch`  | Search repo file tree  |
-
-### Other
-
-| Action                  | Purpose              |
-| ----------------------- | -------------------- |
-| `automations`           | CRUD automations     |
-| `feedback`              | Submit feedback      |
-| `onboarding`            | Onboarding flow      |
-| `slack`                 | Slack integration    |
-| `stats`                 | Usage statistics     |
-| `transcribeAudio`       | Audio transcription  |
-| `generateFileUploadUrl` | R2 pre-signed URLs   |
-| `retryGitCheckpoint`    | Retry failed git ops |
+- **Idempotency**: If `messageId` is provided, checks for duplicate delivery within 5 minutes
+- **Realtime broadcast**: After DB insert, broadcasts agent output, status changes, and turn completions via WebSocket
+- **Fire-and-forget**: Broadcast errors are logged but don't fail the request
 
 ## Daemon Message Protocol
 
@@ -288,7 +270,7 @@ Server actions are the primary API surface for the web app. Located in `apps/www
 
 ```typescript
 // System init
-{ type: "system"; subtype: "init"; session_id: string; tools: string[] }
+{ type: "system"; subtype: "init"; session_id: string; tools: string[]; mcp_servers?: unknown }
 
 // Agent message
 { type: "assistant"; message: MessageParam; parent_tool_use_id: string | null; session_id: string }
@@ -313,10 +295,45 @@ Server actions are the primary API surface for the web app. Located in `apps/www
 { type: "custom-error"; session_id: null; duration_ms: number; error_info?: string }
 ```
 
-## Fennec-v2 Notes
+## MCP Server Tools
 
-- The ORPC CLI contract is clean — lift it and extend
-- Server actions are the right pattern for Next.js App Router
-- The daemon event API is the critical integration point — keep it simple
-- Proxy APIs are only needed if doing server-side billing/metering
-- Consider GraphQL or tRPC as alternatives to ORPC if more familiar
+Package: `packages/mcp-server/`
+Transport: stdio (runs inside sandbox, agent connects via MCP config)
+
+| Tool                      | Description                            | Parameters                             |
+| ------------------------- | -------------------------------------- | -------------------------------------- |
+| `fennec_get_context`      | Get workspace, project, thread context | None                                   |
+| `fennec_list_tasks`       | Query tasks with filters               | `status?`, `sprintId?`, `threadId?`    |
+| `fennec_create_task`      | Create one or more tasks               | `tasks` (single object or array)       |
+| `fennec_update_task`      | Update one or more tasks               | `updates` (single object or array)     |
+| `fennec_send_message`     | Post message to a thread               | `content`, `threadId?`                 |
+| `fennec_search_knowledge` | Search workspace knowledge base        | `query`, `scope?` (skills/threads/all) |
+
+The MCP server authenticates using context injected at sandbox startup (daemon token, thread/project/workspace IDs).
+
+## Response Format
+
+All API responses follow a consistent envelope:
+
+```typescript
+// Success
+{ data: T }
+{ data: T, message: string }
+
+// Error
+{ error: { code: string, message: string } }
+```
+
+Common error codes: `UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION_ERROR`, `FORBIDDEN`, `SERVER_ERROR`.
+
+## WebSocket API
+
+WebSocket endpoints for real-time communication:
+
+| Path                                   | Channel Type | Description                |
+| -------------------------------------- | ------------ | -------------------------- |
+| `/api/ws/thread/:threadId`             | Thread       | Agent output, status       |
+| `/api/ws/user`                         | User         | Thread/task/sprint updates |
+| `/api/ws/sandbox/:sandboxId/:provider` | Sandbox      | PTY terminal I/O           |
+
+Auth: `?token=<session_token>` query parameter. See [realtime-communication.md](./realtime-communication.md) for details.

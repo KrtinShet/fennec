@@ -1,105 +1,50 @@
 # Authentication Flow
 
-> How authentication works in terragon.
-> Primary source: `apps/www/src/lib/auth.ts`, `apps/www/src/lib/auth-server.ts`, `apps/www/src/lib/auth-client.ts`
+> How authentication works in Fennec v2.
+> Primary sources: `packages/auth/src/index.ts`, `packages/auth/src/client.ts`, `apps/api/src/middleware/auth.ts`
 
 ## Authentication Stack
 
 - **Library:** [Better Auth](https://better-auth.com/)
 - **Database adapter:** Drizzle (PostgreSQL)
-- **Session duration:** 60 days, updated daily
-- **Token encryption:** All OAuth tokens encrypted at rest via `@terragon/utils/encryption`
+- **Session duration:** 60 days, refreshed if older than 1 day
+- **Framework:** Hono.js API server + Next.js frontend
 
 ## Auth Providers
 
-### 1. GitHub OAuth (Primary)
+### 1. Email & Password
+
+```typescript
+emailAndPassword: {
+  enabled: true,
+}
+```
+
+- Standard email/password sign-up and sign-in
+- No magic link, no email verification flow (yet)
+
+### 2. GitHub OAuth
 
 ```typescript
 socialProviders: {
   github: {
-    clientId: env.GITHUB_CLIENT_ID,
-    clientSecret: env.GITHUB_CLIENT_SECRET,
+    clientId: process.env.GITHUB_CLIENT_ID!,
+    clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+    scope: ["user:email", "read:user"],
   },
 }
 ```
 
-- Primary sign-in method
-- GitHub access token stored encrypted in `account` table
-- Used for repo access (cloning, pushing, PR creation)
-
-### 2. Magic Link (Email)
-
-```typescript
-magicLink({
-  expiresIn: 15 * 60, // 15 minutes
-  sendMagicLink: async ({ email, url }) => {
-    // Sends via Resend
-  },
-});
-```
-
-### 3. API Keys
-
-```typescript
-apiKey({
-  maximumNameLength: 64,
-  rateLimit: { enabled: false },
-});
-```
-
-- Stored in `apikey` table with rate limiting fields
-- Used by CLI and external integrations
-
-### 4. Bearer Token
-
-```typescript
-bearer(); // Better Auth bearer plugin
-```
-
-- For API authentication via `Authorization: Bearer <token>` header
+- OAuth sign-in via GitHub
+- Scoped to email and basic user profile
 
 ## Auth Plugins
 
-| Plugin        | Purpose                                     |
-| ------------- | ------------------------------------------- |
-| `admin()`     | Admin panel: ban/unban users, impersonation |
-| `bearer()`    | Bearer token auth for APIs                  |
-| `apiKey()`    | API key management                          |
-| `magicLink()` | Email magic link auth                       |
-| `stripe()`    | Stripe subscription integration             |
+| Plugin     | Purpose                                             |
+| ---------- | --------------------------------------------------- |
+| `bearer()` | Bearer token auth for API and WebSocket connections |
 
-## Token Encryption
-
-All OAuth tokens are encrypted before storage using `encryptToken()` from `@terragon/utils/encryption`:
-
-```typescript
-// In auth.ts databaseHooks:
-databaseHooks: {
-  account: {
-    create: {
-      before: async (account) => {
-        if (account.accessToken) {
-          account.accessToken = encryptToken(account.accessToken, env.ENCRYPTION_MASTER_KEY);
-        }
-        if (account.refreshToken) {
-          account.refreshToken = encryptToken(account.refreshToken, env.ENCRYPTION_MASTER_KEY);
-        }
-      }
-    },
-    update: {
-      before: async (account) => { /* same encryption */ }
-    }
-  }
-}
-```
-
-## User Creation Hooks
-
-When a new user signs up:
-
-1. PostHog event: `user_created`
-2. Loops CRM: create contact + send `user_created` event
-3. On account link: `maybeGrantSignupBonus()` — credit grant
+No other plugins are configured — no `admin()`, `apiKey()`, `magicLink()`, or `stripe()`.
 
 ## Session Management
 
@@ -110,88 +55,200 @@ session: {
 }
 ```
 
-Sessions stored in `session` table with:
+Sessions stored in the `session` table with `token`, `expires_at`, `user_id`.
 
-- `token` (unique)
-- `expires_at`
-- `user_id`
-- `impersonated_by` (admin feature)
-
-## API Authentication Flows
-
-### Web App (Server Actions)
-
-- Better Auth session cookie
-- Server actions use `getSession()` to validate
-
-### CLI
-
-- ORPC contract at `/api/cli/[[...slug]]`
-- Authenticated via API key or bearer token
-- `whoami` endpoint for identity discovery
-
-### Daemon → Server
-
-- Each daemon gets a `token` when spawned
-- POSTs to `/api/daemon-event` with `X-Daemon-Token` header
-- Token validated by `getUserIdOrNullFromDaemonToken()`
-
-### Broadcast (PartyKit)
-
-- WebSocket: `?token=...` or `?apiKey=...` query param
-- HTTP POST: `X-Terragon-Secret` header (internal shared secret)
-- Both validated against `/api/internal/broadcast` endpoint
-
-### Agent Provider OAuth
-
-Separate from user auth. Stored in `agent_provider_credentials` table:
-
-| Agent    | OAuth/API Key                |
-| -------- | ---------------------------- |
-| Claude   | OAuth (Anthropic) or API key |
-| Codex    | OAuth (OpenAI) or API key    |
-| Gemini   | API key                      |
-| Amp      | API key                      |
-| Opencode | API key                      |
-
-Claude OAuth flow: `apps/www/src/lib/claude-oauth.ts`
-OpenAI OAuth flow: `apps/www/src/lib/openai-oauth.ts`
-
-## Middleware
-
-File: `apps/www/src/middleware.ts`
-
-Minimal middleware — only handles access code cookies:
-
-- If `?code=` query param on `/`, `/login`, `/invited` → set cookie, redirect without param
+The session cookie is named `better-auth.session_token`.
 
 ## Trusted Origins
 
 ```typescript
-trustedOrigins: [
-  "www.terragonlabs.com",
-  "terragonlabs.com",
-  process.env.NEXT_PUBLIC_VERCEL_BRANCH_URL, // Preview deployments
-  publicAppUrl(), // Dev mode
-];
+trustedOrigins: [process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"];
 ```
 
-## GitHub App
+## Server Configuration
 
-File: `packages/shared/src/github-app.ts`
+File: `packages/auth/src/index.ts`
 
-Separate from user GitHub OAuth. Used for:
+```typescript
+export function createAuth(db: DB) {
+  return betterAuth({
+    baseURL: process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL,
+    basePath: "/api/auth",
+    secret: process.env.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(db, { provider: "pg" }),
+    // ...providers, session, plugins
+  });
+}
+```
 
-- Repository webhooks (PR events, mentions)
-- Installation access tokens for specific repos
-- GitHub Check Runs
+The auth instance is lazily created (singleton) in the API middleware and realtime handler.
 
-Configured via `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` environment variables.
+## Client Configuration
 
-## Fennec-v2 Notes
+File: `packages/auth/src/client.ts`
 
-- Better Auth is a solid choice — reuse the setup
-- Token encryption pattern is important — keep it
-- Consider simplifying: GitHub OAuth + API keys may be sufficient initially
-- The daemon token pattern is clean for sandbox → server auth
-- GitHub App integration is needed for webhook/PR features
+```typescript
+export function createFennecAuthClient(baseURL?: string) {
+  return createAuthClient({ baseURL: baseURL ?? "" });
+}
+```
+
+Used by the Next.js frontend via `better-auth/react` — provides `useSession()`, sign-in/sign-up functions, etc.
+
+## API Authentication Patterns
+
+### Route Auth Matrix
+
+| Route Pattern               | Auth Mechanism    | Notes                                       |
+| --------------------------- | ----------------- | ------------------------------------------- |
+| `GET /api/health`           | None (public)     | Health check                                |
+| `GET /api/ready`            | None (public)     | Readiness check                             |
+| `GET /api/metrics`          | None (public)     | Metrics endpoint                            |
+| `/api/auth/**`              | None (public)     | Better Auth endpoints                       |
+| `/api/ws/**`                | None (public)     | WebSocket upgrade (auth handled separately) |
+| `POST /api/daemon-event`    | `X-Daemon-Token`  | Mounted BEFORE `authMiddleware`             |
+| `POST /api/webhooks/github` | Webhook signature | HMAC-SHA256 verification                    |
+| All other `/api/*` routes   | Session cookie    | Protected by `authMiddleware`               |
+
+### API Server Middleware (`authMiddleware`)
+
+File: `apps/api/src/middleware/auth.ts`
+
+```typescript
+const PUBLIC_PATHS = ["/health", "/ready", "/metrics"];
+const PUBLIC_PREFIXES = ["/auth/", "/ws/"];
+
+export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
+  const path = c.req.path.replace(/^\/api/, "");
+
+  // Skip auth for public paths
+  if (
+    PUBLIC_PATHS.includes(path) ||
+    PUBLIC_PREFIXES.some((p) => path.startsWith(p))
+  ) {
+    await next();
+    return;
+  }
+
+  // Validate session via Better Auth
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) {
+    return c.json(
+      { error: { code: "UNAUTHORIZED", message: "Authentication required" } },
+      401,
+    );
+  }
+
+  c.set("userId", session.user.id);
+  c.set("session", session);
+  await next();
+});
+```
+
+Key: the middleware extracts `userId` from the session and makes it available via `c.get("userId")` for all downstream route handlers.
+
+### Daemon Token Auth
+
+File: `apps/api/src/routes/daemon-event.ts`
+
+The daemon event route mounts **before** `authMiddleware` in the Hono app, so it handles its own authentication:
+
+1. Reads token from `X-Daemon-Token` header (primary) or `Authorization: Bearer` (fallback)
+2. Compares against `DAEMON_SECRET` env var using **timing-safe comparison** (SHA-256 hash + `crypto.timingSafeEqual`)
+3. Rejects with 401 if token is missing or invalid
+
+```typescript
+function timingSafeEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash("sha256").update(a).digest();
+  const hashB = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+```
+
+### GitHub Webhook Auth
+
+File: `apps/api/src/routes/github-webhook.ts`
+
+- Verifies `x-hub-signature-256` header using HMAC-SHA256 with `GITHUB_APP_WEBHOOK_SECRET`
+- Mounted before `authMiddleware` (no session required)
+
+### WebSocket Auth
+
+File: `apps/api/src/lib/realtime.ts`
+
+WebSocket connections authenticate via session token passed as a query parameter:
+
+```
+ws://localhost:3001/api/ws/thread/:threadId?token=<session_token>
+```
+
+The token is validated using Better Auth's bearer plugin:
+
+```typescript
+authValidator: async (token) => {
+  const session = await auth.api.getSession({
+    headers: new Headers({ Authorization: `Bearer ${token}` }),
+  });
+  if (!session) return null;
+  return { userId: session.user.id, workspaceId: "" };
+},
+```
+
+Channel-level authorization checks workspace membership for thread and sandbox channels.
+
+### CLI Auth
+
+File: `apps/api/src/routes/cli-auth.ts`
+
+Browser-based CLI login flow:
+
+1. CLI starts a local HTTP server
+2. Opens browser to `GET /api/auth/cli?callback=<localhost_url>`
+3. If user has a valid session cookie → redirects to callback with token + userId
+4. If not → renders a Fennec-branded login page (email/password + GitHub OAuth)
+5. After login → redirects to callback URL with session token
+
+The callback URL is validated to be a `localhost` or `127.0.0.1` address to prevent open redirect attacks.
+
+## Next.js Frontend Middleware
+
+File: `apps/web/src/middleware.ts`
+
+```typescript
+const publicPaths = ["/login", "/signup", "/api/auth"];
+
+export function middleware(request: NextRequest) {
+  // Allow public paths; redirect authenticated users away from /login, /signup
+  // Redirect unauthenticated users to /login
+  const sessionToken = request.cookies.get("better-auth.session_token");
+  if (!sessionToken) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+  return NextResponse.next();
+}
+```
+
+## Agent Credentials
+
+Stored in the `credential` table (workspace-scoped). These are API keys for AI providers used by agents in sandboxes:
+
+- Claude (Anthropic)
+- Codex (OpenAI)
+- Gemini (Google)
+- Others as configured
+
+Managed via `GET/POST /api/workspaces/:workspaceId/credentials`, `PUT/DELETE /api/credentials/:id`.
+
+These are separate from user authentication — they're workspace-level secrets injected into sandbox environments.
+
+## Environment Variables Required
+
+| Variable                    | Purpose                           |
+| --------------------------- | --------------------------------- |
+| `DATABASE_URL`              | PostgreSQL connection string      |
+| `BETTER_AUTH_SECRET`        | Session encryption secret         |
+| `BETTER_AUTH_URL`           | Auth base URL (e.g. API server)   |
+| `GITHUB_CLIENT_ID`          | GitHub OAuth app client ID        |
+| `GITHUB_CLIENT_SECRET`      | GitHub OAuth app client secret    |
+| `DAEMON_SECRET`             | Shared secret for daemon → server |
+| `GITHUB_APP_WEBHOOK_SECRET` | GitHub webhook HMAC secret        |

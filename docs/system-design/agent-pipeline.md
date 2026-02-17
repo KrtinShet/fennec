@@ -13,6 +13,8 @@
 | `amp`        | Amp CLI                  | `~/.config/amp/`      | API key via env var               |
 | `opencode`   | Opencode CLI             | `~/.config/opencode/` | API key via env var               |
 
+All agents are registered via the adapter pattern in `packages/daemon/src/registry.ts`. Each adapter implements the `IAgentAdapter` interface (`packages/daemon/src/adapter.types.ts`), which provides `buildCommand()`, `parseOutput()`, `getEnvVars()`, `getConfigDir()`, and `getRequiredEnvVars()`.
+
 ## Agent Lifecycle
 
 ```mermaid
@@ -34,25 +36,30 @@ stateDiagram-v2
     CleanUp --> [*]
 ```
 
-## Daemon Architecture (`TerragonDaemon` class)
+## Daemon Architecture (`FennecDaemon` class)
+
+File: `packages/daemon/src/daemon.ts`
 
 ### Key State
 
 ```typescript
-class TerragonDaemon {
+class FennecDaemon {
   private activeProcesses: Map<string, ActiveProcessState>; // threadChatId → state
   private messageBuffer: MessageBufferEntry[]; // Pending messages to flush
   private retryBackoff: RetryBackoff; // API retry state
-  private featureFlags: FeatureFlags; // Runtime feature flags
   private agentFrontmatterReader: AgentFrontmatterReader; // Agent metadata
+  private agentRegistry: AgentRegistry; // Adapter registry
 }
 ```
 
 ### `ActiveProcessState`
 
+File: `packages/daemon/src/types.ts`
+
 ```typescript
 type ActiveProcessState = {
-  agent: AIAgent; // Which agent type
+  agent: AIAgent; // Which agent value (e.g. "claudeCode")
+  agentType: AgentType; // Adapter key (e.g. "claude")
   threadId: string;
   threadChatId: string;
   token: string; // Auth token for API calls
@@ -67,70 +74,114 @@ type ActiveProcessState = {
 };
 ```
 
+### Unix Socket Communication
+
+The daemon listens on a Unix socket at `/tmp/fennec-daemon.sock` (defined as `defaultUnixSocketPath` in `packages/daemon/src/shared.ts`). The `DaemonRuntime` class (`packages/daemon/src/runtime.ts`) creates the socket server and dispatches parsed messages to `FennecDaemon.handleUnixSocketMessage()`.
+
+Messages sent TO the daemon (from the API server via sandbox) use `writeToUnixSocket()` from `@fennec/daemon/runtime` or `sendMessageToDaemon()` from `@fennec/sandbox` (which writes a JSON envelope to a temp file and pipes it via `socat`).
+
+## Dual Execution Paths
+
+The API server has two processors that feed work into the daemon:
+
+### Turn-Based (Conversational)
+
+File: `apps/api/src/services/turn-processor.ts` — `TurnProcessor` class
+
+- Polls for pending `threadTurn` records (2s interval, max 2 concurrent per workspace)
+- Used for thread conversations: web chat follow-ups, CLI interactions
+- Flow: pending turn → provision sandbox via `getOrCreateSandboxForThread()` → compile context via `compileContext()` → send user message to daemon via `writeToUnixSocket()`
+- Supports retry with backoff (3 retries: 3s, 10s, 30s)
+
+### Task-Based (Queue)
+
+File: `apps/api/src/services/queue.ts` — `ThreadQueueProcessor` class
+
+- Polls for queued `task` records (2s interval, max 3 concurrent, per-workspace rate limiting)
+- Used for structured task execution with dependency cascade
+- Flow: queued task → provision sandbox → build prompt from task title/description/acceptance criteria → compile context → send to daemon
+- Token bucket rate limiter: 5 tokens per workspace, 1 token refill per minute
+
+Both processors use the same sandbox provisioning (`getOrCreateSandboxForThread` in `apps/api/src/services/sandbox-manager.ts`) and daemon communication (`writeToUnixSocket` from `@fennec/daemon/runtime`).
+
+## Context Compilation
+
+File: `apps/api/src/services/context-compiler.ts` — `compileContext()`
+
+Builds a dynamic system prompt from:
+
+- **Base identity**: "Your name is Fennec. You are an autonomous coding agent..."
+- **Persona**: Custom persona or default, from `getPersona()` / `getDefaultPersona()`
+- **Skills**: Resolved via `resolveSkills()` — includes built-in skills (task proposals, work management) and user-defined skills
+- **Knowledge base**: Knowledge documents from the workspace/project
+- **Project context**: Project, repository, thread, task, and sprint metadata
+
+The compiled `systemPrompt` is sent to the daemon as a field in the daemon message and written to a temp file for the `--append-system-prompt` flag.
+
 ## Process Spawning
 
 ### `spawnAgentProcess()` (generic)
 
-File: `packages/daemon/src/daemon.ts:491-613`
+File: `packages/daemon/src/daemon.ts`
 
-1. Builds command string (agent-specific)
-2. Spawns via `runtime.spawnCommandLine()` → `bash -lc <command>`
-3. Sets up:
+1. Resolves agent type via adapter registry
+2. Calls `adapter.buildCommand()` to get the CLI command string
+3. Spawns via `runtime.spawnCommandLine()` → `bash -lc <command>`
+4. Sets up:
    - **Idle watchdog**: Kills process if no output for 15 minutes (configurable via `IDLE_TIMEOUT_MS`)
-   - **stdout line handler**: Parses JSON, buffers messages
+   - **stdout line handler**: Calls `adapter.parseOutput()`, buffers messages
    - **stderr handler**: Captures last 20 lines for error reporting
    - **close handler**: Sends error/success messages, cleans up
 
 ### Agent-Specific Commands
 
-#### Claude Code (`claudeCommand()`)
+#### Claude Code (`ClaudeAdapter`)
 
-File: `packages/daemon/src/claude.ts:177-244`
+File: `packages/daemon/src/adapters/claude.ts`
 
 ```bash
-cat /tmp/claude-prompt-{nanoid}.txt | claude -p \
+cat /tmp/fennec-prompt-{nanoid}.txt | claude -p \
   --model {model} \
   [--resume {sessionId}] \
   --verbose \
-  --dangerously-skip-permissions \  # or --permission-mode plan
+  --dangerously-skip-permissions \  # or --permission-mode plan --allowedTools ...
   --output-format stream-json \
   [--mcp-config {path}] \
-  --append-system-prompt "Your name is Terry..."
+  --append-system-prompt "$(cat /tmp/fennec-sysprompt-{nanoid}.txt)"
 ```
 
 **Environment:**
 
-- `ANTHROPIC_API_KEY` — from credentials file or fallback
-- `BASH_MAX_TIMEOUT_MS=60000`
-- If using credits: `ANTHROPIC_BASE_URL` → proxy through server
+- `ANTHROPIC_API_KEY` — from credentials file (`~/.claude/.credentials.json`) or env var fallback
+- `BASH_MAX_TIMEOUT_MS` — from `FENNEC_BASH_TIMEOUT` env var (default 60000)
 
 **Output parsing:** JSON lines directly (Claude outputs `stream-json` format natively)
 
-#### Gemini (`geminiCommand()`)
+#### Gemini (`GeminiAdapter`)
 
-File: `packages/daemon/src/gemini.ts`
+File: `packages/daemon/src/adapters/gemini.ts`
 
-- Uses delta-accumulation parser state (`createGeminiParserState()`)
+- Uses delta-accumulation parser state
 - Proxied through server: `GOOGLE_GEMINI_BASE_URL` → `/api/proxy/google`
 - `GEMINI_API_KEY` set to the daemon token for proxy auth
 
-#### Codex (`codexCommand()`)
+#### Codex (`CodexAdapter`)
 
-File: `packages/daemon/src/codex.ts`
+File: `packages/daemon/src/adapters/codex.ts`
 
-- Parses non-standard output format into `ClaudeMessage` schema
+- Parses non-standard output format into normalized message schema
 - Supports credit proxy mode
 
-#### Amp (`ampCommand()`)
+#### Amp (`AmpAdapter`)
 
-File: `packages/daemon/src/amp.ts`
+File: `packages/daemon/src/adapters/amp.ts`
 
 - Filters out echoed user messages
 - Uses `AMP_API_KEY` env var
 
-#### Opencode (`opencodeCommand()`)
+#### Opencode (`OpenCodeAdapter`)
 
-File: `packages/daemon/src/opencode.ts`
+File: `packages/daemon/src/adapters/opencode.ts`
 
 - Custom line parser
 - Uses `OPENCODE_API_KEY` env var
@@ -149,7 +200,7 @@ File: `packages/daemon/src/opencode.ts`
 1. Copy buffer, clear original
 2. Group by `threadChatId`
 3. For each group:
-   - `processMessagesForSending()` — enrich Claude messages with agent metadata colors
+   - `processMessagesForSending()` — enrich messages with agent metadata colors
    - POST to `/api/daemon-event` with `{ messages, threadId, threadChatId, timezone }`
 4. On failure: put unsent messages back in buffer, increment retry backoff
 
@@ -174,14 +225,16 @@ Exponential backoff with jitter: `delay = min(base * 1.3^attempt, 60s) + random(
 When resuming a thread (follow-up message):
 
 1. Server sends `sessionId` in the daemon message
-2. Claude: `--resume {sessionId}` flag
-3. Daemon validates session log file exists in `~/.claude/projects/**/{sessionId}.jsonl`
-4. If invalid, falls back to `--continue` flag
-5. `maybeFixLogsForSessionId()` — patches incomplete tool calls (adds error tool_result for any tool_use without a corresponding tool_result)
+2. `ClaudeAdapter.buildCommand()` checks if session log file exists
+3. If found: `--resume {sessionId}` flag
+4. If not found: falls back to `--continue` flag
+5. `maybeFixLogsForSessionId()` — patches incomplete tool calls (adds error `tool_result` for any `tool_use` without a corresponding `tool_result`)
+
+Session log files are at `~/.claude/projects/**/{sessionId}.jsonl`.
 
 ## Agent Configuration in Sandbox
 
-File: `packages/sandbox/src/setup.ts` → `updateAgentFiles()`
+File: `packages/sandbox/src/setup.ts` → `updateAgentFiles()` (called by `setupSandboxEveryTime`)
 
 Each agent gets its config files written to the sandbox:
 
@@ -192,6 +245,25 @@ Each agent gets its config files written to the sandbox:
 | amp        | —                           | `.config/AGENTS.md`          | `.config/amp/settings.json`                            |
 | opencode   | —                           | `.config/opencode/AGENTS.md` | `.config/opencode/opencode.json` + auto-approve plugin |
 | gemini     | —                           | `.gemini/GEMINI.md`          | `.gemini/settings.json`                                |
+
+## MCP Server Integration
+
+File: `packages/mcp-server/src/`
+
+The Fennec MCP server runs inside the sandbox and gives agents access to Fennec platform tools:
+
+| Tool                      | File                        | Description                            |
+| ------------------------- | --------------------------- | -------------------------------------- |
+| `fennec_get_context`      | `tools/get-context.ts`      | Fetch workspace/project/thread context |
+| `fennec_list_tasks`       | `tools/list-tasks.ts`       | List tasks in the current scope        |
+| `fennec_create_task`      | `tools/create-task.ts`      | Create new tasks                       |
+| `fennec_update_task`      | `tools/update-task.ts`      | Update task status/fields              |
+| `fennec_send_message`     | `tools/send-message.ts`     | Send messages to thread                |
+| `fennec_search_knowledge` | `tools/search-knowledge.ts` | Search the knowledge base              |
+
+MCP config is generated by `buildMcpConfig()` in `packages/sandbox/src/mcp-config.ts` and written to `/home/user/.fennec/mcp.json` during sandbox setup. The config passes `FENNEC_TOKEN`, `FENNEC_API_URL`, `FENNEC_WORKSPACE_ID`, `FENNEC_PROJECT_ID`, and `FENNEC_THREAD_ID` as environment variables to the MCP server process.
+
+The daemon receives `mcpConfigPath` in its constructor and passes it to agent adapters via `AgentSpawnOptions.mcpConfigPath`. Claude uses it as `--mcp-config {path}`.
 
 ## Idle Watchdog
 
@@ -208,12 +280,5 @@ Prevents runaway processes:
 
 1. Send SIGKILL to process group (`process.kill(-pid, "SIGKILL")`)
 2. Clear polling interval
-3. For Claude: fix session logs (`maybeFixLogsForSessionId`)
+3. Call `adapter.onProcessKilled()` for agent-specific cleanup (e.g., Claude fixes session logs, removes temp files)
 4. Remove from `activeProcesses` map
-
-## MCP Server Integration
-
-The daemon can be started with `--mcp-config-path` pointing to a JSON file that merges:
-
-- Built-in "terry" MCP server (provides custom tools to the agent)
-- User-configured MCP servers from the environment settings

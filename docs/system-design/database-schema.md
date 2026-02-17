@@ -1,6 +1,11 @@
 # Database Schema
 
 > Source of truth: `packages/db/src/schema/` (Drizzle ORM, PostgreSQL).
+> Last updated: 2026-02-17
+
+All timestamps use `withTimezone: true`. All domain tables use UUIDs via `gen_random_uuid()`. Auth tables use text PKs (Better Auth convention).
+
+---
 
 ## ER Diagram
 
@@ -16,26 +21,35 @@ erDiagram
     workspace ||--o{ thread : "contains"
     workspace ||--o{ task : "contains"
     workspace ||--o{ sprint : "contains"
+    workspace ||--o{ costEvent : "tracks costs"
 
     project ||--o{ repository : "has repos"
     project ||--o{ thread : "scopes"
     project ||--o{ task : "scopes"
     project ||--o{ sprint : "has sprints"
     project ||--o{ flow : "has flows"
+    project ||--o{ costEvent : "tracks costs"
 
     thread ||--o{ threadMessage : "has messages"
+    thread ||--o{ threadTurn : "has turns"
     thread ||--o{ task : "produces"
+    thread ||--o{ costEvent : "tracks costs"
+
+    threadTurn }o--|| threadMessage : "prompt message"
 
     sprint ||--o{ task : "groups"
+    task ||--o{ costEvent : "tracks costs"
 
     flowTemplate ||--o{ flow : "instantiates"
     flow ||--o{ flowRun : "has runs"
     flowRun ||--o{ flowApproval : "requires approvals"
 ```
 
+---
+
 ## Auth Tables
 
-These tables are managed by Better Auth. Schema defined in `packages/db/src/schema/auth.ts`.
+Managed by Better Auth. Schema: `packages/db/src/schema/auth.ts`.
 
 ### `user`
 
@@ -95,22 +109,29 @@ Better Auth verification tokens (email verification, password reset).
 | `created_at` | timestamp | nullable    |       |
 | `updated_at` | timestamp | nullable    |       |
 
+---
+
 ## Core Domain Tables
 
 ### `workspace`
 
 Top-level organizational unit. Provides client/product isolation.
 
-| Column         | Type      | Constraints           | Notes               |
-| -------------- | --------- | --------------------- | ------------------- |
-| `id`           | uuid      | PK, default uuid      |                     |
-| `name`         | text      | NOT NULL              |                     |
-| `slug`         | text      | NOT NULL, UNIQUE      | URL-safe identifier |
-| `description`  | text      | nullable              |                     |
-| `accent_color` | text      | default `#FF6B2B`     | Fennec Orange       |
-| `owner_id`     | text      | FK -> user (CASCADE)  |                     |
-| `created_at`   | timestamp | NOT NULL, defaultNow  |                     |
-| `updated_at`   | timestamp | NOT NULL, auto-update |                     |
+| Column                  | Type          | Constraints           | Notes                    |
+| ----------------------- | ------------- | --------------------- | ------------------------ |
+| `id`                    | uuid          | PK, default uuid      |                          |
+| `name`                  | text          | NOT NULL              |                          |
+| `slug`                  | text          | NOT NULL, UNIQUE      | URL-safe identifier      |
+| `description`           | text          | nullable              |                          |
+| `accent_color`          | text          | default `#FF6B2B`     | Fennec Orange            |
+| `owner_id`              | text          | FK -> user (CASCADE)  |                          |
+| `budget_daily_usd`      | numeric(10,2) | nullable              | Daily spend limit        |
+| `budget_weekly_usd`     | numeric(10,2) | nullable              | Weekly spend limit       |
+| `budget_monthly_usd`    | numeric(10,2) | nullable              | Monthly spend limit      |
+| `budget_hard_stop`      | boolean       | default false         | Stop execution on limit  |
+| `budget_auto_downgrade` | boolean       | default false         | Downgrade model on limit |
+| `created_at`            | timestamp     | NOT NULL, defaultNow  |                          |
+| `updated_at`            | timestamp     | NOT NULL, auto-update |                          |
 
 ### `workspace_member`
 
@@ -125,6 +146,7 @@ Join table for workspace membership with role-based access.
 | `created_at`   | timestamp | NOT NULL, defaultNow       |                              |
 
 **Indexes:** `workspace_id`, `user_id`
+**Unique constraint:** `(workspace_id, user_id)` — prevents duplicate membership
 
 ### `project`
 
@@ -168,35 +190,72 @@ GitHub repositories linked to a project.
 
 The universal entry point. Conversations become structured work executed by agents.
 
-| Column                 | Type      | Constraints                  | Notes                                                              |
-| ---------------------- | --------- | ---------------------------- | ------------------------------------------------------------------ |
-| `id`                   | uuid      | PK, default uuid             |                                                                    |
-| `title`                | text      | nullable                     |                                                                    |
-| `workspace_id`         | uuid      | FK -> workspace (CASCADE)    |                                                                    |
-| `project_id`           | uuid      | FK -> project (SET NULL)     | Optional project scope                                             |
-| `type`                 | enum      | NOT NULL, default "freeform" | `meeting_notes` / `brainstorm` / `planning` / `debug` / `freeform` |
-| `status`               | enum      | NOT NULL, default "active"   | `active` / `archived`                                              |
-| `message_count`        | integer   | NOT NULL, default 0          | Denormalized count                                                 |
-| `last_message_preview` | text      | nullable                     | Denormalized preview                                               |
-| `created_at`           | timestamp | NOT NULL, defaultNow         |                                                                    |
-| `updated_at`           | timestamp | NOT NULL, auto-update        |                                                                    |
+| Column                 | Type      | Constraints                  | Notes                                                                                  |
+| ---------------------- | --------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| `id`                   | uuid      | PK, default uuid             |                                                                                        |
+| `title`                | text      | nullable                     |                                                                                        |
+| `workspace_id`         | uuid      | FK -> workspace (CASCADE)    |                                                                                        |
+| `project_id`           | uuid      | FK -> project (SET NULL)     | Optional project scope                                                                 |
+| `type`                 | enum      | NOT NULL, default "freeform" | `meeting_notes` / `brainstorm` / `planning` / `debug` / `freeform`                     |
+| `agent_type`           | enum      | nullable                     | `claude` / `gemini` / `codex` / `amp` / `opencode`                                     |
+| `agent_model`          | text      | nullable                     | Model identifier (e.g. "sonnet", "opus")                                               |
+| `status`               | enum      | NOT NULL, default "active"   | `active` / `working` / `awaiting_input` / `complete` / `archived` / `locked`           |
+| `message_count`        | integer   | NOT NULL, default 0          | Denormalized count                                                                     |
+| `last_message_preview` | text      | nullable                     | Denormalized preview                                                                   |
+| `sandbox_id`           | text      | nullable                     | Cloud sandbox identifier                                                               |
+| `sandbox_provider`     | enum      | nullable                     | `e2b` / `docker` / `daytona` / `mock`                                                  |
+| `sandbox_status`       | enum      | nullable                     | `provisioning` / `booting` / `running` / `paused` / `hibernated` / `stopped` / `error` |
+| `booting_substatus`    | text      | nullable                     | Detailed boot progress (e.g. "cloning repo")                                           |
+| `session_id`           | text      | nullable                     | Claude CLI session ID for `--resume`                                                   |
+| `daemon_token`         | text      | nullable                     | Auth token for daemon → API communication                                              |
+| `locked_by`            | text      | FK -> user (SET NULL)        | Lock owner (user ID or task ID)                                                        |
+| `lock_type`            | enum      | nullable                     | `local` / `cloud`                                                                      |
+| `locked_at`            | timestamp | nullable                     |                                                                                        |
+| `diff_files_changed`   | integer   | nullable                     | Git diff stats                                                                         |
+| `diff_insertions`      | integer   | nullable                     |                                                                                        |
+| `diff_deletions`       | integer   | nullable                     |                                                                                        |
+| `created_at`           | timestamp | NOT NULL, defaultNow         |                                                                                        |
+| `updated_at`           | timestamp | NOT NULL, auto-update        |                                                                                        |
 
-**Indexes:** `workspace_id`, `project_id`
+**Indexes:** `workspace_id`, `project_id`, `locked_by`
 
 ### `thread_message`
 
 Individual messages within a thread.
 
-| Column       | Type      | Constraints            | Notes                           |
-| ------------ | --------- | ---------------------- | ------------------------------- |
-| `id`         | uuid      | PK, default uuid       |                                 |
-| `thread_id`  | uuid      | FK -> thread (CASCADE) |                                 |
-| `role`       | enum      | NOT NULL               | `user` / `assistant` / `system` |
-| `content`    | text      | NOT NULL               |                                 |
-| `metadata`   | jsonb     | nullable               | Flexible per-message metadata   |
-| `created_at` | timestamp | NOT NULL, defaultNow   |                                 |
+| Column             | Type      | Constraints             | Notes                                                 |
+| ------------------ | --------- | ----------------------- | ----------------------------------------------------- |
+| `id`               | uuid      | PK, default uuid        |                                                       |
+| `thread_id`        | uuid      | FK -> thread (CASCADE)  |                                                       |
+| `role`             | enum      | NOT NULL                | `user` / `assistant` / `system`                       |
+| `content`          | text      | NOT NULL                |                                                       |
+| `metadata`         | jsonb     | nullable                | `dedupKey`, `queued`, `dispatched`, `messageId`, etc. |
+| `source`           | enum      | NOT NULL, default "web" | `web` / `cloud` / `local` / `system`                  |
+| `agent_session_id` | text      | nullable                | Which Claude Code session produced this message       |
+| `created_at`       | timestamp | NOT NULL, defaultNow    |                                                       |
 
 **Indexes:** `thread_id`
+
+### `thread_turn`
+
+Represents a single agent execution turn within a thread. Created when user sends a message, completed when agent finishes.
+
+| Column              | Type      | Constraints                   | Notes                                             |
+| ------------------- | --------- | ----------------------------- | ------------------------------------------------- |
+| `id`                | uuid      | PK, default uuid              |                                                   |
+| `thread_id`         | uuid      | FK -> thread (CASCADE)        |                                                   |
+| `status`            | enum      | NOT NULL, default "pending"   | `pending` / `processing` / `completed` / `failed` |
+| `prompt_message_id` | uuid      | FK -> threadMessage (CASCADE) | The user message that triggered this turn         |
+| `permission_mode`   | enum      | NOT NULL, default "plan"      | `plan` / `full`                                   |
+| `model`             | text      | NOT NULL, default "sonnet"    | Agent model to use                                |
+| `retry_count`       | integer   | NOT NULL, default 0           |                                                   |
+| `retry_after`       | timestamp | nullable                      | Backoff timestamp for retries                     |
+| `error_message`     | text      | nullable                      | Error details if failed                           |
+| `failed_at`         | timestamp | nullable                      |                                                   |
+| `created_at`        | timestamp | NOT NULL, defaultNow          |                                                   |
+| `updated_at`        | timestamp | NOT NULL, auto-update         |                                                   |
+
+**Indexes:** `thread_id`, `status`
 
 ### `task`
 
@@ -216,8 +275,11 @@ An executable unit of work, typically produced from a thread conversation.
 | `agent_model`         | text      | nullable                    | Which AI model to use                                     |
 | `acceptance_criteria` | text      | nullable                    |                                                           |
 | `tags`                | jsonb     | nullable                    | `string[]`                                                |
-| `dependencies`        | jsonb     | nullable                    | `string[]` of task IDs                                    |
+| `dependencies`        | jsonb     | nullable                    | `string[]` of task IDs for cascade                        |
+| `retry_count`         | integer   | NOT NULL, default 0         |                                                           |
+| `retry_after`         | timestamp | nullable                    | Backoff timestamp for retries                             |
 | `error_message`       | text      | nullable                    | Error details if failed                                   |
+| `failed_at`           | timestamp | nullable                    |                                                           |
 | `assigned_to`         | text      | nullable                    | Agent or user identifier                                  |
 | `cost_estimate`       | numeric   | nullable                    | Estimated cost in USD                                     |
 | `actual_cost`         | numeric   | nullable                    | Actual cost after execution                               |
@@ -225,6 +287,27 @@ An executable unit of work, typically produced from a thread conversation.
 | `updated_at`          | timestamp | NOT NULL, auto-update       |                                                           |
 
 **Indexes:** `workspace_id`, `thread_id`, `project_id`, `sprint_id`, `status`
+
+### `cost_event`
+
+Tracks token usage and cost per agent execution.
+
+| Column          | Type          | Constraints               | Notes                                 |
+| --------------- | ------------- | ------------------------- | ------------------------------------- |
+| `id`            | uuid          | PK, default uuid          |                                       |
+| `workspace_id`  | uuid          | FK -> workspace (CASCADE) |                                       |
+| `project_id`    | uuid          | FK -> project (CASCADE)   |                                       |
+| `task_id`       | uuid          | FK -> task (SET NULL)     | nullable                              |
+| `thread_id`     | uuid          | FK -> thread (SET NULL)   | nullable                              |
+| `type`          | text          | NOT NULL                  | e.g. "worker", "api"                  |
+| `model`         | text          | nullable                  | Agent model used                      |
+| `input_tokens`  | integer       | NOT NULL, default 0       |                                       |
+| `output_tokens` | integer       | NOT NULL, default 0       |                                       |
+| `amount_usd`    | numeric(10,2) | NOT NULL                  | Cost in USD                           |
+| `metadata`      | jsonb         | nullable                  | `{ duration_ms, num_turns, subtype }` |
+| `created_at`    | timestamp     | NOT NULL, defaultNow      |                                       |
+
+**Indexes:** `workspace_id`, `project_id`, `task_id`, `thread_id`, `(workspace_id, created_at)` (composite)
 
 ### `sprint`
 
@@ -245,6 +328,8 @@ Time-boxed grouping of tasks within a project.
 | `updated_at`   | timestamp | NOT NULL, auto-update        |                                     |
 
 **Indexes:** `workspace_id`, `project_id`
+
+---
 
 ## Flow / Automation Tables
 
@@ -314,112 +399,79 @@ Human-in-the-loop approval gates within a flow run.
 
 **Indexes:** `flow_run_id`, `status`
 
+---
+
 ## Enums
 
-| Enum Name               | Values                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `workspace_member_role` | `owner`, `admin`, `member`                                                   |
-| `project_status`        | `active`, `archived`                                                         |
-| `thread_status`         | `active`, `archived`                                                         |
-| `thread_type`           | `meeting_notes`, `brainstorm`, `planning`, `debug`, `freeform`               |
-| `message_role`          | `user`, `assistant`, `system`                                                |
-| `task_status`           | `pending`, `queued`, `running`, `completed`, `failed`                        |
-| `task_priority`         | `low`, `medium`, `high`, `critical`                                          |
-| `sprint_status`         | `planning`, `active`, `completed`                                            |
-| `flow_status`           | `active`, `disabled`, `draft`                                                |
-| `flow_run_status`       | `running`, `pending_approval`, `approved`, `rejected`, `failed`, `completed` |
-| `flow_approval_status`  | `pending`, `approved`, `rejected`                                            |
+| Enum Name               | Values                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `workspace_member_role` | `owner`, `admin`, `member`                                                       |
+| `project_status`        | `active`, `archived`                                                             |
+| `thread_status`         | `active`, `working`, `awaiting_input`, `complete`, `archived`, `locked`          |
+| `thread_type`           | `meeting_notes`, `brainstorm`, `planning`, `debug`, `freeform`                   |
+| `agent_type`            | `claude`, `gemini`, `codex`, `amp`, `opencode`                                   |
+| `message_role`          | `user`, `assistant`, `system`                                                    |
+| `message_source`        | `web`, `cloud`, `local`, `system`                                                |
+| `sandbox_provider`      | `e2b`, `docker`, `daytona`, `mock`                                               |
+| `sandbox_status`        | `provisioning`, `booting`, `running`, `paused`, `hibernated`, `stopped`, `error` |
+| `lock_type`             | `local`, `cloud`                                                                 |
+| `turn_status`           | `pending`, `processing`, `completed`, `failed`                                   |
+| `permission_mode`       | `plan`, `full`                                                                   |
+| `task_status`           | `pending`, `queued`, `running`, `completed`, `failed`                            |
+| `task_priority`         | `low`, `medium`, `high`, `critical`                                              |
+| `sprint_status`         | `planning`, `active`, `completed`                                                |
+| `flow_status`           | `active`, `disabled`, `draft`                                                    |
+| `flow_run_status`       | `running`, `pending_approval`, `approved`, `rejected`, `failed`, `completed`     |
+| `flow_approval_status`  | `pending`, `approved`, `rejected`                                                |
+| `sync_direction`        | `pull`, `push`                                                                   |
+
+---
 
 ## Schema Design Patterns
 
 1. **UUIDs everywhere** via `gen_random_uuid()` for all domain tables. Auth tables use text PKs (Better Auth convention).
-2. **Cascading deletes** for owned entities: user -> sessions/accounts, workspace -> projects/threads/tasks/sprints, project -> repositories/flows, thread -> messages, flow -> runs -> approvals.
-3. **Soft references** with `onDelete: "set null"` for cross-entity optional links: thread -> project, task -> thread/project/sprint.
-4. **JSONB for flexible data** -- tags, dependencies, languages, flow config, message metadata.
+2. **Cascading deletes** for owned entities: user -> sessions/accounts, workspace -> projects/threads/tasks/sprints, project -> repositories/flows, thread -> messages/turns, flow -> runs -> approvals.
+3. **Soft references** with `onDelete: "set null"` for cross-entity optional links: thread -> project, task -> thread/project/sprint, costEvent -> task/thread.
+4. **JSONB for flexible data** — tags, dependencies, languages, flow config, message metadata.
 5. **Denormalized counters/previews** on thread (`message_count`, `last_message_preview`) to avoid joins for list views.
 6. **Auto-updating `updated_at`** via Drizzle `$onUpdate(() => new Date())` on all domain tables.
 7. **Enum types** for all status/role fields using `pgEnum` for type safety at the database level.
-8. **Consistent indexing** -- FK columns are always indexed. Status columns indexed on tables with frequent status-based queries (task, flow, flow_run, flow_approval).
+8. **Consistent indexing** — FK columns are always indexed. Status columns indexed on tables with frequent status-based queries (task, thread_turn, flow, flow_run, flow_approval).
+9. **All timestamps use `withTimezone: true`** — consistent timezone handling across all tables.
+10. **Unique constraints** — `workspace_member(workspace_id, user_id)` prevents duplicate membership. `workspace.slug` is unique globally.
 
-## Future Tables & Schema Extensions
+---
 
-Based on terragon patterns and the Fennec roadmap, the following schema additions will likely be needed:
+## Additional Schema Files
 
-### Thread Execution Fields
+The schema directory (`packages/db/src/schema/`) also contains tables for:
 
-- **Sandbox tracking**: `sandbox_provider`, `sandbox_id`, `sandbox_status`, `sandbox_size` on the `thread` or `task` table to track cloud sandbox state (E2B / Daytona / Docker).
-- **Thread status machine**: Expand `thread_status` enum beyond `active`/`archived` to include execution states: `draft`, `queued`, `booting`, `working`, `stopping`, `complete`, `failed`.
-- **Agent fields**: `agent` (model name), `agent_version`, `session_id`, `error_message`, `permission_mode` on threads/tasks.
-- **Git context**: `github_repo_full_name`, `current_branch_name`, `github_pr_number`, `git_diff`, `git_diff_stats` on threads.
+- `activity_event` — Activity feed events
+- `session_sync` — CLI pull/push audit trail
+- `onboarding` — User onboarding state
 
-### GitHub Integration Tables
+These tables support supplementary features and follow the same design patterns documented above.
 
-- **`github_pr`**: Track PR state (status, mergeable, checks) linked to threads.
-- **`github_check_run`**: Check runs triggered by thread execution.
+---
 
-### Usage & Billing
+## Future Tables
 
-- **`usage_event`**: Token usage tracking per task/thread (event_type, value, sku, input/output tokens).
-- **`subscription`**: Stripe subscription state (plan, status, period).
-- **`user_credits` / `user_credit_balance`**: Credit ledger for usage-based billing.
+The following schema additions are planned but not yet built:
 
-### User Settings & Configuration
+### GitHub Integration
 
-- **`user_settings`**: Per-user preferences (sandbox provider, PR defaults, system prompt overrides, agent preferences).
-- **`environment`**: Per-user per-repo sandbox configuration (env vars encrypted, MCP config, setup scripts).
-- **`agent_provider_credentials`**: Encrypted API keys / OAuth tokens for external AI providers.
+- **`github_pr`**: Track PR state (status, mergeable, checks) linked to threads
+- **`github_check_run`**: Check runs triggered by thread execution
 
-### Automations
+### Session Sync
 
-- **`automation`**: User-defined trigger rules (cron, PR events, GitHub mentions) that spawn threads automatically.
+- **`session_sync`** (extended): Full audit trail for CLI pull/push with diff tracking
 
 ### Collaboration
 
-- **`thread_visibility`**: Per-thread access control (private / link-shared / repo-wide).
-- **`thread_read_status`**: Track which threads a user has read (for unread indicators).
-
-### Feature Management
-
-- **`feature_flag`** / **`user_feature_flag`**: Global feature flags with per-user overrides for gradual rollout.
+- **`thread_visibility`**: Per-thread access control (private / link-shared / repo-wide)
+- **`thread_read_status`**: Track which threads a user has read (for unread indicators)
 
 ### External Integrations
 
-- **`slack_installation`** / **`slack_account`** / **`slack_settings`**: Slack bot integration for thread creation from Slack.
-
-## Migration Path
-
-As Fennec v2 builds out sandbox execution, daemon, and GitHub features, the following schema migrations will be needed roughly in this order:
-
-### Phase 1: Sandbox Execution
-
-- Add sandbox columns to `task` table: `sandbox_id`, `sandbox_provider` (enum: e2b/daytona/docker/mock), `sandbox_status` (enum: provisioning/booting/running/paused/killed).
-- Expand `task_status` enum to include finer-grained execution states if needed.
-- Add `started_at`, `completed_at` timestamps to `task`.
-- Add `token_usage` (jsonb) to `task` for per-task cost tracking.
-
-### Phase 2: GitHub Integration
-
-- Create `repository` table -- **already done**.
-- Create `github_pr` table linking PRs to threads/tasks.
-- Add `branch_name`, `pr_number` columns to `task` or `thread`.
-- Create `github_check_run` table for CI status tracking.
-
-### Phase 3: Usage & Billing
-
-- Create `usage_event` table for granular token/cost tracking.
-- Create `subscription` table for Stripe integration.
-- Add `stripe_customer_id` to `user` table.
-- Create credit ledger tables if usage-based billing is adopted.
-
-### Phase 4: User Configuration
-
-- Create `user_settings` table for per-user preferences.
-- Create `environment` table for per-repo sandbox config with encrypted env vars.
-- Create `agent_provider_credentials` table for BYOK (bring your own key) support.
-
-### Phase 5: Automations & Integrations
-
-- Create `automation` table with trigger types (cron, webhook, PR event, GitHub mention).
-- Create Slack integration tables if Slack bot is built.
-- Create `thread_visibility` and `thread_read_status` for collaboration features.
-- Create feature flag tables for gradual rollout.
+- **`slack_installation`** / **`slack_account`** / **`slack_settings`**: Slack bot integration for thread creation from Slack
