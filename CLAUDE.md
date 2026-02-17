@@ -208,6 +208,17 @@ User message → Thread Queue → Sandbox (Docker/E2B) → Daemon → Claude CLI
 - **`@fennec/daemon`** — Spawns Claude Code CLI processes with `--output-format stream-json`. Buffers messages, groups by threadChatId, delivers to API with retry/backoff. Bundles to single `.mjs` for sandbox deployment.
 - **API services** — `daemon-event` ingests agent messages. `sandbox-manager` manages sandbox state per thread. `queue` processor with per-workspace concurrency, rate limiting, dead letter queue.
 
+## Self-Hosting Roadmap
+
+Fennec is being bootstrapped to develop itself. **Read `docs/SELF-HOSTING-ROADMAP.md` at the start of every session** to understand:
+
+- Current stage (1: Fix, 2: Dogfood, 3: Self-host)
+- What's been done and what's next
+- Gate criteria for advancing to the next stage
+- How to execute (agent teams, parallel tracks, sprint plans)
+
+The active work is **Phase 11: Codebase Hardening** — see `docs/project-management/phase-11-codebase-hardening/README.md` for the full plan with 7 epics, 23 stories, and ~109 tasks.
+
 ## Working with This Codebase
 
 - Reference terragon at `/Users/krtinshet/Development/terragon-labs` for patterns
