@@ -71,7 +71,7 @@ export async function deliverTelegramResponse({
       // If MarkdownV2 parsing fails, retry as plain text
       if (
         err instanceof Error &&
-        err.message.includes("Can't parse entities")
+        err.message.toLowerCase().includes("can't parse entities")
       ) {
         console.log(
           `[telegram-response] MarkdownV2 parse failed for thread ${threadId}, retrying as plain text`,
