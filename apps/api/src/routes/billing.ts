@@ -15,6 +15,7 @@ import {
   updateAutoReloadSettings,
   getWorkspaceUsage,
   getUsageTimeSeries,
+  getProjectBreakdown,
 } from "../services/billing";
 import {
   getStripe,
@@ -279,9 +280,10 @@ billingRoutes.get("/usage/report", async (c) => {
 
     const db = getDb();
 
-    const [summary, timeSeries] = await Promise.all([
+    const [summary, timeSeries, breakdown] = await Promise.all([
       getWorkspaceUsage({ db, workspaceId, startDate, endDate }),
       getUsageTimeSeries({ db, workspaceId, startDate, endDate, granularity }),
+      getProjectBreakdown({ db, workspaceId, startDate, endDate }),
     ]);
 
     const avgCostPerTask =
@@ -294,7 +296,7 @@ billingRoutes.get("/usage/report", async (c) => {
         taskCount: summary.taskCount,
         avgCostPerTask,
         timeSeries,
-        breakdown: [], // TODO: add project breakdown
+        breakdown,
       },
     });
   } catch (err) {

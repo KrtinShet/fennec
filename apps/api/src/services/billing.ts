@@ -5,6 +5,7 @@ import {
   userCreditBalance,
   usageRecord,
   costEvent,
+  project,
 } from "@fennec/db";
 import type { DB } from "../lib/db";
 
@@ -398,4 +399,43 @@ export async function markUsageReported({ db, id }: { db: DB; id: string }) {
     .update(usageRecord)
     .set({ reportedToStripe: true })
     .where(eq(usageRecord.id, id));
+}
+
+export async function getProjectBreakdown({
+  db,
+  workspaceId,
+  startDate,
+  endDate,
+}: {
+  db: DB;
+  workspaceId: string;
+  startDate: Date;
+  endDate: Date;
+}) {
+  return db
+    .select({
+      projectId: costEvent.projectId,
+      projectName: project.name,
+      totalCostUsd: sql<number>`coalesce(sum(${costEvent.amountUsd}), 0)`.as(
+        "total_cost_usd",
+      ),
+      taskCount: sql<number>`count(distinct ${costEvent.taskId})`.as(
+        "task_count",
+      ),
+      tokenCount:
+        sql<number>`coalesce(sum(${costEvent.inputTokens} + ${costEvent.outputTokens}), 0)`.as(
+          "token_count",
+        ),
+    })
+    .from(costEvent)
+    .innerJoin(project, eq(costEvent.projectId, project.id))
+    .where(
+      and(
+        eq(costEvent.workspaceId, workspaceId),
+        gte(costEvent.createdAt, startDate),
+        lte(costEvent.createdAt, endDate),
+      ),
+    )
+    .groupBy(costEvent.projectId, project.name)
+    .orderBy(desc(sql`sum(${costEvent.amountUsd})`));
 }
