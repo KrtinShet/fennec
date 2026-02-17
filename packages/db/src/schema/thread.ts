@@ -20,6 +20,7 @@ export const messageSourceEnum = pgEnum("message_source", [
   "cloud",
   "local",
   "system",
+  "telegram",
 ]);
 
 export const syncDirectionEnum = pgEnum("sync_direction", [

@@ -25,3 +25,4 @@ export * from "./integration";
 export * from "./knowledge";
 export * from "./webhook-flow";
 export * from "./personas";
+export * from "./telegram";
