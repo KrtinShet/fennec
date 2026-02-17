@@ -4,12 +4,9 @@ export type ThreadStatus =
   | "awaiting_input"
   | "complete"
   | "archived"
-  | "locked"
-  | "deleted";
+  | "locked";
 
 export type LockType = "local" | "cloud";
-
-export type MessageSource = "web" | "cloud" | "local" | "system";
 
 export type SyncDirection = "upload" | "download";
 
