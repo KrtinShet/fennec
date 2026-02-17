@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "bin": {
-    "fennec": "./dist/index.js"
+    "fennec": "./dist/index.mjs"
   },
   "scripts": {
     "dev": "echo 'CLI dev mode not yet configured'",

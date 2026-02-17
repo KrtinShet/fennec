@@ -36,6 +36,7 @@ import { budgetRoutes } from "./routes/budget";
 import { githubReposRouter } from "./routes/github-repos";
 import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
 import { cliRoutes } from "./routes/cli";
+import cliAuthRoutes from "./routes/cli-auth";
 import settingsRoutes from "./routes/settings";
 import { harnessRoutes } from "./routes/harnesses";
 import { skillRoutes } from "./routes/skills";
@@ -103,10 +104,14 @@ app.get("/ready", async (c) => {
   }
 });
 
+// ─── CLI Auth (Public — browser-based CLI login) ────────────────────────
+app.route("/", cliAuthRoutes);
+
 // ─── Better Auth Routes (Public) ────────────────────────────────────────
-app.on(["POST", "GET"], "/auth/**", (c) => {
+app.on(["POST", "GET"], "/auth/*", async (c) => {
   const auth = createAuth(getDb());
-  return auth.handler(c.req.raw);
+  const response = await auth.handler(c.req.raw);
+  return response;
 });
 
 // ─── WebSocket Health Check (Public) ────────────────────────────────────

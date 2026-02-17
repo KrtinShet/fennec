@@ -423,6 +423,168 @@ router.get("/projects/:projectId/threads/:id/lock", async (c) => {
   }
 });
 
+// ─── CLI-friendly routes (no projectId prefix) ──────────────────────
+
+router.get("/threads/:id", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const data = await threadService.getThreadByIdOnly({ db, threadId: id });
+    return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.put("/threads/:id", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const body = await c.req.json();
+    const data = await threadService.updateThreadByIdOnly({
+      db,
+      threadId: id,
+      updates: body,
+    });
+    return c.json({ data });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.get("/threads/:id/lock", async (c) => {
+  try {
+    const db = getDb();
+    const { id } = c.req.param();
+    const threadRow = await threadService.getThreadByIdOnly({
+      db,
+      threadId: id,
+    });
+    const locked = threadService.isThreadLocked(threadRow);
+    const expiresAt = threadRow.lockedAt
+      ? new Date(
+          threadRow.lockedAt.getTime() + 24 * 60 * 60 * 1000,
+        ).toISOString()
+      : null;
+    return c.json({
+      data: {
+        locked,
+        lockedBy: locked ? threadRow.lockedBy : null,
+        lockType: locked ? threadRow.lockType : null,
+        lockedAt:
+          locked && threadRow.lockedAt
+            ? threadRow.lockedAt.toISOString()
+            : null,
+        expiresAt: locked ? expiresAt : null,
+      },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
+router.post("/threads/:threadId/messages/sync", async (c) => {
+  try {
+    const db = getDb();
+    const { threadId } = c.req.param();
+    const userId = c.get("userId");
+    const body = await c.req.json();
+
+    const { messages, sessionId, commitSha } = body as {
+      messages: { role: string; content: string; timestamp?: string }[];
+      sessionId: string;
+      commitSha?: string;
+    };
+
+    if (!Array.isArray(messages) || !sessionId) {
+      return c.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "messages and sessionId required",
+          },
+        },
+        400,
+      );
+    }
+
+    // Verify thread exists
+    await threadService.getThreadByIdOnly({ db, threadId });
+
+    // Deduplicate by timestamp + role + content hash
+    let insertedCount = 0;
+
+    for (const msg of messages) {
+      const contentHash = crypto
+        .createHash("sha256")
+        .update(`${msg.role}:${msg.content}:${msg.timestamp ?? ""}`)
+        .digest("hex")
+        .slice(0, 32);
+
+      const existing = await db
+        .select({ id: threadMessage.id })
+        .from(threadMessage)
+        .where(
+          and(
+            eq(threadMessage.threadId, threadId),
+            eq(threadMessage.agentSessionId, `${sessionId}:${contentHash}`),
+          ),
+        )
+        .limit(1);
+
+      if (existing.length > 0) continue;
+
+      await db.insert(threadMessage).values({
+        threadId,
+        role: msg.role as "user" | "assistant" | "system",
+        content: msg.content,
+        source: "local",
+        agentSessionId: `${sessionId}:${contentHash}`,
+        createdAt: msg.timestamp ? new Date(msg.timestamp) : new Date(),
+      });
+      insertedCount++;
+    }
+
+    // Record sync event
+    await db.insert(sessionSync).values({
+      threadId,
+      userId,
+      direction: "upload",
+      sessionId,
+      commitSha: commitSha ?? null,
+      messageCount: insertedCount,
+    });
+
+    // Broadcast sync_complete via WebSocket
+    try {
+      broadcastThreadUpdate(
+        getChannelManager(),
+        userId,
+        threadId,
+        {
+          type: "sync_complete",
+          source: "local",
+          messageCount: insertedCount,
+          commitSha,
+        },
+        undefined,
+      );
+    } catch {
+      // fire-and-forget
+    }
+
+    return c.json({
+      data: {
+        inserted: insertedCount,
+        total: messages.length,
+        duplicatesSkipped: messages.length - insertedCount,
+      },
+    });
+  } catch (err) {
+    return handleError(err as Error, c);
+  }
+});
+
 // ─── Session Data Route (E12-S05) ────────────────────────────────────────
 
 router.get("/projects/:projectId/threads/:id/session", async (c) => {

@@ -169,6 +169,48 @@ export async function getThreadById({
   return row;
 }
 
+export async function getThreadByIdOnly({
+  db,
+  threadId,
+}: {
+  db: DB;
+  threadId: string;
+}) {
+  const [row] = await db.select().from(thread).where(eq(thread.id, threadId));
+  if (!row) throw new NotFoundError("Thread", threadId);
+  return row;
+}
+
+export async function updateThreadByIdOnly({
+  db,
+  threadId,
+  updates,
+}: {
+  db: DB;
+  threadId: string;
+  updates: Partial<{
+    title: string;
+    status:
+      | "active"
+      | "working"
+      | "awaiting_input"
+      | "complete"
+      | "archived"
+      | "locked";
+    type: "meeting_notes" | "brainstorm" | "planning" | "debug" | "freeform";
+    agentType: "claude" | "gemini" | "codex" | "amp" | "opencode";
+    agentModel: string;
+  }>;
+}) {
+  const [row] = await db
+    .update(thread)
+    .set(updates)
+    .where(eq(thread.id, threadId))
+    .returning();
+  if (!row) throw new NotFoundError("Thread", threadId);
+  return row;
+}
+
 export async function createThread({
   db,
   projectId,

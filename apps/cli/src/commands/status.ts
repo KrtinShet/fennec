@@ -18,40 +18,63 @@ export const statusCommand = new Command("status")
       const client = new ApiClient();
       const projectId = resolveProjectId(opts.project);
 
-      // Fetch dashboard data
       const dashboard = await client.get<{
-        activeThreads?: number;
-        runningTasks?: number;
-        totalCosts?: number;
-        recentThreads?: {
+        runningTasks?: {
           id: string;
           title?: string;
           status?: string;
-          updatedAt?: string;
+          priority?: string;
+        }[];
+        sprintProgress?: {
+          active?: { name?: string; status?: string };
+          completedCount?: number;
+          totalCount?: number;
+          percentage?: number;
+        };
+        costBurn?: {
+          summary?: { total_usd?: number };
+          todayCost?: number;
+          budgetLimit?: number;
+        };
+        recentActivity?: {
+          id: string;
+          type?: string;
+          description?: string;
+          createdAt?: string;
         }[];
       }>(`/projects/${projectId}/dashboard`);
 
+      const tasks = dashboard.runningTasks ?? [];
+      const sprint = dashboard.sprintProgress;
+      const cost = dashboard.costBurn;
+
       console.log(bold("Workspace Status"));
       console.log(dim("─".repeat(40)));
-      console.log(`  Active threads:  ${dashboard.activeThreads ?? 0}`);
-      console.log(`  Running tasks:   ${dashboard.runningTasks ?? 0}`);
-      if (dashboard.totalCosts != null) {
-        console.log(`  Total costs:     $${dashboard.totalCosts.toFixed(2)}`);
+      console.log(`  Running tasks:   ${tasks.length}`);
+      if (sprint?.active) {
+        console.log(
+          `  Sprint:          ${sprint.active.name ?? "Active"} (${sprint.completedCount ?? 0}/${sprint.totalCount ?? 0} done)`,
+        );
+      }
+      if (cost?.summary?.total_usd != null) {
+        console.log(`  Total costs:     $${cost.summary.total_usd.toFixed(2)}`);
+      }
+      if (cost?.todayCost != null) {
+        console.log(`  Today's cost:    $${cost.todayCost.toFixed(2)}`);
       }
       console.log();
 
-      const threads = dashboard.recentThreads ?? [];
-      if (threads.length > 0) {
-        console.log(bold("Recent Threads"));
-        for (const t of threads) {
+      if (tasks.length > 0) {
+        console.log(bold("Running Tasks"));
+        for (const t of tasks) {
           const status = t.status ? colorStatus(t.status) : "";
-          const time = t.updatedAt ? dim(relativeTime(t.updatedAt)) : "";
+          const priority = t.priority ? dim(`[${t.priority}]`) : "";
           console.log(
-            `  ${shortId(t.id)}  ${t.title ?? "Untitled"}  ${status}  ${time}`,
+            `  ${shortId(t.id)}  ${t.title ?? "Untitled"}  ${status}  ${priority}`,
           );
         }
       } else {
-        console.log(dim("  No recent activity."));
+        console.log(dim("  No running tasks."));
       }
     } catch (err) {
       printError((err as Error).message);

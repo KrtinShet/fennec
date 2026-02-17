@@ -140,4 +140,5 @@ export type DaemonEventAPIBody = {
   threadChatId: string;
   messages: ClaudeMessage[];
   timezone: string;
+  messageId?: string;
 };

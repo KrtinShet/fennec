@@ -89,7 +89,12 @@ export class ApiClient {
           throw new Error(`API error ${res.status}: ${text}`);
         }
 
-        return (await res.json()) as T;
+        const json = await res.json();
+        // API wraps responses in { data: ... } — unwrap automatically
+        if (json && typeof json === "object" && "data" in json) {
+          return json.data as T;
+        }
+        return json as T;
       } catch (err) {
         if (err instanceof TypeError && attempt < MAX_RETRIES - 1) {
           lastError = err;
