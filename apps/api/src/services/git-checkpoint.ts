@@ -33,9 +33,9 @@ export async function checkpointThread({
   sandbox: ISandboxSession;
   branchName: string;
   baseBranch: string;
-  installationId: number;
-  repoOwner: string;
-  repoName: string;
+  installationId?: number;
+  repoOwner?: string;
+  repoName?: string;
   token?: string;
 }): Promise<void> {
   console.log(`[checkpoint] Starting checkpoint for thread ${threadId}`);
@@ -99,19 +99,21 @@ export async function checkpointThread({
     })
     .where(eq(thread.id, threadId));
 
-  // 5. Create PR if one doesn't exist yet
-  const existingPR = await getPRForThread(db, threadId);
-  if (!existingPR) {
-    await createPRForThread({
-      db,
-      threadId,
-      sandbox,
-      installationId,
-      repoOwner,
-      repoName,
-      headBranch: branchName,
-      baseBranch,
-    });
+  // 5. Create PR if GitHub app is configured
+  if (installationId && repoOwner && repoName) {
+    const existingPR = await getPRForThread(db, threadId);
+    if (!existingPR) {
+      await createPRForThread({
+        db,
+        threadId,
+        sandbox,
+        installationId,
+        repoOwner,
+        repoName,
+        headBranch: branchName,
+        baseBranch,
+      });
+    }
   }
 
   console.log(`[checkpoint] Checkpoint complete for thread ${threadId}`);

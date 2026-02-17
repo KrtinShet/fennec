@@ -1,11 +1,14 @@
 import { eq, and, asc, desc, inArray, sql } from "drizzle-orm";
-import { thread, threadMessage, threadTurn } from "@fennec/db";
+import { thread, threadMessage, threadTurn, repository } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { getChannelManager } from "../lib/realtime";
 import {
   broadcastStatusChange,
   broadcastMessageQueued,
 } from "@fennec/realtime";
+import { getSandboxProvider } from "@fennec/sandbox";
+import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
+import { checkpointThread } from "./git-checkpoint";
 import { ConflictError } from "../lib/errors";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
@@ -66,6 +69,69 @@ export async function onAgentTurnComplete({
   db: DB;
   threadId: string;
 }): Promise<void> {
+  // Fire-and-forget checkpoint: commit + push agent changes
+  void (async () => {
+    try {
+      const [threadRow] = await db
+        .select()
+        .from(thread)
+        .where(eq(thread.id, threadId));
+      if (
+        !threadRow?.featureBranch ||
+        !threadRow.sandboxId ||
+        !threadRow.sandboxProvider
+      )
+        return;
+
+      const provider = await getSandboxProvider(threadRow.sandboxProvider);
+      const sandbox = await provider.getSandboxOrNull(threadRow.sandboxId);
+      if (!sandbox) return;
+
+      const creds = await resolveRepoCredentials(db, threadRow);
+      const baseBranch = creds.branch ?? "main";
+
+      // Resolve repo owner/name and installationId for PR creation
+      let repoOwner: string | undefined;
+      let repoName: string | undefined;
+      let installationId: number | undefined;
+      if (threadRow.projectId) {
+        const [repo] = await db
+          .select()
+          .from(repository)
+          .where(eq(repository.projectId, threadRow.projectId))
+          .limit(1);
+        if (repo) {
+          repoOwner = repo.owner ?? undefined;
+          repoName = repo.name;
+        }
+        const repoFullName = repoOwner ? `${repoOwner}/${repoName}` : repoName;
+        if (repoFullName) {
+          const { githubPr } = await import("@fennec/db");
+          const [prRow] = await db
+            .select({ installationId: githubPr.installationId })
+            .from(githubPr)
+            .where(eq(githubPr.repoFullName, repoFullName))
+            .limit(1);
+          installationId = prRow?.installationId ?? undefined;
+        }
+      }
+
+      await checkpointThread({
+        db,
+        threadId,
+        sandbox,
+        branchName: threadRow.featureBranch,
+        baseBranch,
+        installationId,
+        repoOwner,
+        repoName,
+        token: creds.githubToken,
+      });
+    } catch (err) {
+      console.error("[thread-status] checkpoint error:", err);
+    }
+  })();
+
   // Check for queued messages (messages with metadata.queued = true)
   const queued = await db
     .select()
