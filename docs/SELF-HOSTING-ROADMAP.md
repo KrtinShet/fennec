@@ -9,7 +9,7 @@
 ## Current Status
 
 - **Stage 1**: COMPLETE — Audit done, all 160+ issues resolved in Phase 11 (7 epics, 23 stories, 3 sprints)
-- **Stage 2**: READY TO START — All gate criteria met, pipeline functional
+- **Stage 2**: IN PROGRESS — Pipeline smoke-tested end-to-end (2026-02-17), all components operational
 - **Stage 3**: NOT STARTED — Blocked on Stage 2 validation
 
 ---
@@ -79,7 +79,18 @@ All gate criteria met:
 
 ## Stage 2: Dogfooding Loop (Claude uses Fennec to develop Fennec)
 
-**Status**: READY TO START — All Stage 1 gate criteria met.
+**Status**: IN PROGRESS (started 2026-02-17)
+
+### Smoke Test Results (2026-02-17)
+
+Full end-to-end pipeline validated locally with zero failures:
+
+- **Infrastructure**: API :3001, Web :3000, Daemon on Unix socket, Docker sandbox
+- **Auth**: Sign up + sign in via Better Auth (email/password)
+- **Turn pipeline**: dispatch → TurnProcessor → Docker sandbox → daemon → Claude CLI → daemon-event → turn complete
+- **Session continuity**: `--resume` preserves agent context across turns
+- **Cost tracking**: $0.20 per turn recorded to `costEvent` table
+- **MCP tools**: `fennec_get_context`, `fennec_list_tasks`, `fennec_create_task`, `fennec_update_task`, `fennec_search_knowledge` all operational
 
 ### Concept
 
