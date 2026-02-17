@@ -18,7 +18,19 @@ function getAuth() {
   return _auth;
 }
 
+const PUBLIC_PATHS = ["/health", "/ready", "/metrics"]; // exact match
+const PUBLIC_PREFIXES = ["/auth/", "/ws/"]; // prefix match
+
 export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
+  const path = c.req.path.replace(/^\/api/, "");
+  if (
+    PUBLIC_PATHS.includes(path) ||
+    PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix))
+  ) {
+    await next();
+    return;
+  }
+
   const auth = getAuth();
   const session = await auth.api.getSession({
     headers: c.req.raw.headers,

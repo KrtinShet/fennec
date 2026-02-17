@@ -12,7 +12,6 @@ import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { getInstallationToken } from "./github";
-import { isThreadLocked } from "./thread";
 import { compileContext } from "./context-compiler";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 
@@ -221,30 +220,33 @@ export class ThreadQueueProcessor {
 
     // Raw SQL returns snake_case columns — normalize to camelCase for Drizzle types
     const rows = (claimed as unknown as Array<Record<string, unknown>>) ?? [];
-    return rows.map((r) => ({
-      id: r.id as string,
-      title: r.title as string,
-      description: r.description as string | null,
-      status: r.status as string,
-      priority: r.priority as string,
-      threadId: r.thread_id as string | null,
-      workspaceId: r.workspace_id as string,
-      projectId: r.project_id as string | null,
-      sprintId: r.sprint_id as string | null,
-      agentModel: r.agent_model as string | null,
-      acceptanceCriteria: r.acceptance_criteria as string | null,
-      tags: r.tags as unknown,
-      dependencies: r.dependencies as unknown,
-      retryCount: r.retry_count as number,
-      retryAfter: r.retry_after as Date | null,
-      errorMessage: r.error_message as string | null,
-      failedAt: r.failed_at as Date | null,
-      assignedTo: r.assigned_to as string | null,
-      costEstimate: r.cost_estimate as string | null,
-      actualCost: r.actual_cost as string | null,
-      createdAt: r.created_at as Date,
-      updatedAt: r.updated_at as Date,
-    })) as Array<typeof task.$inferSelect>;
+    return rows.map((r, i) => {
+      validateClaimedTaskRow(r, i);
+      return {
+        id: r.id as string,
+        title: r.title as string,
+        description: r.description as string | null,
+        status: r.status as string,
+        priority: r.priority as string,
+        threadId: r.thread_id as string | null,
+        workspaceId: r.workspace_id as string,
+        projectId: r.project_id as string | null,
+        sprintId: r.sprint_id as string | null,
+        agentModel: r.agent_model as string | null,
+        acceptanceCriteria: r.acceptance_criteria as string | null,
+        tags: r.tags as unknown,
+        dependencies: r.dependencies as unknown,
+        retryCount: r.retry_count as number,
+        retryAfter: r.retry_after as Date | null,
+        errorMessage: r.error_message as string | null,
+        failedAt: r.failed_at as Date | null,
+        assignedTo: r.assigned_to as string | null,
+        costEstimate: r.cost_estimate as string | null,
+        actualCost: r.actual_cost as string | null,
+        createdAt: r.created_at as Date,
+        updatedAt: r.updated_at as Date,
+      };
+    }) as Array<typeof task.$inferSelect>;
   }
 
   /** Re-queue a task (set back to queued). */
@@ -361,10 +363,20 @@ export class ThreadQueueProcessor {
       return;
     }
 
-    // Check if thread is locked — skip dispatch if so
-    if (isThreadLocked(threadRow)) {
+    // Atomically try to lock the thread for this task
+    const lockResult = await this.db.execute(sql`
+      UPDATE thread
+      SET locked_by = ${taskRecord.id}, locked_at = NOW()
+      WHERE id = ${threadId}
+        AND (locked_by IS NULL OR locked_at < NOW() - INTERVAL '24 hours')
+      RETURNING id
+    `);
+
+    const lockRows =
+      (lockResult as unknown as Array<Record<string, unknown>>) ?? [];
+    if (lockRows.length === 0) {
       console.log(
-        `[queue] Thread ${threadId} is locked by ${threadRow.lockedBy}, re-queuing task ${taskRecord.id}`,
+        `[queue] Thread ${threadId} is locked, re-queuing task ${taskRecord.id}`,
       );
       await this.requeueTask(taskRecord.id);
       return;
@@ -588,6 +600,21 @@ export class ThreadQueueProcessor {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
+/** Validate that a raw SQL row has all required task fields before casting. */
+function validateClaimedTaskRow(
+  r: Record<string, unknown>,
+  index: number,
+): void {
+  const required = ["id", "title", "status", "priority", "workspace_id"];
+  for (const field of required) {
+    if (r[field] === undefined || r[field] === null) {
+      throw new Error(
+        `[queue] claimTasks: row ${index} missing required field "${field}"`,
+      );
+    }
+  }
+}
+
 /** Build a prompt string from a task record. */
 function buildTaskPrompt(taskRecord: {
   title: string;
@@ -604,7 +631,10 @@ function buildTaskPrompt(taskRecord: {
   return parts.join("\n");
 }
 
-/** Send a task to the daemon via Unix socket. */
+const SOCKET_RETRY_ATTEMPTS = 2;
+const SOCKET_RETRY_DELAY_MS = 500;
+
+/** Send a task to the daemon via Unix socket with retry for transient errors. */
 async function sendToDaemon({
   threadId,
   threadChatId,
@@ -636,11 +666,28 @@ async function sendToDaemon({
     systemPrompt,
   });
 
-  await writeToUnixSocket({
-    unixSocketPath: socketPath,
-    dataStr: message,
-    timeout: 5000,
-  });
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= SOCKET_RETRY_ATTEMPTS; attempt++) {
+    try {
+      await writeToUnixSocket({
+        unixSocketPath: socketPath,
+        dataStr: message,
+        timeout: 5000,
+      });
+      return;
+    } catch (err) {
+      lastError = err;
+      if (attempt < SOCKET_RETRY_ATTEMPTS) {
+        console.warn(
+          `[queue] sendToDaemon socket attempt ${attempt} failed, retrying in ${SOCKET_RETRY_DELAY_MS}ms...`,
+        );
+        await new Promise((resolve) =>
+          setTimeout(resolve, SOCKET_RETRY_DELAY_MS),
+        );
+      }
+    }
+  }
+  throw lastError;
 }
 
 /** Send a stop command to the daemon. */
@@ -672,8 +719,11 @@ export async function stopDaemonProcess({
 /** Check if an error is an auth error (no retry). */
 function isAuthError(err: unknown): boolean {
   if (err instanceof Error) {
-    return /\b(unauthorized|authentication failed|auth token expired|401|403)\b/i.test(
-      err.message,
+    const msg = err.message;
+    return (
+      /\b(unauthorized|authentication failed|auth token expired|forbidden)\b/i.test(
+        msg,
+      ) || /\b(status|http|code|error)\s*:?\s*(401|403)\b/i.test(msg)
     );
   }
   return false;

@@ -1,4 +1,4 @@
-import { eq, and, sql, inArray } from "drizzle-orm";
+import { eq, and, sql, inArray, asc } from "drizzle-orm";
 import { task, sprint, thread, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 
@@ -168,6 +168,7 @@ export async function insertSprintCompletionMessage({
     .select({ threadId: task.threadId })
     .from(task)
     .where(and(eq(task.sprintId, sprintId), sql`${task.threadId} IS NOT NULL`))
+    .orderBy(asc(task.createdAt))
     .limit(1);
 
   if (!taskWithThread?.threadId) return;

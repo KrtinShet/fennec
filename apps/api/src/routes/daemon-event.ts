@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import crypto from "node:crypto";
+import { sql } from "drizzle-orm";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
 import { AppError } from "../lib/errors";
@@ -24,6 +25,7 @@ const DaemonEventBodySchema = z.object({
   threadChatId: z.string(),
   messages: z.array(z.record(z.unknown())),
   timezone: z.string().default("UTC"),
+  messageId: z.string().optional(),
 });
 
 /** Constant-time string comparison to prevent timing attacks.
@@ -97,7 +99,29 @@ router.post("/daemon-event", async (c) => {
     }
 
     const db = getDb();
-    const { threadId, messages } = parseResult.data;
+    const { threadId, messages, messageId } = parseResult.data;
+
+    // Idempotency check: if messageId is provided, skip if already processed
+    if (messageId) {
+      const fiveMinutesAgo = new Date(Date.now() - 300_000);
+      const existingMsg = await db.execute(
+        sql`SELECT id FROM thread_message
+            WHERE thread_id = ${threadId}
+              AND created_at >= ${fiveMinutesAgo}
+              AND metadata @> ${JSON.stringify({ messageId })}::jsonb
+            LIMIT 1`,
+      );
+
+      const rows = existingMsg as unknown as Array<Record<string, unknown>>;
+      if (rows && rows.length > 0) {
+        return c.json({
+          success: true,
+          insertedCount: 0,
+          duplicate: true,
+        });
+      }
+    }
+
     const result = await daemonEventService.handleDaemonEvent({
       db,
       body: parseResult.data as any,

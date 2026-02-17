@@ -60,7 +60,7 @@ export async function handleDaemonEvent({
   db: DB;
   body: DaemonEventAPIBody;
 }): Promise<{ success: boolean; insertedCount: number }> {
-  const { messages, threadId, threadChatId } = body;
+  const { messages, threadId, threadChatId, messageId } = body;
 
   // Parse messages into DB inserts and add dedupKeys
   const inserts = messages
@@ -84,6 +84,7 @@ export async function handleDaemonEvent({
           insert.role,
           insert.content,
         ),
+        ...(messageId ? { messageId } : {}),
       },
     }));
 

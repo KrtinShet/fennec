@@ -121,7 +121,7 @@ export function useUpdateSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints"] });
+      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
     },
   });
 }
@@ -141,7 +141,7 @@ export function useDeleteSprint(projectId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints"] });
+      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
     },
   });
 }
@@ -160,7 +160,7 @@ export function useStartSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints"] });
+      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
     },
   });
 }
@@ -179,7 +179,7 @@ export function useCompleteSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints"] });
+      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
     },
   });
 }

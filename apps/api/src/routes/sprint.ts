@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { eq } from "drizzle-orm";
+import { project } from "@fennec/db";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
@@ -28,10 +30,24 @@ app.get("/projects/:projectId/sprints", async (c) => {
 app.post("/projects/:projectId/sprints", async (c) => {
   try {
     const body = await c.req.json();
+    const projectId = c.req.param("projectId");
+
+    const [proj] = await getDb()
+      .select({ workspaceId: project.workspaceId })
+      .from(project)
+      .where(eq(project.id, projectId))
+      .limit(1);
+    if (!proj) {
+      return c.json(
+        { error: { code: "NOT_FOUND", message: "Project not found" } },
+        404,
+      );
+    }
+
     const data = await sprintService.createSprint({
       db: getDb(),
-      projectId: c.req.param("projectId"),
-      workspaceId: body.workspaceId,
+      projectId,
+      workspaceId: proj.workspaceId,
       name: body.name,
       goal: body.goal,
       description: body.description,

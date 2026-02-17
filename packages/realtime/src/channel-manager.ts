@@ -136,18 +136,22 @@ export class ChannelManager {
     if (this.heartbeatTimer) return;
 
     this.heartbeatTimer = setInterval(() => {
-      const now = Date.now();
+      try {
+        const now = Date.now();
 
-      for (const [ws, info] of this.connections) {
-        if (now - info.lastPong > STALE_TIMEOUT_MS) {
-          console.log(
-            "[realtime] closing stale connection (missed heartbeats)",
-          );
-          this.leaveAll(ws);
-          ws.close();
-          continue;
+        for (const [ws, info] of this.connections) {
+          if (now - info.lastPong > STALE_TIMEOUT_MS) {
+            console.log(
+              "[realtime] closing stale connection (missed heartbeats)",
+            );
+            this.leaveAll(ws);
+            ws.close();
+            continue;
+          }
+          ws.ping?.();
         }
-        ws.ping?.();
+      } catch (err) {
+        console.error("[realtime] heartbeat error:", err);
       }
     }, HEARTBEAT_INTERVAL_MS);
 
@@ -174,39 +178,43 @@ export class ChannelManager {
     if (this.idleTimer) return;
 
     this.idleTimer = setInterval(() => {
-      const now = Date.now();
+      try {
+        const now = Date.now();
 
-      for (const [channelId, subs] of this.channels) {
-        // Remove empty channels
-        if (subs.size === 0) {
-          this.channels.delete(channelId);
-          this.channelLastActivity.delete(channelId);
-          continue;
-        }
-
-        const parsed = parseChannelId(channelId);
-        if (!parsed) continue;
-
-        // User channels never auto-remove
-        if (parsed.type === "user") continue;
-
-        const lastActivity = this.channelLastActivity.get(channelId) ?? now;
-        const idleMs = now - lastActivity;
-        const threshold =
-          parsed.type === "sandbox" ? SANDBOX_IDLE_MS : THREAD_IDLE_MS;
-
-        if (idleMs > threshold) {
-          console.log(
-            `[realtime] idle cleanup channel=${channelId} idle=${Math.round(idleMs / 1000)}s`,
-          );
-          // Close all connections in this channel
-          for (const ws of subs) {
-            this.leaveAll(ws);
-            ws.close();
+        for (const [channelId, subs] of this.channels) {
+          // Remove empty channels
+          if (subs.size === 0) {
+            this.channels.delete(channelId);
+            this.channelLastActivity.delete(channelId);
+            continue;
           }
-          this.channels.delete(channelId);
-          this.channelLastActivity.delete(channelId);
+
+          const parsed = parseChannelId(channelId);
+          if (!parsed) continue;
+
+          // User channels never auto-remove
+          if (parsed.type === "user") continue;
+
+          const lastActivity = this.channelLastActivity.get(channelId) ?? now;
+          const idleMs = now - lastActivity;
+          const threshold =
+            parsed.type === "sandbox" ? SANDBOX_IDLE_MS : THREAD_IDLE_MS;
+
+          if (idleMs > threshold) {
+            console.log(
+              `[realtime] idle cleanup channel=${channelId} idle=${Math.round(idleMs / 1000)}s`,
+            );
+            // Close all connections in this channel
+            for (const ws of subs) {
+              this.leaveAll(ws);
+              ws.close();
+            }
+            this.channels.delete(channelId);
+            this.channelLastActivity.delete(channelId);
+          }
         }
+      } catch (err) {
+        console.error("[realtime] idle cleanup error:", err);
       }
     }, IDLE_CHECK_INTERVAL_MS);
 
