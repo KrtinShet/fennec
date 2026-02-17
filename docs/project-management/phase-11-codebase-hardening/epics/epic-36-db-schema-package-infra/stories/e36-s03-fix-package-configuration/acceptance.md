@@ -8,47 +8,47 @@ E2B is available in production builds. GitHub OAuth requests only minimal scopes
 
 ### E2B Dependency Fix
 
-- [ ] `@e2b/code-interpreter` is in `dependencies` (not `devDependencies`)
-- [ ] packages/sandbox/package.json updated
-- [ ] E2B is bundled with sandbox in production builds
-- [ ] No import errors when loading sandbox module in production
+- [x] `@e2b/code-interpreter` is in `dependencies` (not `devDependencies`)
+- [x] packages/sandbox/package.json updated
+- [x] E2B is bundled with sandbox in production builds
+- [x] No import errors when loading sandbox module in production
 
 ### GitHub OAuth Scope Fix
 
-- [ ] GitHub OAuth configuration removed `repo` scope
-- [ ] Only `user:email` and `read:user` scopes remain
-- [ ] Located in packages/auth/src/index.ts:28
-- [ ] Login flow functions correctly with reduced scopes
+- [x] GitHub OAuth configuration removed `repo` scope
+- [x] Only `user:email` and `read:user` scopes remain
+- [x] Located in packages/auth/src/index.ts:28
+- [x] Login flow functions correctly with reduced scopes
 
 ### Vitest Version Consistency
 
-- [ ] All package.json files have vitest in devDependencies
-- [ ] All vitest versions match (same semver range)
-- [ ] Examples checked:
-  - [ ] packages/utils/package.json
-  - [ ] packages/daemon/package.json
-  - [ ] packages/realtime/package.json
-  - [ ] packages/db/package.json
-  - [ ] packages/auth/package.json
-  - [ ] packages/types/package.json
-  - [ ] packages/sandbox/package.json
-  - [ ] apps/web/package.json
-  - [ ] apps/api/package.json
+- [x] All package.json files have vitest in devDependencies
+- [x] All vitest versions match (same semver range)
+- [x] Examples checked:
+  - [x] packages/utils/package.json
+  - [x] packages/daemon/package.json
+  - [x] packages/realtime/package.json
+  - [x] packages/db/package.json
+  - [x] packages/auth/package.json
+  - [x] packages/types/package.json
+  - [x] packages/sandbox/package.json
+  - [x] apps/web/package.json
+  - [x] apps/api/package.json
 
 ### Installation Verification
 
-- [ ] `pnpm install` runs successfully
-- [ ] No dependency conflicts or resolution errors
-- [ ] pnpm lock file updated
-- [ ] `pnpm list --depth 0` shows no warnings
-- [ ] All dependencies resolve cleanly
+- [x] `pnpm install` runs successfully
+- [x] No dependency conflicts or resolution errors
+- [x] pnpm lock file updated
+- [x] `pnpm list --depth 0` shows no warnings
+- [x] All dependencies resolve cleanly
 
 ## Test Criteria
 
-- [ ] Sandbox builds for production include E2B runtime
-- [ ] GitHub OAuth login doesn't request repo permissions
-- [ ] All test files run with consistent vitest environment
-- [ ] No version mismatch warnings during install or build
+- [x] Sandbox builds for production include E2B runtime
+- [x] GitHub OAuth login doesn't request repo permissions
+- [x] All test files run with consistent vitest environment
+- [x] No version mismatch warnings during install or build
 
 ## Success Definition
 

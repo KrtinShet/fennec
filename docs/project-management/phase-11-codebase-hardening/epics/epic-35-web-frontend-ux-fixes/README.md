@@ -1,6 +1,6 @@
 # E35 - Web Frontend UX Fixes
 
-**Status**: Not Started
+**Status**: In Progress
 **Priority**: MEDIUM
 **Sprint**: Sprint 18
 **Phase**: 11 (Codebase Hardening)
@@ -24,10 +24,10 @@ None. Can run parallel with E34 (CLI Auth Flow Improvements).
 
 | Story                                                                                                                                                     | Title                       | Weeks   | Status      |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------- | ----------- |
-| [E35-S01](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s01-fix-websocket-connections/README.md)   | Fix WebSocket Connections   | 35 D1-2 | Not Started |
-| [E35-S02](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s02-fix-workspace-context-usage/README.md) | Fix Workspace Context Usage | 35 D3-4 | Not Started |
-| [E35-S03](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s03-fix-api-wiring/README.md)              | Fix API Wiring              | 36 D1-3 | Not Started |
-| [E35-S04](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s04-fix-ui-issues/README.md)               | Fix UI Issues               | 36 D3-5 | Not Started |
+| [E35-S01](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s01-fix-websocket-connections/README.md)   | Fix WebSocket Connections   | 35 D1-2 | In Progress |
+| [E35-S02](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s02-fix-workspace-context-usage/README.md) | Fix Workspace Context Usage | 35 D3-4 | In Progress |
+| [E35-S03](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s03-fix-api-wiring/README.md)              | Fix API Wiring              | 36 D1-3 | In Progress |
+| [E35-S04](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s04-fix-ui-issues/README.md)               | Fix UI Issues               | 36 D3-5 | In Progress |
 
 ## Acceptance Criteria
 

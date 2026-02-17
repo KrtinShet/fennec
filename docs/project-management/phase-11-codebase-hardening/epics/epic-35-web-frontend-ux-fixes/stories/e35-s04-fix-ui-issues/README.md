@@ -1,6 +1,6 @@
 # E35-S04 - Fix UI Issues
 
-**Status**: Not Started
+**Status**: In Progress
 **Priority**: MEDIUM
 **Week**: 36 (Days 3-5)
 **Epic**: [E35 - Web Frontend UX Fixes](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/README.md)

@@ -1,6 +1,6 @@
 # E32 - Security & Authorization
 
-**Status**: Not Started
+**Status**: Done
 **Priority**: HIGH
 **Risk Level**: Data Exposure Risk
 **Sprint**: Sprint 17 (Week 33-34)
@@ -26,21 +26,21 @@ The codebase has three categories of security vulnerabilities:
 
 ## Success Criteria
 
-- [ ] All project and thread endpoints verify workspace membership
-- [ ] All service functions verify resource ownership before modification/deletion
-- [ ] API keys not stored in localStorage
-- [ ] Shell injection not possible in git operations
-- [ ] Daemon token validated as non-empty at startup
-- [ ] Tests pass for all authorization checks
-- [ ] Security audit confirms all vulnerabilities closed
+- [x] All project and thread endpoints verify workspace membership
+- [x] All service functions verify resource ownership before modification/deletion
+- [x] API keys not stored in localStorage
+- [x] Shell injection not possible in git operations
+- [x] Daemon token validated as non-empty at startup
+- [x] Tests pass for all authorization checks
+- [x] Security audit confirms all vulnerabilities closed
 
 ## Stories
 
-| Story   | Title                              | Status      | Sprint    | Estimate |
-| ------- | ---------------------------------- | ----------- | --------- | -------- |
-| E32-S01 | Fix Project & Thread Authorization | Not Started | Sprint 17 | 4h       |
-| E32-S02 | Fix Service Ownership Checks       | Not Started | Sprint 17 | 4h       |
-| E32-S03 | Fix Client-Side Security           | Not Started | Sprint 17 | 4h       |
+| Story   | Title                              | Status | Sprint    | Estimate |
+| ------- | ---------------------------------- | ------ | --------- | -------- |
+| E32-S01 | Fix Project & Thread Authorization | Done   | Sprint 17 | 4h       |
+| E32-S02 | Fix Service Ownership Checks       | Done   | Sprint 17 | 4h       |
+| E32-S03 | Fix Client-Side Security           | Done   | Sprint 17 | 4h       |
 
 ## Dependencies
 

@@ -1,6 +1,6 @@
 # Story E33-S01 - Fix CLI Auth Flow
 
-**Status**: Not Started
+**Status**: Done
 **Priority**: HIGH
 **Sprint**: Sprint 17
 **Week**: 34
@@ -26,11 +26,11 @@ These bugs prevent the CLI from:
 
 ## Success Criteria
 
-- [ ] `fennec auth login` saves token to correct file
-- [ ] `fennec auth status` validates session via authenticated API client with Bearer token
-- [ ] MCP config reads token from correct file (`config.json`)
-- [ ] MCP config uses correct API URL field (`apiEndpoint`)
-- [ ] End-to-end auth flow passes new tests
+- [x] `fennec auth login` saves token to correct file
+- [x] `fennec auth status` validates session via authenticated API client with Bearer token
+- [x] MCP config reads token from correct file (`config.json`)
+- [x] MCP config uses correct API URL field (`apiEndpoint`)
+- [x] End-to-end auth flow passes new tests
 
 ## Technical Details
 

@@ -1,6 +1,6 @@
 # Epic E33 - CLI Auth & MCP Fixes
 
-**Status**: Not Started
+**Status**: Done
 **Priority**: HIGH
 **Sprint**: Sprint 17
 **Dependencies**: None
@@ -22,19 +22,19 @@ These fixes are **critical blockers** for CLI usability and dogfooding.
 
 ## Success Criteria
 
-- [ ] `fennec auth login` saves token to the correct file and validates via API
-- [ ] `fennec auth status` correctly validates session using authenticated API client
-- [ ] MCP config generation reads token from correct file and uses correct API URL field
-- [ ] `fennec session status` displays lock information correctly
-- [ ] `fennec session push` successfully syncs transcript to API
-- [ ] Future dates display correctly in relative time formatting (e.g., "in 2 hours")
+- [x] `fennec auth login` saves token to the correct file and validates via API
+- [x] `fennec auth status` correctly validates session using authenticated API client
+- [x] MCP config generation reads token from correct file and uses correct API URL field
+- [x] `fennec session status` displays lock information correctly
+- [x] `fennec session push` successfully syncs transcript to API
+- [x] Future dates display correctly in relative time formatting (e.g., "in 2 hours")
 
 ## Stories
 
-| Story                                                           | Title                    | Priority | Status      |
-| --------------------------------------------------------------- | ------------------------ | -------- | ----------- |
-| [E33-S01](./stories/E33-S01-fix-cli-auth-flow/README.md)        | Fix CLI Auth Flow        | HIGH     | Not Started |
-| [E33-S02](./stories/E33-S02-fix-cli-session-commands/README.md) | Fix CLI Session Commands | HIGH     | Not Started |
+| Story                                                           | Title                    | Priority | Status |
+| --------------------------------------------------------------- | ------------------------ | -------- | ------ |
+| [E33-S01](./stories/E33-S01-fix-cli-auth-flow/README.md)        | Fix CLI Auth Flow        | HIGH     | Done   |
+| [E33-S02](./stories/E33-S02-fix-cli-session-commands/README.md) | Fix CLI Session Commands | HIGH     | Done   |
 
 ## Technical Notes
 

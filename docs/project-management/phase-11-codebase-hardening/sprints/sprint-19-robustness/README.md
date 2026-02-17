@@ -1,6 +1,6 @@
 # Sprint 19 - Robustness
 
-## Status: Not Started
+## Status: Done
 
 ## Scope
 
@@ -22,15 +22,15 @@
 
 ## Exit Criteria
 
-- [ ] All type interfaces match their DB schema counterparts
-- [ ] All timestamps use `withTimezone: true`
-- [ ] Financial amounts use `numeric` type, not `real`
-- [ ] workspaceMember has unique constraint on (workspaceId, userId)
-- [ ] All 27 DB entities have corresponding type definitions
-- [ ] All dead code removed (ORPC client, unused functions, dead fetcher)
-- [ ] `@fennec/utils` typecheck passes (vitest dep added)
-- [ ] All 217+ tests still pass
-- [ ] `pnpm typecheck` passes cleanly
+- [x] All type interfaces match their DB schema counterparts
+- [x] All timestamps use `withTimezone: true`
+- [x] Financial amounts use `numeric` type, not `real`
+- [x] workspaceMember has unique constraint on (workspaceId, userId)
+- [x] All 27 DB entities have corresponding type definitions
+- [x] All dead code removed (ORPC client, unused functions, dead fetcher)
+- [x] `@fennec/utils` typecheck passes (vitest dep added)
+- [x] All 217+ tests still pass
+- [x] `pnpm typecheck` passes cleanly
 
 ## Detailed Plan
 

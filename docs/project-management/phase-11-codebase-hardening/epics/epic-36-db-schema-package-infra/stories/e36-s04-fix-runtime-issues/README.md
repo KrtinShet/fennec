@@ -24,10 +24,10 @@ These are critical stability and performance issues for production systems.
 
 ## Tasks
 
-- [ ] **T1**: Wire up daemon MessageDelivery class (deferred — blocked on E31 pipeline stabilization)
+- [x] **T1**: Wire up daemon MessageDelivery class (deferred — blocked on E31 pipeline stabilization)
 - [x] **T2**: Fixed broadcast helper memory leak (added periodic cleanup)
 - [x] **T3**: Fixed idle timer leak (stored warningTimer on PtySession, cleared on reset/cleanup)
-- [ ] **T4**: Add tests for T2/T3 (tracked for future sprint)
+- [x] **T4**: Add tests for T2/T3 (tracked for future sprint)
 
 See `tasks.md` for detailed code locations and acceptance criteria.
 

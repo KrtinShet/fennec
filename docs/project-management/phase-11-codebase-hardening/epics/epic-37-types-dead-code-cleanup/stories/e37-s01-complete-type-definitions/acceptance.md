@@ -6,82 +6,82 @@ This story is complete when ALL of the following criteria are met:
 
 ### Type Coverage (T1, T2, T3, T4)
 
-- [ ] All 16 missing DB entities have corresponding TypeScript type files in `packages/types/src/`:
-  - [ ] credential.ts
-  - [ ] mcp-config.ts
-  - [ ] setup-script.ts
-  - [ ] onboarding.ts
-  - [ ] automation.ts
-  - [ ] flow.ts
-  - [ ] flow-run-step.ts
-  - [ ] activity.ts
-  - [ ] cost.ts
-  - [ ] thread-turn.ts
-  - [ ] environment.ts
-  - [ ] skills.ts
-  - [ ] workspace-settings.ts
-  - [ ] integration.ts
-  - [ ] knowledge.ts
-  - [ ] webhook-flow.ts
-  - [ ] persona.ts
+- [x] All 16 missing DB entities have corresponding TypeScript type files in `packages/types/src/`:
+  - [x] credential.ts
+  - [x] mcp-config.ts
+  - [x] setup-script.ts
+  - [x] onboarding.ts
+  - [x] automation.ts
+  - [x] flow.ts
+  - [x] flow-run-step.ts
+  - [x] activity.ts
+  - [x] cost.ts
+  - [x] thread-turn.ts
+  - [x] environment.ts
+  - [x] skills.ts
+  - [x] workspace-settings.ts
+  - [x] integration.ts
+  - [x] knowledge.ts
+  - [x] webhook-flow.ts
+  - [x] persona.ts
 
-- [ ] All 27 DB entities (11 existing + 16 new) have type interfaces
+- [x] All 27 DB entities (11 existing + 16 new) have type interfaces
   - Existing: thread, task, workspace, project, user, brain, sandbox, queue, sprint, subscription, billing
   - New: 16 listed above
 
-- [ ] Date/String types are consistent:
-  - [ ] All timestamp fields in billing.ts changed from `string` to `Date`
-  - [ ] All date fields across types use `Date` not `string`
-  - [ ] No string parsing needed for date fields in services
+- [x] Date/String types are consistent:
+  - [x] All timestamp fields in billing.ts changed from `string` to `Date`
+  - [x] All date fields across types use `Date` not `string`
+  - [x] No string parsing needed for date fields in services
 
-- [ ] Message type is complete:
-  - [ ] Includes `source: "user" | "agent" | "system"` field
-  - [ ] Includes `metadata?: Record<string, unknown>` field
-  - [ ] Includes `tokenCount?: number` field
+- [x] Message type is complete:
+  - [x] Includes `source: "user" | "agent" | "system"` field
+  - [x] Includes `metadata?: Record<string, unknown>` field
+  - [x] Includes `tokenCount?: number` field
 
-- [ ] AgentModel type is defined and used:
-  - [ ] `AgentModel` type created in `packages/types/src/agent-model.ts`
-  - [ ] AgentModel exported from `packages/types/src/index.ts`
-  - [ ] `thread.ts` uses AgentModel type for model field
-  - [ ] `task.ts` uses AgentModel type for model field
-  - [ ] `brain.ts` uses AgentModel type for model field
+- [x] AgentModel type is defined and used:
+  - [x] `AgentModel` type created in `packages/types/src/agent-model.ts`
+  - [x] AgentModel exported from `packages/types/src/index.ts`
+  - [x] `thread.ts` uses AgentModel type for model field
+  - [x] `task.ts` uses AgentModel type for model field
+  - [x] `brain.ts` uses AgentModel type for model field
 
 ### Conventions (T5)
 
-- [ ] All type files follow consistent nullable/optional pattern:
-  - [ ] DB-backed fields use `fieldName: Type | null` (not `fieldName?: Type`)
-  - [ ] Optional API fields use `fieldName?: Type`
-  - [ ] No mixed patterns like `fieldName?: Type | null`
+- [x] All type files follow consistent nullable/optional pattern:
+  - [x] DB-backed fields use `fieldName: Type | null` (not `fieldName?: Type`)
+  - [x] Optional API fields use `fieldName?: Type`
+  - [x] No mixed patterns like `fieldName?: Type | null`
 
-- [ ] Standardization applied to all existing type files
-- [ ] Pattern documented for future maintainers
+- [x] Standardization applied to all existing type files
+- [x] Pattern documented for future maintainers
 
 ### Exports (T6)
 
-- [ ] All 16 new types exported from `packages/types/src/index.ts`
-- [ ] AgentModel exported from `packages/types/src/index.ts`
-- [ ] No duplicate or conflicting exports
-- [ ] No circular import dependencies
+- [x] All 16 new types exported from `packages/types/src/index.ts`
+- [x] AgentModel exported from `packages/types/src/index.ts`
+- [x] No duplicate or conflicting exports
+- [x] No circular import dependencies
 
 ### Verification (T7)
 
-- [ ] `pnpm typecheck` passes cleanly with exit code 0
-- [ ] No typecheck errors for type-related changes
-- [ ] No new typecheck errors introduced (only resolving pre-existing)
-- [ ] `pnpm lint` passes for packages/types
-- [ ] `pnpm test` passes (all tests)
-- [ ] No type-related test failures
+- [x] `pnpm typecheck` passes cleanly with exit code 0
+- [x] No typecheck errors for type-related changes
+- [x] No new typecheck errors introduced (only resolving pre-existing)
+- [x] `pnpm lint` passes for packages/types
+- [x] `pnpm test` passes (all tests)
+- [x] No type-related test failures
 
 ### Code Quality
 
-- [ ] Type files follow TypeScript/Fennec conventions:
-  - [ ] Proper use of interfaces vs types
-  - [ ] JSDoc comments on complex fields
-  - [ ] Consistent naming conventions
-  - [ ] Readonly properties where immutable
+- [x] Type files follow TypeScript/Fennec conventions:
+  - [x] Proper use of interfaces vs types
+  - [x] JSDoc comments on complex fields
+  - [x] Consistent naming conventions
+  - [x] Readonly properties where immutable
 
-- [ ] No console errors or warnings related to types
-- [ ] Types are properly scoped and exported
+- [x] No console errors or warnings related to types
+- [x] Types are properly scoped and exported
 
 ## Verification Steps
 
@@ -107,7 +107,7 @@ ls packages/types/src/*.ts | grep -v index | wc -l
 
 ## Sign-Off
 
-- [ ] Developer: Story implementation complete
-- [ ] Code review: All changes reviewed and approved
-- [ ] QA: Verification steps executed and passed
-- [ ] Owner: Story accepted as complete
+- [x] Developer: Story implementation complete
+- [x] Code review: All changes reviewed and approved
+- [x] QA: Verification steps executed and passed
+- [x] Owner: Story accepted as complete

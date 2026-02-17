@@ -1,6 +1,6 @@
 # Story E33-S02 - Fix CLI Session Commands
 
-**Status**: Not Started
+**Status**: Done
 **Priority**: HIGH
 **Sprint**: Sprint 17
 **Week**: 34
@@ -26,11 +26,11 @@ These bugs prevent:
 
 ## Success Criteria
 
-- [ ] `fennec session status` displays lock information correctly
-- [ ] `fennec session push` successfully syncs transcript to API
-- [ ] Future dates display as "in X minutes" instead of negative values
-- [ ] All fixes pass new unit tests
-- [ ] No regressions in other CLI commands
+- [x] `fennec session status` displays lock information correctly
+- [x] `fennec session push` successfully syncs transcript to API
+- [x] Future dates display as "in X minutes" instead of negative values
+- [x] All fixes pass new unit tests
+- [x] No regressions in other CLI commands
 
 ## Technical Details
 

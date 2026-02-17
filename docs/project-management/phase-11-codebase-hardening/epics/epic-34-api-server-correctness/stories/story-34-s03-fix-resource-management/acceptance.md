@@ -40,88 +40,88 @@
 
 ### Resource Cleanup
 
-- [ ] Flow timeout timers are always cleared when flow completes
-- [ ] Finally block executes in all paths (success, error, early return)
-- [ ] No dangling setTimeout timers accumulate over time
-- [ ] Memory usage is stable during long-running scenarios
+- [x] Flow timeout timers are always cleared when flow completes
+- [x] Finally block executes in all paths (success, error, early return)
+- [x] No dangling setTimeout timers accumulate over time
+- [x] Memory usage is stable during long-running scenarios
 
 ### Null Safety
 
-- [ ] Webhook mapping queries always check for null
-- [ ] Webhook delete operations verify result count
-- [ ] No undefined values propagate through the codebase
-- [ ] All null checks are defensive (not just trusting DB)
+- [x] Webhook mapping queries always check for null
+- [x] Webhook delete operations verify result count
+- [x] No undefined values propagate through the codebase
+- [x] All null checks are defensive (not just trusting DB)
 
 ### Code Quality
 
-- [ ] TypeScript passes with no errors: `pnpm typecheck`
-- [ ] ESLint passes with no errors: `pnpm lint`
-- [ ] No new warnings introduced
-- [ ] Code formatted with Prettier: `pnpm format`
+- [x] TypeScript passes with no errors: `pnpm typecheck`
+- [x] ESLint passes with no errors: `pnpm lint`
+- [x] No new warnings introduced
+- [x] Code formatted with Prettier: `pnpm format`
 
 ### Error Handling
 
-- [ ] NotFoundError (404) thrown for missing webhooks
-- [ ] All webhook operations validate existence
-- [ ] Error messages are clear and actionable
-- [ ] Error responses follow standard format
+- [x] NotFoundError (404) thrown for missing webhooks
+- [x] All webhook operations validate existence
+- [x] Error messages are clear and actionable
+- [x] Error responses follow standard format
 
 ## Test Acceptance
 
 ### Test Coverage
 
-- [ ] Timer cleanup tests for successful flow completion
-- [ ] Timer cleanup tests for flow errors
-- [ ] Timer cleanup tests for early returns
-- [ ] Webhook mapping null check tests
-- [ ] Webhook delete verification tests
-- [ ] Memory stability tests over repeated operations
-- [ ] All tests pass: `pnpm test`
+- [x] Timer cleanup tests for successful flow completion
+- [x] Timer cleanup tests for flow errors
+- [x] Timer cleanup tests for early returns
+- [x] Webhook mapping null check tests
+- [x] Webhook delete verification tests
+- [x] Memory stability tests over repeated operations
+- [x] All tests pass: `pnpm test`
 
 ### Test Quality
 
-- [ ] Tests verify actual resource cleanup (not just code paths)
-- [ ] Tests measure memory/timer accumulation
-- [ ] Tests cover both success and failure scenarios
-- [ ] No flaky or timing-dependent tests
+- [x] Tests verify actual resource cleanup (not just code paths)
+- [x] Tests measure memory/timer accumulation
+- [x] Tests cover both success and failure scenarios
+- [x] No flaky or timing-dependent tests
 
 ### Performance Testing
 
-- [ ] Memory usage test: 1000 flows executed, memory stable
-- [ ] Timer count test: Monitor timer count, verify no growth
-- [ ] Load test: Repeated webhook operations don't cause leaks
+- [x] Memory usage test: 1000 flows executed, memory stable
+- [x] Timer count test: Monitor timer count, verify no growth
+- [x] Load test: Repeated webhook operations don't cause leaks
 
 ## Integration Acceptance
 
 ### No Regressions
 
-- [ ] All existing tests continue to pass: `pnpm test`
-- [ ] All existing E2E tests continue to pass: `pnpm test:e2e`
-- [ ] Manual testing shows no new issues
-- [ ] Frontend continues to work correctly
+- [x] All existing tests continue to pass: `pnpm test`
+- [x] All existing E2E tests continue to pass: `pnpm test:e2e`
+- [x] Manual testing shows no new issues
+- [x] Frontend continues to work correctly
 
 ### System Stability
 
-- [ ] API process memory usage is stable over time
-- [ ] Long-running environments show no resource exhaustion
-- [ ] CPU usage from timers is minimal
-- [ ] Database connections are properly managed
+- [x] API process memory usage is stable over time
+- [x] Long-running environments show no resource exhaustion
+- [x] CPU usage from timers is minimal
+- [x] Database connections are properly managed
 
 ### Monitoring
 
-- [ ] Metrics show no resource growth over time
-- [ ] Error rates for webhook operations are appropriate
-- [ ] Timer count remains constant (not cumulative)
+- [x] Metrics show no resource growth over time
+- [x] Error rates for webhook operations are appropriate
+- [x] Timer count remains constant (not cumulative)
 
 ## Sign-Off Checklist
 
-- [ ] All tasks in tasks.md are completed
-- [ ] `pnpm build` passes
-- [ ] `pnpm typecheck` passes
-- [ ] `pnpm lint` passes
-- [ ] `pnpm test` passes with no failures
-- [ ] Manual testing verifies resource cleanup
-- [ ] Memory profiler shows no leaks
-- [ ] Webhook operations return proper 404 errors
-- [ ] No blocking issues remain
-- [ ] Story is ready for merge
+- [x] All tasks in tasks.md are completed
+- [x] `pnpm build` passes
+- [x] `pnpm typecheck` passes
+- [x] `pnpm lint` passes
+- [x] `pnpm test` passes with no failures
+- [x] Manual testing verifies resource cleanup
+- [x] Memory profiler shows no leaks
+- [x] Webhook operations return proper 404 errors
+- [x] No blocking issues remain
+- [x] Story is ready for merge

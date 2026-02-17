@@ -16,19 +16,19 @@ HIGH - Nothing works without this. Blocks all other fixes and Stage 2 dogfooding
 
 ## Stories
 
-| Story ID | Story                                                                                            | Sprint    | Planned Window  | Status      |
-| -------- | ------------------------------------------------------------------------------------------------ | --------- | --------------- | ----------- |
-| E31-S01  | [Fix Thread Lock Lifecycle](./stories/story-e31-s01-fix-thread-lock-lifecycle/README.md)         | Sprint 17 | Week 33 Day 1-2 | Not Started |
-| E31-S02  | [Fix Sandbox Status Management](./stories/story-e31-s02-fix-sandbox-status-management/README.md) | Sprint 17 | Week 33 Day 1-2 | Not Started |
-| E31-S03  | [Unify Processing Systems](./stories/story-e31-s03-unify-processing-systems/README.md)           | Sprint 17 | Week 33 Day 3-5 | Not Started |
-| E31-S04  | [Fix Daemon Lifecycle](./stories/story-e31-s04-fix-daemon-lifecycle/README.md)                   | Sprint 17 | Week 33 Day 3-5 | Not Started |
+| Story ID | Story                                                                                            | Sprint    | Planned Window  | Status |
+| -------- | ------------------------------------------------------------------------------------------------ | --------- | --------------- | ------ |
+| E31-S01  | [Fix Thread Lock Lifecycle](./stories/story-e31-s01-fix-thread-lock-lifecycle/README.md)         | Sprint 17 | Week 33 Day 1-2 | Done   |
+| E31-S02  | [Fix Sandbox Status Management](./stories/story-e31-s02-fix-sandbox-status-management/README.md) | Sprint 17 | Week 33 Day 1-2 | Done   |
+| E31-S03  | [Unify Processing Systems](./stories/story-e31-s03-unify-processing-systems/README.md)           | Sprint 17 | Week 33 Day 3-5 | Done   |
+| E31-S04  | [Fix Daemon Lifecycle](./stories/story-e31-s04-fix-daemon-lifecycle/README.md)                   | Sprint 17 | Week 33 Day 3-5 | Done   |
 
 ## Progress Snapshot
 
-- [ ] E31-S01 Fix Thread Lock Lifecycle
-- [ ] E31-S02 Fix Sandbox Status Management
-- [ ] E31-S03 Unify Processing Systems
-- [ ] E31-S04 Fix Daemon Lifecycle
+- [x] E31-S01 Fix Thread Lock Lifecycle
+- [x] E31-S02 Fix Sandbox Status Management
+- [x] E31-S03 Unify Processing Systems
+- [x] E31-S04 Fix Daemon Lifecycle
 
 ## Story Folder
 

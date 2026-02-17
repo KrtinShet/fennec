@@ -14,7 +14,7 @@
 - [x] Lock information is displayed correctly (lock holder, expiry time, etc.)
 - [x] No undefined property access errors
 - [x] Response structure matches API contract in `apps/api/src/routes/thread.ts`
-- [ ] Tests verify correct response unwrapping
+- [x] Tests verify correct response unwrapping
 
 **Implementation Notes**:
 
@@ -36,7 +36,7 @@
 - [x] CLI POST body structure matches API expectations
 - [x] Session push command successfully syncs to API
 - [x] Error responses are handled and displayed clearly
-- [ ] Tests verify correct request body structure
+- [x] Tests verify correct request body structure
 
 **Implementation Notes**:
 
@@ -58,7 +58,7 @@
 - [x] Past dates display as "X minutes/hours/days ago"
 - [x] Invalid dates display as "unknown" or similar
 - [x] Handles edge cases (same day, same week, far future)
-- [ ] Tests cover all time ranges and edge cases
+- [x] Tests cover all time ranges and edge cases
 
 **Implementation Notes**:
 
@@ -77,11 +77,11 @@
 
 **Acceptance**:
 
-- [ ] Test for session status unwrapping (verify no .data.data access)
-- [ ] Test for session push request body (verify correct fields)
-- [ ] Test for relative time with future dates (verify "in X" formatting)
-- [ ] All tests pass with current implementation
-- [ ] Tests document expected behavior
+- [x] Test for session status unwrapping (verify no .data.data access)
+- [x] Test for session push request body (verify correct fields)
+- [x] Test for relative time with future dates (verify "in X" formatting)
+- [x] All tests pass with current implementation
+- [x] Tests document expected behavior
 
 **Implementation Notes**:
 

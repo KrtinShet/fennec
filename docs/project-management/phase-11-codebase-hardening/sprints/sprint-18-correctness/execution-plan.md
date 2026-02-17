@@ -4,7 +4,7 @@
 
 **Track D: API Error Handling**
 
-- [ ] [E34-S01 - Fix Error Handling](../../epics/epic-34-api-server-correctness/stories/story-e34-s01-fix-error-handling/tasks.md)
+- [x] [E34-S01 - Fix Error Handling](../../epics/epic-34-api-server-correctness/stories/story-e34-s01-fix-error-handling/tasks.md)
 
 **Track E: WebSocket Consolidation**
 
@@ -14,8 +14,8 @@
 
 **Track D: Data Integrity**
 
-- [ ] [E34-S02 - Fix Data Integrity](../../epics/epic-34-api-server-correctness/stories/story-e34-s02-fix-data-integrity/tasks.md)
-- [ ] [E34-S03 - Fix Resource Management](../../epics/epic-34-api-server-correctness/stories/story-e34-s03-fix-resource-management/tasks.md)
+- [x] [E34-S02 - Fix Data Integrity](../../epics/epic-34-api-server-correctness/stories/story-e34-s02-fix-data-integrity/tasks.md)
+- [x] [E34-S03 - Fix Resource Management](../../epics/epic-34-api-server-correctness/stories/story-e34-s03-fix-resource-management/tasks.md)
 
 **Track E: Workspace Context**
 

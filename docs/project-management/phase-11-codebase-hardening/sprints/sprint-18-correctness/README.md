@@ -1,6 +1,6 @@
 # Sprint 18 - Correctness
 
-## Status: Not Started
+## Status: In Progress
 
 ## Scope
 
@@ -22,9 +22,9 @@
 
 ## Exit Criteria
 
-- [ ] All error classes extend AppError — correct HTTP status codes returned
-- [ ] Flow routes have proper error handling
-- [ ] CLI-created threads have valid workspaceId
+- [x] All error classes extend AppError — correct HTTP status codes returned
+- [x] Flow routes have proper error handling
+- [x] CLI-created threads have valid workspaceId
 - [ ] Single shared WebSocket connection per user
 - [ ] All 10 `workspaces[0]` locations replaced with context
 - [ ] `useCreateTask` sends all parameters

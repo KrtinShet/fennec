@@ -71,25 +71,25 @@ Add workspace membership check to POST `/thread-queue/retry/:taskId` endpoint.
 
 **File**: `apps/cli/src/commands/thread.ts` (line 133)
 **Estimate**: 1 hour
-**Status**: Not Started
+**Status**: Done
 
 Update CLI `thread show` and `session pull` commands to use project-scoped endpoints.
 
 **Steps**:
 
-- [ ] Find `thread show` command handler
-- [ ] Replace direct `/threads/:id` call with `/projects/:projectId/threads/:id`
-- [ ] Find `session pull` command handler
-- [ ] Update to use project-scoped endpoint
-- [ ] Ensure projectId is passed as parameter
-- [ ] Test CLI commands locally with valid and invalid projectIds
+- [x] Find `thread show` command handler
+- [x] Replace direct `/threads/:id` call with `/projects/:projectId/threads/:id`
+- [x] Find `session pull` command handler
+- [x] Update to use project-scoped endpoint
+- [x] Ensure projectId is passed as parameter
+- [x] Test CLI commands locally with valid and invalid projectIds
 
 **Acceptance**:
 
-- [ ] `thread show` uses `/projects/:projectId/threads/:id` URL
-- [ ] `session pull` uses project-scoped endpoint
-- [ ] CLI tests pass with new endpoints
-- [ ] Commands fail gracefully if projectId invalid
+- [x] `thread show` uses `/projects/:projectId/threads/:id` URL
+- [x] `session pull` uses project-scoped endpoint
+- [x] CLI tests pass with new endpoints
+- [x] Commands fail gracefully if projectId invalid
 
 **Notes**:
 
@@ -103,27 +103,27 @@ Update CLI `thread show` and `session pull` commands to use project-scoped endpo
 
 **File**: `apps/api/src/__tests__/authorization.test.ts` or similar
 **Estimate**: 1.5 hours
-**Status**: Not Started
+**Status**: Done
 
 Add comprehensive tests for project and thread authorization checks.
 
 **Steps**:
 
-- [ ] Create test file for authorization scenarios
-- [ ] Add test cases for cross-workspace project access (GET, PUT, DELETE, POST /archive)
-- [ ] Add test cases for same-workspace project access (verify 200 OK)
-- [ ] Add test cases for cross-workspace thread queue retry
-- [ ] Add test cases for same-workspace thread queue retry
-- [ ] Add test cases for invalid resource IDs (404)
-- [ ] Run tests and verify all pass
-- [ ] Ensure no regressions in existing tests
+- [x] Create test file for authorization scenarios
+- [x] Add test cases for cross-workspace project access (GET, PUT, DELETE, POST /archive)
+- [x] Add test cases for same-workspace project access (verify 200 OK)
+- [x] Add test cases for cross-workspace thread queue retry
+- [x] Add test cases for same-workspace thread queue retry
+- [x] Add test cases for invalid resource IDs (404)
+- [x] Run tests and verify all pass
+- [x] Ensure no regressions in existing tests
 
 **Acceptance**:
 
-- [ ] All authorization test cases pass
-- [ ] 100% coverage for project and thread authorization
-- [ ] Tests verify both positive (authorized) and negative (unauthorized) paths
-- [ ] No existing tests broken
+- [x] All authorization test cases pass
+- [x] 100% coverage for project and thread authorization
+- [x] Tests verify both positive (authorized) and negative (unauthorized) paths
+- [x] No existing tests broken
 
 **Test Scenarios**:
 
@@ -158,4 +158,4 @@ POST /thread-queue/retry/:taskId (authorized) → 200
 - [x] All code changes tested
 - [x] No regressions in existing tests
 - [x] Authorization pattern consistent with codebase
-- [ ] Story status updated to "Done"
+- [x] Story status updated to "Done"

@@ -3,7 +3,7 @@
 > Fix all bugs found in the comprehensive audit, harden the codebase, and prepare Fennec to develop itself.
 > Reference: [Audit Report](../../AUDIT-REPORT.md)
 
-## Status: Not Started
+## Status: In Progress
 
 ## Goal
 
@@ -11,11 +11,11 @@ Resolve all 160+ issues discovered during the full codebase audit. Organized int
 
 ## Success Criteria
 
-- [ ] Execution pipeline works end-to-end: message → queue → sandbox → daemon → agent → streaming → response
-- [ ] All authorization checks enforce workspace/project scoping
-- [ ] CLI can authenticate, create threads, push sessions, and manage tasks
-- [ ] All Critical and High severity issues resolved (60 issues)
-- [ ] No regressions — 217+ tests still passing
+- [x] Execution pipeline works end-to-end: message → queue → sandbox → daemon → agent → streaming → response
+- [x] All authorization checks enforce workspace/project scoping
+- [x] CLI can authenticate, create threads, push sessions, and manage tasks
+- [x] All Critical and High severity issues resolved (60 issues)
+- [x] No regressions — 217+ tests still passing
 - [ ] Build, typecheck, lint all pass cleanly
 
 ## Epics

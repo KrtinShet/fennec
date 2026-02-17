@@ -1,6 +1,6 @@
 # E35-S01 - Fix WebSocket Connections
 
-**Status**: Not Started
+**Status**: In Progress
 **Priority**: HIGH
 **Week**: 35 (Days 1-2)
 **Epic**: [E35 - Web Frontend UX Fixes](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/README.md)

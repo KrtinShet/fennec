@@ -8,56 +8,56 @@ All TypeScript type interfaces align with their corresponding DB schema definiti
 
 ### ThreadStatus Enum
 
-- [ ] ThreadStatus enum in types matches DB schema
-- [ ] All enum values in types are present in DB schema
-- [ ] All enum values in DB schema are present in types (or intentionally omitted with documentation)
+- [x] ThreadStatus enum in types matches DB schema
+- [x] All enum values in types are present in DB schema
+- [x] All enum values in DB schema are present in types (or intentionally omitted with documentation)
 
 ### Sprint Type
 
-- [ ] `workspaceId: string` field present in Sprint interface
-- [ ] `workspaceId` matches DB schema type and nullability
-- [ ] All other Sprint fields align with DB schema
+- [x] `workspaceId: string` field present in Sprint interface
+- [x] `workspaceId` matches DB schema type and nullability
+- [x] All other Sprint fields align with DB schema
 
 ### Workspace Type
 
-- [ ] `description: string | null` present
-- [ ] `accentColor: string | null` present
-- [ ] `budgetDailyUsd: number | null` present
-- [ ] `budgetWeeklyUsd: number | null` present
-- [ ] `budgetMonthlyUsd: number | null` present
-- [ ] `budgetHardStop: boolean` present
-- [ ] `budgetAutoDowngrade: boolean` present
-- [ ] All fields match DB schema types and nullability
+- [x] `description: string | null` present
+- [x] `accentColor: string | null` present
+- [x] `budgetDailyUsd: number | null` present
+- [x] `budgetWeeklyUsd: number | null` present
+- [x] `budgetMonthlyUsd: number | null` present
+- [x] `budgetHardStop: boolean` present
+- [x] `budgetAutoDowngrade: boolean` present
+- [x] All fields match DB schema types and nullability
 
 ### Project Type
 
-- [ ] `status: "active" | "archived"` field present
-- [ ] Status field matches DB schema values
-- [ ] All other Project fields align with DB schema
+- [x] `status: "active" | "archived"` field present
+- [x] Status field matches DB schema values
+- [x] All other Project fields align with DB schema
 
 ### Repository Type
 
-- [ ] `defaultBranch` field matches DB schema nullability
-- [ ] All other Repository fields align with DB schema
+- [x] `defaultBranch` field matches DB schema nullability
+- [x] All other Repository fields align with DB schema
 
 ### Message Type
 
-- [ ] `metadata: Record<string, any> | null` present
-- [ ] `source: "user" | "agent" | "system" | null` present
-- [ ] `agentSessionId: string | null` present
-- [ ] All fields match DB schema types and nullability
+- [x] `metadata: Record<string, any> | null` present
+- [x] `source: "user" | "agent" | "system" | null` present
+- [x] `agentSessionId: string | null` present
+- [x] All fields match DB schema types and nullability
 
 ### Type Check Verification
 
-- [ ] `pnpm typecheck` passes cleanly
-- [ ] No type-schema mismatch errors reported
-- [ ] All dependent code type-checks without errors
+- [x] `pnpm typecheck` passes cleanly
+- [x] No type-schema mismatch errors reported
+- [x] All dependent code type-checks without errors
 
 ## Test Criteria
 
-- [ ] No runtime type errors when creating/reading from database
-- [ ] API responses match declared type interfaces
-- [ ] Frontend components receive data matching declared types
+- [x] No runtime type errors when creating/reading from database
+- [x] API responses match declared type interfaces
+- [x] Frontend components receive data matching declared types
 
 ## Success Definition
 

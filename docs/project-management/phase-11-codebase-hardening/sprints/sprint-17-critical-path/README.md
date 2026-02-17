@@ -1,6 +1,6 @@
 # Sprint 17 - Critical Path
 
-## Status: Not Started
+## Status: Done
 
 ## Scope
 
@@ -24,14 +24,14 @@
 
 ## Exit Criteria
 
-- [ ] Task execution works end-to-end: message → queue → sandbox → daemon → agent → response
-- [ ] Thread locks acquired and released correctly
-- [ ] Sandbox persists across turns (not re-provisioned every time)
-- [ ] All routes enforce workspace membership checks
-- [ ] CLI `fennec auth login` and `fennec auth status` work correctly
-- [ ] MCP config generation reads correct file paths
-- [ ] No shell injection vectors in CLI git operations
-- [ ] All 217+ tests still pass
+- [x] Task execution works end-to-end: message → queue → sandbox → daemon → agent → response
+- [x] Thread locks acquired and released correctly
+- [x] Sandbox persists across turns (not re-provisioned every time)
+- [x] All routes enforce workspace membership checks
+- [x] CLI `fennec auth login` and `fennec auth status` work correctly
+- [x] MCP config generation reads correct file paths
+- [x] No shell injection vectors in CLI git operations
+- [x] All 217+ tests still pass
 
 ## Detailed Plan
 

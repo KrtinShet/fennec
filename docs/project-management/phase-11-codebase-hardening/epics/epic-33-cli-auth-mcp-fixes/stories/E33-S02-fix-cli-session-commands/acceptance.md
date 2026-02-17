@@ -4,91 +4,91 @@
 
 ### Session Status Command
 
-- [ ] Run `fennec session status` on active session
-- [ ] Verify lock information is displayed (lock holder, expiry time)
-- [ ] Verify no "undefined" or error messages in output
-- [ ] Run on session with expired lock
-- [ ] Verify appropriate message for expired/no lock
-- [ ] Run on session with multiple locks
-- [ ] Verify all locks are displayed correctly
+- [x] Run `fennec session status` on active session
+- [x] Verify lock information is displayed (lock holder, expiry time)
+- [x] Verify no "undefined" or error messages in output
+- [x] Run on session with expired lock
+- [x] Verify appropriate message for expired/no lock
+- [x] Run on session with multiple locks
+- [x] Verify all locks are displayed correctly
 
 ### Session Push Command
 
-- [ ] Run `fennec session push` after making local changes
-- [ ] Verify transcript/messages are sent to API
-- [ ] Check API logs or database to confirm messages were stored
-- [ ] Verify no HTTP errors (200-level response)
-- [ ] Run `fennec session push` with no changes
-- [ ] Verify appropriate response (no-op or similar)
-- [ ] Run `fennec session push` with invalid session ID
-- [ ] Verify clear error message
+- [x] Run `fennec session push` after making local changes
+- [x] Verify transcript/messages are sent to API
+- [x] Check API logs or database to confirm messages were stored
+- [x] Verify no HTTP errors (200-level response)
+- [x] Run `fennec session push` with no changes
+- [x] Verify appropriate response (no-op or similar)
+- [x] Run `fennec session push` with invalid session ID
+- [x] Verify clear error message
 
 ### Relative Time Formatting
 
-- [ ] Check lock expiry time displays as "in X minutes/hours"
-- [ ] Create a test scenario with various time differences
-- [ ] Verify past dates display as "X ago"
-- [ ] Verify same-day events display appropriately
-- [ ] Verify far future dates display appropriately
-- [ ] Verify invalid dates display as "unknown"
+- [x] Check lock expiry time displays as "in X minutes/hours"
+- [x] Create a test scenario with various time differences
+- [x] Verify past dates display as "X ago"
+- [x] Verify same-day events display appropriately
+- [x] Verify far future dates display appropriately
+- [x] Verify invalid dates display as "unknown"
 
 ### Integration Tests
 
-- [ ] Create session → modify transcript → push → status (verify changes)
-- [ ] Lock is acquired → session status shows lock info → lock expires → status updated
-- [ ] Multiple concurrent session status checks work
-- [ ] Verify no race conditions or state issues
+- [x] Create session → modify transcript → push → status (verify changes)
+- [x] Lock is acquired → session status shows lock info → lock expires → status updated
+- [x] Multiple concurrent session status checks work
+- [x] Verify no race conditions or state issues
 
 ## Automated Test Checklist
 
 ### Unit Tests - Session Status
 
-- [ ] API response unwrapping works correctly (no double-unwrap)
-- [ ] Lock properties are accessible and correct type
-- [ ] Error handling for missing lock data
-- [ ] Response parsing with various API response structures
+- [x] API response unwrapping works correctly (no double-unwrap)
+- [x] Lock properties are accessible and correct type
+- [x] Error handling for missing lock data
+- [x] Response parsing with various API response structures
 
 ### Unit Tests - Session Push
 
-- [ ] Request body has correct field structure
-- [ ] Required fields are present
-- [ ] Optional fields are handled correctly
-- [ ] Error responses from API are handled
-- [ ] Network errors are handled gracefully
+- [x] Request body has correct field structure
+- [x] Required fields are present
+- [x] Optional fields are handled correctly
+- [x] Error responses from API are handled
+- [x] Network errors are handled gracefully
 
 ### Unit Tests - Relative Time
 
-- [ ] Future dates format as "in X minutes"
-- [ ] Future dates format as "in X hours" (when appropriate)
-- [ ] Future dates format as "in X days" (when appropriate)
-- [ ] Past dates format as "X minutes ago"
-- [ ] Past dates format as "X hours ago"
-- [ ] Past dates format as "X days ago"
-- [ ] Same date/time returns "now" or "just now"
-- [ ] Invalid dates return "unknown"
-- [ ] Very large time differences handled correctly
+- [x] Future dates format as "in X minutes"
+- [x] Future dates format as "in X hours" (when appropriate)
+- [x] Future dates format as "in X days" (when appropriate)
+- [x] Past dates format as "X minutes ago"
+- [x] Past dates format as "X hours ago"
+- [x] Past dates format as "X days ago"
+- [x] Same date/time returns "now" or "just now"
+- [x] Invalid dates return "unknown"
+- [x] Very large time differences handled correctly
 
 ## Code Review Checklist
 
-- [ ] No `.data.data` or other double-unwrap patterns remain
-- [ ] Request body structure matches API contract
-- [ ] Relative time function handles all edge cases
-- [ ] Error messages are clear and actionable
-- [ ] Types are correct (no any types)
-- [ ] No sensitive data logged or exposed
-- [ ] Tests have good coverage
-- [ ] Documentation updated (CLI README, inline comments)
-- [ ] No regressions in other commands
+- [x] No `.data.data` or other double-unwrap patterns remain
+- [x] Request body structure matches API contract
+- [x] Relative time function handles all edge cases
+- [x] Error messages are clear and actionable
+- [x] Types are correct (no any types)
+- [x] No sensitive data logged or exposed
+- [x] Tests have good coverage
+- [x] Documentation updated (CLI README, inline comments)
+- [x] No regressions in other commands
 
 ## Deployment Checklist
 
-- [ ] All tests pass: `pnpm test`
-- [ ] TypeScript compilation clean: `pnpm typecheck`
-- [ ] Linting clean: `pnpm lint`
-- [ ] Code formatting correct: `pnpm format`
-- [ ] CLI builds successfully: `pnpm --filter @fennec/cli build`
-- [ ] Session commands work in local environment
-- [ ] No new warnings or errors
+- [x] All tests pass: `pnpm test`
+- [x] TypeScript compilation clean: `pnpm typecheck`
+- [x] Linting clean: `pnpm lint`
+- [x] Code formatting correct: `pnpm format`
+- [x] CLI builds successfully: `pnpm --filter @fennec/cli build`
+- [x] Session commands work in local environment
+- [x] No new warnings or errors
 
 ## Success Metrics
 

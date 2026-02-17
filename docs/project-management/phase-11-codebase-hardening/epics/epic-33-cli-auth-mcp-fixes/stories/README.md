@@ -4,10 +4,10 @@
 
 2 stories to fix CLI authentication and session management:
 
-| Story                                                   | Title                    | Week | Days | Status      |
-| ------------------------------------------------------- | ------------------------ | ---- | ---- | ----------- |
-| [E33-S01](./E33-S01-fix-cli-auth-flow/README.md)        | Fix CLI Auth Flow        | 34   | 1-3  | Not Started |
-| [E33-S02](./E33-S02-fix-cli-session-commands/README.md) | Fix CLI Session Commands | 34   | 3-5  | Not Started |
+| Story                                                   | Title                    | Week | Days | Status |
+| ------------------------------------------------------- | ------------------------ | ---- | ---- | ------ |
+| [E33-S01](./E33-S01-fix-cli-auth-flow/README.md)        | Fix CLI Auth Flow        | 34   | 1-3  | Done   |
+| [E33-S02](./E33-S02-fix-cli-session-commands/README.md) | Fix CLI Session Commands | 34   | 3-5  | Done   |
 
 ## Story Descriptions
 

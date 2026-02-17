@@ -4,11 +4,11 @@ Epic: E32 - Security & Authorization
 
 ## Story Index
 
-| ID      | Title                              | Status      | Sprint    | Estimate | Days     |
-| ------- | ---------------------------------- | ----------- | --------- | -------- | -------- |
-| E32-S01 | Fix Project & Thread Authorization | Not Started | Sprint 17 | 4h       | W33D1-D3 |
-| E32-S02 | Fix Service Ownership Checks       | Not Started | Sprint 17 | 4h       | W33D3-D5 |
-| E32-S03 | Fix Client-Side Security           | Not Started | Sprint 17 | 4h       | W34D1-D2 |
+| ID      | Title                              | Status | Sprint    | Estimate | Days     |
+| ------- | ---------------------------------- | ------ | --------- | -------- | -------- |
+| E32-S01 | Fix Project & Thread Authorization | Done   | Sprint 17 | 4h       | W33D1-D3 |
+| E32-S02 | Fix Service Ownership Checks       | Done   | Sprint 17 | 4h       | W33D3-D5 |
+| E32-S03 | Fix Client-Side Security           | Done   | Sprint 17 | 4h       | W34D1-D2 |
 
 ## Story Descriptions
 
@@ -35,7 +35,7 @@ Fix client-side security issues: localStorage API key storage, shell injection, 
 
 ## Epic Success Criteria
 
-- [ ] All 3 stories marked "Done"
-- [ ] 100% authorization coverage verified
-- [ ] Security audit confirms all vulnerabilities closed
-- [ ] All tests passing
+- [x] All 3 stories marked "Done"
+- [x] 100% authorization coverage verified
+- [x] Security audit confirms all vulnerabilities closed
+- [x] All tests passing

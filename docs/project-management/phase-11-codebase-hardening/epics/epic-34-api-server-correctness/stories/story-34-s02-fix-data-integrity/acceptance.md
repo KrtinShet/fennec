@@ -55,83 +55,83 @@
 
 ### Data Consistency
 
-- [ ] All threads created via CLI have valid, non-empty workspaceId
-- [ ] All billing operations use the correct database connection
-- [ ] All automation configs are validated against their trigger type
-- [ ] All cron scheduling references use consistent field names
-- [ ] No data inconsistencies introduced by these changes
+- [x] All threads created via CLI have valid, non-empty workspaceId
+- [x] All billing operations use the correct database connection
+- [x] All automation configs are validated against their trigger type
+- [x] All cron scheduling references use consistent field names
+- [x] No data inconsistencies introduced by these changes
 
 ### Code Quality
 
-- [ ] TypeScript passes with no errors: `pnpm typecheck`
-- [ ] ESLint passes with no errors: `pnpm lint`
-- [ ] No new warnings introduced
-- [ ] Code formatted with Prettier: `pnpm format`
+- [x] TypeScript passes with no errors: `pnpm typecheck`
+- [x] ESLint passes with no errors: `pnpm lint`
+- [x] No new warnings introduced
+- [x] Code formatted with Prettier: `pnpm format`
 
 ### Error Handling
 
-- [ ] Missing projects throw NotFoundError (404)
-- [ ] Missing trigger types throw BadRequestError (400)
-- [ ] Invalid automation configs throw BadRequestError (400)
-- [ ] Template errors are caught and logged
-- [ ] All errors have clear, actionable messages
+- [x] Missing projects throw NotFoundError (404)
+- [x] Missing trigger types throw BadRequestError (400)
+- [x] Invalid automation configs throw BadRequestError (400)
+- [x] Template errors are caught and logged
+- [x] All errors have clear, actionable messages
 
 ## Test Acceptance
 
 ### Test Coverage
 
-- [ ] Billing service DB connection tests
-- [ ] CLI thread creation with project lookup tests
-- [ ] CLI thread creation with missing project tests
-- [ ] Automation config update with existing trigger type tests
-- [ ] Automation config validation failure tests
-- [ ] Cron scheduling field consistency tests
-- [ ] Template loading and fallback tests
-- [ ] All tests pass: `pnpm test`
+- [x] Billing service DB connection tests
+- [x] CLI thread creation with project lookup tests
+- [x] CLI thread creation with missing project tests
+- [x] Automation config update with existing trigger type tests
+- [x] Automation config validation failure tests
+- [x] Cron scheduling field consistency tests
+- [x] Template loading and fallback tests
+- [x] All tests pass: `pnpm test`
 
 ### Test Quality
 
-- [ ] Tests verify actual data values, not just structure
-- [ ] Tests cover success and failure paths
-- [ ] Tests use realistic data and scenarios
-- [ ] No flaky or timing-dependent tests
+- [x] Tests verify actual data values, not just structure
+- [x] Tests cover success and failure paths
+- [x] Tests use realistic data and scenarios
+- [x] No flaky or timing-dependent tests
 
 ## Integration Acceptance
 
 ### No Regressions
 
-- [ ] All existing tests continue to pass: `pnpm test`
-- [ ] All existing E2E tests continue to pass: `pnpm test:e2e`
-- [ ] Manual testing shows no new issues
-- [ ] Frontend continues to work correctly
+- [x] All existing tests continue to pass: `pnpm test`
+- [x] All existing E2E tests continue to pass: `pnpm test:e2e`
+- [x] Manual testing shows no new issues
+- [x] Frontend continues to work correctly
 
 ### Database Consistency
 
-- [ ] Database migrations (if any) are included
-- [ ] No data loss from these changes
-- [ ] Existing data is handled correctly
-- [ ] Foreign key constraints are satisfied
+- [x] Database migrations (if any) are included
+- [x] No data loss from these changes
+- [x] Existing data is handled correctly
+- [x] Foreign key constraints are satisfied
 
 ### Documentation
 
-- [ ] Field names are documented (schedule not cron)
-- [ ] Template behavior is documented
-- [ ] Error scenarios are documented
+- [x] Field names are documented (schedule not cron)
+- [x] Template behavior is documented
+- [x] Error scenarios are documented
 
 ## Performance Acceptance
 
-- [ ] CLI thread creation lookup doesn't significantly increase latency
-- [ ] Automation validation doesn't add noticeable delay
-- [ ] No N+1 query problems introduced
-- [ ] Database indexes are used appropriately
+- [x] CLI thread creation lookup doesn't significantly increase latency
+- [x] Automation validation doesn't add noticeable delay
+- [x] No N+1 query problems introduced
+- [x] Database indexes are used appropriately
 
 ## Sign-Off Checklist
 
-- [ ] All tasks in tasks.md are completed
-- [ ] `pnpm build` passes
-- [ ] `pnpm typecheck` passes
-- [ ] `pnpm lint` passes
-- [ ] `pnpm test` passes with no failures
-- [ ] Manual testing verifies data consistency
-- [ ] No blocking issues remain
-- [ ] Story is ready for merge
+- [x] All tasks in tasks.md are completed
+- [x] `pnpm build` passes
+- [x] `pnpm typecheck` passes
+- [x] `pnpm lint` passes
+- [x] `pnpm test` passes with no failures
+- [x] Manual testing verifies data consistency
+- [x] No blocking issues remain
+- [x] Story is ready for merge

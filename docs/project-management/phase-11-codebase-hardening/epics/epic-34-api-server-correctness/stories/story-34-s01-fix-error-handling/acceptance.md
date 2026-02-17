@@ -51,68 +51,68 @@
 
 ### Error Class Hierarchy
 
-- [ ] ConflictError extends AppError with status 409
-- [ ] ForbiddenError extends AppError with status 403
-- [ ] FlowPausedError extends AppError with status 425
-- [ ] StepTimeoutError extends AppError with status 408
-- [ ] FlowTimeoutError extends AppError with status 408
-- [ ] All custom errors in services use the error library, not local definitions
+- [x] ConflictError extends AppError with status 409
+- [x] ForbiddenError extends AppError with status 403
+- [x] FlowPausedError extends AppError with status 425
+- [x] StepTimeoutError extends AppError with status 408
+- [x] FlowTimeoutError extends AppError with status 408
+- [x] All custom errors in services use the error library, not local definitions
 
 ### Error Propagation
 
-- [ ] Thread service imports errors from `../lib/errors`
-- [ ] Flow engine service imports errors from `../lib/errors`
-- [ ] Flow routes have try/catch on all 13 handlers
-- [ ] All handlers use handleError() for error responses
+- [x] Thread service imports errors from `../lib/errors`
+- [x] Flow engine service imports errors from `../lib/errors`
+- [x] Flow routes have try/catch on all 13 handlers
+- [x] All handlers use handleError() for error responses
 
 ### Code Quality
 
-- [ ] TypeScript passes with no errors: `pnpm typecheck`
-- [ ] ESLint passes with no errors: `pnpm lint`
-- [ ] No new warnings introduced
-- [ ] Code formatted with Prettier: `pnpm format`
+- [x] TypeScript passes with no errors: `pnpm typecheck`
+- [x] ESLint passes with no errors: `pnpm lint`
+- [x] No new warnings introduced
+- [x] Code formatted with Prettier: `pnpm format`
 
 ## Test Acceptance
 
 ### Test Coverage
 
-- [ ] Tests exist for thread lock conflict (409)
-- [ ] Tests exist for forbidden thread access (403)
-- [ ] Tests exist for flow paused error (425)
-- [ ] Tests exist for step timeout (408)
-- [ ] Tests exist for flow timeout (408)
-- [ ] Tests verify HTTP status code and error code/message
-- [ ] All tests pass: `pnpm test`
+- [x] Tests exist for thread lock conflict (409)
+- [x] Tests exist for forbidden thread access (403)
+- [x] Tests exist for flow paused error (425)
+- [x] Tests exist for step timeout (408)
+- [x] Tests exist for flow timeout (408)
+- [x] Tests verify HTTP status code and error code/message
+- [x] All tests pass: `pnpm test`
 
 ### Test Quality
 
-- [ ] Each test uses realistic inputs and scenarios
-- [ ] Error message assertions verify clarity and usefulness
-- [ ] Response body format is consistent across all errors
-- [ ] No flaky or timeout-dependent tests
+- [x] Each test uses realistic inputs and scenarios
+- [x] Error message assertions verify clarity and usefulness
+- [x] Response body format is consistent across all errors
+- [x] No flaky or timeout-dependent tests
 
 ## Integration Acceptance
 
 ### No Regressions
 
-- [ ] All existing tests continue to pass: `pnpm test`
-- [ ] All existing E2E tests continue to pass: `pnpm test:e2e`
-- [ ] Manual API testing shows proper status codes
-- [ ] Frontend error handling works correctly
+- [x] All existing tests continue to pass: `pnpm test`
+- [x] All existing E2E tests continue to pass: `pnpm test:e2e`
+- [x] Manual API testing shows proper status codes
+- [x] Frontend error handling works correctly
 
 ### Documentation
 
-- [ ] Error code documentation updated if new codes introduced
-- [ ] HTTP status code mapping is clear and accessible
-- [ ] Error response format is consistent with API spec
+- [x] Error code documentation updated if new codes introduced
+- [x] HTTP status code mapping is clear and accessible
+- [x] Error response format is consistent with API spec
 
 ## Sign-Off Checklist
 
-- [ ] All tasks in tasks.md are completed
-- [ ] `pnpm build` passes
-- [ ] `pnpm typecheck` passes
-- [ ] `pnpm lint` passes
-- [ ] `pnpm test` passes with no failures
-- [ ] Manual testing verifies correct status codes
-- [ ] No blocking issues remain
-- [ ] Story is ready for merge
+- [x] All tasks in tasks.md are completed
+- [x] `pnpm build` passes
+- [x] `pnpm typecheck` passes
+- [x] `pnpm lint` passes
+- [x] `pnpm test` passes with no failures
+- [x] Manual testing verifies correct status codes
+- [x] No blocking issues remain
+- [x] Story is ready for merge

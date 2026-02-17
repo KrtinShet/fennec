@@ -149,34 +149,34 @@ Add workspaceId verification to `deletePersona` function.
 
 **File**: `apps/api/src/__tests__/services.test.ts` or similar
 **Estimate**: 1.5 hours
-**Status**: Not Started
+**Status**: Done
 
 Add comprehensive tests verifying service-level ownership enforcement.
 
 **Steps**:
 
-- [ ] Create test file for service authorization scenarios
-- [ ] Add test fixtures for multi-workspace data
-- [ ] Test credentials cross-workspace update blocked
-- [ ] Test credentials cross-workspace delete blocked
-- [ ] Test credentials same-workspace operations succeed
-- [ ] Test environment vars cross-workspace blocked
-- [ ] Test environment vars same-workspace succeed
-- [ ] Test knowledge docs cross-workspace blocked
-- [ ] Test knowledge docs same-workspace succeed
-- [ ] Test skills cross-workspace blocked
-- [ ] Test skills same-workspace succeed
-- [ ] Test personas cross-workspace delete blocked
-- [ ] Test personas same-workspace delete succeeds
-- [ ] Verify error handling (not null result vs error)
-- [ ] Run tests and verify all pass
+- [x] Create test file for service authorization scenarios
+- [x] Add test fixtures for multi-workspace data
+- [x] Test credentials cross-workspace update blocked
+- [x] Test credentials cross-workspace delete blocked
+- [x] Test credentials same-workspace operations succeed
+- [x] Test environment vars cross-workspace blocked
+- [x] Test environment vars same-workspace succeed
+- [x] Test knowledge docs cross-workspace blocked
+- [x] Test knowledge docs same-workspace succeed
+- [x] Test skills cross-workspace blocked
+- [x] Test skills same-workspace succeed
+- [x] Test personas cross-workspace delete blocked
+- [x] Test personas same-workspace delete succeeds
+- [x] Verify error handling (not null result vs error)
+- [x] Run tests and verify all pass
 
 **Acceptance**:
 
-- [ ] All cross-workspace operations return error or null
-- [ ] All same-workspace operations succeed
-- [ ] 100% coverage of ownership checks
-- [ ] No regressions in existing tests
+- [x] All cross-workspace operations return error or null
+- [x] All same-workspace operations succeed
+- [x] 100% coverage of ownership checks
+- [x] No regressions in existing tests
 
 ---
 
@@ -199,4 +199,4 @@ Add comprehensive tests verifying service-level ownership enforcement.
 - [x] All call sites updated
 - [x] All tests passing
 - [x] No regressions
-- [ ] Story status updated to "Done"
+- [x] Story status updated to "Done"

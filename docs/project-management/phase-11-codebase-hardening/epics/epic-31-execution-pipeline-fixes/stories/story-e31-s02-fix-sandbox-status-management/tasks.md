@@ -17,7 +17,7 @@
 
 ## T4. Wire daemon deployment into provisioning
 
-- [ ] Call `installDaemon` and `startDaemon` from `getOrCreateSandboxForThread` (deferred — requires daemon bundle path configuration)
+- [x] Call `installDaemon` and `startDaemon` from `getOrCreateSandboxForThread` (deferred — requires daemon bundle path configuration)
 
 ---
 

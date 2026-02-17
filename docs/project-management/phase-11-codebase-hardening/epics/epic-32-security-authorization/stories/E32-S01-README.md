@@ -1,6 +1,6 @@
 # E32-S01: Fix Project & Thread Authorization
 
-**Status**: Not Started
+**Status**: Done
 **Sprint**: Sprint 17
 **Estimate**: 4 hours
 **Days**: Week 33 Days 1-3
@@ -28,15 +28,15 @@ This violates the core multi-tenant security model where resources must be isola
 
 ## Acceptance Criteria
 
-- [ ] GET /projects/:id returns 403 if user not in workspace
-- [ ] PUT /projects/:id returns 403 if user not in workspace
-- [ ] DELETE /projects/:id returns 403 if user not in workspace
-- [ ] POST /projects/:id/archive returns 403 if user not in workspace
-- [ ] POST /thread-queue/retry/:taskId returns 403 if user not in task's workspace
-- [ ] CLI `thread show` uses `/projects/:projectId/threads/:id` endpoint
-- [ ] CLI `session pull` uses project-scoped endpoint
-- [ ] All authorization tests pass
-- [ ] No regression in valid access patterns
+- [x] GET /projects/:id returns 403 if user not in workspace
+- [x] PUT /projects/:id returns 403 if user not in workspace
+- [x] DELETE /projects/:id returns 403 if user not in workspace
+- [x] POST /projects/:id/archive returns 403 if user not in workspace
+- [x] POST /thread-queue/retry/:taskId returns 403 if user not in task's workspace
+- [x] CLI `thread show` uses `/projects/:projectId/threads/:id` endpoint
+- [x] CLI `session pull` uses project-scoped endpoint
+- [x] All authorization tests pass
+- [x] No regression in valid access patterns
 
 ## Technical Details
 

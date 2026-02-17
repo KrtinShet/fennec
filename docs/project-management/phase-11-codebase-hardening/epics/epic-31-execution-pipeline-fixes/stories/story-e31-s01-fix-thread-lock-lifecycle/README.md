@@ -5,7 +5,7 @@
 - Epic: [E31 - Execution Pipeline Fixes](../../README.md)
 - Sprint: Sprint 17
 - Planned window: Week 33 Day 1-2
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

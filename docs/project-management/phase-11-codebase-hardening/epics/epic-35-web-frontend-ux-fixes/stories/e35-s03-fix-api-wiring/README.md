@@ -1,6 +1,6 @@
 # E35-S03 - Fix API Wiring
 
-**Status**: Not Started
+**Status**: In Progress
 **Priority**: HIGH
 **Week**: 36 (Days 1-3)
 **Epic**: [E35 - Web Frontend UX Fixes](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/README.md)

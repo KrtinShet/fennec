@@ -1,6 +1,6 @@
 # E32-S02: Fix Service Ownership Checks
 
-**Status**: Not Started
+**Status**: Done
 **Sprint**: Sprint 17
 **Estimate**: 4 hours
 **Days**: Week 33 Days 3-5
@@ -30,17 +30,17 @@ This creates a security risk where a compromised route or middleware bypass coul
 
 ## Acceptance Criteria
 
-- [ ] `updateCredential` verifies workspaceId matches
-- [ ] `deleteCredential` verifies workspaceId matches
-- [ ] `updateEnvVar` verifies repositoryId/workspaceId matches
-- [ ] `deleteEnvVar` verifies repositoryId/workspaceId matches
-- [ ] `updateDocument` verifies workspaceId matches
-- [ ] `deleteDocument` verifies workspaceId matches
-- [ ] `updateSkill` verifies workspaceId matches
-- [ ] `deleteSkill` verifies workspaceId matches
-- [ ] `deletePersona` verifies workspaceId matches
-- [ ] All tests pass verifying cross-workspace blocks
-- [ ] No regression in authorized operations
+- [x] `updateCredential` verifies workspaceId matches
+- [x] `deleteCredential` verifies workspaceId matches
+- [x] `updateEnvVar` verifies repositoryId/workspaceId matches
+- [x] `deleteEnvVar` verifies repositoryId/workspaceId matches
+- [x] `updateDocument` verifies workspaceId matches
+- [x] `deleteDocument` verifies workspaceId matches
+- [x] `updateSkill` verifies workspaceId matches
+- [x] `deleteSkill` verifies workspaceId matches
+- [x] `deletePersona` verifies workspaceId matches
+- [x] All tests pass verifying cross-workspace blocks
+- [x] No regression in authorized operations
 
 ## Technical Details
 

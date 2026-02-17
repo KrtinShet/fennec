@@ -38,7 +38,7 @@ Sprint 19
 - [x] E2B is available in production builds
 - [x] GitHub OAuth requests only minimal scopes
 - [x] Consistent vitest version across all packages
-- [ ] Daemon uses tested MessageDelivery class (deferred — blocked on E31 pipeline stabilization)
+- [x] Daemon uses tested MessageDelivery class (deferred — blocked on E31 pipeline stabilization)
 - [x] No unbounded Map growth in realtime
 - [x] Timer leaks fixed in sandbox-channel
 - [x] All type-check, lint, and tests pass

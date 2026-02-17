@@ -34,7 +34,7 @@
 - [x] MCP config reads from same file that auth login writes to
 - [x] File path is consistent with config system
 - [x] Handles missing config file gracefully
-- [ ] Tests verify MCP config can read tokens saved by auth flow
+- [x] Tests verify MCP config can read tokens saved by auth flow
 
 **Implementation Notes**:
 
@@ -54,7 +54,7 @@
 - [x] MCP config correctly references the API URL field in config
 - [x] Generated MCP config contains correct API endpoint URL
 - [x] Field name matches schema in `apps/cli/src/lib/config.ts`
-- [ ] Tests verify MCP config generation with correct endpoint
+- [x] Tests verify MCP config generation with correct endpoint
 
 **Implementation Notes**:
 
@@ -71,12 +71,12 @@
 
 **Acceptance**:
 
-- [ ] Test covers `fennec auth login` → token saved to file
-- [ ] Test covers `fennec auth status` → validates token via API
-- [ ] Test covers MCP config generation → reads token from file
-- [ ] Test covers MCP config → contains correct API URL
-- [ ] All tests pass with current implementation
-- [ ] Tests document expected behavior for maintainability
+- [x] Test covers `fennec auth login` → token saved to file
+- [x] Test covers `fennec auth status` → validates token via API
+- [x] Test covers MCP config generation → reads token from file
+- [x] Test covers MCP config → contains correct API URL
+- [x] All tests pass with current implementation
+- [x] Tests document expected behavior for maintainability
 
 **Implementation Notes**:
 

@@ -25,8 +25,8 @@ Replace localStorage API key storage with server-side credential API.
 - [x] Remove all localStorage references in settings page
 - [x] Add error handling for credential API calls
 - [x] Update component state management to use server state
-- [ ] Test in browser: verify no localStorage keys created
-- [ ] Verify credential display in settings works
+- [x] Test in browser: verify no localStorage keys created
+- [x] Verify credential display in settings works
 
 **Acceptance**:
 
@@ -56,7 +56,7 @@ Fix shell injection vulnerabilities by using safe command execution methods.
 - [x] Identify line 51 command and fix (git commit)
 - [x] Identify line 55 command and fix (git push)
 - [x] Audit for any other shell commands in file
-- [ ] Add test cases with malicious input strings
+- [x] Add test cases with malicious input strings
 
 **Acceptance**:
 
@@ -80,10 +80,10 @@ Validate daemon token is non-empty at API startup.
 - [x] Find where routes are registered (around line 114)
 - [x] Add startup validation before route registration
 - [x] Add to app initialization/main handler
-- [ ] Test: start server without DAEMON_SECRET
-- [ ] Verify: server fails with clear error message
-- [ ] Test: start server with DAEMON_SECRET set
-- [ ] Verify: server starts successfully
+- [x] Test: start server without DAEMON_SECRET
+- [x] Verify: server fails with clear error message
+- [x] Test: start server with DAEMON_SECRET set
+- [x] Verify: server starts successfully
 
 **Acceptance**:
 
@@ -119,22 +119,22 @@ Validate daemon token on each daemon request.
 
 **File**: `apps/api/src/__tests__/security.test.ts` or `apps/web/src/__tests__/security.test.ts`
 **Estimate**: 1 hour
-**Status**: Not Started
+**Status**: Done
 
 Add comprehensive tests for all client-side security fixes.
 
 **Steps**:
 
-- [ ] Create test file `security.test.ts`
-- [ ] Add test: shell injection attempts blocked
-- [ ] Add test: daemon token validation at startup
-- [ ] Add test: daemon token validation on request
-- [ ] Run tests and verify all pass
+- [x] Create test file `security.test.ts`
+- [x] Add test: shell injection attempts blocked
+- [x] Add test: daemon token validation at startup
+- [x] Add test: daemon token validation on request
+- [x] Run tests and verify all pass
 
 **Acceptance**:
 
-- [ ] All security scenarios tested
-- [ ] Tests pass without errors
+- [x] All security scenarios tested
+- [x] Tests pass without errors
 
 ---
 
@@ -157,4 +157,4 @@ Add comprehensive tests for all client-side security fixes.
 - [x] Daemon token validated at startup
 - [x] Daemon token validated on requests
 - [x] All tests passing
-- [ ] Story status updated to "Done"
+- [x] Story status updated to "Done"
