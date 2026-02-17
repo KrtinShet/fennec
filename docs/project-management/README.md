@@ -11,18 +11,19 @@ Fennec v2 collapses the entire software delivery lifecycle -- from conversation 
 
 ## Build Status
 
-| Phase | Name                                                                                           | Epics   | Status | Sprint Coverage  |
-| ----- | ---------------------------------------------------------------------------------------------- | ------- | ------ | ---------------- |
-| 1     | [Core Execution Pipeline](./phase-1-core-execution-pipeline/README.md)                         | E01-E03 | Done   | SPR-01 -- SPR-02 |
-| 2     | [Realtime & Streaming](./phase-2-realtime-streaming/README.md)                                 | E04-E05 | Done   | SPR-03           |
-| 3     | [GitHub Integration](./phase-3-github-integration/README.md)                                   | E06-E07 | Done   | SPR-03 -- SPR-04 |
-| 4     | [Session Continuity & Web Interaction](./phase-4-session-continuity-web-interaction/README.md) | E08-E10 | Done   | SPR-04 -- SPR-05 |
-| 5     | [CLI & Local Session Sync](./phase-5-cli-local-session-sync/README.md)                         | E11-E12 | Done   | SPR-05 -- SPR-06 |
-| 6     | [Multi-Agent & Environment](./phase-6-multi-agent-environment/README.md)                       | E13-E14 | Done   | SPR-06 -- SPR-07 |
-| 7     | [Frontend Completion](./phase-7-frontend-completion/README.md)                                 | E15-E17 | Done   | SPR-07 -- SPR-08 |
-| 8     | [Intelligence & Automation](./phase-8-intelligence-automation/README.md)                       | E18-E20 | Done   | SPR-09 -- SPR-10 |
-| 9     | [Production Readiness](./phase-9-production-readiness/README.md)                               | E21-E23 | Done   | SPR-10 -- SPR-11 |
-| 10    | [Intelligence Layer & Grand Launch](./phase-10-intelligence-layer/README.md)                   | E24-E30 | Done   | SPR-12 -- SPR-16 |
+| Phase | Name                                                                                           | Epics   | Status      | Sprint Coverage  |
+| ----- | ---------------------------------------------------------------------------------------------- | ------- | ----------- | ---------------- |
+| 1     | [Core Execution Pipeline](./phase-1-core-execution-pipeline/README.md)                         | E01-E03 | Done        | SPR-01 -- SPR-02 |
+| 2     | [Realtime & Streaming](./phase-2-realtime-streaming/README.md)                                 | E04-E05 | Done        | SPR-03           |
+| 3     | [GitHub Integration](./phase-3-github-integration/README.md)                                   | E06-E07 | Done        | SPR-03 -- SPR-04 |
+| 4     | [Session Continuity & Web Interaction](./phase-4-session-continuity-web-interaction/README.md) | E08-E10 | Done        | SPR-04 -- SPR-05 |
+| 5     | [CLI & Local Session Sync](./phase-5-cli-local-session-sync/README.md)                         | E11-E12 | Done        | SPR-05 -- SPR-06 |
+| 6     | [Multi-Agent & Environment](./phase-6-multi-agent-environment/README.md)                       | E13-E14 | Done        | SPR-06 -- SPR-07 |
+| 7     | [Frontend Completion](./phase-7-frontend-completion/README.md)                                 | E15-E17 | Done        | SPR-07 -- SPR-08 |
+| 8     | [Intelligence & Automation](./phase-8-intelligence-automation/README.md)                       | E18-E20 | Done        | SPR-09 -- SPR-10 |
+| 9     | [Production Readiness](./phase-9-production-readiness/README.md)                               | E21-E23 | Done        | SPR-10 -- SPR-11 |
+| 10    | [Intelligence Layer & Grand Launch](./phase-10-intelligence-layer/README.md)                   | E24-E30 | Done        | SPR-12 -- SPR-16 |
+| 11    | [Codebase Hardening & Self-Hosting](./phase-11-codebase-hardening/README.md)                   | E31-E37 | Not Started | SPR-17 -- SPR-19 |
 
 ## Completed Work (Foundation)
 
@@ -82,8 +83,11 @@ Phase 10: Intelligence Layer & Grand Launch (depends on all)
 | SPR-14 | Week 27-28 | Skills & MCP                              | E26, E27      |
 | SPR-15 | Week 29-30 | Knowledge & Integrations                  | E26, E27, E28 |
 | SPR-16 | Week 31-32 | Personas, Templates & Launch              | E28-E30       |
+| SPR-17 | Week 33-34 | Critical Path (Pipeline + Security + CLI) | E31, E32, E33 |
+| SPR-18 | Week 35-36 | Correctness (API + Web)                   | E34, E35      |
+| SPR-19 | Week 37-38 | Robustness (Schema + Types + Cleanup)     | E36, E37      |
 
-Total: 16 sprints, 32 weeks (~8 months)
+Total: 19 sprints, 38 weeks (~9.5 months)
 
 ## Parallel Tracks
 
@@ -128,6 +132,13 @@ Total: 16 sprints, 32 weeks (~8 months)
 | E28 | Flow Engine & Integrations | 10    | MEDIUM   | SPR-12, SPR-15, SPR-16 |
 | E29 | Personas & Templates       | 10    | MEDIUM   | SPR-16                 |
 | E30 | Launch Readiness           | 10    | HIGH     | SPR-16                 |
+| E31 | Execution Pipeline Fixes   | 11    | HIGH     | SPR-17                 |
+| E32 | Security & Authorization   | 11    | HIGH     | SPR-17                 |
+| E33 | CLI Auth & MCP Fixes       | 11    | HIGH     | SPR-17                 |
+| E34 | API Server Correctness     | 11    | MEDIUM   | SPR-18                 |
+| E35 | Web Frontend UX Fixes      | 11    | MEDIUM   | SPR-18                 |
+| E36 | DB Schema & Package Infra  | 11    | MEDIUM   | SPR-19                 |
+| E37 | Types & Dead Code Cleanup  | 11    | LOW      | SPR-19                 |
 
 ## Key Reference Documents
 
