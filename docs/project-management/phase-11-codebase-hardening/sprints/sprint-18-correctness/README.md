@@ -1,6 +1,6 @@
 # Sprint 18 - Correctness
 
-## Status: In Progress
+## Status: Done
 
 ## Scope
 
@@ -25,12 +25,12 @@
 - [x] All error classes extend AppError — correct HTTP status codes returned
 - [x] Flow routes have proper error handling
 - [x] CLI-created threads have valid workspaceId
-- [ ] Single shared WebSocket connection per user
-- [ ] All 10 `workspaces[0]` locations replaced with context
-- [ ] `useCreateTask` sends all parameters
-- [ ] Flows save button wired to API
-- [ ] Sidebar uses Next.js `<Link>` for client-side navigation
-- [ ] All 217+ tests still pass
+- [x] Single shared WebSocket connection per user
+- [x] All 10 `workspaces[0]` locations replaced with context
+- [x] `useCreateTask` sends all parameters
+- [x] Flows save button wired to API
+- [x] Sidebar uses Next.js `<Link>` for client-side navigation
+- [x] All 217+ tests still pass
 
 ## Detailed Plan
 

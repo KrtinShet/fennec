@@ -3,7 +3,7 @@
 > Fix all bugs found in the comprehensive audit, harden the codebase, and prepare Fennec to develop itself.
 > Reference: [Audit Report](../../AUDIT-REPORT.md)
 
-## Status: In Progress
+## Status: Done
 
 ## Goal
 
@@ -16,7 +16,7 @@ Resolve all 160+ issues discovered during the full codebase audit. Organized int
 - [x] CLI can authenticate, create threads, push sessions, and manage tasks
 - [x] All Critical and High severity issues resolved (60 issues)
 - [x] No regressions — 217+ tests still passing
-- [ ] Build, typecheck, lint all pass cleanly
+- [x] Build, typecheck, lint all pass cleanly
 
 ## Epics
 

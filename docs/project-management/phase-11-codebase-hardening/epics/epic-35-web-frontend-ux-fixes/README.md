@@ -1,6 +1,6 @@
 # E35 - Web Frontend UX Fixes
 
-**Status**: In Progress
+**Status**: Done
 **Priority**: MEDIUM
 **Sprint**: Sprint 18
 **Phase**: 11 (Codebase Hardening)
@@ -22,26 +22,26 @@ None. Can run parallel with E34 (CLI Auth Flow Improvements).
 
 ## Stories
 
-| Story                                                                                                                                                     | Title                       | Weeks   | Status      |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------- | ----------- |
-| [E35-S01](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s01-fix-websocket-connections/README.md)   | Fix WebSocket Connections   | 35 D1-2 | In Progress |
-| [E35-S02](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s02-fix-workspace-context-usage/README.md) | Fix Workspace Context Usage | 35 D3-4 | In Progress |
-| [E35-S03](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s03-fix-api-wiring/README.md)              | Fix API Wiring              | 36 D1-3 | In Progress |
-| [E35-S04](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s04-fix-ui-issues/README.md)               | Fix UI Issues               | 36 D3-5 | In Progress |
+| Story                                                                                                                                                     | Title                       | Weeks   | Status |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------- | ------ |
+| [E35-S01](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s01-fix-websocket-connections/README.md)   | Fix WebSocket Connections   | 35 D1-2 | Done   |
+| [E35-S02](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s02-fix-workspace-context-usage/README.md) | Fix Workspace Context Usage | 35 D3-4 | Done   |
+| [E35-S03](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s03-fix-api-wiring/README.md)              | Fix API Wiring              | 36 D1-3 | Done   |
+| [E35-S04](/docs/project-management/phase-11-codebase-hardening/epics/epic-35-web-frontend-ux-fixes/stories/e35-s04-fix-ui-issues/README.md)               | Fix UI Issues               | 36 D3-5 | Done   |
 
 ## Acceptance Criteria
 
-- [ ] Only 1 user-level WebSocket connection exists at any time
-- [ ] All real-time features (notifications, task streaming, events) work through shared connection
-- [ ] No code references `workspaces[0]` anti-pattern
-- [ ] All workspace references use `useWorkspace()` context
-- [ ] Task creation sends all parameters (model, agentHarness)
-- [ ] Flow save persists to API
-- [ ] All API calls use correct paths with `/api/` prefix
-- [ ] Sidebar navigation is client-side (no full page reloads)
-- [ ] No artificial delays in action cards
-- [ ] Sprint names come from API, not hardcoded
-- [ ] Dead fetcher file removed
+- [x] Only 1 user-level WebSocket connection exists at any time
+- [x] All real-time features (notifications, task streaming, events) work through shared connection
+- [x] No code references `workspaces[0]` anti-pattern
+- [x] All workspace references use `useWorkspace()` context
+- [x] Task creation sends all parameters (model, agentHarness)
+- [x] Flow save persists to API
+- [x] All API calls use correct paths with `/api/` prefix
+- [x] Sidebar navigation is client-side (no full page reloads)
+- [x] No artificial delays in action cards
+- [x] Sprint names come from API, not hardcoded
+- [x] Dead fetcher file removed
 
 ## Technical Scope
 

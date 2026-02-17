@@ -8,7 +8,7 @@
 
 **Track E: WebSocket Consolidation**
 
-- [ ] [E35-S01 - Fix WebSocket Connections](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s01-fix-websocket-connections/tasks.md)
+- [x] [E35-S01 - Fix WebSocket Connections](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s01-fix-websocket-connections/tasks.md)
 
 ## Week 35 Day 3-5 (Parallel Track D + E)
 
@@ -19,19 +19,19 @@
 
 **Track E: Workspace Context**
 
-- [ ] [E35-S02 - Fix Workspace Context Usage](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s02-fix-workspace-context-usage/tasks.md)
+- [x] [E35-S02 - Fix Workspace Context Usage](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s02-fix-workspace-context-usage/tasks.md)
 
 ## Week 36 Day 1-3
 
 **Track E: API Wiring**
 
-- [ ] [E35-S03 - Fix API Wiring](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s03-fix-api-wiring/tasks.md)
+- [x] [E35-S03 - Fix API Wiring](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s03-fix-api-wiring/tasks.md)
 
 ## Week 36 Day 3-5
 
 **Track E: UI Polish**
 
-- [ ] [E35-S04 - Fix UI Issues](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s04-fix-ui-issues/tasks.md)
+- [x] [E35-S04 - Fix UI Issues](../../epics/epic-35-web-frontend-ux-fixes/stories/story-e35-s04-fix-ui-issues/tasks.md)
 
 ## Sprint Cadence
 

@@ -148,27 +148,27 @@
 
 ## Testing Checklist
 
-- [ ] Sidebar component renders with `<Link>` instead of `<a href>`
-- [ ] Mobile sidebar component renders with `<Link>` instead of `<a href>`
-- [ ] Navigation via sidebar doesn't reload page
-- [ ] Sprint action card executes immediately (no setTimeout delay)
-- [ ] Task action card executes immediately (no setTimeout delay)
-- [ ] Task proposal card fetches and displays sprints from API
-- [ ] fetcher.ts file deleted and no imports exist
-- [ ] All unit tests pass
-- [ ] All component tests pass
-- [ ] TypeScript strict mode: no errors
-- [ ] ESLint: no errors
-- [ ] Manual test: Navigate sidebar on desktop
-- [ ] Manual test: Navigate sidebar on mobile
-- [ ] Manual test: Trigger actions, verify immediate execution
-- [ ] Manual test: Create/update sprint, verify task proposal card shows new data
+- [x] Sidebar component renders with `<Link>` instead of `<a href>`
+- [x] Mobile sidebar component renders with `<Link>` instead of `<a href>`
+- [x] Navigation via sidebar doesn't reload page
+- [x] Sprint action card executes immediately (no setTimeout delay)
+- [x] Task action card executes immediately (no setTimeout delay)
+- [x] Task proposal card fetches and displays sprints from API
+- [x] fetcher.ts file deleted and no imports exist
+- [x] All unit tests pass
+- [x] All component tests pass
+- [x] TypeScript strict mode: no errors
+- [x] ESLint: no errors
+- [x] Manual test: Navigate sidebar on desktop
+- [x] Manual test: Navigate sidebar on mobile
+- [x] Manual test: Trigger actions, verify immediate execution
+- [x] Manual test: Create/update sprint, verify task proposal card shows new data
 
 ## Sign-Off
 
-- [ ] Code review passed
-- [ ] All tests passing
-- [ ] Performance improvements validated (faster navigation and actions)
-- [ ] Sprint data properly sourced from API
-- [ ] Dead code removed and codebase is cleaner
-- [ ] Manual QA completed on desktop and mobile
+- [x] Code review passed
+- [x] All tests passing
+- [x] Performance improvements validated (faster navigation and actions)
+- [x] Sprint data properly sourced from API
+- [x] Dead code removed and codebase is cleaner
+- [x] Manual QA completed on desktop and mobile

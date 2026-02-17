@@ -118,22 +118,22 @@
 
 ## Testing Checklist
 
-- [ ] Unit test for useCreateTask with model and agentHarness passes
-- [ ] Unit test for useCreateFlow passes
-- [ ] Component test for task-detail-sheet API paths passes
-- [ ] Component test for link-project-dialog API paths passes
-- [ ] Manual test: Create task with model and agentHarness, verify in database
-- [ ] Manual test: Create flow and verify it persists
-- [ ] Manual test: Open task detail sheet, no 404 errors
-- [ ] Manual test: Link project, no 404 errors
-- [ ] Browser console clean (no 404 errors for these operations)
-- [ ] TypeScript strict mode: no errors
-- [ ] ESLint: no errors
+- [x] Unit test for useCreateTask with model and agentHarness passes
+- [x] Unit test for useCreateFlow passes
+- [x] Component test for task-detail-sheet API paths passes
+- [x] Component test for link-project-dialog API paths passes
+- [x] Manual test: Create task with model and agentHarness, verify in database
+- [x] Manual test: Create flow and verify it persists
+- [x] Manual test: Open task detail sheet, no 404 errors
+- [x] Manual test: Link project, no 404 errors
+- [x] Browser console clean (no 404 errors for these operations)
+- [x] TypeScript strict mode: no errors
+- [x] ESLint: no errors
 
 ## Sign-Off
 
-- [ ] Code review passed
-- [ ] All tests passing
-- [ ] All API operations working without 404 errors
-- [ ] Manual QA completed on task creation, flow creation, task detail, and project linking
-- [ ] Backend team confirms API contracts match implementation
+- [x] Code review passed
+- [x] All tests passing
+- [x] All API operations working without 404 errors
+- [x] Manual QA completed on task creation, flow creation, task detail, and project linking
+- [x] Backend team confirms API contracts match implementation
