@@ -3,6 +3,7 @@ import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
 import * as integrationsService from "../services/integrations/index";
+import { TelegramIntegration } from "../services/integrations/telegram";
 
 const router = new Hono<AuthEnv>();
 
@@ -134,6 +135,44 @@ router.put(
         enabled: body.enabled,
       });
       return c.json({ data });
+    } catch (err) {
+      return handleError(err as Error, c);
+    }
+  },
+);
+
+// POST /workspaces/:workspaceId/integrations/:id/telegram/register-webhook — register Telegram webhook
+router.post(
+  "/workspaces/:workspaceId/integrations/:id/telegram/register-webhook",
+  async (c) => {
+    try {
+      const db = getDb();
+      const { id } = c.req.param();
+      const body = await c.req.json();
+      const { webhookUrl } = body;
+
+      if (!webhookUrl) {
+        return c.json({ error: "webhookUrl is required" }, 400);
+      }
+
+      const integration = await integrationsService.getIntegration({
+        db,
+        integrationId: id,
+      });
+
+      if (!integration) {
+        return c.json({ error: "Not found" }, 404);
+      }
+
+      if (integration.type !== "telegram") {
+        return c.json({ error: "Not a Telegram integration" }, 400);
+      }
+
+      const tg = new TelegramIntegration();
+      await tg.configure(integration.config as Record<string, unknown>);
+      await tg.registerWebhook(webhookUrl);
+
+      return c.json({ data: { success: true } });
     } catch (err) {
       return handleError(err as Error, c);
     }
