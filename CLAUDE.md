@@ -196,12 +196,12 @@ After implementing features or fixing bugs, always verify:
 - **Tasks** execute in cloud sandboxes via the daemon
 - **Sprints** are optional time-boxed groupings of tasks
 - Real-time updates stream via WebSocket
-- Brain agent decomposes missions; worker agents execute tasks in parallel
+- Two execution paths: turn-based (conversational) and task-based (queue with dependency cascade)
 
 ### Execution Pipeline
 
 ```
-User message → Thread Queue → Sandbox (Docker/E2B) → Daemon → Claude CLI → Streaming output → API → Thread messages
+User message → threadTurn (pending) → TurnProcessor → Sandbox (Docker/E2B) → Daemon → Claude CLI → POST /api/daemon-event → Thread messages → WebSocket broadcast
 ```
 
 - **`@fennec/sandbox`** — Provider abstraction over Docker (local), E2B (production), Mock (test). Handles provisioning, setup (git clone, env), lifecycle (hibernate, extend, cleanup).

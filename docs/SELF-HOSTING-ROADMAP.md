@@ -70,7 +70,7 @@ All gate criteria met:
 - [x] `fennec auth login` authenticates and saves token correctly
 - [x] `fennec auth status` validates the saved token
 - [x] Fennec MCP server (`fennec_send_message`, `fennec_list_tasks`, `fennec_create_task`) reads correct config and connects to API
-- [x] Thread messaging works: send message → brain decomposes → tasks created
+- [x] Thread messaging works: send message → turn processor → sandbox → agent executes
 - [x] Task execution works: task queued → sandbox provisioned → daemon starts → agent runs → output streams back
 - [x] Thread locks release after execution (no 24h blocking)
 - [x] Sandbox persists across turns (no re-provisioning)
@@ -89,19 +89,22 @@ Instead of Claude editing code directly, Claude uses Fennec's own tools (CLI + M
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│ For each remaining fix (SPR-18 + SPR-19 stories):              │
+│ For each piece of work:                                         │
 │                                                                 │
-│ 1. Claude creates thread via fennec_send_message:               │
-│    "Fix: [description of the bug with file paths]"              │
+│ 1. Claude sends message via fennec_send_message:                │
+│    "Fix: [description with file paths and context]"             │
 │                                                                 │
-│ 2. Fennec brain agent decomposes → creates tasks                │
+│ 2. Turn processor picks up → provisions sandbox →               │
+│    context compiler builds system prompt →                      │
+│    daemon spawns Claude CLI in sandbox                          │
 │                                                                 │
-│ 3. Tasks execute in sandboxes (worker agents)                   │
+│ 3. Agent executes in sandbox, output streams back               │
+│    via POST /api/daemon-event                                   │
 │                                                                 │
 │ 4. Claude monitors via fennec_list_tasks / fennec_get_context   │
 │                                                                 │
-│ 5. If task fails → Claude sends follow-up in thread             │
-│    If task succeeds → Claude verifies via pnpm test             │
+│ 5. If agent fails → Claude sends follow-up in thread            │
+│    If agent succeeds → Claude verifies via pnpm test            │
 │                                                                 │
 │ 6. Claude commits the working changes                           │
 │                                                                 │
@@ -112,31 +115,32 @@ Instead of Claude editing code directly, Claude uses Fennec's own tools (CLI + M
 
 ### What This Validates
 
-| Component               | How It's Tested                                        |
-| ----------------------- | ------------------------------------------------------ |
-| Brain agent             | Does it decompose bug descriptions into correct tasks? |
-| Sandbox provisioning    | Do sandboxes spin up reliably? Persist across turns?   |
-| Daemon message delivery | Do agent outputs stream back correctly?                |
-| Thread state machine    | Does working → awaiting_input → working cycle work?    |
-| MCP server              | Do the tools return useful data?                       |
-| Real-time streaming     | Does the web UI update live?                           |
-| Queue processor         | Does concurrency control work under load?              |
-| Cost tracking           | Are costs recorded accurately?                         |
+| Component               | How It's Tested                                             |
+| ----------------------- | ----------------------------------------------------------- |
+| Turn processor          | Does it pick up pending turns and dispatch to daemon?       |
+| Context compiler        | Does it build useful system prompts from workspace context? |
+| Sandbox provisioning    | Do sandboxes spin up reliably? Persist across turns?        |
+| Daemon message delivery | Do agent outputs stream back correctly?                     |
+| Thread state machine    | Does working → awaiting_input → working cycle work?         |
+| MCP server              | Do the tools return useful data?                            |
+| Real-time streaming     | Does the web UI update live?                                |
+| Queue processor         | Does concurrency control work under load?                   |
+| Cost tracking           | Are costs recorded accurately?                              |
 
 ### Expected Progression
 
-- **Cycle 1-3**: Many manual corrections needed. Brain agent makes mistakes on file paths or approach. Pipeline may have residual bugs.
-- **Cycle 4-8**: Brain agent handles straightforward fixes. Human only intervenes for complex multi-file changes.
+- **Cycle 1-3**: Many manual corrections needed. Pipeline may have residual bugs. Agent context may be insufficient for complex changes.
+- **Cycle 4-8**: Agent handles straightforward fixes with good context. Human only intervenes for complex multi-file changes.
 - **Cycle 9+**: Most fixes go through without human correction. Pipeline is stable.
 
 ### Stage 2 → Stage 3 Gate
 
 Stage 3 begins when:
 
-- [ ] Brain agent reliably decomposes bug descriptions into correct tasks (>70% first-attempt success)
-- [ ] Worker agents fix issues without human correction (>70% of the time)
+- [ ] Agent reliably executes fixes from thread messages (>70% first-attempt success)
 - [ ] Pipeline runs unattended for extended periods without crashing
 - [ ] Cost tracking works (we know how much each fix costs)
+- [ ] Context compiler produces useful system prompts that help agents navigate the codebase
 - [x] All Phase 11 issues are resolved
 
 ---
@@ -156,9 +160,9 @@ Fennec autonomously identifies issues, creates threads, decomposes into tasks, e
 │                    Fennec Self-Hosting Loop                       │
 │                                                                  │
 │  ┌─────────────┐    ┌──────────────┐    ┌───────────────────┐   │
-│  │ Audit Agent  │───>│ Brain Agent   │───>│ Worker Agents     │   │
-│  │ (scheduled)  │    │ (decomposes)  │    │ (execute in       │   │
-│  │              │    │              │    │  sandboxes)        │   │
+│  │ Audit Agent  │───>│ Thread       │───>│ Agent Execution   │   │
+│  │ (scheduled)  │    │ Dispatch     │    │ (sandbox + daemon  │   │
+│  │              │    │ (turn proc.) │    │  + Claude CLI)     │   │
 │  └─────────────┘    └──────────────┘    └───────────────────┘   │
 │        │                                         │               │
 │        │              ┌──────────────┐           │               │
@@ -185,9 +189,8 @@ Fennec autonomously identifies issues, creates threads, decomposes into tasks, e
 
 2. **Issue-to-Fix Pipeline**
    - GitHub issue → webhook → Fennec thread
-   - Brain agent reads issue, explores codebase, decomposes into tasks
-   - Worker agents execute in sandboxes
-   - PR created automatically
+   - Agent receives issue context via context compiler, executes fix in sandbox
+   - PR created automatically on completion
 
 3. **Quality Gates**
    - Every PR must pass: `pnpm build && pnpm typecheck && pnpm lint && pnpm test`
@@ -201,14 +204,14 @@ Fennec autonomously identifies issues, creates threads, decomposes into tasks, e
 
 ### Key Difference Between Stages
 
-| Aspect                 | Stage 1             | Stage 2                     | Stage 3                    |
-| ---------------------- | ------------------- | --------------------------- | -------------------------- |
-| **Who drives**         | Human (Claude Code) | Human via Fennec            | Fennec itself              |
-| **Who finds bugs**     | Manual audit        | Human during dogfooding     | Automated audit agent      |
-| **Who decomposes**     | Human reads task.md | Brain agent (human reviews) | Brain agent (autonomous)   |
-| **Who fixes**          | Human edits code    | Worker agents in sandboxes  | Worker agents in sandboxes |
-| **Who reviews**        | Human verifies      | Human verifies output       | Human reviews PRs only     |
-| **Intervention level** | Per-line            | Per-task                    | Per-PR                     |
+| Aspect                 | Stage 1             | Stage 2                       | Stage 3                       |
+| ---------------------- | ------------------- | ----------------------------- | ----------------------------- |
+| **Who drives**         | Human (Claude Code) | Human via Fennec MCP/CLI      | Fennec itself                 |
+| **Who finds bugs**     | Manual audit        | Human during dogfooding       | Automated audit agent         |
+| **Who dispatches**     | Human runs agents   | Human sends thread messages   | Automated thread creation     |
+| **Who fixes**          | Human edits code    | Agent in sandbox (Claude CLI) | Agent in sandbox (Claude CLI) |
+| **Who reviews**        | Human verifies      | Human verifies output         | Human reviews PRs only        |
+| **Intervention level** | Per-line            | Per-thread                    | Per-PR                        |
 
 ---
 
