@@ -10,10 +10,10 @@
 
 **Acceptance**:
 
-- [ ] Session status command retrieves lock info without error
-- [ ] Lock information is displayed correctly (lock holder, expiry time, etc.)
-- [ ] No undefined property access errors
-- [ ] Response structure matches API contract in `apps/api/src/routes/thread.ts`
+- [x] Session status command retrieves lock info without error
+- [x] Lock information is displayed correctly (lock holder, expiry time, etc.)
+- [x] No undefined property access errors
+- [x] Response structure matches API contract in `apps/api/src/routes/thread.ts`
 - [ ] Tests verify correct response unwrapping
 
 **Implementation Notes**:
@@ -32,10 +32,10 @@
 
 **Acceptance**:
 
-- [ ] API endpoint `/threads/:id/messages/sync` is correctly identified and documented
-- [ ] CLI POST body structure matches API expectations
-- [ ] Session push command successfully syncs to API
-- [ ] Error responses are handled and displayed clearly
+- [x] API endpoint `/threads/:id/messages/sync` is correctly identified and documented
+- [x] CLI POST body structure matches API expectations
+- [x] Session push command successfully syncs to API
+- [x] Error responses are handled and displayed clearly
 - [ ] Tests verify correct request body structure
 
 **Implementation Notes**:
@@ -54,10 +54,10 @@
 
 **Acceptance**:
 
-- [ ] Future dates display as "in X minutes/hours/days"
-- [ ] Past dates display as "X minutes/hours/days ago"
-- [ ] Invalid dates display as "unknown" or similar
-- [ ] Handles edge cases (same day, same week, far future)
+- [x] Future dates display as "in X minutes/hours/days"
+- [x] Past dates display as "X minutes/hours/days ago"
+- [x] Invalid dates display as "unknown" or similar
+- [x] Handles edge cases (same day, same week, far future)
 - [ ] Tests cover all time ranges and edge cases
 
 **Implementation Notes**:

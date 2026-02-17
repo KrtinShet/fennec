@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import http from "node:http";
 import { loadConfig, saveConfig, clearConfig } from "../lib/config.js";
+import { ApiClient } from "../lib/client.js";
 
 export const authCommand = new Command("auth").description(
   "Authenticate with Fennec",
@@ -30,18 +31,10 @@ authCommand
     }
 
     try {
-      const res = await fetch(`${config.apiEndpoint}/auth/get-session`, {
-        headers: { Authorization: `Bearer ${config.token}` },
-      });
-
-      if (!res.ok) {
-        console.log("Token is invalid or expired. Run `fennec auth login`.");
-        process.exit(1);
-      }
-
-      const data = (await res.json()) as {
+      const client = new ApiClient();
+      const data = await client.get<{
         user?: { name?: string; email?: string; id?: string };
-      };
+      }>("/auth/get-session");
       const user = data.user;
 
       console.log("Authenticated:");
@@ -50,8 +43,13 @@ authCommand
       if (config.defaultWorkspaceId)
         console.log(`  Workspace: ${config.defaultWorkspaceId}`);
       console.log(`  API:   ${config.apiEndpoint}`);
-    } catch {
-      console.error("Failed to reach API. Is the server running?");
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (msg.includes("Authentication expired") || msg.includes("401")) {
+        console.log("Token is invalid or expired. Run `fennec auth login`.");
+      } else {
+        console.error(`Failed to reach API: ${msg}`);
+      }
       process.exit(1);
     }
   });
@@ -65,29 +63,28 @@ authCommand
   });
 
 async function loginWithToken(token: string): Promise<void> {
-  const config = loadConfig();
-
   console.log("Validating token...");
   try {
-    const res = await fetch(`${config.apiEndpoint}/auth/get-session`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    if (!res.ok) {
-      console.error("Invalid token.");
-      process.exit(1);
-    }
-
-    const data = (await res.json()) as {
+    // Save token first so ApiClient can use it
+    saveConfig({ token });
+    const client = new ApiClient();
+    const data = await client.get<{
       user?: { id?: string; name?: string };
-    };
+    }>("/auth/get-session");
 
     saveConfig({ token, userId: data.user?.id });
     console.log(
       `Authenticated as ${data.user?.name ?? "unknown"}. Token saved.`,
     );
-  } catch {
-    console.error("Failed to validate token. Is the server running?");
+  } catch (err) {
+    // Clear invalid token
+    clearConfig();
+    const msg = (err as Error).message;
+    if (msg.includes("Authentication expired") || msg.includes("401")) {
+      console.error("Invalid token.");
+    } else {
+      console.error(`Failed to validate token: ${msg}`);
+    }
     process.exit(1);
   }
 }

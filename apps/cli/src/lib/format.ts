@@ -34,17 +34,25 @@ export function shortId(id: string): string {
 }
 
 export function relativeTime(date: string | Date): string {
-  const now = Date.now();
   const then = new Date(date).getTime();
-  const diff = now - then;
+  if (isNaN(then)) return "unknown";
 
-  const mins = Math.floor(diff / 60000);
+  const now = Date.now();
+  const diff = now - then;
+  const absDiff = Math.abs(diff);
+  const isFuture = diff < 0;
+
+  const mins = Math.floor(absDiff / 60000);
   if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
+
+  const suffix = isFuture ? "" : " ago";
+  const prefix = isFuture ? "in " : "";
+
+  if (mins < 60) return `${prefix}${mins}m${suffix}`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `${prefix}${hours}h${suffix}`;
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return `${prefix}${days}d${suffix}`;
 }
 
 interface Column {

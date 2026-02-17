@@ -10,11 +10,11 @@
 
 **Acceptance**:
 
-- [ ] Auth status command uses `ApiClient` instead of raw fetch
-- [ ] Bearer token is passed correctly in Authorization header
-- [ ] Better Auth validates the token correctly
-- [ ] Session validation works end-to-end
-- [ ] Error handling displays clear messages when token is invalid/expired
+- [x] Auth status command uses `ApiClient` instead of raw fetch
+- [x] Bearer token is passed correctly in Authorization header
+- [x] Better Auth validates the token correctly
+- [x] Session validation works end-to-end
+- [x] Error handling displays clear messages when token is invalid/expired
 
 **Implementation Notes**:
 
@@ -31,9 +31,9 @@
 
 **Acceptance**:
 
-- [ ] MCP config reads from same file that auth login writes to
-- [ ] File path is consistent with config system
-- [ ] Handles missing config file gracefully
+- [x] MCP config reads from same file that auth login writes to
+- [x] File path is consistent with config system
+- [x] Handles missing config file gracefully
 - [ ] Tests verify MCP config can read tokens saved by auth flow
 
 **Implementation Notes**:
@@ -51,9 +51,9 @@
 
 **Acceptance**:
 
-- [ ] MCP config correctly references the API URL field in config
-- [ ] Generated MCP config contains correct API endpoint URL
-- [ ] Field name matches schema in `apps/cli/src/lib/config.ts`
+- [x] MCP config correctly references the API URL field in config
+- [x] Generated MCP config contains correct API endpoint URL
+- [x] Field name matches schema in `apps/cli/src/lib/config.ts`
 - [ ] Tests verify MCP config generation with correct endpoint
 
 **Implementation Notes**:

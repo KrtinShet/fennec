@@ -1,35 +1,6 @@
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import type { InferContractRouterOutputs } from "@orpc/contract";
-import { cliAPIContract } from "@fennec/cli-api-contract";
 import { loadConfig } from "./config.js";
 
-// ─── Typed ORPC Client ──────────────────────────────────────────────────
-
-let _orpcClient: ReturnType<typeof createORPCClient> | null = null;
-
-export function getORPCClient() {
-  if (_orpcClient) return _orpcClient;
-
-  const config = loadConfig();
-  if (!config.token) {
-    throw new Error("Not authenticated. Run `fennec auth login` to sign in.");
-  }
-
-  const link = new RPCLink({
-    url: `${config.apiEndpoint}/cli`,
-    headers: async () => ({
-      Authorization: `Bearer ${config.token}`,
-    }),
-  });
-
-  _orpcClient = createORPCClient(link);
-  return _orpcClient;
-}
-
-export type Outputs = InferContractRouterOutputs<typeof cliAPIContract>;
-
-// ─── Raw HTTP Client (fallback for non-ORPC routes) ─────────────────────
+// ─── HTTP Client ─────────────────────────────────────────────────────────
 
 interface RequestOptions {
   method?: string;

@@ -1,7 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { homedir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { loadConfig } from "./config.js";
 
 export interface McpConfigOptions {
   workspaceId?: string;
@@ -11,7 +10,7 @@ export interface McpConfigOptions {
 
 /**
  * Generate MCP config for local CLI usage.
- * Reads credentials from ~/.fennec/credentials.json or FENNEC_TOKEN env var.
+ * Reads token from ~/.fennec/config.json (via loadConfig) or FENNEC_TOKEN env var.
  * Reads API URL from ~/.fennec/config.json or defaults to http://localhost:3001/api.
  * Writes JSON to /tmp/fennec-mcp-<sessionId>.json and returns the path.
  */
@@ -20,7 +19,7 @@ export function generateMcpConfig(options: McpConfigOptions = {}): string {
   const token = resolveAuthToken();
   if (!token) {
     throw new Error(
-      'No Fennec auth token found. Set FENNEC_TOKEN env var or create ~/.fennec/credentials.json with { "token": "..." }',
+      "No Fennec auth token found. Set FENNEC_TOKEN env var or run `fennec auth login`.",
     );
   }
 
@@ -68,36 +67,13 @@ function resolveAuthToken(): string | null {
     return process.env.FENNEC_TOKEN;
   }
 
-  // Check ~/.fennec/credentials.json
-  const credentialsPath = join(homedir(), ".fennec", "credentials.json");
-  if (existsSync(credentialsPath)) {
-    try {
-      const credentials = JSON.parse(readFileSync(credentialsPath, "utf-8"));
-      if (credentials.token) {
-        return credentials.token;
-      }
-    } catch {
-      // ignore invalid JSON
-    }
-  }
-
-  return null;
+  // Read from ~/.fennec/config.json (same file auth login writes to)
+  const config = loadConfig();
+  return config.token ?? null;
 }
 
 function resolveApiUrl(): string {
-  // Check ~/.fennec/config.json
-  const configPath = join(homedir(), ".fennec", "config.json");
-  if (existsSync(configPath)) {
-    try {
-      const config = JSON.parse(readFileSync(configPath, "utf-8"));
-      if (config.apiUrl) {
-        return config.apiUrl;
-      }
-    } catch {
-      // ignore invalid JSON
-    }
-  }
-
-  // Default to local API server
-  return "http://localhost:3001/api";
+  // Read from ~/.fennec/config.json (uses apiEndpoint field, with default fallback)
+  const config = loadConfig();
+  return config.apiEndpoint;
 }

@@ -265,15 +265,12 @@ sessionCommand
         console.log(`  Last activity: ${relativeTime(thread.updatedAt)}`);
       }
 
-      const lockInfo = await client.get<{
-        data: {
-          locked: boolean;
-          lockedBy?: string;
-          lockedAt?: string;
-          expiresAt?: string;
-        };
+      const lock = await client.get<{
+        locked: boolean;
+        lockedBy?: string;
+        lockedAt?: string;
+        expiresAt?: string;
       }>(`/threads/${manifest.threadId}/lock`);
-      const lock = lockInfo.data;
       if (lock.locked) {
         console.log(
           `  Lock: ${bold("locked")} by ${lock.lockedBy ?? "unknown"}`,
