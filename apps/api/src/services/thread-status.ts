@@ -96,20 +96,30 @@ export async function onAgentTurnComplete({
       })
       .where(eq(threadMessage.id, oldest.id));
 
-    // Create a turn for it
+    // Look up thread agent settings to inherit permissionMode and model
+    const [threadSettings] = await db
+      .select({ agentModel: thread.agentModel })
+      .from(thread)
+      .where(eq(thread.id, threadId));
+
+    // Create a turn for it, inheriting model from thread settings
     const [turn] = await db
       .insert(threadTurn)
       .values({
         threadId,
         promptMessageId: oldest.id,
+        status: "pending",
         permissionMode: "plan",
-        model: "sonnet",
+        model: threadSettings?.agentModel ?? "sonnet",
       })
       .returning();
 
     console.log(
       `[thread-status] Thread ${threadId}: dispatching queued message ${oldest.id}, turn ${turn?.id}`,
     );
+
+    // Trigger turn processor immediately instead of waiting for 2s polling cycle
+    triggerTurnProcessor(db);
 
     // Keep status as working — the turn processor will pick up the pending turn
     return;
@@ -214,14 +224,20 @@ export async function handleUserMessage({
     return { message: message!, turnId: null, queued: true };
   }
 
-  // Dispatch immediately — create a turn
+  // Dispatch immediately — create a turn, inheriting model from thread settings
+  const [threadAgentSettings] = await db
+    .select({ agentModel: thread.agentModel })
+    .from(thread)
+    .where(eq(thread.id, threadId));
+
   const [turn] = await db
     .insert(threadTurn)
     .values({
       threadId,
       promptMessageId: message!.id,
+      status: "pending",
       permissionMode: "plan",
-      model: "sonnet",
+      model: threadAgentSettings?.agentModel ?? "sonnet",
     })
     .returning();
 
@@ -232,6 +248,9 @@ export async function handleUserMessage({
     toStatus: "working",
     fromStatus: status,
   });
+
+  // Trigger turn processor immediately instead of waiting for 2s polling cycle
+  triggerTurnProcessor(db);
 
   console.log(
     `[thread-status] Thread ${threadId}: message dispatched, turn ${turn?.id}`,
@@ -296,14 +315,19 @@ export async function stopThread({
 
   // Send stop signal to daemon
   try {
-    const daemonToken = process.env.DAEMON_SECRET ?? "";
+    const daemonToken = process.env.DAEMON_SECRET;
+    if (!daemonToken) {
+      console.warn(
+        "[thread-status] DAEMON_SECRET not set — stop signal will be unauthenticated",
+      );
+    }
     await writeToUnixSocket({
       unixSocketPath: defaultUnixSocketPath,
       dataStr: JSON.stringify({
         type: "stop",
         threadId,
         threadChatId,
-        token: daemonToken,
+        token: daemonToken ?? "",
       }),
       timeout: 5000,
     });
@@ -354,14 +378,19 @@ export async function completeThread({
     const threadChatId = activeTurnId ?? threadId;
 
     try {
-      const daemonToken = process.env.DAEMON_SECRET ?? "";
+      const daemonToken = process.env.DAEMON_SECRET;
+      if (!daemonToken) {
+        console.warn(
+          "[thread-status] DAEMON_SECRET not set — stop signal will be unauthenticated",
+        );
+      }
       await writeToUnixSocket({
         unixSocketPath: defaultUnixSocketPath,
         dataStr: JSON.stringify({
           type: "stop",
           threadId,
           threadChatId,
-          token: daemonToken,
+          token: daemonToken ?? "",
         }),
         timeout: 5000,
       });
@@ -394,4 +423,20 @@ export async function reopenThread({
     toStatus: "awaiting_input",
     fromStatus: "complete",
   });
+}
+
+/**
+ * Trigger the turn processor immediately (fire-and-forget).
+ * Uses dynamic import to avoid circular dependencies.
+ */
+function triggerTurnProcessor(db: DB): void {
+  void (async () => {
+    try {
+      const { getTurnProcessor } = await import("./turn-processor");
+      const processor = getTurnProcessor(db);
+      processor.triggerImmediate();
+    } catch {
+      // Non-fatal: turn processor will pick it up on next poll cycle
+    }
+  })();
 }

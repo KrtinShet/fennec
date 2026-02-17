@@ -80,18 +80,22 @@ export async function startDaemon(
 }
 
 /**
- * Wait for the daemon to be ready by checking a health endpoint.
- * Retries up to READY_CHECK_ATTEMPTS times with READY_CHECK_INTERVAL_MS between attempts.
+ * Wait for the daemon to be ready by probing the Unix socket.
+ * The daemon listens on a Unix socket (not HTTP), so we send a "ping"
+ * message and check for an ACK response.
  */
 export async function waitForDaemonReady(
   session: ISandboxSession,
 ): Promise<void> {
+  const socketPath = "/tmp/fennec-daemon.sock";
+
   for (let i = 0; i < READY_CHECK_ATTEMPTS; i++) {
+    // Check if the Unix socket file exists and is connectable by sending a ping
     const result = await session.runCommand(
-      `curl -sf http://localhost:7832/health 2>/dev/null || echo "not_ready"`,
+      `[ -S ${socketPath} ] && echo '{"id":"health","data":"{\\"type\\":\\"ping\\"}"}' | socat - UNIX-CONNECT:${socketPath} 2>/dev/null && echo "ready" || echo "not_ready"`,
     );
 
-    if (result.exitCode === 0 && !result.stdout.includes("not_ready")) {
+    if (result.exitCode === 0 && result.stdout.includes("ready")) {
       return;
     }
 
@@ -131,19 +135,25 @@ export async function updateDaemonIfNeeded(
   return true; // Updated
 }
 
-/** Send a JSON message to the daemon via temp file + curl. */
+/** Send a JSON message to the daemon via Unix socket. */
 export async function sendMessageToDaemon(
   session: ISandboxSession,
   message: Record<string, unknown>,
 ): Promise<string> {
+  const socketPath = "/tmp/fennec-daemon.sock";
   const payload = JSON.stringify(message);
-  const tmpFile = `/tmp/fennec-msg-${Date.now()}.json`;
 
-  await session.writeTextFile(tmpFile, payload);
+  // Generate a unique message ID to match the daemon's expected envelope format
+  const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const envelope = JSON.stringify({ id: msgId, data: payload });
+
+  // Use a temp file with a random suffix to avoid collisions
+  const tmpFile = `/tmp/fennec-msg-${msgId}.json`;
+  await session.writeTextFile(tmpFile, envelope);
 
   try {
     const result = await session.runCommand(
-      `curl -sf -X POST -H "Content-Type: application/json" -d @${tmpFile} http://localhost:7832/message`,
+      `cat ${tmpFile} | socat - UNIX-CONNECT:${socketPath} 2>&1`,
     );
 
     if (result.exitCode !== 0) {

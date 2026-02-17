@@ -34,15 +34,18 @@ function isValidSandboxTransition(
 }
 
 /**
- * Generate a dedup key from threadId + role + content.
+ * Generate a dedup key from threadId + threadChatId + role + content.
+ * Including threadChatId prevents deduplication across different turns —
+ * the same content in different turns should not be treated as a duplicate.
  */
 function generateDedupKey(
   threadId: string,
+  threadChatId: string,
   role: string,
   content: string,
 ): string {
   return createHash("sha256")
-    .update(`${threadId}:${role}:${content}`)
+    .update(`${threadId}:${threadChatId}:${role}:${content}`)
     .digest("hex")
     .slice(0, 32);
 }
@@ -81,6 +84,7 @@ export async function handleDaemonEvent({
         ...insert.metadata,
         dedupKey: generateDedupKey(
           insert.threadId,
+          threadChatId,
           insert.role,
           insert.content,
         ),
@@ -200,17 +204,20 @@ export async function handleDaemonEvent({
 
       // Don't set status here — onAgentTurnComplete handles the state machine
 
-      const nextSandboxStatus: SandboxStatus = isError ? "error" : "stopped";
-
-      if (isValidSandboxTransition(currentSandboxStatus, nextSandboxStatus)) {
-        threadUpdates.sandboxStatus = nextSandboxStatus;
-        if (isError && errorMessage) {
-          threadUpdates.bootingSubstatus = errorMessage;
+      // Only set sandboxStatus on error — on success the sandbox stays running
+      // so the next turn can reuse it without re-provisioning.
+      if (isError) {
+        const nextSandboxStatus: SandboxStatus = "error";
+        if (isValidSandboxTransition(currentSandboxStatus, nextSandboxStatus)) {
+          threadUpdates.sandboxStatus = nextSandboxStatus;
+          if (errorMessage) {
+            threadUpdates.bootingSubstatus = errorMessage;
+          }
+        } else {
+          console.log(
+            `[daemon-event] Skipping invalid transition for thread ${threadId}: ${currentSandboxStatus} -> ${nextSandboxStatus}`,
+          );
         }
-      } else {
-        console.log(
-          `[daemon-event] Skipping invalid transition for thread ${threadId}: ${currentSandboxStatus} -> ${nextSandboxStatus}`,
-        );
       }
     }
 
@@ -245,29 +252,35 @@ export async function handleDaemonEvent({
       console.error("[daemon-event] onAgentTurnComplete error:", err);
     }
 
-    // Cascade: unblock dependent tasks or handle failure
-    try {
-      const { cascadeFromCompletedTask, handleFailedTask } =
-        await import("./task-cascade");
-      if (!isError) {
-        const result = await cascadeFromCompletedTask({
-          db,
-          taskId: threadChatId,
-        });
-        if (result.unblocked.length > 0) {
-          console.log(
-            `[daemon-event] Cascade unblocked ${result.unblocked.length} task(s): ${result.unblocked.join(", ")}`,
-          );
+    // Cascade: unblock dependent tasks or handle failure.
+    // Only cascade when threadChatId is NOT a UUID (turn ID) — task IDs are
+    // non-UUID strings coming from the queue processor. Turn-based execution
+    // (from TurnProcessor) uses UUID threadChatIds which are turn IDs,
+    // not task IDs, so cascading would fail or be a no-op.
+    if (!UUID_RE.test(threadChatId)) {
+      try {
+        const { cascadeFromCompletedTask, handleFailedTask } =
+          await import("./task-cascade");
+        if (!isError) {
+          const result = await cascadeFromCompletedTask({
+            db,
+            taskId: threadChatId,
+          });
+          if (result.unblocked.length > 0) {
+            console.log(
+              `[daemon-event] Cascade unblocked ${result.unblocked.length} task(s): ${result.unblocked.join(", ")}`,
+            );
+          }
+        } else {
+          await handleFailedTask({
+            db,
+            taskId: threadChatId,
+            errorMessage: errorMessage ?? "Unknown error",
+          });
         }
-      } else {
-        await handleFailedTask({
-          db,
-          taskId: threadChatId,
-          errorMessage: errorMessage ?? "Unknown error",
-        });
+      } catch (err) {
+        console.error("[daemon-event] cascade error:", err);
       }
-    } catch (err) {
-      console.error("[daemon-event] cascade error:", err);
     }
   }
 

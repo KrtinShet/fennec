@@ -38,7 +38,11 @@ export async function getOrCreateSandboxForThread(
     onStatusUpdate,
   } = options;
 
-  // Use a transaction with FOR UPDATE to prevent concurrent sandbox creation
+  // Use a transaction with FOR UPDATE to prevent concurrent sandbox creation.
+  // Capture stale sandbox ID to hibernate OUTSIDE the transaction to avoid
+  // holding a FOR UPDATE lock during a potentially slow network call.
+  let staleSandboxId: string | null = null;
+
   const { session, isNew, projectId } = await db.transaction(async (tx: DB) => {
     // Lock the thread row to prevent race conditions
     const [row] = await tx.execute(
@@ -50,18 +54,13 @@ export async function getOrCreateSandboxForThread(
     const existingSandboxId = threadRow.sandboxId;
     const _isNew = !existingSandboxId;
 
-    // If there's an existing sandbox in error/stopped state, clean it up first
+    // If there's an existing sandbox in error/stopped state, mark for cleanup
     if (
       existingSandboxId &&
       threadRow.sandboxStatus &&
       ["error", "stopped"].includes(threadRow.sandboxStatus)
     ) {
-      try {
-        const sandboxProvider = await getSandboxProvider(provider);
-        await sandboxProvider.hibernateById(existingSandboxId);
-      } catch {
-        // Best-effort — container may already be gone
-      }
+      staleSandboxId = existingSandboxId;
       await tx
         .update(thread)
         .set({ sandboxId: null, sandboxProvider: null })
@@ -110,6 +109,16 @@ export async function getOrCreateSandboxForThread(
       projectId: threadRow.projectId ?? undefined,
     };
   });
+
+  // Hibernate stale sandbox outside the transaction (best-effort)
+  if (staleSandboxId) {
+    try {
+      const sandboxProv = await getSandboxProvider(provider);
+      await sandboxProv.hibernateById(staleSandboxId);
+    } catch {
+      // Best-effort — container may already be gone
+    }
+  }
 
   // Run setup outside the transaction (long-running network operations)
   try {

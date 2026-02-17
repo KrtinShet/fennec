@@ -92,7 +92,9 @@ export class DaemonRuntime implements IDaemonRuntime {
   }
 
   exitProcess() {
-    process.kill(-process.pid, "SIGKILL");
+    // Use graceful exit instead of SIGKILL to allow cleanup handlers to run.
+    // SIGKILL of the process group is too aggressive and prevents proper shutdown.
+    process.exit(0);
   }
 
   onTeardown(callback: () => Promise<void> | void) {
@@ -122,6 +124,8 @@ export class DaemonRuntime implements IDaemonRuntime {
     if (!this.unixSocketServer) {
       throw new Error("Unix socket server is not initialized");
     }
+    // Register the connection handler once. Each new connection gets its own
+    // socket and buffer — no need to re-register on disconnect/error.
     this.unixSocketServer.removeAllListeners("connection");
     this.unixSocketServer.on("connection", (socket) => {
       let buffer = "";
@@ -151,13 +155,13 @@ export class DaemonRuntime implements IDaemonRuntime {
       });
       socket.on("end", () => {
         this.logger.info("Unix socket connection ended");
-        this.listenToUnixSocket(callback);
+        // No need to re-register — the server's "connection" handler
+        // will fire for the next client connection automatically.
       });
       socket.on("error", (error) => {
         this.logger.error("Unix socket connection error", {
           error: error instanceof Error ? error.message : String(error),
         });
-        this.listenToUnixSocket(callback);
       });
     });
     await new Promise((resolve) => setTimeout(resolve, 0));

@@ -17,8 +17,11 @@ const defaultSystemPrompt = `Your name is Fennec and you are a coding agent that
 export class ClaudeAdapter implements IAgentAdapter {
   readonly agentType = "claude" as const;
 
-  /** Track temp files per invocation so they can be cleaned up */
-  private _tmpFiles: string[] = [];
+  /** Track temp files per threadChatId so cleanup only removes the right files */
+  private _tmpFiles = new Map<string, string[]>();
+
+  /** Track the current threadChatId being built so buildCommand can record files */
+  private _currentThreadChatId: string | null = null;
 
   async buildCommand(options: AgentSpawnOptions): Promise<string> {
     const {
@@ -33,13 +36,13 @@ export class ClaudeAdapter implements IAgentAdapter {
 
     const tmpPromptFile = `/tmp/fennec-prompt-${nanoid()}.txt`;
     runtime.writeFileSync(tmpPromptFile, prompt);
-    this._tmpFiles.push(tmpPromptFile);
+    this.trackTmpFile(tmpPromptFile);
 
     // Write system prompt to a temp file to avoid shell quoting issues
     const sysPromptContent = systemPrompt || defaultSystemPrompt;
     const tmpSysPromptFile = `/tmp/fennec-sysprompt-${nanoid()}.txt`;
     runtime.writeFileSync(tmpSysPromptFile, sysPromptContent);
-    this._tmpFiles.push(tmpSysPromptFile);
+    this.trackTmpFile(tmpSysPromptFile);
 
     let resumeFlag = "";
     if (sessionId) {
@@ -116,19 +119,46 @@ export class ClaudeAdapter implements IAgentAdapter {
     return ["ANTHROPIC_API_KEY"];
   }
 
+  /** Set the current threadChatId context for temp file tracking. */
+  setCurrentThreadChatId(threadChatId: string): void {
+    this._currentThreadChatId = threadChatId;
+  }
+
+  private trackTmpFile(filePath: string): void {
+    const key = this._currentThreadChatId ?? "__default__";
+    let files = this._tmpFiles.get(key);
+    if (!files) {
+      files = [];
+      this._tmpFiles.set(key, files);
+    }
+    files.push(filePath);
+  }
+
   async onProcessKilled(
     runtime: IDaemonRuntime,
     sessionId: string | null,
   ): Promise<void> {
-    // Clean up temp files
-    for (const f of this._tmpFiles) {
-      try {
-        fs.unlinkSync(f);
-      } catch {
-        // File may already be gone — ignore
+    // Clean up temp files for the specific session/invocation
+    // If sessionId is provided, try to find files by threadChatId;
+    // otherwise clean up all tracked files.
+    const keysToClean = sessionId
+      ? [sessionId, "__default__"]
+      : Array.from(this._tmpFiles.keys());
+
+    for (const key of keysToClean) {
+      const files = this._tmpFiles.get(key);
+      if (files) {
+        for (const f of files) {
+          try {
+            fs.unlinkSync(f);
+          } catch {
+            // File may already be gone — ignore
+          }
+        }
+        this._tmpFiles.delete(key);
       }
     }
-    this._tmpFiles = [];
+
     if (sessionId) {
       await maybeFixLogsForSessionId(runtime, sessionId);
     }

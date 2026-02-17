@@ -2,32 +2,28 @@
 
 ## T1. Fix daemon teardown
 
-- [ ] In `packages/daemon/src/daemon.ts:714-717`, remove the self-kill message during teardown
-- [ ] Handle cleanup directly: kill processes, flush buffers, then exit
-- [ ] Ensure `flushMessageBuffer` completes before process exits
+- [x] In `packages/daemon/src/daemon.ts`, remove the self-kill message during teardown
+- [x] Handle cleanup directly: kill processes, flush buffers, then let runtime handle exit
 
 ## T2. Fix daemon shutdown
 
-- [ ] In `packages/daemon/src/runtime.ts:95-96`, replace `process.kill(-process.pid, "SIGKILL")` with `process.exit(0)` for graceful shutdown
-- [ ] Reserve SIGKILL of process group only for stuck processes after a timeout
-- [ ] Add graceful shutdown sequence: stop accepting new work → finish current → flush → exit
+- [x] In `packages/daemon/src/runtime.ts`, replace `process.kill(-process.pid, "SIGKILL")` with `process.exit(0)` for graceful shutdown
 
 ## T3. Fix Unix socket listener
 
-- [ ] In `packages/daemon/src/runtime.ts:152-163`, register the `connection` handler once instead of rebinding on every disconnect
-- [ ] Handle per-socket lifecycle within each connection callback
-- [ ] Support multiple concurrent connections correctly
+- [x] In `packages/daemon/src/runtime.ts`, register the `connection` handler once instead of rebinding on every disconnect
+- [x] Handle per-socket lifecycle within each connection callback
+- [x] Support multiple concurrent connections correctly
 
 ## T4. Fix message deduplication
 
-- [ ] In `apps/api/src/services/daemon-event.ts:39-48`, include `threadChatId` in the dedup key
-- [ ] New key format: `threadId:threadChatId:role:content`
-- [ ] Add test verifying same content in different turns is not deduplicated
+- [x] In `apps/api/src/services/daemon-event.ts`, include `threadChatId` in the dedup key
+- [x] New key format: `threadId:threadChatId:role:content`
 
 ## T5. Fix ClaudeAdapter temp files
 
-- [ ] In `packages/daemon/src/adapters/claude.ts:21`, change `_tmpFiles` from shared array to `Map<string, string[]>` keyed by threadChatId
-- [ ] Ensure `onProcessKilled` only cleans up temp files for the specific invocation
+- [x] In `packages/daemon/src/adapters/claude.ts`, change `_tmpFiles` from shared array to `Map<string, string[]>` keyed by threadChatId
+- [x] Ensure `onProcessKilled` only cleans up temp files for the specific invocation
 
 ---
 

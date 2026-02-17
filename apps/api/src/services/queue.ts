@@ -1,18 +1,11 @@
 import { eq, and, sql, asc } from "drizzle-orm";
-import {
-  thread,
-  task,
-  repository,
-  githubPr,
-  workspaceMember,
-  account,
-} from "@fennec/db";
+import { thread, task } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
-import { getInstallationToken } from "./github";
 import { compileContext } from "./context-compiler";
+import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -26,11 +19,21 @@ const RATE_LIMIT_REFILL_MS = 60_000; // 1 min
 
 // ─── Rate Limiter (Token Bucket per workspace) ──────────────────────────
 
+const BUCKET_EVICTION_MS = 60 * 60 * 1000; // 1 hour
+
 class WorkspaceRateLimiter {
   private buckets = new Map<string, TokenBucket>();
+  private lastEviction = Date.now();
 
   tryConsume(workspaceId: string): boolean {
     const now = Date.now();
+
+    // Periodically evict stale buckets to prevent memory leak
+    if (now - this.lastEviction >= BUCKET_EVICTION_MS) {
+      this.evictStaleBuckets(now);
+      this.lastEviction = now;
+    }
+
     let bucket = this.buckets.get(workspaceId);
 
     if (!bucket) {
@@ -51,6 +54,15 @@ class WorkspaceRateLimiter {
       return true;
     }
     return false;
+  }
+
+  /** Remove buckets not accessed in the last hour. */
+  private evictStaleBuckets(now: number): void {
+    for (const [id, bucket] of this.buckets) {
+      if (now - bucket.lastRefill >= BUCKET_EVICTION_MS) {
+        this.buckets.delete(id);
+      }
+    }
   }
 }
 
@@ -258,88 +270,6 @@ export class ThreadQueueProcessor {
   }
 
   /**
-   * Resolve repository credentials for a thread's project.
-   * Returns { repositoryUrl, branch, githubToken } or empty values if unavailable.
-   */
-  private async resolveRepoCredentials(
-    threadRow: typeof thread.$inferSelect,
-  ): Promise<{
-    repositoryUrl?: string;
-    branch?: string;
-    githubToken?: string;
-  }> {
-    const projectId = threadRow.projectId;
-    if (!projectId) return {};
-
-    // Get the first repository linked to the project
-    const [repo] = await this.db
-      .select()
-      .from(repository)
-      .where(eq(repository.projectId, projectId))
-      .limit(1);
-
-    if (!repo) return {};
-
-    const repoFullName = repo.owner ? `${repo.owner}/${repo.name}` : repo.name;
-
-    // Try to find a GitHub installation ID from a PR linked to this repo
-    let githubToken: string | undefined;
-    const [prRow] = await this.db
-      .select({ installationId: githubPr.installationId })
-      .from(githubPr)
-      .where(eq(githubPr.repoFullName, repoFullName))
-      .limit(1);
-
-    if (prRow?.installationId) {
-      try {
-        const tokenResult = await getInstallationToken(prRow.installationId);
-        githubToken = tokenResult.token;
-      } catch (err) {
-        console.warn(
-          `[queue] Failed to get installation token for ${repoFullName}:`,
-          err instanceof Error ? err.message : err,
-        );
-      }
-    }
-
-    // Fallback: use workspace member's GitHub OAuth token (prefer owner > admin > member)
-    if (!githubToken && threadRow.workspaceId) {
-      const [member] = await this.db
-        .select({ userId: workspaceMember.userId, role: workspaceMember.role })
-        .from(workspaceMember)
-        .where(eq(workspaceMember.workspaceId, threadRow.workspaceId))
-        .orderBy(
-          sql`CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END`,
-        )
-        .limit(1);
-
-      if (member) {
-        const [ghAccount] = await this.db
-          .select({ accessToken: account.accessToken })
-          .from(account)
-          .where(
-            and(
-              eq(account.userId, member.userId),
-              eq(account.providerId, "github"),
-            ),
-          )
-          .limit(1);
-
-        if (ghAccount?.accessToken) {
-          githubToken = ghAccount.accessToken;
-          console.log(`[queue] Using GitHub OAuth token for ${repoFullName}`);
-        }
-      }
-    }
-
-    return {
-      repositoryUrl: repo.url,
-      branch: repo.defaultBranch ?? undefined,
-      githubToken,
-    };
-  }
-
-  /**
    * Full execution flow for a single task:
    * 1. Validate thread exists
    * 2. Provision/boot sandbox
@@ -398,7 +328,7 @@ export class ThreadQueueProcessor {
 
         // Resolve repo credentials from the thread's project
         const { repositoryUrl, branch, githubToken } =
-          await this.resolveRepoCredentials(threadRow);
+          await resolveRepoCredentials(this.db, threadRow);
 
         await getOrCreateSandboxForThread({
           db: this.db,
@@ -455,6 +385,13 @@ export class ThreadQueueProcessor {
 
       // Retry with backoff
       await this.handleRetry(taskRecord, errorMsg);
+    } finally {
+      // Always release thread lock so other tasks can use this thread
+      await this.db.execute(sql`
+        UPDATE thread
+        SET locked_by = NULL, locked_at = NULL
+        WHERE id = ${threadId} AND locked_by = ${taskRecord.id}
+      `);
     }
   }
 

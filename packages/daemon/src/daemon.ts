@@ -711,10 +711,8 @@ export class FennecDaemon {
   private async teardown(): Promise<void> {
     this.killAllActiveProcesses();
     await this.flushMessageBuffer();
-    await writeToUnixSocket({
-      unixSocketPath: this.runtime.unixSocketPath,
-      dataStr: JSON.stringify({ type: "kill" }),
-    });
+    // Clean up timers — no need to send a self-kill message via the socket
+    // as that creates a recursive loop. The runtime teardown handles process exit.
     if (this.uptimeReportingTimer) clearInterval(this.uptimeReportingTimer);
     if (this.messageFlushTimer) clearTimeout(this.messageFlushTimer);
   }

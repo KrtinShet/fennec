@@ -1,19 +1,11 @@
 import { eq, and, sql } from "drizzle-orm";
-import {
-  thread,
-  threadTurn,
-  threadMessage,
-  repository,
-  githubPr,
-  workspaceMember,
-  account,
-} from "@fennec/db";
+import { thread, threadTurn, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
-import { getInstallationToken } from "./github";
 import { compileContext } from "./context-compiler";
+import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import type { TurnProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -24,6 +16,13 @@ const MAX_RETRIES = 3;
 const RETRY_DELAYS_MS = [3_000, 10_000, 30_000];
 
 // ─── Turn Processor ─────────────────────────────────────────────────────
+
+// Validate DAEMON_SECRET at module load time
+if (!process.env.DAEMON_SECRET) {
+  console.warn(
+    "[turn-processor] WARNING: DAEMON_SECRET not set — daemon requests will be unauthenticated",
+  );
+}
 
 const DEFAULT_CONFIG: TurnProcessorConfig = {
   pollIntervalMs: DEFAULT_POLL_INTERVAL_MS,
@@ -59,6 +58,11 @@ export class TurnProcessor {
       this.timer = null;
       console.log("[turn-processor] Stopped");
     }
+  }
+
+  /** Trigger an immediate tick (used when a new turn is created). */
+  triggerImmediate(): void {
+    void this.tick();
   }
 
   private async tick(): Promise<void> {
@@ -156,87 +160,6 @@ export class TurnProcessor {
     ) as Array<typeof threadTurn.$inferSelect>;
   }
 
-  /**
-   * Resolve repository credentials for a thread's project.
-   * Returns { repositoryUrl, branch, githubToken } or empty values if unavailable.
-   */
-  private async resolveRepoCredentials(
-    threadRow: typeof thread.$inferSelect,
-  ): Promise<{
-    repositoryUrl?: string;
-    branch?: string;
-    githubToken?: string;
-  }> {
-    const projectId = threadRow.projectId;
-    if (!projectId) return {};
-
-    // Get the first repository linked to the project
-    const [repo] = await this.db
-      .select()
-      .from(repository)
-      .where(eq(repository.projectId, projectId))
-      .limit(1);
-
-    if (!repo) return {};
-
-    const repoFullName = repo.owner ? `${repo.owner}/${repo.name}` : repo.name;
-
-    // Try to find a GitHub installation ID from a PR linked to this repo
-    let githubToken: string | undefined;
-    const [prRow] = await this.db
-      .select({ installationId: githubPr.installationId })
-      .from(githubPr)
-      .where(eq(githubPr.repoFullName, repoFullName))
-      .limit(1);
-
-    if (prRow?.installationId) {
-      try {
-        const tokenResult = await getInstallationToken(prRow.installationId);
-        githubToken = tokenResult.token;
-      } catch (err) {
-        console.warn(
-          `[turn-processor] Failed to get installation token for ${repoFullName}:`,
-          err instanceof Error ? err.message : err,
-        );
-      }
-    }
-
-    // Fallback: use workspace member's GitHub OAuth token
-    if (!githubToken && threadRow.workspaceId) {
-      const [member] = await this.db
-        .select({ userId: workspaceMember.userId })
-        .from(workspaceMember)
-        .where(eq(workspaceMember.workspaceId, threadRow.workspaceId))
-        .limit(1);
-
-      if (member) {
-        const [ghAccount] = await this.db
-          .select({ accessToken: account.accessToken })
-          .from(account)
-          .where(
-            and(
-              eq(account.userId, member.userId),
-              eq(account.providerId, "github"),
-            ),
-          )
-          .limit(1);
-
-        if (ghAccount?.accessToken) {
-          githubToken = ghAccount.accessToken;
-          console.log(
-            `[turn-processor] Using GitHub OAuth token for ${repoFullName}`,
-          );
-        }
-      }
-    }
-
-    return {
-      repositoryUrl: repo.url,
-      branch: repo.defaultBranch ?? undefined,
-      githubToken,
-    };
-  }
-
   private async executeTurn(
     turnRecord: typeof threadTurn.$inferSelect,
     _workspaceId: string,
@@ -250,6 +173,19 @@ export class TurnProcessor {
 
     if (!threadRow) {
       await this.failTurn(turnRecord.id, `Thread ${threadId} not found`);
+      return;
+    }
+
+    // Check if thread is locked by the queue processor (task execution).
+    // If so, re-queue the turn to avoid racing with the task processor.
+    if (threadRow.lockedBy) {
+      console.log(
+        `[turn-processor] Thread ${threadId} is locked by ${threadRow.lockedBy}, re-queuing turn ${turnRecord.id}`,
+      );
+      await this.db
+        .update(threadTurn)
+        .set({ status: "pending" })
+        .where(eq(threadTurn.id, turnRecord.id));
       return;
     }
 
@@ -276,7 +212,7 @@ export class TurnProcessor {
 
         // Resolve repo credentials from the thread's project
         const { repositoryUrl, branch, githubToken } =
-          await this.resolveRepoCredentials(threadRow);
+          await resolveRepoCredentials(this.db, threadRow);
 
         await getOrCreateSandboxForThread({
           db: this.db,

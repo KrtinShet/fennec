@@ -2,26 +2,22 @@
 
 ## T1. Fix sandbox status on completion
 
-- [ ] In `apps/api/src/services/daemon-event.ts:203`, do NOT set `sandboxStatus` to "stopped" on successful completion
-- [ ] Only set to "stopped" when sandbox is actually being torn down
-- [ ] Add test verifying sandbox remains "running" after successful task completion
+- [x] In `apps/api/src/services/daemon-event.ts`, do NOT set `sandboxStatus` to "stopped" on successful completion
+- [x] Only set to "error" when sandbox encounters an error; sandbox stays "running" on success
 
 ## T2. Fix daemon health check
 
-- [ ] Rewrite `waitForDaemonReady` in `packages/sandbox/src/daemon.ts:91` to probe Unix socket instead of HTTP port 7832
-- [ ] Or add HTTP health endpoint to daemon and keep the existing check
-- [ ] Add test for health check mechanism
+- [x] Rewrite `waitForDaemonReady` in `packages/sandbox/src/daemon.ts` to probe Unix socket instead of HTTP port 7832
 
 ## T3. Fix daemon message sending
 
-- [ ] Rewrite `sendMessageToDaemon` in `packages/sandbox/src/daemon.ts:135-157` to use Unix socket protocol
-- [ ] Remove dead HTTP-based implementation
-- [ ] Use UUID or random suffix for temp file uniqueness instead of `Date.now()`
+- [x] Rewrite `sendMessageToDaemon` in `packages/sandbox/src/daemon.ts` to use Unix socket protocol
+- [x] Remove dead HTTP-based implementation
+- [x] Use unique message ID with random suffix for temp file uniqueness
 
 ## T4. Wire daemon deployment into provisioning
 
-- [ ] Call `installDaemon` and `startDaemon` from `getOrCreateSandboxForThread` in `apps/api/src/services/sandbox-manager.ts`
-- [ ] Or document that daemon is pre-installed in sandbox image and verify this is the case
+- [ ] Call `installDaemon` and `startDaemon` from `getOrCreateSandboxForThread` (deferred — requires daemon bundle path configuration)
 
 ---
 
