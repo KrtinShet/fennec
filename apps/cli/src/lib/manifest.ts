@@ -83,17 +83,3 @@ export function detectManifestFromCwd(): SessionManifest | null {
 
   return null;
 }
-
-/**
- * List all session manifests.
- */
-export function listSessions(): SessionManifest[] {
-  if (!fs.existsSync(SESSIONS_DIR)) return [];
-  const sessions = fs.readdirSync(SESSIONS_DIR);
-  const manifests: SessionManifest[] = [];
-  for (const threadId of sessions) {
-    const m = loadManifest(threadId);
-    if (m) manifests.push(m);
-  }
-  return manifests;
-}

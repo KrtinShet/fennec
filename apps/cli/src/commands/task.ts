@@ -1,6 +1,5 @@
 import { Command } from "commander";
 import { ApiClient } from "../lib/client.js";
-import { loadConfig } from "../lib/config.js";
 import {
   printTable,
   printError,
@@ -8,6 +7,7 @@ import {
   colorStatus,
   relativeTime,
 } from "../lib/format.js";
+import { resolveProjectId } from "../lib/resolve-project-id.js";
 
 export const taskCommand = new Command("task").description("Manage tasks");
 
@@ -82,13 +82,3 @@ taskCommand
       }
     },
   );
-
-function resolveProjectId(explicit?: string): string {
-  if (explicit) return explicit;
-  const config = loadConfig();
-  if (config.defaultProjectId) return config.defaultProjectId;
-  console.error(
-    "No project specified. Use --project <id> or set a default with `fennec workspace switch`.",
-  );
-  process.exit(1);
-}

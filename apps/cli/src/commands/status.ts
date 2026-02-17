@@ -1,6 +1,5 @@
 import { Command } from "commander";
 import { ApiClient } from "../lib/client.js";
-import { loadConfig } from "../lib/config.js";
 import {
   printError,
   bold,
@@ -9,6 +8,7 @@ import {
   shortId,
   relativeTime,
 } from "../lib/format.js";
+import { resolveProjectId } from "../lib/resolve-project-id.js";
 
 export const statusCommand = new Command("status")
   .description("Show workspace overview and active threads")
@@ -81,13 +81,3 @@ export const statusCommand = new Command("status")
       process.exit(1);
     }
   });
-
-function resolveProjectId(explicit?: string): string {
-  if (explicit) return explicit;
-  const config = loadConfig();
-  if (config.defaultProjectId) return config.defaultProjectId;
-  console.error(
-    "No project specified. Use --project <id> or set a default with `fennec workspace switch`.",
-  );
-  process.exit(1);
-}

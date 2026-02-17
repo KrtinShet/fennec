@@ -1,7 +1,6 @@
 import { Command } from "commander";
 import { execSync } from "node:child_process";
 import { ApiClient } from "../lib/client.js";
-import { loadConfig } from "../lib/config.js";
 import {
   printTable,
   printError,
@@ -12,6 +11,7 @@ import {
   bold,
   dim,
 } from "../lib/format.js";
+import { resolveProjectId } from "../lib/resolve-project-id.js";
 
 export const threadCommand = new Command("thread").description(
   "Manage threads",
@@ -178,16 +178,6 @@ threadCommand
       process.exit(1);
     }
   });
-
-function resolveProjectId(explicit?: string): string {
-  if (explicit) return explicit;
-  const config = loadConfig();
-  if (config.defaultProjectId) return config.defaultProjectId;
-  console.error(
-    "No project specified. Use --project <id> or set a default with `fennec workspace switch`.",
-  );
-  process.exit(1);
-}
 
 function detectGitRepo(): string | undefined {
   try {

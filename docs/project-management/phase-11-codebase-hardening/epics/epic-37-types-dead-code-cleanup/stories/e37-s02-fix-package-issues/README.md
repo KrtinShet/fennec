@@ -1,6 +1,6 @@
 # Story E37-S02 - Fix Package Issues
 
-**Status**: Not Started
+**Status**: Done
 **Epic**: E37 - Types & Dead Code Cleanup
 **Sprint**: Sprint 19
 **Week**: 38
