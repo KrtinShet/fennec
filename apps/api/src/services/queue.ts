@@ -222,7 +222,32 @@ export class ThreadQueueProcessor {
       RETURNING *
     `);
 
-    return (claimed as unknown as Array<typeof task.$inferSelect>) ?? [];
+    // Raw SQL returns snake_case columns — normalize to camelCase for Drizzle types
+    const rows = (claimed as unknown as Array<Record<string, unknown>>) ?? [];
+    return rows.map((r) => ({
+      id: r.id as string,
+      title: r.title as string,
+      description: r.description as string | null,
+      status: r.status as string,
+      priority: r.priority as string,
+      threadId: r.thread_id as string | null,
+      workspaceId: r.workspace_id as string,
+      projectId: r.project_id as string | null,
+      sprintId: r.sprint_id as string | null,
+      agentModel: r.agent_model as string | null,
+      acceptanceCriteria: r.acceptance_criteria as string | null,
+      tags: r.tags as unknown,
+      dependencies: r.dependencies as unknown,
+      retryCount: r.retry_count as number,
+      retryAfter: r.retry_after as Date | null,
+      errorMessage: r.error_message as string | null,
+      failedAt: r.failed_at as Date | null,
+      assignedTo: r.assigned_to as string | null,
+      costEstimate: r.cost_estimate as string | null,
+      actualCost: r.actual_cost as string | null,
+      createdAt: r.created_at as Date,
+      updatedAt: r.updated_at as Date,
+    })) as Array<typeof task.$inferSelect>;
   }
 
   /** Re-queue a task (set back to queued). */

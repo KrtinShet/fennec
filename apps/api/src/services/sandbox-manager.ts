@@ -169,6 +169,9 @@ export async function getOrCreateSandboxForThread(
     throw setupErr;
   }
 
+  // Ensure .fennec directory exists before writing MCP config
+  await session.runCommand("mkdir -p /home/user/.fennec");
+
   // Write MCP config for agent to use Fennec tools
   const apiUrl = process.env.API_URL || "http://localhost:3001/api";
   const mcpConfig = buildMcpConfig({

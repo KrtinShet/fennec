@@ -1,9 +1,10 @@
 import { eq, and, sql, inArray } from "drizzle-orm";
-import { task, sprint, threadMessage } from "@fennec/db";
+import { task, sprint, thread, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 
 /**
  * Start executing a sprint: queue all tasks with no unmet dependencies.
+ * Creates threads for tasks that don't have one.
  */
 export async function startSprintExecution({
   db,
@@ -12,6 +13,13 @@ export async function startSprintExecution({
   db: DB;
   sprintId: string;
 }): Promise<{ queuedCount: number; blockedCount: number }> {
+  // Fetch the sprint to get workspace/project context
+  const [sprintRow] = await db
+    .select()
+    .from(sprint)
+    .where(eq(sprint.id, sprintId));
+  if (!sprintRow) return { queuedCount: 0, blockedCount: 0 };
+
   const sprintTasks = await db
     .select()
     .from(task)
@@ -23,29 +31,59 @@ export async function startSprintExecution({
   for (const t of sprintTasks) {
     const deps = (t.dependencies as string[]) ?? [];
 
-    if (deps.length === 0) {
-      await db.update(task).set({ status: "queued" }).where(eq(task.id, t.id));
-      queuedCount++;
-    } else {
-      const depStatuses = await db
-        .select({ id: task.id, status: task.status })
-        .from(task)
-        .where(inArray(task.id, deps));
+    const depsReady =
+      deps.length === 0 ||
+      (await (async () => {
+        const depStatuses = await db
+          .select({ id: task.id, status: task.status })
+          .from(task)
+          .where(inArray(task.id, deps));
+        return (
+          depStatuses.length === deps.length &&
+          depStatuses.every((d) => d.status === "completed")
+        );
+      })());
 
-      const allCompleted =
-        depStatuses.length === deps.length &&
-        depStatuses.every((d) => d.status === "completed");
-
-      if (allCompleted) {
-        await db
-          .update(task)
-          .set({ status: "queued" })
-          .where(eq(task.id, t.id));
-        queuedCount++;
-      } else {
-        blockedCount++;
-      }
+    if (!depsReady) {
+      blockedCount++;
+      continue;
     }
+
+    // Create a thread for tasks that don't have one
+    let threadId = t.threadId;
+    if (!threadId) {
+      const [newThread] = await db
+        .insert(thread)
+        .values({
+          projectId: sprintRow.projectId,
+          workspaceId: sprintRow.workspaceId,
+          title: t.title,
+          type: "freeform",
+          agentType: "claude",
+          agentModel: t.agentModel ?? undefined,
+          messageCount: 1,
+          lastMessagePreview: t.description?.slice(0, 200) ?? t.title,
+        })
+        .returning();
+      threadId = newThread.id;
+
+      // Seed the thread with the task description as the initial user message
+      await db.insert(threadMessage).values({
+        threadId,
+        role: "user",
+        content: t.description ?? t.title,
+      });
+
+      // Link the task to the thread
+      await db
+        .update(task)
+        .set({ threadId, status: "queued" })
+        .where(eq(task.id, t.id));
+    } else {
+      await db.update(task).set({ status: "queued" }).where(eq(task.id, t.id));
+    }
+
+    queuedCount++;
   }
 
   console.log(

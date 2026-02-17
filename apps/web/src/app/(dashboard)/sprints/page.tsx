@@ -25,10 +25,11 @@ import {
   Tooltip as RechartsTooltip,
   CartesianGrid,
 } from "recharts";
-import { useGetSprints } from "@/api/sprint";
+import { useGetSprints, useStartSprint } from "@/api/sprint";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -847,13 +848,54 @@ function SprintCardItem({
         {isExpanded && (
           <>
             <Separator className="opacity-30" />
-            <div className="px-3 py-4 md:px-5 md:py-5">
+            <div className="px-3 py-4 md:px-5 md:py-5 space-y-4">
               <SprintDetail sprint={sprint} />
+              <div className="flex items-center gap-2 pt-1">
+                <Link href={`/sprints/${sprint.id}`}>
+                  <Button variant="outline" size="sm" className="h-7 text-xs">
+                    View Details
+                  </Button>
+                </Link>
+                {sprint.status === "planning" && (
+                  <SprintStartButton
+                    sprintId={sprint.id}
+                    taskCount={sprint.tasks.length}
+                  />
+                )}
+              </div>
             </div>
           </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// ─── Start Sprint Button ────────────────────────────────────────────────────
+
+function SprintStartButton({
+  sprintId,
+  taskCount,
+}: {
+  sprintId: string;
+  taskCount: number;
+}) {
+  const { currentProject } = useProject();
+  const startSprint = useStartSprint(currentProject?.id ?? "");
+
+  return (
+    <Button
+      size="sm"
+      onClick={(e) => {
+        e.stopPropagation();
+        startSprint.mutateAsync(sprintId);
+      }}
+      disabled={startSprint.isPending || taskCount === 0}
+      className="h-7 gap-1.5 text-xs"
+    >
+      <Play className="h-3 w-3" />
+      {startSprint.isPending ? "Starting..." : "Start Sprint"}
+    </Button>
   );
 }
 

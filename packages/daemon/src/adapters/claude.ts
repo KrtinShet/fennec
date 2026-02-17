@@ -17,8 +17,8 @@ const defaultSystemPrompt = `Your name is Fennec and you are a coding agent that
 export class ClaudeAdapter implements IAgentAdapter {
   readonly agentType = "claude" as const;
 
-  /** Track prompt temp files per invocation so they can be cleaned up */
-  private _lastTmpFile: string | null = null;
+  /** Track temp files per invocation so they can be cleaned up */
+  private _tmpFiles: string[] = [];
 
   async buildCommand(options: AgentSpawnOptions): Promise<string> {
     const {
@@ -31,9 +31,15 @@ export class ClaudeAdapter implements IAgentAdapter {
       systemPrompt,
     } = options;
 
-    const tmpFileName = `/tmp/fennec-prompt-${nanoid()}.txt`;
-    runtime.writeFileSync(tmpFileName, prompt);
-    this._lastTmpFile = tmpFileName;
+    const tmpPromptFile = `/tmp/fennec-prompt-${nanoid()}.txt`;
+    runtime.writeFileSync(tmpPromptFile, prompt);
+    this._tmpFiles.push(tmpPromptFile);
+
+    // Write system prompt to a temp file to avoid shell quoting issues
+    const sysPromptContent = systemPrompt || defaultSystemPrompt;
+    const tmpSysPromptFile = `/tmp/fennec-sysprompt-${nanoid()}.txt`;
+    runtime.writeFileSync(tmpSysPromptFile, sysPromptContent);
+    this._tmpFiles.push(tmpSysPromptFile);
 
     let resumeFlag = "";
     if (sessionId) {
@@ -52,7 +58,7 @@ export class ClaudeAdapter implements IAgentAdapter {
 
     const parts = [
       "cat",
-      tmpFileName,
+      tmpPromptFile,
       "|",
       "claude",
       "-p",
@@ -75,7 +81,7 @@ export class ClaudeAdapter implements IAgentAdapter {
       "stream-json",
       ...(mcpConfigPath ? ["--mcp-config", mcpConfigPath] : []),
       "--append-system-prompt",
-      `"${systemPrompt || defaultSystemPrompt}"`,
+      `"$(cat ${tmpSysPromptFile})"`,
     ];
     return parts.filter(Boolean).join(" ");
   }
@@ -114,15 +120,15 @@ export class ClaudeAdapter implements IAgentAdapter {
     runtime: IDaemonRuntime,
     sessionId: string | null,
   ): Promise<void> {
-    // Clean up prompt temp file
-    if (this._lastTmpFile) {
+    // Clean up temp files
+    for (const f of this._tmpFiles) {
       try {
-        fs.unlinkSync(this._lastTmpFile);
+        fs.unlinkSync(f);
       } catch {
         // File may already be gone — ignore
       }
-      this._lastTmpFile = null;
     }
+    this._tmpFiles = [];
     if (sessionId) {
       await maybeFixLogsForSessionId(runtime, sessionId);
     }

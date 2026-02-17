@@ -29,11 +29,12 @@ import {
   Tooltip as RechartsTooltip,
   CartesianGrid,
 } from "recharts";
-import { useGetSprints } from "@/api/sprint";
+import { useGetSprints, useStartSprint } from "@/api/sprint";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useGetCosts } from "@/api/cost";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -529,6 +530,7 @@ export default function SprintDetailPage() {
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const { sprints, sprintsLoading } = useGetSprints(projectId);
+  const startSprint = useStartSprint(projectId);
   const { taskCosts, costsLoading } = useGetCosts(projectId);
 
   const loading = wsLoading || sprintsLoading;
@@ -682,6 +684,20 @@ export default function SprintDetailPage() {
                   </span>{" "}
                   cost
                 </span>
+              </>
+            )}
+            {sprint.status === "planning" && (
+              <>
+                <Separator orientation="vertical" className="h-3" />
+                <Button
+                  size="sm"
+                  onClick={() => startSprint.mutateAsync(sprint.id)}
+                  disabled={startSprint.isPending || total === 0}
+                  className="h-7 gap-1.5 text-xs"
+                >
+                  <Play className="h-3 w-3" />
+                  {startSprint.isPending ? "Starting..." : "Start Sprint"}
+                </Button>
               </>
             )}
           </div>
