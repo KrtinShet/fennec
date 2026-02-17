@@ -21,7 +21,7 @@ export function handleError(err: Error, c: Context) {
     }
     return c.json(
       { error: { code: err.code, message: err.message } },
-      err.statusCode as 400 | 404 | 409 | 500,
+      err.statusCode as 400 | 403 | 404 | 409 | 500,
     );
   }
 

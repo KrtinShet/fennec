@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SprintWithTasks } from "@/types/sprint";
+import { normalizeSprint } from "@/types/sprint";
 import { apiClient } from "@/lib/client";
 
 // ----------------------------------------------------------------------
@@ -14,7 +15,7 @@ export function useGetSprints(projectId: string) {
       const res = await apiClient<{ data: SprintWithTasks[] }>(
         `/api/projects/${projectId}/sprints`,
       );
-      return res.data;
+      return res.data.map(normalizeSprint);
     },
     enabled: !!projectId,
   });
@@ -42,7 +43,7 @@ export function useGetSprint(sprintId: string, projectId: string) {
       const res = await apiClient<{ data: SprintWithTasks }>(
         `/api/projects/${projectId}/sprints/${sprintId}`,
       );
-      return res.data;
+      return normalizeSprint(res.data);
     },
     enabled: !!sprintId && !!projectId,
   });
@@ -106,7 +107,7 @@ export function useUpdateSprint(projectId: string) {
       updates: Partial<
         Pick<
           SprintWithTasks,
-          "name" | "goal" | "status" | "start_date" | "end_date"
+          "name" | "goal" | "status" | "startDate" | "endDate"
         >
       >;
     }) => {

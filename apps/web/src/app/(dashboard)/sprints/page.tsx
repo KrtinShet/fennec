@@ -123,8 +123,8 @@ function getTaskBreakdown(tasks: SprintWithTasks["tasks"]) {
 
 function generateBurndown(sprint: SprintWithTasks) {
   const totalTasks = sprint.tasks.length;
-  const startDate = new Date(sprint.start_date!);
-  const endDate = new Date(sprint.end_date!);
+  const startDate = new Date(sprint.startDate!);
+  const endDate = new Date(sprint.endDate!);
   const totalDays = Math.ceil(
     (endDate.getTime() - startDate.getTime()) / 86400000,
   );
@@ -336,7 +336,7 @@ function SprintStatsRow({ sprint }: { sprint: SprintWithTasks }) {
   const completed = breakdown.done;
   const remaining = total - completed;
 
-  const startDate = new Date(sprint.start_date!);
+  const startDate = new Date(sprint.startDate!);
   const now = new Date();
   const elapsedDays = Math.max(
     1,
@@ -347,7 +347,7 @@ function SprintStatsRow({ sprint }: { sprint: SprintWithTasks }) {
       ? (
           total /
           Math.ceil(
-            (new Date(sprint.end_date!).getTime() - startDate.getTime()) /
+            (new Date(sprint.endDate!).getTime() - startDate.getTime()) /
               86_400_000,
           )
         ).toFixed(1)
@@ -475,12 +475,12 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
           <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <CalendarRange className="h-3 w-3" />
-              {formatDateFull(sprint.start_date)} -{" "}
-              {formatDateFull(sprint.end_date)}
+              {formatDateFull(sprint.startDate)} -{" "}
+              {formatDateFull(sprint.endDate)}
             </span>
-            {sprint.status === "active" && sprint.end_date && (
+            {sprint.status === "active" && sprint.endDate && (
               <span className="text-emerald-400 font-medium">
-                {daysRemaining(sprint.end_date)}d remaining
+                {daysRemaining(sprint.endDate)}d remaining
               </span>
             )}
           </div>
@@ -496,7 +496,7 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
       <SprintStatsRow sprint={sprint} />
 
       {/* Burndown Chart - desktop: full chart, mobile: simple progress bar */}
-      {sprint.start_date && sprint.end_date && (
+      {sprint.startDate && sprint.endDate && (
         <>
           {/* Desktop burndown chart */}
           <div className="hidden md:block rounded-lg border border-border/30 bg-muted/10 p-4 space-y-3">
@@ -597,9 +597,9 @@ function SprintDetail({ sprint }: { sprint: SprintWithTasks }) {
               <span>
                 {completed} of {total} tasks done
               </span>
-              {sprint.status === "active" && sprint.end_date && (
+              {sprint.status === "active" && sprint.endDate && (
                 <span className="text-emerald-400 font-medium">
-                  {daysRemaining(sprint.end_date)}d remaining
+                  {daysRemaining(sprint.endDate)}d remaining
                 </span>
               )}
             </div>
@@ -738,8 +738,8 @@ function SprintCardItem({
                 </div>
                 {/* Sparkline for active sprints */}
                 {sprint.status === "active" &&
-                  sprint.start_date &&
-                  sprint.end_date && (
+                  sprint.startDate &&
+                  sprint.endDate && (
                     <div className="hidden sm:block shrink-0">
                       <BurndownSparkline sprint={sprint} />
                     </div>
@@ -779,8 +779,7 @@ function SprintCardItem({
               <div className="flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <CalendarRange className="h-3 w-3" />
-                  {formatDate(sprint.start_date)} -{" "}
-                  {formatDate(sprint.end_date)}
+                  {formatDate(sprint.startDate)} - {formatDate(sprint.endDate)}
                 </span>
                 <Separator orientation="vertical" className="h-3" />
                 {/* Mini status counts */}
@@ -831,11 +830,11 @@ function SprintCardItem({
                     </span>
                   )}
                 </div>
-                {sprint.status === "active" && sprint.end_date && (
+                {sprint.status === "active" && sprint.endDate && (
                   <>
                     <Separator orientation="vertical" className="h-3" />
                     <span className="text-emerald-400 font-medium">
-                      {daysRemaining(sprint.end_date)}d left
+                      {daysRemaining(sprint.endDate)}d left
                     </span>
                   </>
                 )}

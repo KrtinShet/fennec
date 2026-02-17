@@ -43,10 +43,7 @@ class WorkspaceRateLimiter {
     const elapsed = now - bucket.lastRefill;
     if (elapsed >= RATE_LIMIT_REFILL_MS) {
       const refills = Math.floor(elapsed / RATE_LIMIT_REFILL_MS);
-      bucket.tokens = Math.min(
-        RATE_LIMIT_MAX_TOKENS,
-        bucket.tokens + refills * RATE_LIMIT_MAX_TOKENS,
-      );
+      bucket.tokens = Math.min(RATE_LIMIT_MAX_TOKENS, bucket.tokens + refills);
       bucket.lastRefill = now;
     }
 

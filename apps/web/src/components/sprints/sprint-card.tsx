@@ -52,11 +52,11 @@ export function SprintCard({ sprint, onClick }: SprintCardProps) {
       <CardContent>
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            {formatDate(sprint.start_date)} — {formatDate(sprint.end_date)}
+            {formatDate(sprint.startDate)} — {formatDate(sprint.endDate)}
           </span>
-          {sprint.task_count !== undefined && (
+          {sprint.taskCount !== undefined && (
             <Badge variant="outline" className="text-[10px]">
-              {sprint.task_count} task{sprint.task_count !== 1 ? "s" : ""}
+              {sprint.taskCount} task{sprint.taskCount !== 1 ? "s" : ""}
             </Badge>
           )}
         </div>

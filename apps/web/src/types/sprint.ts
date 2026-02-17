@@ -2,16 +2,16 @@ export type SprintStatus = "planning" | "active" | "completed";
 
 export interface Sprint {
   id: string;
-  workspace_id: string;
-  project_id: string;
+  workspaceId: string;
+  projectId: string;
   name: string;
   goal: string | null;
   status: SprintStatus;
-  start_date: string | null;
-  end_date: string | null;
-  created_at: string;
-  updated_at: string;
-  task_count?: number;
+  startDate: string | null;
+  endDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  taskCount?: number;
 }
 
 export interface SprintWithTasks extends Sprint {
@@ -40,3 +40,16 @@ export const SPRINT_STATUS_COLORS: Record<SprintStatus, string> = {
   active: "bg-green-500/20 text-green-300",
   completed: "bg-gray-500/20 text-gray-300",
 };
+
+/** Normalize a raw sprint from the API: maps task status "completed" → "done". */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function normalizeSprint<T extends { tasks?: any[] }>(raw: T): T {
+  if (!raw.tasks) return raw;
+  return {
+    ...raw,
+    tasks: raw.tasks.map((t) => ({
+      ...t,
+      status: t.status === "completed" ? "done" : t.status,
+    })),
+  };
+}

@@ -70,11 +70,28 @@ app.get("/projects/:projectId/sprints/:id", async (c) => {
 app.put("/projects/:projectId/sprints/:id", async (c) => {
   try {
     const body = await c.req.json();
+    // Only allow specific fields to be updated
+    const allowedUpdates: Record<string, unknown> = {};
+    for (const key of [
+      "name",
+      "goal",
+      "description",
+      "status",
+      "startDate",
+      "endDate",
+    ] as const) {
+      if (body[key] !== undefined) {
+        allowedUpdates[key] =
+          key === "startDate" || key === "endDate"
+            ? new Date(body[key])
+            : body[key];
+      }
+    }
     const data = await sprintService.updateSprint({
       db: getDb(),
       sprintId: c.req.param("id"),
       projectId: c.req.param("projectId"),
-      updates: body,
+      updates: allowedUpdates,
     });
 
     try {

@@ -18,8 +18,8 @@ interface CreateSprintDialogProps {
   onSubmit: (data: {
     name: string;
     goal?: string;
-    start_date?: string;
-    end_date?: string;
+    startDate?: string;
+    endDate?: string;
   }) => Promise<void>;
 }
 
@@ -49,8 +49,8 @@ export function CreateSprintDialog({
       await onSubmit({
         name: name.trim(),
         goal: goal.trim() || undefined,
-        start_date: startDate || undefined,
-        end_date: endDate || undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
       });
       reset();
       onOpenChange(false);

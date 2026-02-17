@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AuthEnv } from "../middleware/auth";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
+import { requireWorkspaceMember } from "../lib/workspace-auth";
 import * as workspaceService from "../services/workspace";
 
 const app = new Hono<AuthEnv>();
@@ -43,6 +44,8 @@ app.post("/workspaces", async (c) => {
 
 app.get("/workspaces/:id", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     const data = await workspaceService.getWorkspaceById({
       db: getDb(),
       workspaceId: c.req.param("id"),
@@ -55,6 +58,8 @@ app.get("/workspaces/:id", async (c) => {
 
 app.put("/workspaces/:id", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     const body = await c.req.json();
     const data = await workspaceService.updateWorkspace({
       db: getDb(),
@@ -69,6 +74,8 @@ app.put("/workspaces/:id", async (c) => {
 
 app.delete("/workspaces/:id", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     await workspaceService.deleteWorkspace({
       db: getDb(),
       workspaceId: c.req.param("id"),
@@ -81,6 +88,8 @@ app.delete("/workspaces/:id", async (c) => {
 
 app.get("/workspaces/:id/members", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     const data = await workspaceService.getWorkspaceMembers({
       db: getDb(),
       workspaceId: c.req.param("id"),
@@ -93,6 +102,8 @@ app.get("/workspaces/:id/members", async (c) => {
 
 app.post("/workspaces/:id/members", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     const body = await c.req.json();
     const data = await workspaceService.addWorkspaceMember({
       db: getDb(),
@@ -108,6 +119,8 @@ app.post("/workspaces/:id/members", async (c) => {
 
 app.put("/workspaces/:id/members/:memberId", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     const body = await c.req.json();
     const data = await workspaceService.updateMemberRole({
       db: getDb(),
@@ -122,6 +135,8 @@ app.put("/workspaces/:id/members/:memberId", async (c) => {
 
 app.delete("/workspaces/:id/members/:memberId", async (c) => {
   try {
+    const userId = c.get("userId");
+    await requireWorkspaceMember(getDb(), userId, c.req.param("id"));
     await workspaceService.removeWorkspaceMember({
       db: getDb(),
       memberId: c.req.param("memberId"),

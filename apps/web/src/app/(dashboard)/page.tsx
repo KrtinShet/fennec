@@ -736,7 +736,7 @@ export default function CockpitDashboard() {
                       variant="outline"
                       className="text-[10px] border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     >
-                      {daysRemaining(activeSprint.end_date)}d left
+                      {daysRemaining(activeSprint.endDate)}d left
                     </Badge>
                   </div>
 

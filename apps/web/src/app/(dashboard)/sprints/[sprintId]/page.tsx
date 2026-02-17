@@ -124,8 +124,8 @@ function getTaskBreakdown(tasks: SprintWithTasks["tasks"]) {
 
 function generateBurndown(sprint: SprintWithTasks) {
   const totalTasks = sprint.tasks.length;
-  const startDate = new Date(sprint.start_date!);
-  const endDate = new Date(sprint.end_date!);
+  const startDate = new Date(sprint.startDate!);
+  const endDate = new Date(sprint.endDate!);
   const totalDays = Math.ceil(
     (endDate.getTime() - startDate.getTime()) / 86400000,
   );
@@ -295,9 +295,9 @@ function StatsGrid({
   const failed = breakdown.failed;
   const inProgress = breakdown.running;
 
-  const startDate = new Date(sprint.start_date!);
+  const startDate = new Date(sprint.startDate!);
   const now = new Date();
-  const endDate = new Date(sprint.end_date!);
+  const endDate = new Date(sprint.endDate!);
   const elapsedDays = Math.max(
     1,
     Math.ceil((now.getTime() - startDate.getTime()) / 86_400_000),
@@ -564,7 +564,7 @@ export default function SprintDetailPage() {
 
   // Burndown chart data
   const burndownData = useMemo(() => {
-    if (!sprint || !sprint.start_date || !sprint.end_date) return [];
+    if (!sprint || !sprint.startDate || !sprint.endDate) return [];
     return generateBurndown(sprint);
   }, [sprint]);
 
@@ -646,14 +646,14 @@ export default function SprintDetailPage() {
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
                 <CalendarRange className="h-3 w-3" />
-                {formatDateFull(sprint.start_date)} -{" "}
-                {formatDateFull(sprint.end_date)}
+                {formatDateFull(sprint.startDate)} -{" "}
+                {formatDateFull(sprint.endDate)}
               </span>
-              {sprint.status === "active" && sprint.end_date && (
+              {sprint.status === "active" && sprint.endDate && (
                 <>
                   <Separator orientation="vertical" className="h-3" />
                   <span className="text-emerald-400 font-medium">
-                    {daysRemaining(sprint.end_date)}d remaining
+                    {daysRemaining(sprint.endDate)}d remaining
                   </span>
                 </>
               )}

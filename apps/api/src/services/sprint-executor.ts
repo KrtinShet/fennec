@@ -141,9 +141,7 @@ export async function getSprintProgress({
   }
 
   const completionPercentage =
-    counts.total > 0
-      ? Math.round(((counts.completed + counts.failed) / counts.total) * 100)
-      : 0;
+    counts.total > 0 ? Math.round((counts.completed / counts.total) * 100) : 0;
 
   return { ...counts, completionPercentage, totalCost };
 }
