@@ -19,7 +19,7 @@ import {
   useGetThread,
   useCompleteThread,
 } from "@/api/thread";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { ArrowDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -337,8 +337,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const { threadId } = use(params);
 
   // ── Data hooks ──────────────────────────────────────────────────
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id || "";

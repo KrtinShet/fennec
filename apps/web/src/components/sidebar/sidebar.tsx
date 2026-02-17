@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   PanelLeftClose,
@@ -94,7 +95,7 @@ function NavItem({
   accent: string | null;
 }) {
   const content = (
-    <a href={href}>
+    <Link href={href}>
       <div
         className={cn(
           "group relative flex items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150",
@@ -129,7 +130,7 @@ function NavItem({
         </span>
         {!collapsed && <span>{label}</span>}
       </div>
-    </a>
+    </Link>
   );
 
   if (collapsed) {

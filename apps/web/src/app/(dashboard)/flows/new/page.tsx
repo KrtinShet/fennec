@@ -21,7 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { useGetFlows } from "@/api/flow";
+import { useGetFlows, useCreateFlow } from "@/api/flow";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import type {
   FlowTemplate,
@@ -156,10 +157,12 @@ function TemplateCard({
 export default function NewFlowPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
-  const { templates, flowsLoading: loading } = useGetFlows(
-    currentProject?.id ?? "",
-  );
+  const projectId = currentProject?.id ?? "";
+  const workspaceId = currentWorkspace?.id ?? "";
+  const { templates, flowsLoading: loading } = useGetFlows(projectId);
+  const createFlowMutation = useCreateFlow(projectId, workspaceId);
 
   // Auto-select from URL ?template=id
   const preselectedId = searchParams.get("template");
@@ -227,8 +230,19 @@ export default function NewFlowPage() {
   // Find AI step for instructions section
   const aiStep = selectedTemplate?.steps.find((s) => s.type === "ai_step");
 
-  function handleSave() {
-    router.push("/flows");
+  async function handleSave() {
+    if (!name.trim()) return;
+    const flow = await createFlowMutation.mutateAsync({
+      name,
+      description,
+      templateId: selectedTemplate?.id,
+      config: {
+        trigger: selectedTemplate?.trigger,
+        approvalGate,
+        customInstructions: customInstructions || undefined,
+      },
+    });
+    router.push(`/flows/${flow.id}`);
   }
 
   // ── View 1: Template Picker ──────────────────────────────────────────────
@@ -590,12 +604,16 @@ export default function NewFlowPage() {
             variant="outline"
             size="sm"
             onClick={handleSave}
-            disabled={!name.trim()}
+            disabled={!name.trim() || createFlowMutation.isPending}
           >
-            Save as Draft
+            {createFlowMutation.isPending ? "Saving..." : "Save as Draft"}
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={!name.trim()}>
-            Activate
+          <Button
+            size="sm"
+            onClick={handleSave}
+            disabled={!name.trim() || createFlowMutation.isPending}
+          >
+            {createFlowMutation.isPending ? "Saving..." : "Activate"}
           </Button>
         </div>
       </div>

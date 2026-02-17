@@ -69,13 +69,11 @@ export function NotificationProvider({
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  // Subscribe to real WebSocket events for notifications
-  const { createUserConnection } = useWebSocket();
+  // Subscribe to shared user WebSocket for notifications (no extra connection)
+  const { subscribeUser } = useWebSocket();
 
   useEffect(() => {
-    const conn = createUserConnection();
-
-    const unsub = conn.subscribe("notification", (event) => {
+    const unsub = subscribeUser("notification", (event) => {
       if (event.type !== "notification") return;
       addNotification({
         type: mapNotificationType(event.level, event.metadata),
@@ -84,11 +82,8 @@ export function NotificationProvider({
       });
     });
 
-    return () => {
-      unsub();
-      conn.close();
-    };
-  }, [createUserConnection, addNotification]);
+    return unsub;
+  }, [subscribeUser, addNotification]);
 
   return (
     <NotificationContext.Provider

@@ -82,6 +82,7 @@ describe("useThreadStream", () => {
       createUserConnection: vi.fn(),
       createSandboxConnection: vi.fn(),
       userConnectionStatus: "disconnected",
+      subscribeUser: vi.fn().mockReturnValue(() => {}),
     });
   });
 

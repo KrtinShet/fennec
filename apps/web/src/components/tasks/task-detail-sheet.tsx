@@ -93,7 +93,7 @@ export function TaskDetailSheet({
     setResumeMessage(null);
     try {
       const data = await apiClient<{ branch: string }>(
-        `/tasks/${task.id}/resume-local`,
+        `/api/tasks/${task.id}/resume-local`,
         {
           method: "POST",
         },
@@ -116,7 +116,7 @@ export function TaskDetailSheet({
     setEditingTitle(false);
     if (titleDraft.trim() && titleDraft.trim() !== task.title) {
       try {
-        await apiClient(`/tasks/${task.id}`, {
+        await apiClient(`/api/tasks/${task.id}`, {
           method: "PATCH",
           body: JSON.stringify({ title: titleDraft.trim() }),
         });

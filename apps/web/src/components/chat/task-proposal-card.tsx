@@ -17,8 +17,9 @@ import {
   DollarSign,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useCreateTask } from "@/api/task";
+import { useGetSprints } from "@/api/sprint";
 import { useProject } from "@/contexts/project-context";
 import type { TaskProposal, TaskProposalTask } from "@/types/chat";
 import type { TaskPriority } from "@/types/task";
@@ -254,12 +255,12 @@ export function TaskProposalCard({
   proposal,
   threadId: _threadId,
 }: TaskProposalCardProps) {
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id || "";
   const { currentProject } = useProject();
   const projectId = currentProject?.id || "";
   const createTask = useCreateTask(projectId, workspaceId);
+  const { sprints } = useGetSprints(projectId);
 
   const [allApproved, setAllApproved] = useState(false);
   const [allRejected, setAllRejected] = useState(false);
@@ -276,7 +277,7 @@ export function TaskProposalCard({
 
   const handleApproveAll = useCallback(async () => {
     setApproving(true);
-    // Actually create each proposed task via the mock store
+    // Create each proposed task via the API
     for (const task of tasks) {
       await createTask.mutateAsync({
         title: task.title,
@@ -285,8 +286,6 @@ export function TaskProposalCard({
       });
     }
 
-    // Brief delay for visual feedback
-    await new Promise((r) => setTimeout(r, 400));
     setCreatedCount(tasks.length);
     setApproving(false);
     setAllApproved(true);
@@ -437,18 +436,21 @@ export function TaskProposalCard({
                   onClick={() => setSprintOpen(false)}
                 />
                 <div className="absolute bottom-full left-0 mb-1 z-50 min-w-[200px] rounded-xl border border-border bg-popover p-1 shadow-lg">
-                  <button
-                    onClick={() => setSprintOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-                  >
-                    Auth System v1
-                  </button>
-                  <button
-                    onClick={() => setSprintOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-                  >
-                    Week 12 Deliverables
-                  </button>
+                  {sprints.length === 0 ? (
+                    <div className="px-3 py-1.5 text-xs text-muted-foreground/50">
+                      No sprints available
+                    </div>
+                  ) : (
+                    sprints.map((sprint) => (
+                      <button
+                        key={sprint.id}
+                        onClick={() => setSprintOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                      >
+                        {sprint.name}
+                      </button>
+                    ))
+                  )}
                   <div className="border-t border-border/50 my-1" />
                   <button
                     onClick={() => setSprintOpen(false)}

@@ -35,7 +35,7 @@ import {
   Folder,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useGetThreads } from "@/api/thread";
 import { useGetTasks } from "@/api/task";
 import { useGetSprints } from "@/api/sprint";
@@ -178,8 +178,7 @@ export function CommandBar() {
   const { theme, setTheme } = useTheme();
 
   // Data hooks
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace, workspaces } = useWorkspace();
   const { currentProject } = useProject();
   const wsId = currentWorkspace?.id ?? "";
   const projectId = currentProject?.id ?? "";

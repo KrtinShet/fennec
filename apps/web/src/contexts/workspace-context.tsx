@@ -109,12 +109,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     async (
       name: string,
       description?: string,
-      _type?: WorkspaceType,
+      type?: WorkspaceType,
       accent?: string,
     ): Promise<any> => {
       const created = await createMutation.mutateAsync({
         name,
         description: description ?? "",
+        type,
         accent,
       });
       if (created) {

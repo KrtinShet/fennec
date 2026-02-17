@@ -34,8 +34,8 @@ import { VersionTimeline } from "@/components/version-timeline";
 import { VisualPreview } from "@/components/visual-preview";
 import { ChatPanel } from "@/components/thread/chat-panel";
 import { cn } from "@/lib/utils";
-import { useGetWorkspaces } from "@/api/workspace";
 import { useGetTasks } from "@/api/task";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { useGetProjects } from "@/api/project";
 import type { Version } from "@/types/version";
@@ -92,8 +92,7 @@ export default function TaskDetailPage() {
   const params = useParams<{ taskId: string }>();
   const taskId = params.taskId;
 
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";

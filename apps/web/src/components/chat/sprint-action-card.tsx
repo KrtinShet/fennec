@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Zap, Check, X, Loader2, CheckCircle2, ListTodo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PullCommandInline } from "@/components/pull-command-card";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useCreateTask } from "@/api/task";
 import { useCreateSprint } from "@/api/sprint";
 import { useProject } from "@/contexts/project-context";
@@ -24,8 +24,7 @@ interface SprintActionCardProps {
 }
 
 export function SprintActionCard({ data }: SprintActionCardProps) {
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id || "";
   const { currentProject } = useProject();
   const projectId = currentProject?.id || "";
@@ -42,7 +41,6 @@ export function SprintActionCard({ data }: SprintActionCardProps) {
 
   const handleCreate = useCallback(async () => {
     setCreating(true);
-    await new Promise((r) => setTimeout(r, 600));
 
     // Create each suggested task first
     const taskIds: string[] = [];

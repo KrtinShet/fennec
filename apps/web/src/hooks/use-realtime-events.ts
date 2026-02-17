@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useWebSocket } from "@/contexts/websocket-context";
 import type { RealtimeEvent, RealtimeEventType } from "@/types/realtime-events";
 import type { TaskStatus } from "@/types/task";
@@ -29,14 +29,10 @@ export function useRealtimeEvents(
   options?: UseRealtimeEventsOptions,
 ): UseRealtimeEventsResult {
   const maxHistory = options?.maxHistory ?? 50;
-  const { createUserConnection } = useWebSocket();
+  const { subscribeUser } = useWebSocket();
   const [events, setEvents] = useState<RealtimeEvent[]>([]);
-  const connRef = useRef<ReturnType<typeof createUserConnection> | null>(null);
 
   useEffect(() => {
-    const conn = createUserConnection();
-    connRef.current = conn;
-
     const mapUserEvent = (ue: UserEvent): RealtimeEvent | null => {
       switch (ue.type) {
         case "task_update":
@@ -60,7 +56,7 @@ export function useRealtimeEvents(
       }
     };
 
-    const unsub = conn.subscribe<UserEvent>(
+    const unsub = subscribeUser<UserEvent>(
       eventType === "*" ? "*" : eventType,
       (ue) => {
         const mapped = mapUserEvent(ue);
@@ -70,12 +66,8 @@ export function useRealtimeEvents(
       },
     );
 
-    return () => {
-      unsub();
-      conn.close();
-      connRef.current = null;
-    };
-  }, [eventType, maxHistory, createUserConnection]);
+    return unsub;
+  }, [eventType, maxHistory, subscribeUser]);
 
   const latestEvent = events[0] ?? null;
 

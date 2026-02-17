@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Menu,
@@ -85,7 +86,7 @@ export function MobileSidebar() {
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.href);
               return (
-                <a
+                <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
@@ -112,7 +113,7 @@ export function MobileSidebar() {
                     />
                     <span>{item.label}</span>
                   </div>
-                </a>
+                </Link>
               );
             })}
           </nav>
@@ -131,7 +132,7 @@ export function MobileSidebar() {
 
           {/* Settings at bottom */}
           <div className="border-t border-sidebar-border/30 px-2 py-1.5">
-            <a href={SETTINGS_ITEM.href} onClick={() => setOpen(false)}>
+            <Link href={SETTINGS_ITEM.href} onClick={() => setOpen(false)}>
               <div
                 className={cn(
                   "relative flex items-center gap-2.5 rounded-md px-2.5 h-8 text-[13px] font-medium transition-colors",
@@ -154,7 +155,7 @@ export function MobileSidebar() {
                 />
                 <span>{SETTINGS_ITEM.label}</span>
               </div>
-            </a>
+            </Link>
           </div>
         </div>
       </SheetContent>

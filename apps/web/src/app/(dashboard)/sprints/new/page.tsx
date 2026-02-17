@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useGetTasks } from "@/api/task";
 import { useCreateSprint } from "@/api/sprint";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -87,8 +87,7 @@ function getAiSuggestedIds(
 
 export default function NewSprintPage() {
   const router = useRouter();
-  const { workspaces, workspacesLoading: wsLoading } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace, loading: wsLoading } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";

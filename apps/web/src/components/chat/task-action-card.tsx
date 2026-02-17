@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PullCommandInline } from "@/components/pull-command-card";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useCreateTask } from "@/api/task";
 import { useProject } from "@/contexts/project-context";
 import type { TaskAction } from "@/types/chat";
@@ -52,8 +52,7 @@ interface TaskActionCardProps {
 }
 
 export function TaskActionCard({ data }: TaskActionCardProps) {
-  const { workspaces } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id || "";
   const { currentProject } = useProject();
   const projectId = currentProject?.id || "";
@@ -70,8 +69,6 @@ export function TaskActionCard({ data }: TaskActionCardProps) {
 
   const handleCreate = useCallback(async () => {
     setCreating(true);
-    // Short delay to simulate API call
-    await new Promise((r) => setTimeout(r, 500));
     const task = await createTask.mutateAsync({
       title,
       description,

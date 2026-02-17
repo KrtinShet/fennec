@@ -40,7 +40,7 @@ export function LinkProjectDialog({
   const fetchProjects = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await apiClient<Project[]>("/projects");
+      const data = await apiClient<Project[]>("/api/projects");
       setAllProjects(data);
     } catch {
       setAllProjects([]);
@@ -76,7 +76,7 @@ export function LinkProjectDialog({
     if (!selectedId || !currentWorkspace) return;
     setSubmitting(true);
     try {
-      await apiClient(`/workspaces/${currentWorkspace.id}/projects`, {
+      await apiClient(`/api/workspaces/${currentWorkspace.id}/projects`, {
         method: "POST",
         body: JSON.stringify({ project_id: selectedId }),
       });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useWebSocket } from "@/contexts/websocket-context";
 import type { UserEvent } from "@fennec/realtime";
 
@@ -70,17 +70,13 @@ export function useLiveTaskStream(
 ): UseLiveTaskStreamResult {
   const maxEntries = options?.maxEntries ?? 20;
   const enabled = options?.enabled ?? true;
-  const { createUserConnection } = useWebSocket();
+  const { subscribeUser } = useWebSocket();
   const [entries, setEntries] = useState<LiveTaskEntry[]>([]);
-  const connRef = useRef<ReturnType<typeof createUserConnection> | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
 
-    const conn = createUserConnection();
-    connRef.current = conn;
-
-    const unsub = conn.subscribe<UserEvent>("task_update", (event) => {
+    const unsub = subscribeUser<UserEvent>("task_update", (event) => {
       if (event.type !== "task_update") return;
 
       const now = new Date().toISOString();
@@ -97,12 +93,8 @@ export function useLiveTaskStream(
       setEntries((prev) => [entry, ...prev].slice(0, maxEntries));
     });
 
-    return () => {
-      unsub();
-      conn.close();
-      connRef.current = null;
-    };
-  }, [enabled, maxEntries, createUserConnection]);
+    return unsub;
+  }, [enabled, maxEntries, subscribeUser]);
 
   const clear = useCallback(() => {
     setEntries([]);

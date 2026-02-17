@@ -57,6 +57,8 @@ export function useCreateTask(projectId: string, workspaceId: string) {
             title: data.title,
             description: data.description,
             priority: data.priority,
+            model: data.model,
+            agentHarness: data.agentHarness,
           }),
         },
       );

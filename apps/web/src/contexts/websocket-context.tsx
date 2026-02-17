@@ -28,6 +28,14 @@ interface WebSocketContextValue {
     provider: string,
   ) => RealtimeConnection;
   userConnectionStatus: ConnectionStatus;
+  /** Subscribe to the shared user-level connection without creating a new one. */
+  subscribeUser: <
+    T extends import("@fennec/realtime").RealtimeEvent =
+      import("@fennec/realtime").RealtimeEvent,
+  >(
+    eventType: string,
+    callback: import("@/lib/websocket").EventCallback<T>,
+  ) => () => void;
 }
 
 // ─── Context ─────────────────────────────────────────────────
@@ -96,18 +104,36 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
     [token],
   );
 
+  // Subscribe to the shared user connection (no new WS created)
+  const subscribeUser = useCallback(
+    <
+      T extends import("@fennec/realtime").RealtimeEvent =
+        import("@fennec/realtime").RealtimeEvent,
+    >(
+      eventType: string,
+      callback: import("@/lib/websocket").EventCallback<T>,
+    ): (() => void) => {
+      const conn = userConnRef.current;
+      if (!conn) return () => {};
+      return conn.subscribe<T>(eventType, callback);
+    },
+    [],
+  );
+
   const value = useMemo<WebSocketContextValue>(
     () => ({
       createThreadConnection,
       createUserConnection,
       createSandboxConnection,
       userConnectionStatus,
+      subscribeUser,
     }),
     [
       createThreadConnection,
       createUserConnection,
       createSandboxConnection,
       userConnectionStatus,
+      subscribeUser,
     ],
   );
 

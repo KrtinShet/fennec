@@ -26,7 +26,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useGetSprints, useStartSprint } from "@/api/sprint";
-import { useGetWorkspaces } from "@/api/workspace";
+import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -935,8 +935,7 @@ function SprintsSkeleton() {
 // ─── Main Page ──────────────────────────────────────────────────────────────
 
 export default function SprintsPage() {
-  const { workspaces, workspacesLoading: wsLoading } = useGetWorkspaces();
-  const currentWorkspace = workspaces[0] ?? null;
+  const { currentWorkspace, loading: wsLoading } = useWorkspace();
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
   const { sprints, sprintsLoading } = useGetSprints(projectId);

@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useProject } from "@/contexts/project-context";
 import { useGetThreads, useCreateThread } from "@/api/thread";
-import { useGetWorkspaces } from "@/api/workspace";
 import {
   Code,
   Bug,
@@ -223,9 +222,7 @@ export default function ChatPage() {
   const [selectedAgent, setSelectedAgent] = useState<AgentType>("claude");
 
   // Data for recent threads
-  const { workspaces } = useGetWorkspaces();
-  const mockWorkspace = workspaces[0] ?? null;
-  const workspaceId = currentWorkspace?.id || mockWorkspace?.id || "";
+  const workspaceId = currentWorkspace?.id || "";
   const { threads, threadsLoading } = useGetThreads(projectId, workspaceId);
   const createThread = useCreateThread(workspaceId, projectId);
 
