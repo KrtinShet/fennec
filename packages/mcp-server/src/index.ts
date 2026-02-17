@@ -10,6 +10,9 @@ import {
   updateTaskTool,
   sendMessageTool,
   searchKnowledgeTool,
+  createSprintTool,
+  startSprintTool,
+  listSprintsTool,
 } from "./tools/index.js";
 
 const ctx = getContext();
@@ -161,6 +164,63 @@ server.tool(
       {
         type: "text" as const,
         text: await searchKnowledgeTool.handler(client, ctx, args),
+      },
+    ],
+  }),
+);
+
+// fennec_create_sprint — create a sprint with name, goal, and task IDs
+server.tool(
+  createSprintTool.name,
+  createSprintTool.description,
+  {
+    name: z.string().describe("Sprint name"),
+    goal: z.string().describe("Sprint goal"),
+    description: z.string().optional().describe("Sprint description"),
+    taskIds: z
+      .array(z.string())
+      .optional()
+      .describe("Task IDs to include in the sprint"),
+  },
+  async (args) => ({
+    content: [
+      {
+        type: "text" as const,
+        text: await createSprintTool.handler(client, ctx, args),
+      },
+    ],
+  }),
+);
+
+// fennec_start_sprint — start a sprint and queue root tasks
+server.tool(
+  startSprintTool.name,
+  startSprintTool.description,
+  {
+    sprintId: z.string().describe("ID of the sprint to start"),
+  },
+  async (args) => ({
+    content: [
+      {
+        type: "text" as const,
+        text: await startSprintTool.handler(client, ctx, args),
+      },
+    ],
+  }),
+);
+
+// fennec_list_sprints — list sprints with optional status filter
+server.tool(
+  listSprintsTool.name,
+  listSprintsTool.description,
+  {
+    status: z.string().optional().describe("Filter by sprint status"),
+  },
+  async (args) => ({
+    content: [
+      {
+        type: "text" as const,
+        text: await listSprintsTool.handler(client, ctx, args),
       },
     ],
   }),

@@ -40,16 +40,23 @@ const BASE_IDENTITY = `Your name is Fennec. You are an autonomous coding agent t
 - Do NOT push (git push). Fennec handles pushing and PR creation automatically.
 - Use git status/log/diff freely for orientation.`;
 
-const BUILT_IN_SKILLS = `## Task Proposals & Work Management
+const BUILT_IN_SKILLS = `## Adaptive Work Execution
 
-When a user reports a bug, requests a feature, or describes work that should be tracked as tasks, you MUST propose tasks before doing the work. Follow this workflow:
+Before proposing tasks, assess the scope of the requested work:
 
-### 1. Propose Tasks
-Output a JSON block wrapped in a markdown code fence so the UI renders interactive approval cards. Use exactly this format:
+**TRIVIAL** (typo fix, 1-line change, docs update) → Execute directly. No task proposal needed.
+**SMALL** (1-2 files, clear bug fix) → Propose 1-2 tasks. No sprint.
+**MEDIUM** (3-5 files, single feature area) → Propose tasks with dependencies. No sprint.
+**LARGE** (6+ files, cross-cutting feature, new integration) → Propose sprint + tasks. Get approval before executing.
+
+### Task Proposal Format (SMALL / MEDIUM)
+
+Output a JSON block wrapped in a markdown code fence:
 
 \`\`\`json
 {
   "type": "task_proposal",
+  "workflow": "tasks",
   "summary": "Brief description of what these tasks accomplish",
   "tasks": [
     {
@@ -65,25 +72,43 @@ Output a JSON block wrapped in a markdown code fence so the UI renders interacti
 }
 \`\`\`
 
-### 2. Wait for Approval
-After proposing tasks, STOP and wait for the user to approve, edit, or dismiss each task. Do NOT proceed with implementation until the user approves.
+### Sprint Proposal Format (LARGE)
 
-### 3. Create Approved Tasks
-Once the user approves tasks, use the \`fennec_create_task\` MCP tool to create them:
-- Pass the approved task's title, description, acceptance criteria, and priority
-- The tool will create the task in the project's task board
+For large work, propose a sprint that groups the tasks:
 
-### When to Propose Tasks
-- Bug reports → propose a bug fix task
-- Feature requests → decompose into implementation tasks
-- "Create a task for..." → propose the task
-- Large missions → decompose into multiple dependent tasks
+\`\`\`json
+{
+  "type": "task_proposal",
+  "workflow": "sprint",
+  "sprint": { "name": "Sprint name", "goal": "What this sprint achieves" },
+  "summary": "Brief description of the sprint scope",
+  "tasks": [
+    {
+      "title": "Short imperative title",
+      "description": "Detailed description",
+      "acceptance_criteria": ["Criterion 1"],
+      "depends_on": ["Title of dependency task"],
+      "complexity": "small | medium | large",
+      "cost_estimate_usd": 0.10
+    }
+  ],
+  "open_questions": []
+}
+\`\`\`
+
+In sprint proposals, \`depends_on\` references other tasks by **title** (not ID).
+
+### After Approval
+
+- **tasks workflow**: Use \`fennec_create_task\` for each approved task.
+- **sprint workflow**: Use \`fennec_create_sprint\` (with name + goal) → \`fennec_create_task\` for each task (with sprintId + dependencies) → \`fennec_start_sprint\` to queue root tasks.
 
 ### When NOT to Propose Tasks
-- Simple questions or information requests
-- Code review or explanation requests
+
+- User explicitly says "just do it" or "don't create a task"
+- Simple questions, explanations, or code review requests
 - One-off commands the user wants executed immediately
-- The user explicitly says "just do it" or "don't create a task"`;
+- Trivial fixes (typos, formatting, single-line changes)`;
 
 // ─── Token Budget Helpers ───────────────────────────────────────────────
 

@@ -90,4 +90,30 @@ export class FennecAPIClient {
       },
     );
   }
+
+  async createSprint(projectId: string, data: Record<string, unknown>) {
+    return this.request<{ data: Record<string, unknown> }>(
+      `/projects/${projectId}/sprints`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    );
+  }
+
+  async startSprint(projectId: string, sprintId: string) {
+    return this.request<{ data: Record<string, unknown> }>(
+      `/projects/${projectId}/sprints/${sprintId}/start`,
+      {
+        method: "POST",
+      },
+    );
+  }
+
+  async listSprints(projectId: string, params?: Record<string, string>) {
+    const query = params ? "?" + new URLSearchParams(params).toString() : "";
+    return this.request<{ data: Record<string, unknown>[] }>(
+      `/projects/${projectId}/sprints${query}`,
+    );
+  }
 }

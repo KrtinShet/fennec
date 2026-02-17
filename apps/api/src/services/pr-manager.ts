@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { githubPr, thread, threadMessage } from "@fennec/db";
+import { githubPr, thread, threadMessage, task, sprint } from "@fennec/db";
 import { getInstallationOctokit } from "./github";
 import { generatePRTitle, generatePRBody } from "./pr-content";
 import { gitDiff } from "./git-operations";
@@ -47,10 +47,41 @@ export async function createPRForThread({
       .from(threadMessage)
       .where(eq(threadMessage.threadId, threadId));
 
+    // Get sprint context if any
+    let sprintInfo:
+      | { name: string; goal: string | null; taskCount: number }
+      | undefined;
+    const threadTasks = await db
+      .select()
+      .from(task)
+      .where(eq(task.threadId, threadId));
+    const sprintIds = [
+      ...new Set(threadTasks.filter((t) => t.sprintId).map((t) => t.sprintId!)),
+    ];
+    if (sprintIds.length > 0) {
+      const [sprintRow] = await db
+        .select()
+        .from(sprint)
+        .where(eq(sprint.id, sprintIds[0]!))
+        .limit(1);
+      if (sprintRow) {
+        sprintInfo = {
+          name: sprintRow.name,
+          goal: sprintRow.goal,
+          taskCount: threadTasks.filter((t) => t.sprintId === sprintRow.id)
+            .length,
+        };
+      }
+    }
+
     // Generate PR content
     const diff = await gitDiff(sandbox);
-    const title = await generatePRTitle(diff, threadRow.title ?? "");
-    const body = await generatePRBody(diff, messages, threadId);
+    const title = await generatePRTitle(
+      diff,
+      threadRow.title ?? "",
+      sprintInfo?.name,
+    );
+    const body = await generatePRBody(diff, messages, threadId, sprintInfo);
 
     // Create PR via GitHub API
     const octokit = await getInstallationOctokit(installationId);

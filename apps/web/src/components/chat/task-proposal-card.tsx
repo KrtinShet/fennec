@@ -18,8 +18,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/contexts/workspace-context";
-import { useCreateTask } from "@/api/task";
-import { useGetSprints } from "@/api/sprint";
+import { useCreateTask, useUpdateTask } from "@/api/task";
+import { useGetSprints, useCreateSprint, useStartSprint } from "@/api/sprint";
 import { useProject } from "@/contexts/project-context";
 import type { TaskProposal, TaskProposalTask } from "@/types/chat";
 import type { TaskPriority } from "@/types/task";
@@ -260,6 +260,9 @@ export function TaskProposalCard({
   const { currentProject } = useProject();
   const projectId = currentProject?.id || "";
   const createTask = useCreateTask(projectId, workspaceId);
+  const updateTask = useUpdateTask(projectId);
+  const createSprint = useCreateSprint(projectId);
+  const startSprint = useStartSprint(projectId);
   const { sprints } = useGetSprints(projectId);
 
   const [allApproved, setAllApproved] = useState(false);
@@ -277,19 +280,63 @@ export function TaskProposalCard({
 
   const handleApproveAll = useCallback(async () => {
     setApproving(true);
-    // Create each proposed task via the API
-    for (const task of tasks) {
-      await createTask.mutateAsync({
-        title: task.title,
-        description: task.description || "",
-        priority: complexityToPriority[task.complexity] || "medium",
-      });
-    }
+    try {
+      let sprintId: string | undefined;
 
-    setCreatedCount(tasks.length);
-    setApproving(false);
-    setAllApproved(true);
-  }, [tasks, createTask]);
+      // If sprint workflow, create the sprint first
+      if (proposal.workflow === "sprint" && proposal.sprint) {
+        const sprintResult = await createSprint.mutateAsync({
+          name: proposal.sprint.name,
+          goal: proposal.sprint.goal,
+          taskIds: [],
+          startDate: new Date().toISOString(),
+          endDate: new Date(
+            Date.now() + 14 * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+        });
+        sprintId = (sprintResult as any).id;
+      }
+
+      // Create all tasks (without dependencies first to get IDs)
+      const titleToId = new Map<string, string>();
+      for (const task of tasks) {
+        const created = await createTask.mutateAsync({
+          title: task.title,
+          description: task.description || "",
+          priority: complexityToPriority[task.complexity] || "medium",
+          acceptanceCriteria: task.acceptance_criteria?.join("\n"),
+          sprintId,
+        });
+        titleToId.set(task.title, created.id);
+      }
+
+      // Resolve and patch dependencies
+      for (const task of tasks) {
+        if (task.depends_on && task.depends_on.length > 0) {
+          const taskId = titleToId.get(task.title);
+          const resolvedDeps = task.depends_on
+            .map((dep) => titleToId.get(dep))
+            .filter(Boolean) as string[];
+          if (taskId && resolvedDeps.length > 0) {
+            await updateTask.mutateAsync({
+              id: taskId,
+              updates: { dependencies: resolvedDeps } as any,
+            });
+          }
+        }
+      }
+
+      // If sprint workflow, start the sprint
+      if (sprintId) {
+        await startSprint.mutateAsync(sprintId);
+      }
+
+      setCreatedCount(tasks.length);
+      setAllApproved(true);
+    } finally {
+      setApproving(false);
+    }
+  }, [tasks, createTask, createSprint, startSprint, updateTask, proposal]);
 
   const handleRejectAll = () => {
     setAllRejected(true);
@@ -354,6 +401,21 @@ export function TaskProposalCard({
         >
           {proposal.summary}
         </p>
+        {proposal.sprint && (
+          <div className="mt-2 flex items-center gap-2 rounded-lg border border-primary/15 bg-primary/[0.04] px-3 py-2">
+            <Badge
+              variant="outline"
+              className="text-[10px] font-semibold border-primary/30 text-primary"
+            >
+              Sprint
+            </Badge>
+            <span className="text-xs font-medium">{proposal.sprint.name}</span>
+            <span className="text-[11px] text-muted-foreground/60">—</span>
+            <span className="text-[11px] text-muted-foreground/70">
+              {proposal.sprint.goal}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Task list */}

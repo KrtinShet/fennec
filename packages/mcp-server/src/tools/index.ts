@@ -4,3 +4,6 @@ export { createTaskTool } from "./create-task.js";
 export { updateTaskTool } from "./update-task.js";
 export { sendMessageTool } from "./send-message.js";
 export { searchKnowledgeTool } from "./search-knowledge.js";
+export { createSprintTool } from "./create-sprint.js";
+export { startSprintTool } from "./start-sprint.js";
+export { listSprintsTool } from "./list-sprints.js";

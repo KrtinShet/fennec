@@ -55,6 +55,8 @@ export interface TaskProposalTask {
 
 export interface TaskProposal {
   type: "task_proposal";
+  workflow?: "tasks" | "sprint";
+  sprint?: { name: string; goal: string; description?: string };
   summary: string;
   tasks: TaskProposalTask[];
   open_questions?: string[];

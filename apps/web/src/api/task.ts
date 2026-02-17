@@ -45,6 +45,9 @@ export function useCreateTask(projectId: string, workspaceId: string) {
       title: string;
       description: string;
       priority: Task["priority"];
+      acceptanceCriteria?: string;
+      dependencies?: string[];
+      sprintId?: string;
       model?: string;
       agentHarness?: string;
     }) => {
@@ -57,6 +60,9 @@ export function useCreateTask(projectId: string, workspaceId: string) {
             title: data.title,
             description: data.description,
             priority: data.priority,
+            acceptanceCriteria: data.acceptanceCriteria,
+            dependencies: data.dependencies,
+            sprintId: data.sprintId,
             model: data.model,
             agentHarness: data.agentHarness,
           }),
@@ -83,7 +89,7 @@ export function useUpdateTask(projectId: string) {
       id: string;
       updates: Partial<
         Pick<Task, "status" | "title" | "description" | "priority" | "tags">
-      >;
+      > & { dependencies?: string[] };
     }) => {
       const res = await apiClient<{ data: unknown }>(
         `/api/projects/${projectId}/tasks/${id}`,
