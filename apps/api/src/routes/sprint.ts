@@ -37,6 +37,7 @@ app.post("/projects/:projectId/sprints", async (c) => {
       description: body.description,
       startDate: body.startDate ? new Date(body.startDate) : undefined,
       endDate: body.endDate ? new Date(body.endDate) : undefined,
+      taskIds: body.taskIds,
     });
 
     try {

@@ -15,7 +15,6 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "dev": "tsx src/index.ts",
     "start": "node dist/mcp-server.mjs",
     "typecheck": "tsc --noEmit"
   },

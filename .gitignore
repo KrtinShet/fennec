@@ -2,6 +2,9 @@
 node_modules/
 .pnpm-store/
 
+# MCP config (contains auth tokens)
+.mcp.json
+
 # Build outputs
 dist/
 build/

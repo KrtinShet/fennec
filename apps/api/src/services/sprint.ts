@@ -1,7 +1,28 @@
-import { eq, and } from "drizzle-orm";
-import { sprint } from "@fennec/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { sprint, task } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { NotFoundError, ValidationError } from "../lib/errors";
+
+async function attachTasks(db: DB, sprintIds: string[]) {
+  if (!sprintIds.length) return new Map<string, (typeof task.$inferSelect)[]>();
+  const rows = await db
+    .select({
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      priority: task.priority,
+      sprintId: task.sprintId,
+    })
+    .from(task)
+    .where(inArray(task.sprintId, sprintIds));
+  const map = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = map.get(row.sprintId!) ?? [];
+    list.push(row);
+    map.set(row.sprintId!, list);
+  }
+  return map;
+}
 
 export async function getSprintsByProject({
   db,
@@ -10,7 +31,15 @@ export async function getSprintsByProject({
   db: DB;
   projectId: string;
 }) {
-  return db.select().from(sprint).where(eq(sprint.projectId, projectId));
+  const sprints = await db
+    .select()
+    .from(sprint)
+    .where(eq(sprint.projectId, projectId));
+  const taskMap = await attachTasks(
+    db,
+    sprints.map((s) => s.id),
+  );
+  return sprints.map((s) => ({ ...s, tasks: taskMap.get(s.id) ?? [] }));
 }
 
 export async function getSprintById({
@@ -27,7 +56,8 @@ export async function getSprintById({
     .from(sprint)
     .where(and(eq(sprint.id, sprintId), eq(sprint.projectId, projectId)));
   if (!row) throw new NotFoundError("Sprint", sprintId);
-  return row;
+  const taskMap = await attachTasks(db, [row.id]);
+  return { ...row, tasks: taskMap.get(row.id) ?? [] };
 }
 
 export async function createSprint({
@@ -39,6 +69,7 @@ export async function createSprint({
   description,
   startDate,
   endDate,
+  taskIds,
 }: {
   db: DB;
   projectId: string;
@@ -48,6 +79,7 @@ export async function createSprint({
   description?: string;
   startDate?: Date;
   endDate?: Date;
+  taskIds?: string[];
 }) {
   const [row] = await db
     .insert(sprint)
@@ -61,7 +93,16 @@ export async function createSprint({
       endDate,
     })
     .returning();
-  return row;
+
+  if (taskIds?.length) {
+    await db
+      .update(task)
+      .set({ sprintId: row.id })
+      .where(inArray(task.id, taskIds));
+  }
+
+  const taskMap = await attachTasks(db, [row.id]);
+  return { ...row, tasks: taskMap.get(row.id) ?? [] };
 }
 
 export async function updateSprint({

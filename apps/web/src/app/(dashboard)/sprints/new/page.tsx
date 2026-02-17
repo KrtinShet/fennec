@@ -15,6 +15,7 @@ import {
   Target,
 } from "lucide-react";
 import { useGetTasks } from "@/api/task";
+import { useCreateSprint } from "@/api/sprint";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useProject } from "@/contexts/project-context";
 import { cn } from "@/lib/utils";
@@ -92,6 +93,7 @@ export default function NewSprintPage() {
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
   const { tasks, tasksLoading } = useGetTasks(projectId, workspaceId);
+  const createSprint = useCreateSprint(workspaceId, projectId);
 
   // Form state
   const [name, setName] = useState("");
@@ -180,9 +182,15 @@ export default function NewSprintPage() {
     });
   }
 
-  // Create sprint (navigate to first mock sprint)
-  function handleCreate() {
-    router.push("/sprints/spr_auth_v1");
+  async function handleCreate() {
+    const result = await createSprint.mutateAsync({
+      name,
+      goal,
+      taskIds: Array.from(selectedTaskIds),
+      startDate,
+      endDate,
+    });
+    router.push(`/sprints/${result.id}`);
   }
 
   const canCreate = name.trim().length > 0 && selectedTaskIds.size > 0;
@@ -501,11 +509,11 @@ export default function NewSprintPage() {
         </Link>
         <Button
           size="lg"
-          disabled={!canCreate}
+          disabled={!canCreate || createSprint.isPending}
           onClick={handleCreate}
           className="min-w-[160px]"
         >
-          Create Sprint
+          {createSprint.isPending ? "Creating..." : "Create Sprint"}
         </Button>
       </div>
     </div>

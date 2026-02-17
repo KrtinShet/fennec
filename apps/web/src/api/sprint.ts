@@ -81,6 +81,7 @@ export function useCreateSprint(workspaceId: string, projectId: string) {
             workspaceId,
             name: data.name,
             goal: data.goal,
+            taskIds: data.taskIds,
             startDate: data.startDate,
             endDate: data.endDate,
           }),
