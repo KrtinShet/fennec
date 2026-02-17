@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -8,7 +8,6 @@ import {
   Bot,
   Calendar,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Clock,
   DollarSign,
@@ -19,7 +18,6 @@ import {
   MessageSquare,
   Play,
   RotateCcw,
-  Send,
   Terminal,
   XCircle,
   Zap,
@@ -29,12 +27,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DiffView, type DiffLine } from "@/components/terminal/diff-view";
 import { ModelBadge } from "@/components/model-selector";
 import { HarnessBadge } from "@/components/agent-harness-selector";
 import { PullCommandCard } from "@/components/pull-command-card";
 import { VersionTimeline } from "@/components/version-timeline";
 import { VisualPreview } from "@/components/visual-preview";
+import { ChatPanel } from "@/components/thread/chat-panel";
 import { cn } from "@/lib/utils";
 import { useGetWorkspaces } from "@/api/workspace";
 import { useGetTasks } from "@/api/task";
@@ -86,293 +84,6 @@ function formatElapsed(ms: number): string {
   return min > 0 ? `${min}m ${s}s` : `${s}s`;
 }
 
-// ─── Mock data for detail page ──────────────────────────────────────────────
-
-interface MockFileChange {
-  path: string;
-  additions: number;
-  deletions: number;
-  lines: DiffLine[];
-}
-
-const MOCK_DIFFS: Record<string, MockFileChange[]> = {
-  tsk_a001: [
-    {
-      path: "src/auth/oauth.ts",
-      additions: 42,
-      deletions: 8,
-      lines: [
-        {
-          type: "context",
-          content:
-            "import { generateCodeVerifier, generateCodeChallenge } from './pkce';",
-          lineNumber: 1,
-        },
-        { type: "context", content: "", lineNumber: 2 },
-        {
-          type: "remove",
-          content: "export async function initiateOAuth(provider: string) {",
-          lineNumber: 3,
-        },
-        {
-          type: "add",
-          content:
-            "export async function initiateOAuth(provider: OAuthProvider, options?: OAuthOptions) {",
-          lineNumber: 3,
-        },
-        {
-          type: "add",
-          content: "  const codeVerifier = generateCodeVerifier();",
-          lineNumber: 4,
-        },
-        {
-          type: "add",
-          content:
-            "  const codeChallenge = await generateCodeChallenge(codeVerifier);",
-          lineNumber: 5,
-        },
-        { type: "add", content: "", lineNumber: 6 },
-        {
-          type: "add",
-          content: "  // Store verifier in session for exchange step",
-          lineNumber: 7,
-        },
-        {
-          type: "add",
-          content: "  sessionStorage.setItem('pkce_verifier', codeVerifier);",
-          lineNumber: 8,
-        },
-        { type: "context", content: "", lineNumber: 9 },
-        {
-          type: "context",
-          content: "  const params = new URLSearchParams({",
-          lineNumber: 10,
-        },
-        {
-          type: "add",
-          content: "    code_challenge: codeChallenge,",
-          lineNumber: 11,
-        },
-        {
-          type: "add",
-          content: "    code_challenge_method: 'S256',",
-          lineNumber: 12,
-        },
-        {
-          type: "context",
-          content: "    client_id: getClientId(provider),",
-          lineNumber: 13,
-        },
-        {
-          type: "context",
-          content: "    redirect_uri: getRedirectUri(provider),",
-          lineNumber: 14,
-        },
-      ],
-    },
-    {
-      path: "src/middleware.ts",
-      additions: 12,
-      deletions: 3,
-      lines: [
-        {
-          type: "context",
-          content: "export function middleware(req: NextRequest) {",
-          lineNumber: 18,
-        },
-        {
-          type: "remove",
-          content: "  const token = req.cookies.get('session');",
-          lineNumber: 19,
-        },
-        {
-          type: "add",
-          content: "  const token = req.cookies.get('session')?.value;",
-          lineNumber: 19,
-        },
-        {
-          type: "add",
-          content: "  if (!token) return redirectToLogin(req);",
-          lineNumber: 20,
-        },
-        { type: "add", content: "", lineNumber: 21 },
-        { type: "add", content: "  try {", lineNumber: 22 },
-        {
-          type: "add",
-          content: "    const payload = verifyJWT(token);",
-          lineNumber: 23,
-        },
-        {
-          type: "add",
-          content: "    if (payload.exp < Date.now() / 1000) {",
-          lineNumber: 24,
-        },
-        {
-          type: "add",
-          content: "      return redirectToLogin(req);",
-          lineNumber: 25,
-        },
-        { type: "add", content: "    }", lineNumber: 26 },
-        {
-          type: "context",
-          content: "    return NextResponse.next();",
-          lineNumber: 27,
-        },
-      ],
-    },
-    {
-      path: "src/auth/pkce.ts",
-      additions: 28,
-      deletions: 0,
-      lines: [
-        {
-          type: "add",
-          content: "import { randomBytes, createHash } from 'crypto';",
-          lineNumber: 1,
-        },
-        { type: "add", content: "", lineNumber: 2 },
-        {
-          type: "add",
-          content: "export function generateCodeVerifier(): string {",
-          lineNumber: 3,
-        },
-        {
-          type: "add",
-          content: "  return randomBytes(32).toString('base64url');",
-          lineNumber: 4,
-        },
-        { type: "add", content: "}", lineNumber: 5 },
-        { type: "add", content: "", lineNumber: 6 },
-        {
-          type: "add",
-          content:
-            "export async function generateCodeChallenge(verifier: string): Promise<string> {",
-          lineNumber: 7,
-        },
-        {
-          type: "add",
-          content:
-            "  const hash = createHash('sha256').update(verifier).digest();",
-          lineNumber: 8,
-        },
-        {
-          type: "add",
-          content: "  return Buffer.from(hash).toString('base64url');",
-          lineNumber: 9,
-        },
-        { type: "add", content: "}", lineNumber: 10 },
-      ],
-    },
-  ],
-};
-
-const DEFAULT_DIFFS: MockFileChange[] = [
-  {
-    path: "src/components/feature.tsx",
-    additions: 24,
-    deletions: 6,
-    lines: [
-      {
-        type: "context",
-        content: "import { useState } from 'react';",
-        lineNumber: 1,
-      },
-      { type: "remove", content: "export function Feature() {", lineNumber: 3 },
-      {
-        type: "add",
-        content: "export function Feature({ config }: FeatureProps) {",
-        lineNumber: 3,
-      },
-      {
-        type: "add",
-        content: "  const [state, setState] = useState(config.initial);",
-        lineNumber: 4,
-      },
-      { type: "context", content: "", lineNumber: 5 },
-      {
-        type: "add",
-        content: "  // Handle edge case for empty config",
-        lineNumber: 6,
-      },
-      {
-        type: "add",
-        content: "  if (!config.enabled) return null;",
-        lineNumber: 7,
-      },
-    ],
-  },
-  {
-    path: "src/lib/utils.ts",
-    additions: 8,
-    deletions: 2,
-    lines: [
-      {
-        type: "remove",
-        content: "export function validate(input: string) {",
-        lineNumber: 12,
-      },
-      {
-        type: "add",
-        content: "export function validate(input: string, strict = false) {",
-        lineNumber: 12,
-      },
-      {
-        type: "add",
-        content:
-          "  if (strict && !input.trim()) throw new Error('Empty input');",
-        lineNumber: 13,
-      },
-      {
-        type: "context",
-        content: "  return input.length > 0;",
-        lineNumber: 14,
-      },
-    ],
-  },
-];
-
-const MOCK_EXECUTION_LOG: Record<string, string[]> = {
-  tsk_a001: [
-    "$ claude-code --task tsk_a001 --project baarazify-app",
-    "[00:00] Analyzing task: Implement OAuth2 flow with PKCE",
-    "[00:02] Reading existing auth module at src/auth/...",
-    "[00:05] Planning changes: 3 files to modify, 1 new file",
-    "[00:08] Creating src/auth/pkce.ts with PKCE utilities",
-    "[00:15] Modifying src/auth/oauth.ts - adding PKCE parameters",
-    "[00:22] Updating src/middleware.ts - JWT verification",
-    "[00:34] Running test suite: 24 tests passed, 0 failed",
-    "[00:38] Implementing GitHub OAuth callback handler",
-    "[00:45] All acceptance criteria verified. Committing changes...",
-  ],
-};
-
-const DEFAULT_LOG: string[] = [
-  "$ fennec-agent --execute",
-  "[00:00] Analyzing task requirements...",
-  "[00:03] Reading project files...",
-  "[00:08] Planning implementation...",
-  "[00:12] Writing code changes...",
-  "[00:25] Running tests...",
-  "[00:30] Verifying acceptance criteria...",
-];
-
-// Cost breakdown mock
-interface CostBreakdown {
-  inputTokens: number;
-  outputTokens: number;
-  totalCost: number;
-  model: string;
-}
-
-function getMockCostBreakdown(task: Task): CostBreakdown | null {
-  if (!task.cost_usd || task.cost_usd <= 0) return null;
-  const totalCost = task.cost_usd;
-  const inputTokens = Math.round(totalCost * 18000 + Math.random() * 5000);
-  const outputTokens = Math.round(totalCost * 4000 + Math.random() * 2000);
-  const model = task.execution_target === "codex" ? "o3" : "claude-opus-4-6";
-  return { inputTokens, outputTokens, totalCost, model };
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // Component
 // ═══════════════════════════════════════════════════════════════════════════
@@ -387,43 +98,6 @@ export default function TaskDetailPage() {
   const projectId = currentProject?.id ?? "";
   const workspaceId = currentWorkspace?.id ?? "";
   const { tasks, tasksLoading: loading } = useGetTasks(projectId, workspaceId);
-
-  const [diffExpanded, setDiffExpanded] = useState<Record<string, boolean>>({});
-  const [logExpanded, setLogExpanded] = useState(false);
-  const [agentInput, setAgentInput] = useState("");
-  const [agentMessages, setAgentMessages] = useState<
-    Array<{ role: "user" | "agent"; content: string; time: string }>
-  >([
-    {
-      role: "agent",
-      content:
-        "I've started working on this task. Currently analyzing the codebase to understand the existing structure.",
-      time: "2:34 PM",
-    },
-    {
-      role: "agent",
-      content:
-        "Found the relevant files. I'll be modifying 3 files and creating 1 new file.",
-      time: "2:35 PM",
-    },
-    {
-      role: "user",
-      content: "Make sure to add proper error handling for the API calls",
-      time: "2:36 PM",
-    },
-    {
-      role: "agent",
-      content:
-        "Good call. I'll add try/catch blocks with proper error types and fallback handling for all API calls. I'll also add retry logic for transient failures.",
-      time: "2:36 PM",
-    },
-    {
-      role: "agent",
-      content:
-        "Implementation is 60% complete. Running tests now to verify the changes so far.",
-      time: "2:40 PM",
-    },
-  ]);
 
   // Find task from loaded tasks
   const task = useMemo(() => {
@@ -473,54 +147,7 @@ export default function TaskDetailPage() {
       }));
   }, [task, tasks]);
 
-  const costBreakdown = useMemo(() => {
-    if (!task) return null;
-    return getMockCostBreakdown(task);
-  }, [task]);
-
-  const fileChanges = MOCK_DIFFS[taskId] ?? DEFAULT_DIFFS;
-  const executionLog = MOCK_EXECUTION_LOG[taskId] ?? DEFAULT_LOG;
   const taskVersions: Version[] = []; // TODO: fetch from API
-
-  const toggleDiff = (path: string) => {
-    setDiffExpanded((prev) => ({ ...prev, [path]: !prev[path] }));
-  };
-
-  const MOCK_AGENT_RESPONSES = [
-    "Understood, I'll incorporate that into the implementation.",
-    "Good point. Let me adjust the approach accordingly.",
-    "I'm on it. This should be ready in a few minutes.",
-    "Noted. I'll make sure to handle that edge case.",
-    "That's a great suggestion. Updating the code now.",
-  ];
-
-  function handleAgentSend() {
-    if (!agentInput.trim()) return;
-    const now = new Date().toLocaleTimeString([], {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-    setAgentMessages((prev) => [
-      ...prev,
-      { role: "user", content: agentInput.trim(), time: now },
-    ]);
-    setAgentInput("");
-    // Simulate agent response after a delay
-    setTimeout(() => {
-      const response =
-        MOCK_AGENT_RESPONSES[
-          Math.floor(Math.random() * MOCK_AGENT_RESPONSES.length)
-        ];
-      const responseTime = new Date().toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-      });
-      setAgentMessages((prev) => [
-        ...prev,
-        { role: "agent", content: response, time: responseTime },
-      ]);
-    }, 1500);
-  }
 
   // Loading state
   if (loading && !task) {
@@ -762,94 +389,15 @@ export default function TaskDetailPage() {
                   </div>
                 </section>
               )}
-
-              {/* Execution Log */}
-              <section>
-                <button
-                  type="button"
-                  onClick={() => setLogExpanded(!logExpanded)}
-                  className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors mb-3"
-                >
-                  {logExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
-                  <Terminal className="h-3.5 w-3.5" />
-                  Agent Execution Log
-                </button>
-                {logExpanded && (
-                  <div className="rounded-lg border border-border/30 bg-muted p-4 font-mono text-xs leading-[1.8] overflow-x-auto">
-                    {executionLog.map((line, i) => (
-                      <div
-                        key={i}
-                        className={cn(
-                          line.startsWith("$")
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : line.includes("failed") || line.includes("Error")
-                              ? "text-red-600 dark:text-red-400"
-                              : line.includes("passed") ||
-                                  line.includes("verified") ||
-                                  line.includes("Committing")
-                                ? "text-emerald-600/80 dark:text-emerald-400/80"
-                                : "text-muted-foreground",
-                        )}
-                      >
-                        {line}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
             </TabsContent>
 
             {/* Code Tab */}
             <TabsContent value="code" className="space-y-6">
-              <section>
-                <h2 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
-                  <FileCode2 className="h-3.5 w-3.5" />
-                  Code Changes
-                  <span className="text-[10px] text-muted-foreground/60 ml-1">
-                    {fileChanges.length} file
-                    {fileChanges.length !== 1 ? "s" : ""}
-                  </span>
-                </h2>
-                <div className="space-y-2">
-                  {fileChanges.map((file) => (
-                    <div
-                      key={file.path}
-                      className="rounded-lg border border-border/30 overflow-hidden"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleDiff(file.path)}
-                        className="w-full flex items-center gap-2 px-3 py-2 bg-muted/50 hover:bg-muted/70 transition-colors text-left"
-                      >
-                        {diffExpanded[file.path] ? (
-                          <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
-                        ) : (
-                          <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
-                        )}
-                        <span className="text-[11px] font-mono text-muted-foreground flex-1 truncate">
-                          {file.path}
-                        </span>
-                        <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
-                          +{file.additions}
-                        </span>
-                        <span className="text-[10px] font-mono text-red-600 dark:text-red-400 shrink-0">
-                          -{file.deletions}
-                        </span>
-                      </button>
-                      {diffExpanded[file.path] && (
-                        <DiffView
-                          filePath={file.path}
-                          lines={file.lines}
-                          className="border-0 rounded-none"
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
+              <section className="flex flex-col items-center justify-center py-16">
+                <FileCode2 className="h-10 w-10 text-muted-foreground/30" />
+                <p className="mt-3 text-sm text-muted-foreground/60">
+                  No code changes yet
+                </p>
               </section>
             </TabsContent>
 
@@ -876,91 +424,18 @@ export default function TaskDetailPage() {
 
             {/* Agent Tab */}
             <TabsContent value="agent" className="space-y-4">
-              <section className="flex flex-col h-[500px] rounded-lg border border-border/30 overflow-hidden">
-                {/* Chat header */}
-                <div className="flex items-center gap-2 px-4 py-3 border-b border-border/30 bg-muted/30">
-                  <Bot className="h-4 w-4 text-violet-500" />
-                  <span className="text-sm font-medium">
-                    {agentLabel || "Agent"}
-                  </span>
-                  <Badge variant="outline" className="text-[10px] ml-auto">
-                    {task.status === "running" ? "Online" : "Offline"}
-                  </Badge>
-                </div>
-
-                {/* Messages area */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                  {agentMessages.map((msg, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "flex gap-3",
-                        msg.role === "user" ? "justify-end" : "",
-                      )}
-                    >
-                      {msg.role === "agent" && (
-                        <div className="h-6 w-6 rounded-full bg-violet-500/20 flex items-center justify-center shrink-0">
-                          <Bot className="h-3.5 w-3.5 text-violet-500" />
-                        </div>
-                      )}
-                      <div
-                        className={cn(
-                          "max-w-[80%] rounded-lg px-3 py-2 text-sm",
-                          msg.role === "user"
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted/50 border border-border/30",
-                        )}
-                      >
-                        {msg.content}
-                        <div
-                          className={cn(
-                            "text-[10px] mt-1",
-                            msg.role === "user"
-                              ? "text-primary-foreground/60"
-                              : "text-muted-foreground/50",
-                          )}
-                        >
-                          {msg.time}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Input area */}
-                <div className="border-t border-border/30 p-3">
-                  {task.status === "running" ? (
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={agentInput}
-                        onChange={(e) => setAgentInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            handleAgentSend();
-                          }
-                        }}
-                        placeholder="Message the agent..."
-                        className="flex-1 rounded-lg border border-border/50 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50"
-                      />
-                      <button
-                        onClick={handleAgentSend}
-                        disabled={!agentInput.trim()}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
-                      >
-                        <Send className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="text-center py-2 text-xs text-muted-foreground">
-                      Agent is{" "}
-                      {task.status === "done" ? "finished" : "not running"}.
-                      Chat is available when task is in progress.
-                    </div>
-                  )}
-                </div>
-              </section>
+              {task.threadId ? (
+                <section className="h-[500px] rounded-lg border border-border/30 overflow-hidden">
+                  <ChatPanel threadId={task.threadId} />
+                </section>
+              ) : (
+                <section className="flex flex-col items-center justify-center h-[500px] rounded-lg border border-border/30">
+                  <Bot className="h-10 w-10 text-muted-foreground/30" />
+                  <p className="mt-3 text-sm text-muted-foreground/60">
+                    No agent session linked to this task
+                  </p>
+                </section>
+              )}
             </TabsContent>
           </Tabs>
         </div>
@@ -1074,48 +549,6 @@ export default function TaskDetailPage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Cost Breakdown */}
-          {costBreakdown && (
-            <Card className="border-border/30 bg-card/50">
-              <CardContent className="p-4 space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Cost Breakdown
-                </h3>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Input tokens</span>
-                    <span className="font-mono">
-                      {costBreakdown.inputTokens.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Output tokens</span>
-                    <span className="font-mono">
-                      {costBreakdown.outputTokens.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="border-t border-border/20 pt-2 flex items-center justify-between">
-                    <span className="text-muted-foreground font-medium">
-                      Total cost
-                    </span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
-                      ${costBreakdown.totalCost.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Model</span>
-                    <Badge
-                      variant="outline"
-                      className="text-[9px] rounded-full px-1.5 py-0"
-                    >
-                      {costBreakdown.model}
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {/* Dependencies */}
           {(depTasks.length > 0 || blockerTasks.length > 0) && (

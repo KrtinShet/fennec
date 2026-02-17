@@ -30,6 +30,7 @@ export interface Task {
   completed_at?: string | null;
   model?: string;
   agentHarness?: AgentHarness;
+  threadId?: string | null;
 }
 
 export const TASK_STATUSES: TaskStatus[] = [
@@ -134,5 +135,6 @@ export function normalizeTask(raw: any): Task {
     completed_at: raw.completed_at ?? raw.completedAt,
     model: raw.model ?? raw.agentModel,
     agentHarness: raw.agentHarness ?? raw.agent_harness,
+    threadId: raw.threadId ?? raw.thread_id ?? null,
   };
 }
