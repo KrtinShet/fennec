@@ -28,6 +28,7 @@ import credentialRoutes from "./routes/credentials";
 import mcpConfigRoutes from "./routes/mcp-config";
 import setupScriptRoutes from "./routes/setup-script";
 import { githubWebhookRoutes } from "./routes/github-webhook";
+import { telegramWebhookRoutes } from "./routes/telegram-webhook";
 import { metricsRoutes } from "./routes/metrics";
 import { adminRoutes } from "./routes/admin";
 import { onboardingRoutes } from "./routes/onboarding";

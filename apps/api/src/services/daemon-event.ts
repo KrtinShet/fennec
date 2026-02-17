@@ -252,6 +252,20 @@ export async function handleDaemonEvent({
       console.error("[daemon-event] onAgentTurnComplete error:", err);
     }
 
+    // Deliver response to Telegram (fire-and-forget)
+    import("./telegram-response")
+      .then(({ deliverTelegramResponse }) =>
+        deliverTelegramResponse({ db, threadId }).catch((err) =>
+          console.error("[daemon-event] Telegram delivery error:", err),
+        ),
+      )
+      .catch((err) =>
+        console.error(
+          "[daemon-event] Failed to import telegram-response:",
+          err,
+        ),
+      );
+
     // Cascade: unblock dependent tasks or handle failure.
     // Only cascade when threadChatId is NOT a UUID (turn ID) — task IDs are
     // non-UUID strings coming from the queue processor. Turn-based execution

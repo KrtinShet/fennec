@@ -260,19 +260,19 @@ export function markdownToTelegramV2(text: string): string {
   const codeBlocks: string[] = [];
   const inlineCodes: string[] = [];
 
-  let protected = text.replace(/```[\s\S]*?```/g, (match) => {
+  let protectedText = text.replace(/```[\s\S]*?```/g, (match) => {
     codeBlocks.push(match);
     return `__CODE_BLOCK_${codeBlocks.length - 1}__`;
   });
 
-  protected = protected.replace(/`[^`]+`/g, (match) => {
+  protectedText = protectedText.replace(/`[^`]+`/g, (match) => {
     inlineCodes.push(match);
     return `__INLINE_CODE_${inlineCodes.length - 1}__`;
   });
 
   // Step 2: Escape MarkdownV2 special chars: _*[]()~`>#+-=|{}.!
   const specialChars = /([_*[\]()~`>#+=|{}.!-])/g;
-  let escaped = protected.replace(specialChars, "\\$1");
+  let escaped = protectedText.replace(specialChars, "\\$1");
 
   // Step 3: Restore code blocks and inline code
   escaped = escaped.replace(/__CODE_BLOCK_(\d+)__/g, (_, idx) => {
