@@ -85,7 +85,7 @@ All gate criteria met:
 
 Full end-to-end pipeline validated locally with zero failures:
 
-- **Infrastructure**: API :3001, Web :3000, Daemon on Unix socket, Docker sandbox
+- **Infrastructure**: API :8889, Web :3000, Daemon on Unix socket, Docker sandbox
 - **Auth**: Sign up + sign in via Better Auth (email/password)
 - **Turn pipeline**: dispatch → TurnProcessor → Docker sandbox → daemon → Claude CLI → daemon-event → turn complete
 - **Session continuity**: `--resume` preserves agent context across turns

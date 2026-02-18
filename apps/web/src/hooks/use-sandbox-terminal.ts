@@ -68,7 +68,7 @@ export function useSandboxTerminal({
     keepaliveTimer.current = setInterval(async () => {
       try {
         const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:8889";
         await fetch(`${apiUrl}/api/threads/${threadId}/sandbox/keepalive`, {
           method: "POST",
           credentials: "include",

@@ -193,7 +193,7 @@ app.route("/", personaRoutes);
 const server = serve(
   {
     fetch: app.fetch,
-    port: 3001,
+    port: 8889,
   },
   (info) => {
     console.log(`API server running on http://localhost:${info.port}`);

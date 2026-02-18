@@ -35,7 +35,7 @@ const BASE_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 30_000;
 
 export function getWsBaseUrl(): string {
-  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8889";
   return api.replace(/^http/, "ws");
 }
 

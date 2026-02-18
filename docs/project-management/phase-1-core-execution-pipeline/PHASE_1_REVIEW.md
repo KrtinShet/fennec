@@ -12,7 +12,7 @@
 
 - **API Server**: Listens on **port 3001** (`apps/api/src/index.ts:73`)
 - **Web App**: Configured at `http://localhost:3000` (via `apps/web/next.config.ts`)
-- **API Rewrites**: Web app proxies `/api/:path*` to `http://localhost:3001/api/:path*`
+- **API Rewrites**: Web app proxies `/api/:path*` to `http://localhost:8889/api/:path*`
 - **Basepath**: All routes prefixed with `/api/`
 
 ### Endpoint Catalog
@@ -498,7 +498,7 @@ Web UI: real-time update via WebSocket subscription
 **Optional**:
 
 - `CORS_ORIGIN` — CORS allowed origin (default: `http://localhost:3000`)
-- `NEXT_PUBLIC_API_URL` — API URL for web app (default: `http://localhost:3001`)
+- `NEXT_PUBLIC_API_URL` — API URL for web app (default: `http://localhost:8889`)
 
 ---
 

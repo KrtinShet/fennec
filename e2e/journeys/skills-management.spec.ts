@@ -74,7 +74,7 @@ test.describe("Skills Management Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -91,7 +91,7 @@ test.describe("Skills Management Journey", () => {
 
     // Create a skill via API
     const skillResponse = await page.request.post(
-      `http://localhost:3001/api/workspaces/${workspace.id}/skills`,
+      `http://localhost:8889/api/workspaces/${workspace.id}/skills`,
       {
         data: {
           name: "Edit Test Skill",
@@ -133,7 +133,7 @@ test.describe("Skills Management Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -150,7 +150,7 @@ test.describe("Skills Management Journey", () => {
 
     // Create a skill via API
     await page.request.post(
-      `http://localhost:3001/api/workspaces/${workspace.id}/skills`,
+      `http://localhost:8889/api/workspaces/${workspace.id}/skills`,
       {
         data: {
           name: "Delete Test Skill",
@@ -194,7 +194,7 @@ test.describe("Skills Management Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 });

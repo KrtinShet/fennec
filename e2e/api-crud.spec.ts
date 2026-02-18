@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // These tests hit the Hono API server directly (port 3001)
-const API_BASE = "http://localhost:3001";
+const API_BASE = "http://localhost:8889";
 
 let token: string;
 

@@ -188,7 +188,7 @@ export async function getOrCreateSandboxForThread(
   await session.runCommand("mkdir -p /home/user/.fennec");
 
   // Write MCP config for agent to use Fennec tools
-  const apiUrl = process.env.API_URL || "http://localhost:3001/api";
+  const apiUrl = process.env.API_URL || "http://localhost:8889/api";
   const mcpConfig = buildMcpConfig({
     token: process.env.DAEMON_SECRET ?? "",
     apiUrl,

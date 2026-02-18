@@ -84,7 +84,7 @@ test("my test", async ({ page }) => {
 
   // Cleanup
   await page.request.delete(
-    `http://localhost:3001/api/workspaces/${workspace.id}`,
+    `http://localhost:8889/api/workspaces/${workspace.id}`,
   );
 });
 ```
@@ -157,7 +157,7 @@ Journey tests simulate complete user workflows from start to finish:
 
    ```typescript
    await page.request.delete(
-     `http://localhost:3001/api/workspaces/${workspace.id}`,
+     `http://localhost:8889/api/workspaces/${workspace.id}`,
    );
    ```
 
@@ -200,7 +200,7 @@ Tests run in CI via the `test:e2e` script. Ensure:
 
 **Tests fail with "Connection refused"**
 
-- Ensure `pnpm dev` is running (web on :3000, api on :3001)
+- Ensure `pnpm dev` is running (web on :3000, api on :8889)
 
 **Tests fail with database errors**
 

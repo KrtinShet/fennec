@@ -102,7 +102,7 @@ test.describe("Signup to Thread Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -162,7 +162,7 @@ test.describe("Signup to Thread Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 });

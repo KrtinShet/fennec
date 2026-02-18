@@ -85,7 +85,7 @@
 
 **Real-time Updates:**
 
-1. Frontend opens WebSocket connection to `ws://localhost:3001/api/realtime`
+1. Frontend opens WebSocket connection to `ws://localhost:8889/api/realtime`
 2. Upon new thread message arrival at API, broadcast event to all connected clients
 3. Frontend receives update → invalidates `["threads", threadId, "messages"]` query
 4. React Query refetches → UI updates

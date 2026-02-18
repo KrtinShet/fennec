@@ -11,7 +11,7 @@ export interface McpConfigOptions {
 /**
  * Generate MCP config for local CLI usage.
  * Reads token from ~/.fennec/config.json (via loadConfig) or FENNEC_TOKEN env var.
- * Reads API URL from ~/.fennec/config.json or defaults to http://localhost:3001/api.
+ * Reads API URL from ~/.fennec/config.json or defaults to http://localhost:8889/api.
  * Writes JSON to /tmp/fennec-mcp-<sessionId>.json and returns the path.
  */
 export function generateMcpConfig(options: McpConfigOptions = {}): string {

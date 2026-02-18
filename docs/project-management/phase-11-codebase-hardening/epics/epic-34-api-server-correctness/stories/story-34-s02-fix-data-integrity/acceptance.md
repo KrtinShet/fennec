@@ -9,7 +9,7 @@
 - **Verification**:
   ```bash
   # Via API endpoint that uses billing service
-  curl -X GET http://localhost:3001/api/workspace/billing \
+  curl -X GET http://localhost:8889/api/workspace/billing \
     -H "Authorization: Bearer <token>" \
     # Should return billing data, not connection error
   ```

@@ -51,7 +51,7 @@ export async function createTestWorkspace(
   };
 
   const response = await page.request.post(
-    "http://localhost:3001/api/workspaces",
+    "http://localhost:8889/api/workspaces",
     {
       data: workspaceData,
     },
@@ -82,7 +82,7 @@ export async function createTestProject(
   };
 
   const response = await page.request.post(
-    `http://localhost:3001/api/workspaces/${workspaceId}/projects`,
+    `http://localhost:8889/api/workspaces/${workspaceId}/projects`,
     {
       data: projectData,
     },
@@ -113,7 +113,7 @@ export async function createTestThread(
   };
 
   const response = await page.request.post(
-    `http://localhost:3001/api/workspaces/${workspaceId}/threads`,
+    `http://localhost:8889/api/workspaces/${workspaceId}/threads`,
     {
       data: threadData,
     },
@@ -153,7 +153,7 @@ export async function createTestSkill(
   };
 
   const response = await page.request.post(
-    `http://localhost:3001/api/workspaces/${workspaceId}/skills`,
+    `http://localhost:8889/api/workspaces/${workspaceId}/skills`,
     {
       data: skillData,
     },
@@ -191,7 +191,7 @@ export async function createTestFlow(
   };
 
   const response = await page.request.post(
-    `http://localhost:3001/api/projects/${projectId}/flows`,
+    `http://localhost:8889/api/projects/${projectId}/flows`,
     {
       data: flowData,
     },

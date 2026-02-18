@@ -179,7 +179,7 @@ File: `apps/api/src/lib/realtime.ts`
 WebSocket connections authenticate via session token passed as a query parameter:
 
 ```
-ws://localhost:3001/api/ws/thread/:threadId?token=<session_token>
+ws://localhost:8889/api/ws/thread/:threadId?token=<session_token>
 ```
 
 The token is validated using Better Auth's bearer plugin:

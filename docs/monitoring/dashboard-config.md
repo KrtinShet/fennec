@@ -10,7 +10,7 @@ scrape_configs:
     scrape_interval: 15s
     metrics_path: "/api/metrics"
     static_configs:
-      - targets: ["api-host:3001"]
+      - targets: ["api-host:8889"]
 ```
 
 ## Grafana Dashboard Panels

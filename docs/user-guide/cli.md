@@ -66,7 +66,7 @@ fennec config list
 
 | Variable         | Description                                     | Default                 |
 | ---------------- | ----------------------------------------------- | ----------------------- |
-| `FENNEC_API_URL` | API server URL                                  | `http://localhost:3001` |
+| `FENNEC_API_URL` | API server URL                                  | `http://localhost:8889` |
 | `FENNEC_TOKEN`   | Auth token (alternative to `fennec auth login`) | —                       |
 
 ## Flags

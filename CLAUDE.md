@@ -14,7 +14,7 @@ Rebuilding from the terragon-labs reference codebase at `/Users/krtinshet/Develo
 - **Frontend**: Next.js 16, React 19, Tailwind CSS v4, Radix UI / shadcn
 - **State Management**: TanStack React Query (hooks in `apps/web/src/api/`)
 - **Auth**: Better Auth (email/password + GitHub OAuth)
-- **Backend**: Hono.js (API server on port 3001)
+- **Backend**: Hono.js (API server on port 8889)
 - **Database**: PostgreSQL + Drizzle ORM
 - **Realtime**: WebSocket (custom client at `apps/web/src/lib/websocket.ts`)
 - **Agent execution**: Sandboxed (E2B / Daytona / Docker)
@@ -36,7 +36,7 @@ fennec-v2/
 │   │       ├── components/    — React components
 │   │       ├── types/         — App-level TypeScript types
 │   │       └── __tests__/     — Vitest unit & hook tests
-│   ├── api/          — Hono.js backend API server (port 3001)
+│   ├── api/          — Hono.js backend API server (port 8889)
 │   │   └── src/
 │   │       ├── routes/        — Route handlers
 │   │       ├── services/      — Business logic
@@ -105,7 +105,7 @@ fennec-v2/
 # ─── Development ─────────────────────────────────────────────
 docker compose up -d           # Start PostgreSQL + Redis
 pnpm db:push                   # Push schema changes to DB
-pnpm dev                       # Start all services (web :3000, api :3001)
+pnpm dev                       # Start all services (web :8888, api :8889)
 
 # ─── Build & Verify ─────────────────────────────────────────
 pnpm build                     # Build all packages and apps
@@ -136,7 +136,7 @@ pnpm db:studio                 # Open Drizzle Studio GUI
 | Service    | Port | URL                         |
 | ---------- | ---- | --------------------------- |
 | Web (Next) | 3000 | http://localhost:3000       |
-| API (Hono) | 3001 | http://localhost:3001/api   |
+| API (Hono) | 8889 | http://localhost:8889/api   |
 | PostgreSQL | 5434 | postgresql://localhost:5434 |
 | Redis      | 6381 | redis://localhost:6381      |
 
@@ -158,27 +158,27 @@ After implementing features or fixing bugs, always verify:
 
    ```bash
    # Health check
-   curl http://localhost:3001/api/health
+   curl http://localhost:8889/api/health
 
    # Better Auth status
-   curl http://localhost:3001/api/auth/ok
+   curl http://localhost:8889/api/auth/ok
 
    # Sign up
-   curl -X POST http://localhost:3001/api/auth/sign-up/email \
+   curl -X POST http://localhost:8889/api/auth/sign-up/email \
      -H "Content-Type: application/json" \
      -d '{"name":"Test User","email":"test@example.com","password":"password123"}'
 
    # Sign in
-   curl -X POST http://localhost:3001/api/auth/sign-in/email \
+   curl -X POST http://localhost:8889/api/auth/sign-in/email \
      -H "Content-Type: application/json" \
      -d '{"email":"test@example.com","password":"password123"}'
 
    # Get session (with cookie from sign-in response)
-   curl http://localhost:3001/api/auth/get-session \
+   curl http://localhost:8889/api/auth/get-session \
      -H "Cookie: better-auth.session_token=<token>"
    ```
 
-4. **Test via frontend proxy** — same endpoints through `http://localhost:3000/api/*` should also work (Next.js rewrites to :3001).
+4. **Test via frontend proxy** — same endpoints through `http://localhost:8888/api/*` should also work (Next.js rewrites to :8889).
 
 ### API Route Auth Patterns
 

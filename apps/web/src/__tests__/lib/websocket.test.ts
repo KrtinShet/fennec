@@ -42,8 +42,8 @@ afterEach(() => {
 
 describe("getWsBaseUrl", () => {
   it("replaces http with ws", () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:3001");
-    expect(getWsBaseUrl()).toBe("ws://localhost:3001");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8889");
+    expect(getWsBaseUrl()).toBe("ws://localhost:8889");
   });
 
   it("replaces https with wss", () => {

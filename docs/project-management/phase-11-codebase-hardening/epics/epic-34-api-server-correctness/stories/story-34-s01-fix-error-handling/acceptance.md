@@ -8,7 +8,7 @@
 - **Expected**: HTTP 409 Conflict response with code `THREAD_LOCKED`
 - **Verification**:
   ```bash
-  curl -X POST http://localhost:3001/api/threads/lock \
+  curl -X POST http://localhost:8889/api/threads/lock \
     -H "Authorization: Bearer <token>" \
     -H "Content-Type: application/json" \
     -d '{"threadId":"already-locked"}' \
@@ -21,7 +21,7 @@
 - **Expected**: HTTP 403 Forbidden response with code `FORBIDDEN`
 - **Verification**:
   ```bash
-  curl -X GET http://localhost:3001/api/threads/other-workspace-thread \
+  curl -X GET http://localhost:8889/api/threads/other-workspace-thread \
     -H "Authorization: Bearer <user-token>" \
     # Should return 403, not 500
   ```
@@ -31,7 +31,7 @@
 - **Flow Paused (425)**: Attempting to step a paused flow
 
   ```bash
-  curl -X POST http://localhost:3001/api/flows/flow-id/step \
+  curl -X POST http://localhost:8889/api/flows/flow-id/step \
     -H "Authorization: Bearer <token>" \
     # Should return 425 Too Early, not 500
   ```

@@ -14,7 +14,7 @@ const CONFIG_DIR = path.join(os.homedir(), ".fennec");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
 
 const DEFAULT_CONFIG: FennecConfig = {
-  apiEndpoint: "http://localhost:3001/api",
+  apiEndpoint: "http://localhost:8889/api",
 };
 
 export function loadConfig(): FennecConfig {

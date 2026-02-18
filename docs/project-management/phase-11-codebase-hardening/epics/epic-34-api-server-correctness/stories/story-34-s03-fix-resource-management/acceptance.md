@@ -22,7 +22,7 @@
   - **Expected**: HTTP 404 with NotFoundError message
   - **Verification**:
     ```bash
-    curl -X GET http://localhost:3001/api/webhook-mappings/nonexistent \
+    curl -X GET http://localhost:8889/api/webhook-mappings/nonexistent \
       -H "Authorization: Bearer <token>" \
       # Should return 404, not 500 or undefined
     ```
@@ -31,7 +31,7 @@
   - **Expected**: HTTP 404, not silent success
   - **Verification**:
     ```bash
-    curl -X DELETE http://localhost:3001/api/webhook-mappings/nonexistent \
+    curl -X DELETE http://localhost:8889/api/webhook-mappings/nonexistent \
       -H "Authorization: Bearer <token>" \
       # Should return 404, not 200/204
     ```

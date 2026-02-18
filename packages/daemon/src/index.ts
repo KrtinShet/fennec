@@ -24,7 +24,7 @@ function parseCliArgs(): {
     args: process.argv.slice(2),
     options: {
       version: { type: "boolean", short: "v" },
-      url: { type: "string", short: "u", default: "http://localhost:3001" },
+      url: { type: "string", short: "u", default: "http://localhost:8889" },
       "output-format": { type: "string", default: "text" },
       "mcp-config-path": { type: "string" },
       write: { type: "boolean", default: false },
@@ -42,7 +42,7 @@ Version: v${DAEMON_VERSION}
 
 Options:
   -v, --version                Show version
-  -u, --url <url>              Server URL (default: http://localhost:3001)
+  -u, --url <url>              Server URL (default: http://localhost:8889)
   -w, --write                  Write a message to the Unix socket
   -t, --timeout <timeout>      Timeout in milliseconds (default: 2000)
   --output-format <format>     Output format: text or json (default: text)

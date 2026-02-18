@@ -6,7 +6,7 @@
 | -------------------- | ---------------------------- | ---------------------------------------------- |
 | `DATABASE_URL`       | PostgreSQL connection string | `postgresql://user:pass@localhost:5434/fennec` |
 | `BETTER_AUTH_SECRET` | Secret for session signing   | Random 32+ char string                         |
-| `BETTER_AUTH_URL`    | Auth callback base URL       | `http://localhost:3001`                        |
+| `BETTER_AUTH_URL`    | Auth callback base URL       | `http://localhost:8889`                        |
 
 ## Optional Environment Variables
 
@@ -49,17 +49,17 @@ cp .env.example .env
 pnpm db:push
 
 # 5. Start development servers
-pnpm dev                # Web (:3000), API (:3001)
+pnpm dev                # Web (:3000), API (:8889)
 ```
 
 ### Verifying Setup
 
 ```bash
 # API health check
-curl http://localhost:3001/api/health
+curl http://localhost:8889/api/health
 
 # Database readiness
-curl http://localhost:3001/api/ready
+curl http://localhost:8889/api/ready
 
 # Web app
 open http://localhost:3000

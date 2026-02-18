@@ -4,7 +4,7 @@
 
 ### AC1: Browsers can connect via WebSocket
 
-- [x] `new WebSocket("ws://localhost:3001/ws/thread/123?token=...")` establishes connection
+- [x] `new WebSocket("ws://localhost:8889/ws/thread/123?token=...")` establishes connection
 - [x] Connection upgrade completes without errors
 - [x] Non-WebSocket requests to /ws return appropriate HTTP error
 

@@ -84,7 +84,7 @@ test.describe("Settings Navigation Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -145,7 +145,7 @@ test.describe("Settings Navigation Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -190,7 +190,7 @@ test.describe("Settings Navigation Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -229,7 +229,7 @@ test.describe("Settings Navigation Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 });

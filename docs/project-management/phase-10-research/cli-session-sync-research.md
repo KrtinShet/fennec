@@ -14,7 +14,7 @@
 
 **Dependencies**: `commander`, `@orpc/client`, `@orpc/contract`, `@fennec/cli-api-contract`.
 
-**Config**: Stored at `~/.fennec/config.json` with fields: `apiEndpoint`, `token`, `userId`, `defaultWorkspaceId`, `defaultProjectId`. Default API endpoint: `http://localhost:3001/api`. Config file permissions: `0o600`, dir permissions: `0o700`.
+**Config**: Stored at `~/.fennec/config.json` with fields: `apiEndpoint`, `token`, `userId`, `defaultWorkspaceId`, `defaultProjectId`. Default API endpoint: `http://localhost:8889/api`. Config file permissions: `0o600`, dir permissions: `0o700`.
 
 **Existing Commands (6)**:
 

@@ -56,7 +56,7 @@
   },
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
   "workspaceFolder": "/workspace",
-  "forwardPorts": [8888, 3001, 5434, 6381],
+  "forwardPorts": [8888, 8889, 5434, 6381],
   "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
   "postCreateCommand": "pnpm install",
   "waitFor": "postStartCommand"

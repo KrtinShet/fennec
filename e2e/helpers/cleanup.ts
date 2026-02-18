@@ -16,7 +16,7 @@ export async function deleteWorkspace(
   workspaceId: string,
 ): Promise<void> {
   const response = await page.request.delete(
-    `http://localhost:3001/api/workspaces/${workspaceId}`,
+    `http://localhost:8889/api/workspaces/${workspaceId}`,
   );
 
   // Ignore 404s - workspace might already be deleted
@@ -34,7 +34,7 @@ export async function deleteWorkspace(
 export async function deleteUser(page: Page, userId: string): Promise<void> {
   // Attempt to delete via API - this might not be exposed
   const response = await page.request.delete(
-    `http://localhost:3001/api/users/${userId}`,
+    `http://localhost:8889/api/users/${userId}`,
   );
 
   // Ignore errors - user deletion might not be implemented

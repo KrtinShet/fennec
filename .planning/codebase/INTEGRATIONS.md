@@ -128,7 +128,7 @@
 
 | Variable                   | Default                 | Purpose                              |
 | -------------------------- | ----------------------- | ------------------------------------ |
-| `NEXT_PUBLIC_API_URL`      | `http://localhost:3001` | Backend API URL (client-side)        |
+| `NEXT_PUBLIC_API_URL`      | `http://localhost:8889` | Backend API URL (client-side)        |
 | `NEXT_PUBLIC_USE_REAL_API` | false                   | Use real API instead of mock         |
 | `CORS_ORIGIN`              | `http://localhost:3000` | API CORS whitelist                   |
 | `DAEMON_SECRET`            | —                       | Daemon → API authentication token    |

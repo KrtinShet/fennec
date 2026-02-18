@@ -355,7 +355,7 @@ User documentation (getting started, workflows, CLI, agents, environments). Firs
 ### Key Commands
 
 ```bash
-pnpm dev                    # Start all services (web :3000, api :3001)
+pnpm dev                    # Start all services (web :3000, api :8889)
 pnpm build                  # Build all packages and apps
 pnpm lint:fix               # Lint + auto-fix
 pnpm typecheck              # Type check all

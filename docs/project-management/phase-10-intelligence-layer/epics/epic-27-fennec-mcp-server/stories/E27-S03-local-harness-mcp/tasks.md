@@ -42,7 +42,7 @@
 ## T4: Local Auth Mode in MCP Server
 
 - [x] Modify `packages/mcp-server/src/index.ts` — support both sandbox auth (daemon token) and local auth (CLI token) via the same `FENNEC_TOKEN` env var
-- [x] Local mode uses the CLI's API base URL (`http://localhost:3001/api` for dev, production URL otherwise)
+- [x] Local mode uses the CLI's API base URL (`http://localhost:8889/api` for dev, production URL otherwise)
 - [x] Detect local vs sandbox mode via `FENNEC_API_URL` value or an explicit `FENNEC_MODE=local|sandbox` env var
 - [x] Validate token against the Fennec API on startup regardless of mode
 

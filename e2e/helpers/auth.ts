@@ -22,7 +22,7 @@ export async function createTestUser(
 
   // Sign up via API
   const signupResponse = await page.request.post(
-    "http://localhost:3001/api/auth/sign-up/email",
+    "http://localhost:8889/api/auth/sign-up/email",
     {
       data: {
         name: testUser.name,
@@ -56,7 +56,7 @@ export async function createTestUser(
  */
 export async function signIn(page: Page, user: TestUser): Promise<void> {
   const response = await page.request.post(
-    "http://localhost:3001/api/auth/sign-in/email",
+    "http://localhost:8889/api/auth/sign-in/email",
     {
       data: {
         email: user.email,
@@ -138,6 +138,6 @@ export async function createAuthenticatedContext(
  * Sign out the current user
  */
 export async function signOut(page: Page): Promise<void> {
-  await page.request.post("http://localhost:3001/api/auth/sign-out");
+  await page.request.post("http://localhost:8889/api/auth/sign-out");
   await page.context().clearCookies();
 }

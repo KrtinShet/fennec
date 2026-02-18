@@ -1,6 +1,6 @@
 # Fennec API Reference
 
-Base URL: `http://localhost:3001/api` (direct) or `http://localhost:3000/api` (via Next.js proxy)
+Base URL: `http://localhost:8889/api` (direct) or `http://localhost:3000/api` (via Next.js proxy)
 
 All authenticated endpoints require a `better-auth.session_token` cookie.
 
@@ -640,7 +640,7 @@ POST /api/sandbox/:threadId/provision
 ### WebSocket Connection
 
 ```
-ws://localhost:3001/api/ws/:channel
+ws://localhost:8889/api/ws/:channel
 ```
 
 Channels follow the pattern: `thread:<threadId>`, `workspace:<workspaceId>`.

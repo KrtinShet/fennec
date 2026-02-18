@@ -77,7 +77,7 @@ test.describe("Flow Execution Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -119,7 +119,7 @@ test.describe("Flow Execution Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -168,7 +168,7 @@ test.describe("Flow Execution Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 
@@ -193,7 +193,7 @@ test.describe("Flow Execution Journey", () => {
     });
 
     // Create a flow run via API
-    await page.request.post(`http://localhost:3001/api/flows/${flow.id}/runs`, {
+    await page.request.post(`http://localhost:8889/api/flows/${flow.id}/runs`, {
       data: {
         input: { test: "data" },
       },
@@ -225,7 +225,7 @@ test.describe("Flow Execution Journey", () => {
 
     // Cleanup
     await page.request.delete(
-      `http://localhost:3001/api/workspaces/${workspace.id}`,
+      `http://localhost:8889/api/workspaces/${workspace.id}`,
     );
   });
 });
