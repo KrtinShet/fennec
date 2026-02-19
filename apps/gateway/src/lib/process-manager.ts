@@ -1,50 +1,538 @@
-import type { ExecutionRequest } from "@fennec/types";
+import { spawn as cpSpawn } from "node:child_process";
+import type {
+  ExecutionRequest,
+  ExecutionEvent,
+  ExecutionEventTurnStarted,
+  ExecutionEventTurnComplete,
+  ExecutionEventError,
+} from "@fennec/types";
+import { deliverEvent, clearBuffer } from "./result-delivery";
 
-/**
- * Tracks active execution sessions for capacity management.
- * Full process lifecycle (spawn, monitor, kill) is implemented in E40-S04.
- */
+// ─── Types ──────────────────────────────────────────────────────────────
+
+export interface AgentSession {
+  sessionId: string;
+  requestId: string;
+  pid: number;
+  status: "running" | "complete" | "failed";
+  startedAt: Date;
+  lastActivity: Date;
+  callbackUrl: string;
+  callbackToken: string;
+}
+
+// ─── Constants ──────────────────────────────────────────────────────────
+
+const DEFAULT_MAX_SESSIONS = 10;
+const DEFAULT_IDLE_TIMEOUT_MS = 300_000; // 5 minutes
+const CLEANUP_INTERVAL_MS = 60_000; // 60 seconds
+const SIGKILL_DELAY_MS = 5_000;
+const DRAIN_TIMEOUT_MS = 30_000;
+const SESSION_REMOVAL_DELAY_MS = 30_000;
+
+// ─── ProcessManager ─────────────────────────────────────────────────────
+
 export class ProcessManager {
-  private activeSessions = new Map<string, { startedAt: number }>();
-  private maxSessions: number;
+  private sessions = new Map<string, AgentSession>();
+  private processes = new Map<string, ReturnType<typeof cpSpawn>>();
+  private _maxSessions: number;
+  private idleTimeoutMs: number;
+  private cleanupInterval: ReturnType<typeof setInterval> | null = null;
+  private draining = false;
 
-  constructor(maxSessions?: number) {
-    this.maxSessions =
-      maxSessions ?? parseInt(process.env.GATEWAY_MAX_SESSIONS ?? "10", 10);
+  constructor(opts?: { maxSessions?: number; idleTimeoutMs?: number }) {
+    this._maxSessions =
+      opts?.maxSessions ??
+      parseInt(
+        process.env.GATEWAY_MAX_SESSIONS ?? String(DEFAULT_MAX_SESSIONS),
+        10,
+      );
+    this.idleTimeoutMs = opts?.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+  }
+
+  // ─── Accessors ──────────────────────────────────────────────────────
+
+  get activeSessions(): number {
+    let count = 0;
+    for (const session of this.sessions.values()) {
+      if (session.status === "running") count++;
+    }
+    return count;
   }
 
   getActiveSessions(): number {
-    return this.activeSessions.size;
+    return this.activeSessions;
   }
 
   getMaxSessions(): number {
-    return this.maxSessions;
+    return this._maxSessions;
+  }
+
+  getSession(sessionId: string): AgentSession | undefined {
+    return this.sessions.get(sessionId);
   }
 
   hasCapacity(): boolean {
-    return this.activeSessions.size < this.maxSessions;
+    return this.activeSessions < this._maxSessions;
   }
 
-  /**
-   * Register a new execution session. Returns false if already registered (dedup).
-   * Actual process spawning is handled by E40-S04.
-   */
+  hasSession(requestId: string): boolean {
+    return this.sessions.has(requestId);
+  }
+
+  isDraining(): boolean {
+    return this.draining;
+  }
+
+  // ─── Session Registration ───────────────────────────────────────────
+
   registerSession(request: ExecutionRequest): boolean {
-    if (this.activeSessions.has(request.requestId)) {
-      return false; // Duplicate request — idempotent
+    if (this.sessions.has(request.requestId)) {
+      return false;
     }
-    this.activeSessions.set(request.requestId, { startedAt: Date.now() });
+    // Session is pre-registered before spawn — pid will be updated once process starts
+    this.sessions.set(request.requestId, {
+      sessionId: request.sessionId ?? request.requestId,
+      requestId: request.requestId,
+      pid: -1,
+      status: "running",
+      startedAt: new Date(),
+      lastActivity: new Date(),
+      callbackUrl:
+        process.env.API_CALLBACK_URL ??
+        "http://localhost:8889/api/daemon-event",
+      callbackToken: process.env.DAEMON_SECRET ?? "",
+    });
     return true;
   }
 
-  /** Remove a session when execution completes. */
-  removeSession(requestId: string): void {
-    this.activeSessions.delete(requestId);
+  // ─── Process Spawning ───────────────────────────────────────────────
+
+  async spawn(request: ExecutionRequest): Promise<string> {
+    const sessionId = request.sessionId ?? request.requestId;
+    const session = this.sessions.get(request.requestId);
+
+    if (!session) {
+      throw new Error(
+        `Session not registered for requestId=${request.requestId}`,
+      );
+    }
+
+    // Build CLI arguments
+    const args = this.buildCliArgs(request);
+
+    // Build environment
+    const env: Record<string, string> = {
+      ...this.filterEnv(process.env),
+      ...request.envVars,
+      ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "",
+    };
+
+    if (request.sandboxId) {
+      env.SANDBOX_EXEC_ENDPOINT = request.sandboxId;
+    }
+
+    // Spawn the Claude CLI process
+    const child = cpSpawn("claude", args, {
+      stdio: ["pipe", "pipe", "pipe"],
+      cwd: process.env.GATEWAY_WORKSPACE_DIR ?? process.cwd(),
+      env,
+    });
+
+    // Handle spawn error (process failed to start)
+    child.on("error", async (err) => {
+      console.error(
+        `[gateway:${sessionId}] Failed to spawn agent process: ${err.message}`,
+      );
+      // Remove session — it never successfully started
+      this.sessions.delete(request.requestId);
+      this.processes.delete(request.requestId);
+
+      const errorEvent: ExecutionEventError = {
+        type: "error",
+        requestId: request.requestId,
+        errorCode: "AGENT_SPAWN_FAILED",
+        errorMessage: err.message,
+        timestamp: new Date().toISOString(),
+      };
+
+      await deliverEvent(
+        session.callbackUrl,
+        session.callbackToken,
+        errorEvent,
+      ).catch((deliveryErr) => {
+        console.error(
+          `[gateway:${sessionId}] Failed to deliver spawn error event:`,
+          deliveryErr,
+        );
+      });
+    });
+
+    // Track process
+    this.processes.set(request.requestId, child);
+
+    // Update session with actual PID
+    if (child.pid != null) {
+      session.pid = child.pid;
+    }
+
+    // Deliver turn_started event
+    const turnStarted: ExecutionEventTurnStarted = {
+      type: "turn_started",
+      requestId: request.requestId,
+      sessionId,
+      processId: child.pid ?? -1,
+      timestamp: new Date().toISOString(),
+    };
+
+    void deliverEvent(
+      session.callbackUrl,
+      session.callbackToken,
+      turnStarted,
+    ).catch((err) => {
+      console.error(
+        `[gateway:${sessionId}] Failed to deliver turn_started:`,
+        err,
+      );
+    });
+
+    // Stream stdout — each line is a JSON event
+    this.attachStdoutHandler(child, session);
+
+    // Stream stderr — log for debugging
+    this.attachStderrHandler(child, sessionId);
+
+    // Handle process exit
+    this.attachExitHandler(child, session);
+
+    // Write user message to stdin and close it
+    if (child.stdin) {
+      child.stdin.write(request.userMessage);
+      child.stdin.end();
+    }
+
+    return sessionId;
   }
 
-  /** Check if a request ID is already registered (deduplication). */
-  hasSession(requestId: string): boolean {
-    return this.activeSessions.has(requestId);
+  // ─── Kill Session ───────────────────────────────────────────────────
+
+  killSession(requestId: string, reason: string): void {
+    const session = this.sessions.get(requestId);
+    const child = this.processes.get(requestId);
+
+    if (!session || !child) return;
+
+    console.log(`[gateway:${session.sessionId}] Killing session: ${reason}`);
+
+    // Send SIGTERM first
+    child.kill("SIGTERM");
+
+    // If still alive after 5s, send SIGKILL
+    const killTimer = setTimeout(() => {
+      if (!child.killed) {
+        child.kill("SIGKILL");
+      }
+    }, SIGKILL_DELAY_MS);
+
+    // Clean up timer on exit
+    child.once("close", () => {
+      clearTimeout(killTimer);
+    });
+
+    // Deliver error event for the kill
+    const errorEvent: ExecutionEventError = {
+      type: "error",
+      requestId,
+      errorCode: "AGENT_SPAWN_FAILED",
+      errorMessage: `Session killed: ${reason}`,
+      timestamp: new Date().toISOString(),
+    };
+
+    void deliverEvent(
+      session.callbackUrl,
+      session.callbackToken,
+      errorEvent,
+    ).catch((err) => {
+      console.error(
+        `[gateway:${session.sessionId}] Failed to deliver kill error event:`,
+        err,
+      );
+    });
+  }
+
+  // ─── Cleanup Scheduler ──────────────────────────────────────────────
+
+  startCleanupScheduler(): void {
+    if (this.cleanupInterval) return;
+
+    this.cleanupInterval = setInterval(() => {
+      const now = Date.now();
+
+      for (const [requestId, session] of this.sessions) {
+        if (session.status !== "running") continue;
+
+        const idleTime = now - session.lastActivity.getTime();
+        if (idleTime > this.idleTimeoutMs) {
+          this.killSession(
+            requestId,
+            `Idle timeout (${Math.floor(idleTime / 1000)}s)`,
+          );
+        }
+      }
+    }, CLEANUP_INTERVAL_MS);
+  }
+
+  stopCleanupScheduler(): void {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
+    }
+  }
+
+  // ─── Graceful Shutdown ──────────────────────────────────────────────
+
+  async drainAndShutdown(): Promise<void> {
+    this.draining = true;
+    this.stopCleanupScheduler();
+
+    console.log(`[gateway] Draining ${this.activeSessions} active sessions...`);
+
+    // Send SIGTERM to all running processes
+    for (const [requestId, child] of this.processes) {
+      const session = this.sessions.get(requestId);
+      if (session?.status === "running") {
+        child.kill("SIGTERM");
+      }
+    }
+
+    // Wait for all sessions to complete, up to 30s
+    const deadline = Date.now() + DRAIN_TIMEOUT_MS;
+
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (this.activeSessions === 0 || Date.now() >= deadline) {
+          resolve();
+          return;
+        }
+        setTimeout(check, 500);
+      };
+      check();
+    });
+
+    // Force kill any remaining
+    if (this.activeSessions > 0) {
+      console.log(
+        `[gateway] Force killing ${this.activeSessions} remaining sessions after drain timeout`,
+      );
+      for (const [_requestId, child] of this.processes) {
+        if (!child.killed) {
+          child.kill("SIGKILL");
+        }
+      }
+    }
+  }
+
+  // ─── Private Helpers ────────────────────────────────────────────────
+
+  private buildCliArgs(request: ExecutionRequest): string[] {
+    const args = [
+      "--output-format",
+      "stream-json",
+      "--model",
+      request.model,
+      "--system-prompt",
+      request.systemPrompt,
+    ];
+
+    if (request.resumeSession && request.sessionId) {
+      args.push("--resume", request.sessionId);
+    }
+
+    return args;
+  }
+
+  private filterEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(env)) {
+      if (value !== undefined) {
+        result[key] = value;
+      }
+    }
+    return result;
+  }
+
+  private attachStdoutHandler(
+    child: ReturnType<typeof cpSpawn>,
+    session: AgentSession,
+  ): void {
+    if (!child.stdout) return;
+
+    let buffer = "";
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString();
+
+      // Process complete lines
+      let newlineIdx: number;
+      while ((newlineIdx = buffer.indexOf("\n")) !== -1) {
+        const line = buffer.slice(0, newlineIdx).trim();
+        buffer = buffer.slice(newlineIdx + 1);
+
+        if (!line) continue;
+
+        try {
+          const parsed = JSON.parse(line) as Record<string, unknown>;
+          session.lastActivity = new Date();
+
+          // Map Claude CLI stream-json events to ExecutionEvent
+          const event = this.mapStreamEvent(parsed, session);
+          if (event) {
+            void deliverEvent(
+              session.callbackUrl,
+              session.callbackToken,
+              event,
+            ).catch((err) => {
+              console.error(
+                `[gateway:${session.sessionId}] Failed to deliver event:`,
+                err,
+              );
+            });
+          }
+        } catch {
+          console.warn(
+            `[gateway:${session.sessionId}] Failed to parse stdout line: ${line.slice(0, 200)}`,
+          );
+        }
+      }
+    });
+  }
+
+  private attachStderrHandler(
+    child: ReturnType<typeof cpSpawn>,
+    sessionId: string,
+  ): void {
+    if (!child.stderr) return;
+
+    child.stderr.on("data", (chunk: Buffer) => {
+      const text = chunk.toString().trim();
+      if (text) {
+        console.error(`[gateway:${sessionId}] stderr: ${text}`);
+      }
+    });
+  }
+
+  private attachExitHandler(
+    child: ReturnType<typeof cpSpawn>,
+    session: AgentSession,
+  ): void {
+    child.on("close", (code) => {
+      const exitCode = code ?? 1;
+
+      if (exitCode === 0) {
+        session.status = "complete";
+
+        const completeEvent: ExecutionEventTurnComplete = {
+          type: "turn_complete",
+          requestId: session.requestId,
+          sessionId: session.sessionId,
+          result: null,
+          costUsd: 0,
+          durationMs: Date.now() - session.startedAt.getTime(),
+          numTurns: 1,
+          isError: false,
+          timestamp: new Date().toISOString(),
+        };
+
+        void deliverEvent(
+          session.callbackUrl,
+          session.callbackToken,
+          completeEvent,
+        ).catch((err) => {
+          console.error(
+            `[gateway:${session.sessionId}] Failed to deliver turn_complete:`,
+            err,
+          );
+        });
+      } else {
+        session.status = "failed";
+
+        const errorEvent: ExecutionEventError = {
+          type: "error",
+          requestId: session.requestId,
+          errorCode: "AGENT_SPAWN_FAILED",
+          errorMessage: `Agent process exited with code ${exitCode}`,
+          timestamp: new Date().toISOString(),
+        };
+
+        void deliverEvent(
+          session.callbackUrl,
+          session.callbackToken,
+          errorEvent,
+        ).catch((err) => {
+          console.error(
+            `[gateway:${session.sessionId}] Failed to deliver exit error:`,
+            err,
+          );
+        });
+      }
+
+      // Remove process reference immediately
+      this.processes.delete(session.requestId);
+
+      // Remove session after grace period for late event delivery
+      setTimeout(() => {
+        this.sessions.delete(session.requestId);
+        clearBuffer(session.requestId);
+      }, SESSION_REMOVAL_DELAY_MS);
+    });
+  }
+
+  private mapStreamEvent(
+    parsed: Record<string, unknown>,
+    session: AgentSession,
+  ): ExecutionEvent | null {
+    const timestamp = new Date().toISOString();
+
+    // Claude CLI stream-json emits events with a 'type' field
+    // Map them to our ExecutionEvent discriminated union
+    const type = parsed.type as string | undefined;
+
+    if (type === "assistant" || type === "text") {
+      return {
+        type: "text_delta",
+        requestId: session.requestId,
+        content: String(parsed.content ?? parsed.text ?? ""),
+        role: "assistant",
+        parentToolUseId: null,
+        timestamp,
+      };
+    }
+
+    if (type === "tool_use") {
+      return {
+        type: "tool_use",
+        requestId: session.requestId,
+        toolName: String(parsed.name ?? parsed.tool ?? ""),
+        toolInput: (parsed.input as Record<string, unknown>) ?? {},
+        toolUseId: String(parsed.id ?? ""),
+        timestamp,
+      };
+    }
+
+    if (type === "tool_result" || type === "result") {
+      return {
+        type: "text_delta",
+        requestId: session.requestId,
+        content: String(parsed.content ?? parsed.output ?? ""),
+        role: "tool_result",
+        parentToolUseId: String(parsed.tool_use_id ?? parsed.id ?? ""),
+        timestamp,
+      };
+    }
+
+    // Other event types from Claude CLI can be passed through
+    // or ignored — we only forward recognized event types
+    return null;
   }
 }
 
@@ -55,11 +543,15 @@ let _manager: ProcessManager | null = null;
 export function getProcessManager(): ProcessManager {
   if (!_manager) {
     _manager = new ProcessManager();
+    _manager.startCleanupScheduler();
   }
   return _manager;
 }
 
 /** Reset the singleton (for testing). */
 export function resetProcessManager(): void {
+  if (_manager) {
+    _manager.stopCleanupScheduler();
+  }
   _manager = null;
 }

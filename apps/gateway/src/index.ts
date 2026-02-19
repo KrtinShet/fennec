@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
+import { getProcessManager } from "./lib/process-manager";
 
 const GATEWAY_PORT = parseInt(process.env.GATEWAY_PORT ?? "8890", 10);
 
@@ -16,3 +17,19 @@ serve(
     );
   },
 );
+
+// ─── Graceful Shutdown ──────────────────────────────────────────────────
+
+process.on("SIGTERM", () => {
+  console.log("[gateway] SIGTERM received, draining sessions...");
+  const pm = getProcessManager();
+  pm.drainAndShutdown()
+    .then(() => {
+      console.log("[gateway] All sessions drained, exiting.");
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("[gateway] Error during drain:", err);
+      process.exit(1);
+    });
+});
