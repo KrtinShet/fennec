@@ -5,7 +5,7 @@
 - Epic: [E39 - Event-Driven Architecture](../../README.md)
 - Sprint: Sprint 20
 - Planned window: Week 40 Day 1-2
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

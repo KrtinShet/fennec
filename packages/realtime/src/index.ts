@@ -1,4 +1,8 @@
 export * from "./types";
+export * from "./events.types";
+export * from "./event-bus.types";
+export { channelFor, parseEventChannel, MAX_CHANNEL_LENGTH } from "./channels";
+export type { EventChannelType, ParsedEventChannel } from "./channels";
 export { ChannelManager } from "./channel-manager";
 export type { RealtimeSocket } from "./channel-manager";
 export { createRealtimeHandler } from "./adapters/hono";
