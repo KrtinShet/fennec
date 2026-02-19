@@ -78,9 +78,9 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track J
 
-- [ ] [E46-S03 - Thread State Consolidation](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s03-thread-state-consolidation/tasks.md)
+- [x] [E46-S03 - Thread State Consolidation](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s03-thread-state-consolidation/tasks.md)
   - Single useThreadMessages hook, stream writes to React Query cache
-- [ ] [E47-S05 - Tool Call Routing](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s05-tool-call-routing/tasks.md)
+- [x] [E47-S05 - Tool Call Routing](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s05-tool-call-routing/tasks.md)
 
 ## Week 46 Day 3-5
 

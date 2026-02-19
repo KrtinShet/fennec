@@ -4,7 +4,7 @@
 
 - Epic: [E46 - Frontend State Simplification](../../README.md)
 - Sprint: SPR-23
-- Status: Planned
+- Status: Done
 
 ## Goal
 
