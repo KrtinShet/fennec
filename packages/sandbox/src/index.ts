@@ -12,7 +12,6 @@ export type {
   ISandboxSession,
   SandboxOrchestrationOptions,
   SandboxSetupOptions,
-  DaemonOptions,
 } from "./types.js";
 
 // Provider factory
@@ -33,15 +32,3 @@ export { getSandboxEnv } from "./env.js";
 
 // MCP Config
 export { buildMcpConfig, type McpConfigOptions } from "./mcp-config.js";
-
-// Daemon
-export {
-  installDaemon,
-  startDaemon,
-  waitForDaemonReady,
-  updateDaemonIfNeeded,
-  sendMessageToDaemon,
-  DAEMON_DIR,
-  MCP_SERVER_PATH,
-  DAEMON_MCP_CONFIG_PATH,
-} from "./daemon.js";

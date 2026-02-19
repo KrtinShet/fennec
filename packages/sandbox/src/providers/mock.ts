@@ -62,6 +62,10 @@ export class MockSandboxSession implements ISandboxSession {
 
   constructor(readonly sandboxId: string) {}
 
+  getExecEndpoint(): string {
+    return this.sandboxId;
+  }
+
   get isHibernated(): boolean {
     return this._hibernated;
   }

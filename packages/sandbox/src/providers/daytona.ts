@@ -48,6 +48,10 @@ export class DaytonaSandboxSession implements ISandboxSession {
     throw new Error(NOT_IMPLEMENTED_MSG);
   }
 
+  getExecEndpoint(): string {
+    throw new Error(NOT_IMPLEMENTED_MSG);
+  }
+
   async runCommand(
     _command: string,
     _options?: RunCommandOptions,

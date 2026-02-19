@@ -104,6 +104,10 @@ export class DockerSandboxSession implements ISandboxSession {
 
   constructor(readonly sandboxId: string) {}
 
+  getExecEndpoint(): string {
+    return this.sandboxId;
+  }
+
   async runCommand(
     command: string,
     options?: RunCommandOptions,

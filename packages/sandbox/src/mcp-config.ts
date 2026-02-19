@@ -1,4 +1,5 @@
-import { MCP_SERVER_PATH } from "./daemon.js";
+/** Path where the MCP server binary lives inside sandboxes. */
+const MCP_SERVER_PATH = "/home/user/.fennec/mcp-server.mjs";
 
 export interface McpConfigOptions {
   token: string;

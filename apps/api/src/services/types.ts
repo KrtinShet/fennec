@@ -23,6 +23,7 @@ export interface GetOrCreateSandboxForThreadOptions {
 export interface GetOrCreateSandboxResult {
   session: ISandboxSession;
   sandboxId: string;
+  sandboxExecEndpoint: string;
   isNew: boolean;
 }
 

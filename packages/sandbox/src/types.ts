@@ -74,6 +74,9 @@ export interface ISandboxSession {
   readonly homeDir: string;
   readonly repoDir: string;
 
+  /** Return the address the gateway uses to exec commands in this sandbox (container ID, E2B sandbox ID, etc.). */
+  getExecEndpoint(): string;
+
   /** Hibernate the sandbox, preserving filesystem state. */
   hibernate(): Promise<void>;
 
@@ -121,13 +124,5 @@ export interface SandboxSetupOptions {
   threadId: string;
   gitUser?: { name: string; email: string };
   ghToken?: string;
-  onStatusUpdate?: StatusUpdateCallback;
-}
-
-/** Options for daemon management inside a sandbox. */
-export interface DaemonOptions {
-  daemonBundle: string | Uint8Array;
-  mcpServerBundle?: string | Uint8Array;
-  mcpConfig?: Record<string, unknown>;
   onStatusUpdate?: StatusUpdateCallback;
 }

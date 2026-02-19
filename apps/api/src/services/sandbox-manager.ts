@@ -207,7 +207,12 @@ export async function getOrCreateSandboxForThread(
   await updateSandboxStatus({ db, threadId, sandboxStatus: "running" });
   onStatusUpdate?.("running", "Sandbox ready");
 
-  return { session, sandboxId: session.sandboxId, isNew };
+  return {
+    session,
+    sandboxId: session.sandboxId,
+    sandboxExecEndpoint: session.getExecEndpoint(),
+    isNew,
+  };
 }
 
 /** Update sandbox status in DB with optional booting substatus. Supports both thread and execution context targets. */
@@ -445,7 +450,12 @@ export async function getOrCreateSandboxForExecutionContext(
   });
   onStatusUpdate?.("running", "Sandbox ready");
 
-  return { session, sandboxId: session.sandboxId, isNew };
+  return {
+    session,
+    sandboxId: session.sandboxId,
+    sandboxExecEndpoint: session.getExecEndpoint(),
+    isNew,
+  };
 }
 
 /** Hibernate the sandbox for a thread (e.g., on thread completion). */

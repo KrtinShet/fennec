@@ -162,6 +162,10 @@ class E2BSandboxSession implements ISandboxSession {
     private readonly sandbox: E2BSandboxInstance,
   ) {}
 
+  getExecEndpoint(): string {
+    return this.sandboxId;
+  }
+
   async runCommand(
     command: string,
     options?: RunCommandOptions,
