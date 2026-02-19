@@ -27,3 +27,12 @@ Create a dynamic registry that allows multiple `AgentRuntime` implementations to
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot
+
+- Commit: `8b64f1a` feat(daemon): implement E47-S03 runtime registry with workspace-scoped resolution
+- 49 daemon tests pass (19 new registry tests)
+- `pnpm typecheck` clean
+- RuntimeRegistry with factory registration, workspace-scoped resolution, fallback, health checks
+- StubAgentRuntime for gemini, codex, amp, opencode
+- Legacy AgentRegistry preserved for backward compat
