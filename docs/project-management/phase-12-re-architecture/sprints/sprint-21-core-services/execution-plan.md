@@ -47,7 +47,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 
 ### Track C
 
-- [ ] [E39-S05 - Remove All Polling](../../epics/epic-39-event-driven-architecture/stories/story-e39-s05-remove-polling/tasks.md)
+- [x] [E39-S05 - Remove All Polling](../../epics/epic-39-event-driven-architecture/stories/story-e39-s05-remove-polling/tasks.md)
   - Audit entire codebase for setInterval/setTimeout polling
   - Replace each with event-driven alternative
   - Performance benchmark

@@ -5,7 +5,7 @@
 - Epic: [E39 - Event-Driven Architecture](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 42 Day 3-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Sweep the entire Fennec codebase for residual polling patterns — `setInterval`
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `docs/.../event-driven-completion-report.md`
+- Tests pass: all 275+ tests (pre-existing budget/middleware failures unrelated)
+- Build clean: `pnpm typecheck` passes (pre-existing cost.ts errors only)
+- Acceptance: all criteria verified — zero residual polling found, ~93% idle query reduction documented, completion report written

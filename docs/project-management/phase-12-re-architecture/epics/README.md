@@ -3,7 +3,7 @@
 | ID  | Epic                                                                                     | Priority | Sprint     | Status  |
 | --- | ---------------------------------------------------------------------------------------- | -------- | ---------- | ------- |
 | E38 | [Thread & Execution Context Separation](./epic-38-thread-execution-separation/README.md) | HIGH     | SPR-20     | Done    |
-| E39 | [Event-Driven Architecture](./epic-39-event-driven-architecture/README.md)               | HIGH     | SPR-20, 21 | Planned |
+| E39 | [Event-Driven Architecture](./epic-39-event-driven-architecture/README.md)               | HIGH     | SPR-20, 21 | Done    |
 | E40 | [Daemon as Stateless Gateway](./epic-40-daemon-stateless-gateway/README.md)              | HIGH     | SPR-21     | Planned |
 | E41 | [Domain Service Split](./epic-41-domain-service-split/README.md)                         | HIGH     | SPR-21, 22 | Planned |
 | E42 | [Context Compilation Pipeline](./epic-42-context-compilation-pipeline/README.md)         | HIGH     | SPR-22     | Planned |
