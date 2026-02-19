@@ -206,7 +206,7 @@ export function useSendMessage(threadId: string) {
     updater: (messages, { content, attachments }) => [
       ...messages,
       {
-        id: `optimistic-${Date.now()}`,
+        id: `optimistic-${crypto.randomUUID()}`,
         threadId,
         role: "user" as const,
         content,
@@ -331,7 +331,7 @@ export function useDispatchMessage(threadId: string) {
     updater: (messages, { content }) => [
       ...messages,
       {
-        id: `optimistic-${Date.now()}`,
+        id: `optimistic-${crypto.randomUUID()}`,
         threadId,
         role: "user" as const,
         content,

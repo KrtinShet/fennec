@@ -6,15 +6,21 @@ const publicPaths = ["/login", "/signup", "/api/auth"];
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow public paths — never redirect away from auth pages
-  // The (auth) layout handles redirecting authenticated users to /
+  // Check for JWT cookie first, then fall back to session cookie (needed for auth-page redirect)
+  const jwtCookieEarly = request.cookies.get("fennec-jwt");
+  const sessionTokenEarly = request.cookies.get("better-auth.session_token");
+  const isAuthenticated = !!(jwtCookieEarly ?? sessionTokenEarly);
+
+  // Redirect authenticated users away from auth pages
   if (publicPaths.some((p) => pathname.startsWith(p))) {
+    if (isAuthenticated && (pathname === "/login" || pathname === "/signup")) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
     return NextResponse.next();
   }
 
-  // Check for JWT cookie first, then fall back to session cookie
-  const jwtCookie = request.cookies.get("fennec-jwt");
-  const sessionToken = request.cookies.get("better-auth.session_token");
+  const jwtCookie = jwtCookieEarly;
+  const sessionToken = sessionTokenEarly;
 
   if (!jwtCookie && !sessionToken) {
     return NextResponse.redirect(new URL("/login", request.url));

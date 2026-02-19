@@ -294,7 +294,7 @@ export function TaskProposalCard({
             Date.now() + 14 * 24 * 60 * 60 * 1000,
           ).toISOString(),
         });
-        sprintId = (sprintResult as any).id;
+        sprintId = (sprintResult as { id: string }).id;
       }
 
       // Create all tasks (without dependencies first to get IDs)
@@ -320,7 +320,10 @@ export function TaskProposalCard({
           if (taskId && resolvedDeps.length > 0) {
             await updateTask.mutateAsync({
               id: taskId,
-              updates: { dependencies: resolvedDeps } as any,
+              updates: { dependencies: resolvedDeps } as Record<
+                string,
+                unknown
+              >,
             });
           }
         }
