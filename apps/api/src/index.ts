@@ -57,6 +57,7 @@ import { personaRoutes } from "./routes/personas";
 import { templateRoutes } from "./routes/templates";
 import executionContextRoutes from "./routes/execution-context";
 import conversationRoutes from "./routes/conversation";
+import { tokenIntrospectRoutes } from "./routes/token-introspect";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import {
@@ -266,6 +267,7 @@ app.route("/", templateRoutes);
 app.route("/", personaRoutes);
 app.route("/", executionContextRoutes);
 app.route("/", cliTokenRoutes);
+app.route("/", tokenIntrospectRoutes);
 
 const server = serve(
   {
