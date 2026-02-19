@@ -76,3 +76,4 @@ The Flow Editor should be reconsidered when ANY of the following conditions are 
 
 - [E43 Epic — Flow Editor Strategic Deferral](../project-management/phase-12-re-architecture/epics/epic-43-flow-editor-deferral/README.md)
 - [E43-S04 — Future Spec Document](../project-management/phase-12-re-architecture/epics/epic-43-flow-editor-deferral/stories/story-e43-s04-future-spec-document/README.md)
+- [Flow Editor Future Spec](../system-design/flow-editor-future-spec.md)
