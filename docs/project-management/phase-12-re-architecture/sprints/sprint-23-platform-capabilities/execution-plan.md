@@ -52,7 +52,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track I
 
-- [ ] [E45-S03 - Agent Turn Tracing](../../epics/epic-45-observability/stories/story-e45-s03-agent-turn-tracing/README.md)
+- [x] [E45-S03 - Agent Turn Tracing](../../epics/epic-45-observability/stories/story-e45-s03-agent-turn-tracing/README.md)
   - Trace context propagation through daemon to CLI
 
 ### Track J
