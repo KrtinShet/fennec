@@ -82,7 +82,6 @@ export type PermissionMode = "plan" | "full";
 export interface TurnProcessorConfig {
   pollIntervalMs: number;
   maxConcurrentPerWorkspace: number;
-  daemonToken: string;
   defaultModel: string;
 }
 

@@ -1,13 +1,13 @@
 # E47-S07 Acceptance Criteria
 
-- [ ] `OpenAIAgentsAdapter` implements `AgentRuntime` interface
-- [ ] SSE event translation produces valid `ProtocolEvent` objects
-- [ ] Adapter only activates when `FENNEC_OPENAI_AGENTS_ENABLED=true` is set
-- [ ] `getCapabilities()` accurately reflects OpenAI Agents feature set
-- [ ] Adapter is registered in `RuntimeRegistry` when enabled
-- [ ] Unit tests cover SSE parsing, feature flag gating, and error handling
-- [ ] `pnpm typecheck` passes cleanly
-- [ ] All existing tests still pass (adapter has no side effects when disabled)
+- [x] `OpenAIAgentsAdapter` implements `AgentRuntime` interface
+- [x] SSE event translation produces valid `ProtocolEvent` objects
+- [x] Adapter only activates when `FENNEC_OPENAI_AGENTS_ENABLED=true` is set
+- [x] `getCapabilities()` accurately reflects OpenAI Agents feature set
+- [x] Adapter is registered in `RuntimeRegistry` when enabled
+- [x] Unit tests cover SSE parsing, feature flag gating, and error handling
+- [x] `pnpm typecheck` passes cleanly
+- [x] All existing tests still pass (adapter has no side effects when disabled)
 
 ## Verification Notes
 

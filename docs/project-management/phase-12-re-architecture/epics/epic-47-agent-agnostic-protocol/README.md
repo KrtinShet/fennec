@@ -1,6 +1,6 @@
 # E47 - Agent-Agnostic Protocol
 
-**Status**: Not Started
+**Status**: Done
 **Priority**: HIGH
 **Sprints**: SPR-22, SPR-23
 **Phase**: 12 (Re-Architecture)
@@ -57,14 +57,15 @@ Output Events (harness adapter → protocol → daemon)
 
 ## Stories
 
-| Story                                                                       | Title                               | Sprints               | Status      |
-| --------------------------------------------------------------------------- | ----------------------------------- | --------------------- | ----------- |
-| [E47-S01](./stories/story-e47-s01-agent-protocol-types/README.md)           | Agent Protocol Types                | SPR-22 D1-2           | Done        |
-| [E47-S02](./stories/story-e47-s02-claude-cli-adapter/README.md)             | Claude CLI Adapter                  | SPR-22 D3-4           | Done        |
-| [E47-S03](./stories/e47-s03-implement-adapters-other-agents/README.md)      | Implement Adapters for Other Agents | SPR-22 D5 – SPR-23 D2 | Not Started |
-| [E47-S04](./stories/story-e47-s04-protocol-message-normalization/README.md) | Protocol Message Normalization      | SPR-23 D2-4           | Done        |
-| [E47-S05](./stories/e47-s05-protocol-conformance-test-suite/README.md)      | Protocol Conformance Test Suite     | SPR-23 D4-5           | Not Started |
-| [E47-S06](./stories/e47-s06-agent-capability-negotiation/README.md)         | Agent Capability Negotiation        | SPR-23 D5             | Not Started |
+| Story                                                                       | Title                          | Sprints               | Status |
+| --------------------------------------------------------------------------- | ------------------------------ | --------------------- | ------ |
+| [E47-S01](./stories/story-e47-s01-agent-protocol-types/README.md)           | Agent Protocol Types           | SPR-22 D1-2           | Done   |
+| [E47-S02](./stories/story-e47-s02-claude-cli-adapter/README.md)             | Claude CLI Adapter             | SPR-22 D3-4           | Done   |
+| [E47-S03](./stories/story-e47-s03-runtime-registry/README.md)               | Runtime Registry               | SPR-22 D5 – SPR-23 D2 | Done   |
+| [E47-S04](./stories/story-e47-s04-protocol-message-normalization/README.md) | Protocol Message Normalization | SPR-23 D2-4           | Done   |
+| [E47-S05](./stories/story-e47-s05-tool-call-routing/README.md)              | Tool Call Routing              | SPR-23 D4-5           | Done   |
+| [E47-S06](./stories/story-e47-s06-runtime-health-checks/README.md)          | Runtime Health Checks          | SPR-23 D5             | Done   |
+| [E47-S07](./stories/story-e47-s07-openai-agents-adapter-stub/README.md)     | OpenAI Agents Adapter Stub     | SPR-23 D5             | Done   |
 
 ## Acceptance Criteria
 

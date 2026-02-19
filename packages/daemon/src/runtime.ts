@@ -101,19 +101,41 @@ export class DaemonRuntime implements IDaemonRuntime {
     this.eventEmitter.on("teardown", callback);
   }
 
+  /** Current daemon token — updated on refresh. */
+  private currentToken: string | null = null;
+
+  /** Set the daemon token (called when token is received or refreshed). */
+  setToken(token: string): void {
+    this.currentToken = token;
+  }
+
+  /** Get the current daemon token. */
+  getToken(): string | null {
+    return this.currentToken;
+  }
+
   async serverPost(body: DaemonEventAPIBody, token: string) {
     const url = `${this.url}/api/daemon-event`;
     this.logger.info(`POST to ${url}`);
+    // Use the latest refreshed token if available, else use the provided token
+    const effectiveToken = this.currentToken ?? token;
     const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Daemon-Token": token,
+        Authorization: `Bearer ${effectiveToken}`,
       },
       body: JSON.stringify(body),
     });
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    // Handle token refresh from response header
+    const refreshedToken = response.headers.get("X-Daemon-Token-Refresh");
+    if (refreshedToken) {
+      this.currentToken = refreshedToken;
+      this.logger.info("Daemon token refreshed from response header");
     }
   }
 

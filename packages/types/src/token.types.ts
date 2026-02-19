@@ -65,6 +65,7 @@ export interface TokenPayload {
   jti: string;
   scope: TokenScope[];
   wid?: string;
+  eid?: string;
   typ: TokenType;
 }
 

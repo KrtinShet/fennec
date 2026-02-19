@@ -11,4 +11,4 @@
 | E44 | [Unified Token-Based Auth](./epic-44-unified-auth/README.md)                             | MEDIUM   | SPR-23     | Planned |
 | E45 | [First-Class Observability](./epic-45-observability/README.md)                           | MEDIUM   | SPR-23     | Planned |
 | E46 | [Frontend State Simplification](./epic-46-frontend-state-simplification/README.md)       | MEDIUM   | SPR-23, 24 | Planned |
-| E47 | [Agent-Agnostic Protocol](./epic-47-agent-agnostic-protocol/README.md)                   | HIGH     | SPR-22, 23 | Planned |
+| E47 | [Agent-Agnostic Protocol](./epic-47-agent-agnostic-protocol/README.md)                   | HIGH     | SPR-22, 23 | Done    |

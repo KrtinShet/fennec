@@ -18,6 +18,8 @@ import {
   getSandboxProvider,
   buildMcpConfig,
 } from "@fennec/sandbox";
+import { issueToken } from "@fennec/auth";
+import { workspace } from "@fennec/db";
 import { NotFoundError } from "../lib/errors";
 import type {
   GetOrCreateSandboxForThreadOptions,
@@ -219,10 +221,23 @@ async function _getOrCreateSandboxForThread(
   // Ensure .fennec directory exists before writing MCP config
   await session.runCommand("mkdir -p /home/user/.fennec");
 
+  // Issue a scoped daemon token for this execution context
+  const [ws] = await db
+    .select({ ownerId: workspace.ownerId })
+    .from(workspace)
+    .where(eq(workspace.id, options.workspaceId));
+
+  const daemonToken = await issueToken(db, {
+    userId: ws?.ownerId ?? "system",
+    workspaceId: options.workspaceId,
+    executionContextId: threadId,
+    type: "daemon",
+  });
+
   // Write MCP config for agent to use Fennec tools
   const apiUrl = process.env.API_URL || "http://localhost:8889/api";
   const mcpConfig = buildMcpConfig({
-    token: process.env.DAEMON_SECRET ?? "",
+    token: daemonToken.token,
     apiUrl,
     workspaceId: options.workspaceId,
     projectId,
@@ -231,6 +246,11 @@ async function _getOrCreateSandboxForThread(
   await session.writeTextFile(
     "/home/user/.fennec/mcp.json",
     JSON.stringify(mcpConfig, null, 2),
+  );
+
+  // Pass daemon token as environment variable for the daemon process
+  await session.runCommand(
+    `echo 'export FENNEC_DAEMON_TOKEN=${daemonToken.token}' >> /home/user/.bashrc`,
   );
 
   await updateSandboxStatus({ db, threadId, sandboxStatus: "running" });
@@ -484,10 +504,23 @@ async function _getOrCreateSandboxForExecutionContext(
   // Ensure .fennec directory exists before writing MCP config
   await session.runCommand("mkdir -p /home/user/.fennec");
 
+  // Issue a scoped daemon token for this execution context
+  const [ws] = await db
+    .select({ ownerId: workspace.ownerId })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId));
+
+  const daemonToken = await issueToken(db, {
+    userId: ws?.ownerId ?? "system",
+    workspaceId,
+    executionContextId: ecId,
+    type: "daemon",
+  });
+
   // Write MCP config for agent to use Fennec tools
   const apiUrl = process.env.API_URL || "http://localhost:8889/api";
   const mcpConfig = buildMcpConfig({
-    token: process.env.DAEMON_SECRET ?? "",
+    token: daemonToken.token,
     apiUrl,
     workspaceId,
     projectId: resolvedProjectId,
@@ -496,6 +529,11 @@ async function _getOrCreateSandboxForExecutionContext(
   await session.writeTextFile(
     "/home/user/.fennec/mcp.json",
     JSON.stringify(mcpConfig, null, 2),
+  );
+
+  // Pass daemon token as environment variable for the daemon process
+  await session.runCommand(
+    `echo 'export FENNEC_DAEMON_TOKEN=${daemonToken.token}' >> /home/user/.bashrc`,
   );
 
   await updateSandboxStatus({

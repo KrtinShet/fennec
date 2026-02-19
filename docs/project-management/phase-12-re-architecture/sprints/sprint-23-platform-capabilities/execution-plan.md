@@ -91,8 +91,8 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track J
 
-- [ ] [E47-S06 - Runtime Health Checks](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s06-runtime-health-checks/tasks.md)
-- [ ] [E47-S07 - OpenAI Agents Adapter Stub](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s07-openai-agents-adapter-stub/tasks.md)
+- [x] [E47-S06 - Runtime Health Checks](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s06-runtime-health-checks/tasks.md)
+- [x] [E47-S07 - OpenAI Agents Adapter Stub](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s07-openai-agents-adapter-stub/tasks.md)
 
 ## Sprint Cadence
 

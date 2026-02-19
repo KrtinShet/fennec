@@ -4,6 +4,10 @@ import crypto from "node:crypto";
 import { AppError } from "../lib/errors";
 import { getTraceId, generateTraceId, TRACE_ID_HEADER } from "@fennec/utils";
 
+// NOTE: The execution engine validates daemon tokens via static DAEMON_SECRET
+// and forwards to the API server which performs full unified token validation.
+// Full unified validation here would require a DB connection from the execution engine.
+
 /**
  * Daemon event routes for the execution engine.
  * Authenticates the daemon token and proxies to the API server's
@@ -29,15 +33,17 @@ function timingSafeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-/** Extract daemon token from request headers */
-function getDaemonToken(headers: Headers): string | null {
-  const daemonToken = headers.get("X-Daemon-Token");
-  if (daemonToken) return daemonToken;
-
+/** Extract daemon token from request headers.
+ *  Primary: Authorization: Bearer <token>
+ *  Legacy fallback: X-Daemon-Token header */
+function extractDaemonToken(headers: Headers): string | null {
   const authHeader = headers.get("Authorization");
   if (authHeader?.startsWith("Bearer ")) {
     return authHeader.slice(7);
   }
+
+  const legacyToken = headers.get("X-Daemon-Token");
+  if (legacyToken) return legacyToken;
 
   return null;
 }
@@ -51,7 +57,7 @@ router.post("/daemon-event", async (c) => {
       throw new AppError(500, "Server misconfiguration", "SERVER_ERROR");
     }
 
-    const token = getDaemonToken(c.req.raw.headers);
+    const token = extractDaemonToken(c.req.raw.headers);
     if (!token) {
       throw new AppError(401, "Missing daemon token", "UNAUTHORIZED");
     }
@@ -91,7 +97,7 @@ router.post("/daemon-event", async (c) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Daemon-Token": daemonSecret,
+        Authorization: `Bearer ${token}`,
         [TRACE_ID_HEADER]: traceId,
       },
       body: JSON.stringify(parseResult.data),

@@ -434,7 +434,7 @@ export class FennecDaemon {
             env: {
               ...process.env,
               ...env,
-              DAEMON_TOKEN: input.token,
+              FENNEC_DAEMON_TOKEN: input.token,
             },
             onStdoutLine: (line) => {
               if (line) {

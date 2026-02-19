@@ -24,17 +24,9 @@ const RETRY_DELAYS_MS = [3_000, 10_000, 30_000];
 
 // ─── Turn Processor ─────────────────────────────────────────────────────
 
-// Validate DAEMON_SECRET at module load time
-if (!process.env.DAEMON_SECRET) {
-  console.warn(
-    "[turn-processor] WARNING: DAEMON_SECRET not set — daemon requests will be unauthenticated",
-  );
-}
-
 const DEFAULT_CONFIG: TurnProcessorConfig = {
   pollIntervalMs: DEFAULT_POLL_INTERVAL_MS,
   maxConcurrentPerWorkspace: DEFAULT_MAX_CONCURRENT,
-  daemonToken: process.env.DAEMON_SECRET ?? "",
   defaultModel: "sonnet",
 };
 

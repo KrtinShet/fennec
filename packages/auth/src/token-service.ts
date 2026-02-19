@@ -57,6 +57,7 @@ function signJwt(payload: TokenPayload, secret: string): string {
 export interface IssueTokenParams {
   userId: string;
   workspaceId?: string;
+  executionContextId?: string;
   type: TokenType;
   scopes?: TokenScope[];
   ttlSeconds?: number;
@@ -69,6 +70,7 @@ export async function issueToken(
   const {
     userId,
     workspaceId,
+    executionContextId,
     type,
     scopes = DEFAULT_SCOPES[type],
     ttlSeconds = DEFAULT_TTL[type],
@@ -105,6 +107,7 @@ export async function issueToken(
     jti: inserted.id,
     scope: scopes,
     wid: workspaceId,
+    eid: executionContextId,
     typ: type,
   };
 
@@ -163,4 +166,25 @@ export async function revokeToken(db: DB, tokenId: string): Promise<void> {
     .update(tokens)
     .set({ revokedAt: new Date() })
     .where(eq(tokens.id, tokenId));
+}
+
+/**
+ * Refresh a daemon token: issue a new one with the same scope/context,
+ * then revoke the old one. Returns the new raw token string.
+ */
+export async function refreshDaemonToken(
+  db: DB,
+  oldTokenMeta: TokenMetadata,
+): Promise<string> {
+  const newToken = await issueToken(db, {
+    userId: oldTokenMeta.userId,
+    workspaceId: oldTokenMeta.workspaceId ?? undefined,
+    type: "daemon",
+    scopes: oldTokenMeta.scopes as TokenScope[],
+  });
+
+  // Revoke old token (best-effort, non-blocking)
+  await revokeToken(db, oldTokenMeta.id).catch(() => {});
+
+  return newToken.token;
 }

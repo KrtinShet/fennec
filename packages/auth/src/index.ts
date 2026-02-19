@@ -36,7 +36,12 @@ export type Auth = ReturnType<typeof createAuth>;
 export type Session = Auth["$Infer"]["Session"]["session"];
 export type User = Auth["$Infer"]["Session"]["user"];
 
-export { issueToken, validateToken, revokeToken } from "./token-service";
+export {
+  issueToken,
+  validateToken,
+  revokeToken,
+  refreshDaemonToken,
+} from "./token-service";
 export type { IssueTokenParams } from "./token-service";
 export {
   TokenInvalidError,
