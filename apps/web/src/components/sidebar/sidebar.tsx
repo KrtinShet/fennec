@@ -13,7 +13,6 @@ import {
   DollarSign,
   SquarePen,
   Search,
-  Workflow,
   MessageSquare,
 } from "lucide-react";
 import { WorkspaceSelector } from "./workspace-selector";
@@ -37,7 +36,6 @@ const NAV_ITEMS = [
   { href: "/tasks", icon: LayoutGrid, label: "Tasks" },
   { href: "/sprints", icon: CalendarRange, label: "Sprints" },
   { href: "/repos", icon: FolderKanban, label: "Repos" },
-  { href: "/flows", icon: Workflow, label: "Flows" },
   { href: "/costs", icon: DollarSign, label: "Costs" },
 ];
 

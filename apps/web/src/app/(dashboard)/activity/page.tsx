@@ -6,8 +6,6 @@ import {
   CheckCircle2,
   XCircle,
   Play,
-  AlertCircle,
-  Workflow,
   Zap,
   Filter,
 } from "lucide-react";
@@ -44,39 +42,17 @@ const TYPE_STYLES: Record<
     text: "text-zinc-400",
     bg: "bg-zinc-500/10",
   },
-  flow_run_started: {
-    icon: Workflow,
-    text: "text-blue-400",
-    bg: "bg-blue-500/10",
-  },
-  flow_run_completed: {
-    icon: CheckCircle2,
-    text: "text-emerald-400",
-    bg: "bg-emerald-500/10",
-  },
-  flow_run_failed: {
-    icon: XCircle,
-    text: "text-red-400",
-    bg: "bg-red-500/10",
-  },
-  flow_approval_pending: {
-    icon: AlertCircle,
-    text: "text-amber-400",
-    bg: "bg-amber-500/10",
-  },
 };
 
 const FILTER_OPTIONS: { value: ActivityFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "tasks", label: "Tasks" },
-  { value: "flows", label: "Flows" },
   { value: "system", label: "System" },
 ];
 
 function matchesFilter(type: ActivityType, filter: ActivityFilter): boolean {
   if (filter === "all") return true;
   if (filter === "tasks") return type.startsWith("task_");
-  if (filter === "flows") return type.startsWith("flow_");
   if (filter === "system") return type === "system_event";
   return true;
 }

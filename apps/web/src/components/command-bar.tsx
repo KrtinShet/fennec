@@ -25,7 +25,6 @@ import {
   Ban,
   Loader2,
   Home,
-  Workflow,
   Sparkles,
   History,
   Trash2,
@@ -129,7 +128,6 @@ const NAV_ITEMS = [
   },
   { href: "/costs", icon: DollarSign, label: "Costs" },
   { href: "/activity", icon: Zap, label: "Activity" },
-  { href: "/flows", icon: Workflow, label: "Flows" },
   { href: "/settings", icon: Settings, label: "Settings", shortcut: "," },
 ];
 
