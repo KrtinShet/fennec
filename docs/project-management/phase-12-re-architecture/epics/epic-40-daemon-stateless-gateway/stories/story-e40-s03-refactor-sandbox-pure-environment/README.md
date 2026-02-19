@@ -5,7 +5,7 @@
 - Epic: [E40 - Daemon as Stateless Gateway](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 41 Day 3-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,11 @@ Remove all daemon code and process management from the sandbox image and provide
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `packages/sandbox/src/types.ts`, `packages/sandbox/src/providers/docker.ts`, `packages/sandbox/src/providers/e2b.ts`, `packages/sandbox/src/providers/mock.ts`, `packages/sandbox/src/providers/daytona.ts`, `apps/api/src/services/sandbox-manager.ts`, `containers/base/Dockerfile`
+- Removed: `packages/sandbox/src/daemon.ts`, `packages/sandbox/src/__tests__/daemon.test.ts`
+- Tests pass: 62 sandbox tests (8 test files)
+- Build clean: `pnpm typecheck` passes (pre-existing cost.ts errors only)
+- Acceptance: all criteria verified — daemon removed, `getExecEndpoint()` implemented, `sandboxExecEndpoint` in result

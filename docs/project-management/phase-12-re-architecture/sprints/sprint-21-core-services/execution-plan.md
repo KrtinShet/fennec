@@ -54,7 +54,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 
 ### Track D
 
-- [ ] [E40-S03 - Refactor Sandbox](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s03-refactor-sandbox-pure-environment/tasks.md)
+- [x] [E40-S03 - Refactor Sandbox](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s03-refactor-sandbox-pure-environment/tasks.md)
   - Strip daemon from Docker image and E2B template
   - Update SandboxProvider interface
 
