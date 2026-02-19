@@ -26,3 +26,6 @@ export * from "./knowledge";
 export * from "./webhook-flow";
 export * from "./personas";
 export * from "./telegram";
+export * from "./conversation";
+export * from "./execution-context";
+export * from "./conversation-execution";

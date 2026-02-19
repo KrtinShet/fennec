@@ -26,3 +26,5 @@ export * from "./integration";
 export * from "./knowledge";
 export * from "./webhook-flow";
 export * from "./persona";
+export * from "./conversation.types";
+export * from "./execution-context.types";
