@@ -33,7 +33,7 @@ if (!process.env.DAEMON_SECRET) {
 const DEFAULT_CONFIG: TurnProcessorConfig = {
   pollIntervalMs: DEFAULT_POLL_INTERVAL_MS,
   maxConcurrentPerWorkspace: DEFAULT_MAX_CONCURRENT,
-  daemonToken: process.env.DAEMON_SECRET ?? "",
+  daemonToken: "", // Read at call time via process.env.DAEMON_SECRET
   defaultModel: "sonnet",
 };
 

@@ -4,9 +4,17 @@ import { TRACE_ID_HEADER } from "@fennec/utils";
 // ─── Configuration ───────────────────────────────────────────────────────
 
 const GATEWAY_URL = process.env.GATEWAY_URL ?? "http://localhost:8890";
-const GATEWAY_SECRET =
-  process.env.GATEWAY_SECRET ?? process.env.DAEMON_SECRET ?? "";
 const REQUEST_TIMEOUT_MS = 10_000;
+
+/** Read gateway secret at call time, not module load time. */
+function getGatewaySecret(): string {
+  return process.env.GATEWAY_SECRET ?? process.env.DAEMON_SECRET ?? "";
+}
+
+// Startup diagnostic — log whether the secret is available
+console.log(
+  `[gateway-client] GATEWAY_SECRET set: ${!!process.env.GATEWAY_SECRET}, DAEMON_SECRET set: ${!!process.env.DAEMON_SECRET}`,
+);
 
 // ─── Gateway Client ──────────────────────────────────────────────────────
 
@@ -22,7 +30,7 @@ export async function sendExecutionRequest(
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "X-Gateway-Token": GATEWAY_SECRET,
+    "X-Gateway-Token": getGatewaySecret(),
   };
   if (options?.traceId) {
     headers[TRACE_ID_HEADER] = options.traceId;
@@ -83,7 +91,7 @@ export async function sendStopRequest(params: {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Gateway-Token": GATEWAY_SECRET,
+        "X-Gateway-Token": getGatewaySecret(),
       },
       body: JSON.stringify(params),
       signal: controller.signal,
