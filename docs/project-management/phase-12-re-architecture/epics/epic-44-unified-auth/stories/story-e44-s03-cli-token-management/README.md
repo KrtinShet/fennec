@@ -5,7 +5,7 @@
 - Epic: [E44 - Unified Token-Based Auth](../../README.md)
 - Sprint: Sprint 23
 - Planned window: Week 46 Day 3-4
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

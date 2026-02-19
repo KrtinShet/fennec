@@ -5,7 +5,7 @@
 - Epic: [E44 - Unified Token-Based Auth](../../README.md)
 - Sprint: Sprint 23
 - Planned window: Week 46 Day 4-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -13,12 +13,12 @@ Enforce workspace-scoped permissions on all API routes. Every authenticated requ
 
 ## Tasks
 
-- [ ] Define permission model: `workspace:read`, `workspace:write`, `workspace:admin`, `project:*`, `thread:*`, `task:*`
-- [ ] Add `workspace_members` role column (owner, admin, member, viewer) to Drizzle schema
-- [ ] Implement `requirePermission(scope)` middleware factory in `apps/api/src/middleware/`
-- [ ] Wire `requirePermission` into all existing route groups with appropriate scopes
-- [ ] Return 403 Forbidden with structured error body when permission check fails
-- [ ] Add workspace context to request object (`c.get('workspace')`) for downstream route handlers
+- [x] Define permission model: `workspace:read`, `workspace:write`, `workspace:admin`, `project:*`, `thread:*`, `task:*`
+- [x] Add `workspace_members` role column (owner, admin, member, viewer) to Drizzle schema
+- [x] Implement `requirePermission(scope)` middleware factory in `apps/api/src/middleware/`
+- [x] Wire `requirePermission` into all existing route groups with appropriate scopes
+- [x] Return 403 Forbidden with structured error body when permission check fails
+- [x] Add workspace context to request object (`c.get('workspace')`) for downstream route handlers
 
 ## Acceptance Criteria
 
