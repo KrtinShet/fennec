@@ -141,4 +141,6 @@ export type DaemonEventAPIBody = {
   messages: ClaudeMessage[];
   timezone: string;
   messageId?: string;
+  /** W3C traceparent header for distributed tracing. */
+  traceparent?: string;
 };

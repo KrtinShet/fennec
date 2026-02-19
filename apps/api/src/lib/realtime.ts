@@ -103,9 +103,12 @@ export async function tracedBroadcast(
     span.setAttribute(SpanAttr.WS_EVENT_TYPE, event.type);
     span.setAttribute(SpanAttr.WS_CHANNEL, channelId);
 
+    // Inject traceId into the event so the frontend can display it
+    const traceId = span.spanContext().traceId;
     try {
       const cm = getChannelManager();
-      cm.broadcast(channelId, event);
+      const enrichedEvent = traceId ? { ...event, traceId } : event;
+      cm.broadcast(channelId, enrichedEvent);
       span.setStatus({ code: SpanStatusCode.OK });
     } catch (err) {
       span.setStatus({

@@ -10,4 +10,6 @@ export interface MessageDeliveryEntry {
   messages: ClaudeMessage[];
   token: string;
   timezone?: string;
+  /** W3C traceparent header for distributed tracing. */
+  traceparent?: string;
 }

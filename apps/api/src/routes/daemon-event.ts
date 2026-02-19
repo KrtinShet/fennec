@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "../lib/db";
 import { handleError } from "../middleware/error-handler";
@@ -14,6 +13,17 @@ import {
 } from "@fennec/realtime";
 import { normalizeClaudeOutput } from "@fennec/daemon/protocol";
 import type { ProtocolEvent } from "@fennec/types";
+import { SpanName, SpanAttr } from "@fennec/types";
+import { tracer } from "../lib/telemetry";
+import { SpanStatusCode, context, propagation } from "@opentelemetry/api";
+import { recordTokenCost } from "../services/cost-attribution";
+import {
+  validateToken,
+  refreshDaemonToken,
+  TokenInvalidError,
+  TokenExpiredError,
+  TokenRevokedError,
+} from "@fennec/auth";
 
 /**
  * Daemon event routes.
@@ -28,29 +38,21 @@ const DaemonEventBodySchema = z.object({
   messages: z.array(z.record(z.unknown())),
   timezone: z.string().default("UTC"),
   messageId: z.string().optional(),
+  traceparent: z.string().optional(),
 });
 
-/** Constant-time string comparison to prevent timing attacks.
- *  Hashes both inputs with SHA-256 first so the comparison
- *  always operates on fixed-length (32-byte) buffers —
- *  no length information is leaked. */
-function timingSafeEqual(a: string, b: string): boolean {
-  const hashA = crypto.createHash("sha256").update(a).digest();
-  const hashB = crypto.createHash("sha256").update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
-}
-
-/** Extract daemon token from request headers */
-function getDaemonToken(headers: Headers): string | null {
-  // Check X-Daemon-Token header first (primary)
-  const daemonToken = headers.get("X-Daemon-Token");
-  if (daemonToken) return daemonToken;
-
-  // Fall back to Authorization Bearer
+/** Extract daemon token from request headers.
+ *  Primary: Authorization: Bearer <token>
+ *  Legacy fallback: X-Daemon-Token header (to be removed in future) */
+function extractDaemonToken(headers: Headers): string | null {
   const authHeader = headers.get("Authorization");
   if (authHeader?.startsWith("Bearer ")) {
     return authHeader.slice(7);
   }
+
+  // Legacy fallback — will be removed once all daemons are upgraded
+  const legacyToken = headers.get("X-Daemon-Token");
+  if (legacyToken) return legacyToken;
 
   return null;
 }
@@ -100,7 +102,14 @@ function broadcastProtocolEvents(
         );
         break;
 
-      case "tool_use":
+      case "tool_use": {
+        const toolSpan = tracer.startSpan(SpanName.TOOL_CALL);
+        toolSpan.setAttribute(SpanAttr.TOOL_NAME, event.name);
+        toolSpan.setAttribute(SpanAttr.TOOL_USE_ID, event.id);
+        toolSpan.setAttribute(SpanAttr.THREAD_ID, threadId);
+        toolSpan.setStatus({ code: SpanStatusCode.OK });
+        toolSpan.end();
+
         broadcastAgentOutput(
           channelManager,
           threadId,
@@ -109,8 +118,18 @@ function broadcastProtocolEvents(
           { sessionId: event.sessionId },
         );
         break;
+      }
 
-      case "tool_result":
+      case "tool_result": {
+        const resultSpan = tracer.startSpan(SpanName.TOOL_RESULT);
+        resultSpan.setAttribute(SpanAttr.TOOL_USE_ID, event.toolUseId);
+        resultSpan.setAttribute(SpanAttr.TOOL_IS_ERROR, event.isError);
+        resultSpan.setAttribute(SpanAttr.THREAD_ID, threadId);
+        resultSpan.setStatus({
+          code: event.isError ? SpanStatusCode.ERROR : SpanStatusCode.OK,
+        });
+        resultSpan.end();
+
         broadcastAgentOutput(
           channelManager,
           threadId,
@@ -119,6 +138,7 @@ function broadcastProtocolEvents(
           {},
         );
         break;
+      }
 
       case "status_change": {
         broadcastStatusChange(
@@ -154,20 +174,48 @@ function broadcastProtocolEvents(
 
 router.post("/daemon-event", async (c) => {
   try {
-    // Authenticate via daemon token
-    const daemonSecret = process.env.DAEMON_SECRET;
-    if (!daemonSecret) {
-      console.error("DAEMON_SECRET env var is not set");
-      throw new AppError(500, "Server misconfiguration", "SERVER_ERROR");
+    const db = getDb();
+
+    // Authenticate via unified daemon token system
+    const rawToken = extractDaemonToken(c.req.raw.headers);
+    if (!rawToken) {
+      throw new AppError(401, "Missing daemon token", "DAEMON_TOKEN_MISSING");
     }
 
-    const token = getDaemonToken(c.req.raw.headers);
-    if (!token) {
-      throw new AppError(401, "Missing daemon token", "UNAUTHORIZED");
+    let tokenMeta;
+    try {
+      tokenMeta = await validateToken(db, rawToken);
+    } catch (err) {
+      if (err instanceof TokenExpiredError) {
+        throw new AppError(401, "Daemon token expired", "DAEMON_TOKEN_EXPIRED");
+      }
+      if (err instanceof TokenRevokedError) {
+        throw new AppError(401, "Daemon token revoked", "DAEMON_TOKEN_REVOKED");
+      }
+      if (err instanceof TokenInvalidError) {
+        // Legacy fallback: try static DAEMON_SECRET for backward compat
+        const daemonSecret = process.env.DAEMON_SECRET;
+        if (daemonSecret && rawToken === daemonSecret) {
+          tokenMeta = null; // static token — no metadata
+        } else {
+          throw new AppError(
+            401,
+            "Invalid daemon token",
+            "DAEMON_TOKEN_INVALID",
+          );
+        }
+      } else {
+        throw err;
+      }
     }
 
-    if (!timingSafeEqual(token, daemonSecret)) {
-      throw new AppError(401, "Invalid daemon token", "UNAUTHORIZED");
+    // Verify it's a daemon-type token (skip for legacy static tokens)
+    if (tokenMeta && tokenMeta.type !== "daemon") {
+      throw new AppError(
+        401,
+        "Token is not a daemon token",
+        "DAEMON_TOKEN_INVALID",
+      );
     }
 
     // Parse and validate body
@@ -181,8 +229,15 @@ router.post("/daemon-event", async (c) => {
       );
     }
 
-    const db = getDb();
-    const { threadId, messages, messageId } = parseResult.data;
+    const { threadId, messages, messageId, traceparent } = parseResult.data;
+
+    // Extract trace context from traceparent if present
+    if (traceparent) {
+      const carrier = { traceparent };
+      const extractedCtx = propagation.extract(context.active(), carrier);
+      // Set the extracted context as active for downstream spans
+      context.with(extractedCtx, () => {});
+    }
 
     // Idempotency check: if messageId is provided, skip if already processed
     if (messageId) {
@@ -210,12 +265,47 @@ router.post("/daemon-event", async (c) => {
       body: parseResult.data as any,
     });
 
-    // Fire-and-forget: broadcast via protocol events
+    // Fire-and-forget: broadcast via protocol events + record cost attribution
     try {
       const protocolEvents = normalizeMessagesToProtocolEvents(messages);
       broadcastProtocolEvents(threadId, protocolEvents);
+
+      // Record cost from cost_report protocol events
+      for (const event of protocolEvents) {
+        if (event.type === "cost_report") {
+          void recordTokenCost({
+            db,
+            threadId,
+            model: event.model,
+            inputTokens: event.inputTokens,
+            outputTokens: event.outputTokens,
+            cacheReadTokens: event.cacheReadTokens,
+          }).catch((costErr) => {
+            console.error(
+              "[daemon-event] cost attribution error (non-fatal):",
+              costErr,
+            );
+          });
+        }
+      }
     } catch (err) {
       console.error("[daemon-event] broadcast error (non-fatal):", err);
+    }
+
+    // Proactively refresh daemon token if TTL < 60s remaining
+    if (tokenMeta) {
+      const remainingMs = tokenMeta.expiresAt.getTime() - Date.now();
+      if (remainingMs < 60_000) {
+        try {
+          const newToken = await refreshDaemonToken(db, tokenMeta);
+          c.header("X-Daemon-Token-Refresh", newToken);
+        } catch (refreshErr) {
+          console.error(
+            "[daemon-event] Token refresh failed (non-fatal):",
+            refreshErr,
+          );
+        }
+      }
     }
 
     return c.json(result);

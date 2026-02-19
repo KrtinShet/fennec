@@ -144,6 +144,9 @@ export class MessageDelivery {
         threadId: lastEntry.threadId,
         threadChatId: lastEntry.threadChatId,
         timezone,
+        ...(lastEntry.traceparent
+          ? { traceparent: lastEntry.traceparent }
+          : {}),
       };
 
       try {

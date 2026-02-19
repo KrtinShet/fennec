@@ -59,6 +59,10 @@ export const SpanAttr = {
   SESSION_ID: "fennec.session.id",
   MESSAGE_COUNT: "fennec.message_count",
   TOKEN_COUNT: "fennec.token_count",
+  INPUT_TOKENS: "fennec.input_tokens",
+  OUTPUT_TOKENS: "fennec.output_tokens",
+  CACHE_READ_TOKENS: "fennec.cache_read_tokens",
+  COST_USD: "fennec.cost_usd",
   DURATION_MS: "fennec.duration_ms",
 
   // HTTP attributes

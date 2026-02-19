@@ -88,6 +88,7 @@ export const protocolCostReportSchema = z.object({
   protocolVersion: protocolVersionField,
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
+  cacheReadTokens: z.number().int().nonnegative().optional(),
   model: z.string(),
 });
 

@@ -132,6 +132,8 @@ export interface ProtocolCostReport extends ProtocolEventBase {
   inputTokens: number;
   /** Number of output tokens generated. */
   outputTokens: number;
+  /** Number of cache-read tokens (Anthropic prompt caching). */
+  cacheReadTokens?: number;
   /** Model used for this report. */
   model: string;
 }
