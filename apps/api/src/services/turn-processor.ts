@@ -6,12 +6,14 @@ import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import { sendExecutionRequest } from "../lib/gateway-client";
 import type { ExecutionRequest } from "@fennec/types";
+import { SpanName, SpanAttr } from "@fennec/types";
 import * as executionContextService from "./execution-context";
 import type { TurnProcessorConfig } from "./types";
 import { getEventBus } from "../lib/event-bus";
 import { channelFor } from "@fennec/realtime";
 import type { TurnCreatedEvent } from "@fennec/realtime";
 import type { Unsubscribe } from "@fennec/realtime";
+import { tracer, withSpan } from "../lib/telemetry";
 
 // ─── Constants ───────────────────────────────────────────────────────────
 
@@ -202,6 +204,36 @@ export class TurnProcessor {
     turnRecord: typeof threadTurn.$inferSelect,
     _workspaceId: string,
   ): Promise<void> {
+    return tracer.startActiveSpan(SpanName.TURN_CREATE, async (rootSpan) => {
+      rootSpan.setAttributes({
+        [SpanAttr.TURN_ID]: turnRecord.id,
+        [SpanAttr.THREAD_ID]: turnRecord.threadId,
+        [SpanAttr.WORKSPACE_ID]: _workspaceId,
+        [SpanAttr.AGENT_MODEL]: turnRecord.model,
+        [SpanAttr.PERMISSION_MODE]: turnRecord.permissionMode,
+        [SpanAttr.RETRY_COUNT]: turnRecord.retryCount ?? 0,
+      });
+      try {
+        await this._executeTurnInner(turnRecord, _workspaceId, rootSpan);
+        rootSpan.setStatus({ code: 1 /* OK */ });
+      } catch (err) {
+        rootSpan.setStatus({
+          code: 2 /* ERROR */,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        rootSpan.recordException(err as Error);
+        throw err;
+      } finally {
+        rootSpan.end();
+      }
+    });
+  }
+
+  private async _executeTurnInner(
+    turnRecord: typeof threadTurn.$inferSelect,
+    _workspaceId: string,
+    _rootSpan: import("@opentelemetry/api").Span,
+  ): Promise<void> {
     const threadId = turnRecord.threadId;
 
     const [threadRow] = await this.db
@@ -303,12 +335,14 @@ export class TurnProcessor {
       }
 
       // Compile context for dynamic system prompt
-      const compiledCtx = await compileContext({
-        db: this.db,
-        workspaceId: threadRow.workspaceId,
-        projectId: threadRow.projectId,
-        threadId,
-      });
+      const compiledCtx = await withSpan(SpanName.TURN_COMPILE_CONTEXT, () =>
+        compileContext({
+          db: this.db,
+          workspaceId: threadRow.workspaceId,
+          projectId: threadRow.projectId,
+          threadId,
+        }),
+      );
 
       // Map permission mode to gateway protocol
       const gatewayPermissionMode: ExecutionRequest["permissionMode"] =
@@ -336,7 +370,9 @@ export class TurnProcessor {
         resumeSession: !!sessionId,
       };
 
-      await sendExecutionRequest(execRequest);
+      await withSpan(SpanName.TURN_DISPATCH_AGENT, () =>
+        sendExecutionRequest(execRequest),
+      );
 
       console.log(
         `[turn-processor] Turn ${turnRecord.id} sent to gateway (mode=${turnRecord.permissionMode})`,

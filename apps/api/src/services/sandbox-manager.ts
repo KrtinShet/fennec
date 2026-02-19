@@ -6,6 +6,8 @@ import type {
   SandboxStatus,
   ISandboxSession,
 } from "@fennec/sandbox";
+import { SpanName, SpanAttr } from "@fennec/types";
+import { tracer, withSpan } from "../lib/telemetry";
 import {
   getOrCreateSandbox,
   hibernateSandbox,
@@ -27,6 +29,33 @@ import type { IEventBus } from "@fennec/realtime";
 
 /** @deprecated Use getOrCreateSandboxForExecutionContext instead. Will be removed after migration. */
 export async function getOrCreateSandboxForThread(
+  options: GetOrCreateSandboxForThreadOptions,
+): Promise<GetOrCreateSandboxResult> {
+  return tracer.startActiveSpan(SpanName.SANDBOX_PROVISION, async (span) => {
+    span.setAttributes({
+      [SpanAttr.THREAD_ID]: options.threadId,
+      [SpanAttr.WORKSPACE_ID]: options.workspaceId,
+      [SpanAttr.SANDBOX_PROVIDER]: options.provider ?? "docker",
+    });
+    try {
+      const result = await _getOrCreateSandboxForThread(options);
+      span.setAttribute(SpanAttr.SANDBOX_ID, result.sandboxId);
+      span.setStatus({ code: 1 /* OK */ });
+      return result;
+    } catch (err) {
+      span.setStatus({
+        code: 2 /* ERROR */,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      span.recordException(err as Error);
+      throw err;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+async function _getOrCreateSandboxForThread(
   options: GetOrCreateSandboxForThreadOptions,
 ): Promise<GetOrCreateSandboxResult> {
   const {
@@ -252,6 +281,32 @@ export async function updateSandboxStatus({
 export async function getOrCreateSandboxForExecutionContext(
   options: GetOrCreateExecutionContextOptions & { db: DB },
 ): Promise<GetOrCreateSandboxResult> {
+  return tracer.startActiveSpan(SpanName.SANDBOX_PROVISION, async (span) => {
+    span.setAttributes({
+      [SpanAttr.WORKSPACE_ID]: options.workspaceId,
+      [SpanAttr.SANDBOX_PROVIDER]: options.provider ?? "docker",
+    });
+    try {
+      const result = await _getOrCreateSandboxForExecutionContext(options);
+      span.setAttribute(SpanAttr.SANDBOX_ID, result.sandboxId);
+      span.setStatus({ code: 1 /* OK */ });
+      return result;
+    } catch (err) {
+      span.setStatus({
+        code: 2 /* ERROR */,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      span.recordException(err as Error);
+      throw err;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+async function _getOrCreateSandboxForExecutionContext(
+  options: GetOrCreateExecutionContextOptions & { db: DB },
+): Promise<GetOrCreateSandboxResult> {
   const {
     db,
     existingContextId,
@@ -466,22 +521,24 @@ export async function hibernateThreadSandbox({
   db: DB;
   threadId: string;
 }): Promise<void> {
-  const [row] = await db
-    .select({
-      sandboxId: thread.sandboxId,
-      sandboxProvider: thread.sandboxProvider,
-    })
-    .from(thread)
-    .where(eq(thread.id, threadId));
+  return withSpan(SpanName.SANDBOX_TEARDOWN, async () => {
+    const [row] = await db
+      .select({
+        sandboxId: thread.sandboxId,
+        sandboxProvider: thread.sandboxProvider,
+      })
+      .from(thread)
+      .where(eq(thread.id, threadId));
 
-  if (!row?.sandboxId || !row.sandboxProvider) return;
+    if (!row?.sandboxId || !row.sandboxProvider) return;
 
-  await hibernateSandbox({
-    sandboxProvider: row.sandboxProvider,
-    sandboxId: row.sandboxId,
+    await hibernateSandbox({
+      sandboxProvider: row.sandboxProvider,
+      sandboxId: row.sandboxId,
+    });
+
+    await updateSandboxStatus({ db, threadId, sandboxStatus: "hibernated" });
   });
-
-  await updateSandboxStatus({ db, threadId, sandboxStatus: "hibernated" });
 }
 
 /** Extend the life of a thread's sandbox. */

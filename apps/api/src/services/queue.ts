@@ -16,11 +16,13 @@ import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import { sendExecutionRequest, sendStopRequest } from "../lib/gateway-client";
 import type { ExecutionRequest } from "@fennec/types";
+import { SpanName, SpanAttr } from "@fennec/types";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 import { getEventBus } from "../lib/event-bus";
 import { channelFor } from "@fennec/realtime";
 import type { TaskQueuedEvent } from "@fennec/realtime";
 import type { Unsubscribe } from "@fennec/realtime";
+import { tracer, withSpan } from "../lib/telemetry";
 
 // ─── Constants ───────────────────────────────────────────────────────────
 
@@ -204,7 +206,9 @@ export class ThreadQueueProcessor {
     if (availableSlots <= 0) return;
 
     // Claim tasks atomically using FOR UPDATE SKIP LOCKED
-    const claimedTasks = await this.claimTasks(workspaceId, availableSlots);
+    const claimedTasks = await withSpan(SpanName.QUEUE_DEQUEUE, () =>
+      this.claimTasks(workspaceId, availableSlots),
+    );
 
     for (const claimed of claimedTasks) {
       // Rate limit sandbox creations
@@ -329,6 +333,32 @@ export class ThreadQueueProcessor {
   private async executeTask(
     taskRecord: typeof task.$inferSelect,
   ): Promise<void> {
+    return tracer.startActiveSpan(SpanName.QUEUE_PROCESS, async (span) => {
+      span.setAttributes({
+        [SpanAttr.TASK_ID]: taskRecord.id,
+        [SpanAttr.WORKSPACE_ID]: taskRecord.workspaceId,
+        [SpanAttr.AGENT_MODEL]: taskRecord.agentModel ?? "",
+        [SpanAttr.RETRY_COUNT]: taskRecord.retryCount ?? 0,
+      });
+      try {
+        await this._executeTaskInner(taskRecord);
+        span.setStatus({ code: 1 /* OK */ });
+      } catch (err) {
+        span.setStatus({
+          code: 2 /* ERROR */,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        span.recordException(err as Error);
+        throw err;
+      } finally {
+        span.end();
+      }
+    });
+  }
+
+  private async _executeTaskInner(
+    taskRecord: typeof task.$inferSelect,
+  ): Promise<void> {
     const threadId = taskRecord.threadId;
 
     if (!threadId) {
@@ -439,12 +469,14 @@ export class ThreadQueueProcessor {
       });
 
       // Compile context for dynamic system prompt
-      const compiledCtx = await compileContext({
-        db: this.db,
-        workspaceId: taskRecord.workspaceId,
-        projectId: threadRow.projectId,
-        threadId,
-      });
+      const compiledCtx = await withSpan(SpanName.QUEUE_ENQUEUE, () =>
+        compileContext({
+          db: this.db,
+          workspaceId: taskRecord.workspaceId,
+          projectId: threadRow.projectId,
+          threadId,
+        }),
+      );
 
       // Build prompt
       const prompt = buildTaskPrompt(taskRecord);

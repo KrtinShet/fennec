@@ -23,6 +23,7 @@ import type { DaemonEventAPIBody } from "./shared.js";
 import type { ActiveProcessState } from "./types.js";
 import type { AgentType } from "./adapter.types.js";
 import { defaultRegistry, type AgentRegistry } from "./registry.js";
+import { tracer, withSpan } from "./telemetry.js";
 
 function formatError(error: unknown): object {
   if (error instanceof Error) {
@@ -380,99 +381,108 @@ export class FennecDaemon {
   }): Promise<void> {
     this.runtime.logger.info("Spawning agent process", { agentName, command });
 
-    return new Promise((resolve) => {
-      const watchdogTimeoutMs = (() => {
-        if (process.env.IDLE_TIMEOUT_MS) {
-          const n = Number(process.env.IDLE_TIMEOUT_MS);
-          if (Number.isFinite(n) && n > 0) return n;
-        }
-        return 15 * 60 * 1000; // default 15 minutes
-      })();
+    return tracer.startActiveSpan("daemon.spawn", async (span) => {
+      span.setAttribute("fennec.agent.type", agentName);
+      span.setAttribute("fennec.thread.id", input.threadId);
 
-      let spawnedProcessId: number | undefined;
-      const watchdog = createIdleWatchdog({
-        timeoutMs: watchdogTimeoutMs,
-        logger: this.runtime.logger,
-        onTimeout: async () => {
-          const durationMs = this.getProcessDurationMs(input.threadChatId);
-          this.runtime.logger.warn("Idle timeout reached, killing process", {
-            agentName,
-            processId: spawnedProcessId,
-            watchdogTimeoutMs,
-          });
-          this.addMessageToBuffer({
-            agent: input.agent,
-            message: {
-              type: "result",
-              subtype: "success",
-              total_cost_usd: 0,
-              duration_ms: durationMs,
-              duration_api_ms: durationMs,
-              is_error: true,
-              num_turns: 1,
-              result: `${agentName} error: no output for ${watchdogTimeoutMs / 1000}s; process killed`,
-              session_id:
-                this.activeProcesses.get(input.threadChatId)?.sessionId ?? "",
-            },
-            threadId: input.threadId,
-            threadChatId: input.threadChatId,
-            token: input.token,
-          });
-          this.killActiveProcess(input.threadChatId);
-          await this.flushMessageBuffer();
-        },
-      });
+      const result = await new Promise<void>((resolve) => {
+        const watchdogTimeoutMs = (() => {
+          if (process.env.IDLE_TIMEOUT_MS) {
+            const n = Number(process.env.IDLE_TIMEOUT_MS);
+            if (Number.isFinite(n) && n > 0) return n;
+          }
+          return 15 * 60 * 1000; // default 15 minutes
+        })();
 
-      const { processId, pollInterval } = this.runtime.spawnCommandLine(
-        command,
-        {
-          env: {
-            ...process.env,
-            ...env,
-            DAEMON_TOKEN: input.token,
-          },
-          onStdoutLine: (line) => {
-            if (line) {
-              watchdog.reset();
-              onStdoutLine(line);
-            }
-          },
-          onStderr: (line) => {
-            watchdog.reset();
-            this.onProcessStderr(agentName, line, input.threadChatId);
-          },
-          onError: (error: Error) => {
-            this.runtime.logger.error("Agent command error", {
-              processId,
-              error: formatError(error),
+        let spawnedProcessId: number | undefined;
+        const watchdog = createIdleWatchdog({
+          timeoutMs: watchdogTimeoutMs,
+          logger: this.runtime.logger,
+          onTimeout: async () => {
+            const durationMs = this.getProcessDurationMs(input.threadChatId);
+            this.runtime.logger.warn("Idle timeout reached, killing process", {
+              agentName,
+              processId: spawnedProcessId,
+              watchdogTimeoutMs,
             });
-          },
-          onClose: (code) => {
-            watchdog.clear();
-            this.handleProcessClose({
-              agent: agentName,
-              exitCode: code,
-              processId,
+            this.addMessageToBuffer({
+              agent: input.agent,
+              message: {
+                type: "result",
+                subtype: "success",
+                total_cost_usd: 0,
+                duration_ms: durationMs,
+                duration_api_ms: durationMs,
+                is_error: true,
+                num_turns: 1,
+                result: `${agentName} error: no output for ${watchdogTimeoutMs / 1000}s; process killed`,
+                session_id:
+                  this.activeProcesses.get(input.threadChatId)?.sessionId ?? "",
+              },
+              threadId: input.threadId,
               threadChatId: input.threadChatId,
+              token: input.token,
             });
-            this.flushMessageBuffer();
-            resolve();
+            this.killActiveProcess(input.threadChatId);
+            await this.flushMessageBuffer();
           },
-        },
-      );
-
-      this.runtime.logger.info("Spawned agent process", {
-        agentName,
-        processId,
-      });
-      if (processId) {
-        spawnedProcessId = processId;
-        this.updateActiveProcessState(input.threadChatId, {
-          processId,
-          pollInterval,
         });
-        watchdog.reset();
-      }
+
+        const { processId, pollInterval } = this.runtime.spawnCommandLine(
+          command,
+          {
+            env: {
+              ...process.env,
+              ...env,
+              DAEMON_TOKEN: input.token,
+            },
+            onStdoutLine: (line) => {
+              if (line) {
+                watchdog.reset();
+                onStdoutLine(line);
+              }
+            },
+            onStderr: (line) => {
+              watchdog.reset();
+              this.onProcessStderr(agentName, line, input.threadChatId);
+            },
+            onError: (error: Error) => {
+              this.runtime.logger.error("Agent command error", {
+                processId,
+                error: formatError(error),
+              });
+            },
+            onClose: (code) => {
+              watchdog.clear();
+              this.handleProcessClose({
+                agent: agentName,
+                exitCode: code,
+                processId,
+                threadChatId: input.threadChatId,
+              });
+              this.flushMessageBuffer();
+              resolve();
+            },
+          },
+        );
+
+        this.runtime.logger.info("Spawned agent process", {
+          agentName,
+          processId,
+        });
+        if (processId) {
+          spawnedProcessId = processId;
+          this.updateActiveProcessState(input.threadChatId, {
+            processId,
+            pollInterval,
+          });
+          watchdog.reset();
+        }
+      });
+
+      span.setStatus({ code: 1 /* OK */ });
+      span.end();
+      return result;
     });
   }
 
@@ -480,66 +490,68 @@ export class FennecDaemon {
     input: DaemonMessageClaude,
     adapter: import("./adapter.types.js").IAgentAdapter,
   ): Promise<void> {
-    // Allow adapter to do pre-spawn cleanup (e.g. fix session logs)
-    if (adapter.onProcessKilled && input.sessionId) {
-      await adapter.onProcessKilled(this.runtime, input.sessionId);
-    }
+    return withSpan("daemon.stream", async () => {
+      // Allow adapter to do pre-spawn cleanup (e.g. fix session logs)
+      if (adapter.onProcessKilled && input.sessionId) {
+        await adapter.onProcessKilled(this.runtime, input.sessionId);
+      }
 
-    const command = await adapter.buildCommand({
-      runtime: this.runtime,
-      prompt: input.prompt,
-      sessionId: input.sessionId,
-      model: input.model,
-      mcpConfigPath: this.mcpConfigPath ?? null,
-      permissionMode: input.permissionMode,
-      systemPrompt: input.systemPrompt,
-    });
+      const command = await adapter.buildCommand({
+        runtime: this.runtime,
+        prompt: input.prompt,
+        sessionId: input.sessionId,
+        model: input.model,
+        mcpConfigPath: this.mcpConfigPath ?? null,
+        permissionMode: input.permissionMode,
+        systemPrompt: input.systemPrompt,
+      });
 
-    const adapterEnv = adapter.getEnvVars(this.runtime);
+      const adapterEnv = adapter.getEnvVars(this.runtime);
 
-    return this.spawnAgentProcess({
-      agentName: adapter.agentType,
-      input,
-      command,
-      env: adapterEnv,
-      onStdoutLine: (line) => {
-        const outputMessage = adapter.parseOutput(line);
-        if (!outputMessage) {
-          this.runtime.logger.error("Failed to parse agent output line", {
-            line,
-            agentType: adapter.agentType,
-          });
-          return;
-        }
-        const sessionId = outputMessage.session_id as string | undefined;
-        if (sessionId) {
-          const isInit =
-            outputMessage.type === "system" &&
-            (outputMessage as Record<string, unknown>).subtype === "init";
-          if (isInit) {
-            this.runtime.logger.info("Captured session_id from init event", {
+      return this.spawnAgentProcess({
+        agentName: adapter.agentType,
+        input,
+        command,
+        env: adapterEnv,
+        onStdoutLine: (line) => {
+          const outputMessage = adapter.parseOutput(line);
+          if (!outputMessage) {
+            this.runtime.logger.error("Failed to parse agent output line", {
+              line,
+              agentType: adapter.agentType,
+            });
+            return;
+          }
+          const sessionId = outputMessage.session_id as string | undefined;
+          if (sessionId) {
+            const isInit =
+              outputMessage.type === "system" &&
+              (outputMessage as Record<string, unknown>).subtype === "init";
+            if (isInit) {
+              this.runtime.logger.info("Captured session_id from init event", {
+                sessionId,
+                threadChatId: input.threadChatId,
+              });
+            }
+            this.updateActiveProcessState(input.threadChatId, {
               sessionId,
-              threadChatId: input.threadChatId,
+              isWorking: true,
             });
           }
-          this.updateActiveProcessState(input.threadChatId, {
-            sessionId,
-            isWorking: true,
+          if (outputMessage.type === "result") {
+            this.updateActiveProcessState(input.threadChatId, {
+              isCompleted: true,
+            });
+          }
+          this.addMessageToBuffer({
+            agent: "claudeCode",
+            message: outputMessage as import("./shared.js").ClaudeMessage,
+            threadId: input.threadId,
+            threadChatId: input.threadChatId,
+            token: input.token,
           });
-        }
-        if (outputMessage.type === "result") {
-          this.updateActiveProcessState(input.threadChatId, {
-            isCompleted: true,
-          });
-        }
-        this.addMessageToBuffer({
-          agent: "claudeCode",
-          message: outputMessage as import("./shared.js").ClaudeMessage,
-          threadId: input.threadId,
-          threadChatId: input.threadChatId,
-          token: input.token,
-        });
-      },
+        },
+      });
     });
   }
 
@@ -603,6 +615,10 @@ export class FennecDaemon {
 
   /** Send all buffered messages to the API */
   private async flushMessageBuffer(): Promise<void> {
+    return withSpan("daemon.deliver", () => this._flushMessageBufferInner());
+  }
+
+  private async _flushMessageBufferInner(): Promise<void> {
     if (this.isFlushInProgress) {
       this.pendingFlushRequired = true;
       return;
