@@ -5,7 +5,7 @@
 - Epic: [E40 - Daemon as Stateless Gateway](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 42 Day 3-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Verify the full gateway pipeline end-to-end: API server dispatches execution req
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `e2e/gateway/` (5 test files, mock-claude.ts, harness.ts, vitest.config.ts)
+- Tests pass: 10 passed, 1 skipped (E2B — no credentials), 44 unit tests still pass
+- Build clean: `pnpm typecheck` passes
+- Acceptance: core criteria verified — mock CLI, happy path, resume, agent crash, capacity, E2B skip; full DB-level E2E deferred to E41-S02

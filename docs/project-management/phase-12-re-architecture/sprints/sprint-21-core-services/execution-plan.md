@@ -70,7 +70,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 - [x] [E40-S04 - Process Lifecycle](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s04-agent-process-lifecycle-management/tasks.md)
   - Process manager, session tracking, restart logic
 
-- [ ] [E40-S05 - Integration Testing](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s05-integration-testing/tasks.md)
+- [x] [E40-S05 - Integration Testing](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s05-integration-testing/tasks.md)
   - Docker + E2B integration tests, chaos testing
 
 ### Track E (continued)

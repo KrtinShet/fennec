@@ -17,13 +17,13 @@ HIGH — Prerequisite for independent daemon scaling and multi-runtime support (
 
 ## Stories
 
-| Story ID | Story                                                                                                                 | Sprint    | Planned Window  | Status      |
-| -------- | --------------------------------------------------------------------------------------------------------------------- | --------- | --------------- | ----------- |
-| E40-S01  | [Design Stateless Daemon Gateway Architecture](./stories/story-e40-s01-design-stateless-daemon-gateway/README.md)     | Sprint 21 | Week 41 Day 1-2 | Done        |
-| E40-S02  | [Implement Daemon Gateway Service](./stories/story-e40-s02-implement-daemon-gateway-service/README.md)                | Sprint 21 | Week 41 Day 2-4 | Done        |
-| E40-S03  | [Refactor Sandbox to Pure Execution Environment](./stories/story-e40-s03-refactor-sandbox-pure-environment/README.md) | Sprint 21 | Week 41 Day 3-5 | Done        |
-| E40-S04  | [Agent Process Lifecycle Management](./stories/story-e40-s04-agent-process-lifecycle-management/README.md)            | Sprint 21 | Week 42 Day 1-3 | Done        |
-| E40-S05  | [Integration Testing](./stories/story-e40-s05-integration-testing/README.md)                                          | Sprint 21 | Week 42 Day 3-5 | Not Started |
+| Story ID | Story                                                                                                                 | Sprint    | Planned Window  | Status |
+| -------- | --------------------------------------------------------------------------------------------------------------------- | --------- | --------------- | ------ |
+| E40-S01  | [Design Stateless Daemon Gateway Architecture](./stories/story-e40-s01-design-stateless-daemon-gateway/README.md)     | Sprint 21 | Week 41 Day 1-2 | Done   |
+| E40-S02  | [Implement Daemon Gateway Service](./stories/story-e40-s02-implement-daemon-gateway-service/README.md)                | Sprint 21 | Week 41 Day 2-4 | Done   |
+| E40-S03  | [Refactor Sandbox to Pure Execution Environment](./stories/story-e40-s03-refactor-sandbox-pure-environment/README.md) | Sprint 21 | Week 41 Day 3-5 | Done   |
+| E40-S04  | [Agent Process Lifecycle Management](./stories/story-e40-s04-agent-process-lifecycle-management/README.md)            | Sprint 21 | Week 42 Day 1-3 | Done   |
+| E40-S05  | [Integration Testing](./stories/story-e40-s05-integration-testing/README.md)                                          | Sprint 21 | Week 42 Day 3-5 | Done   |
 
 ## Progress Snapshot
 
@@ -31,7 +31,7 @@ HIGH — Prerequisite for independent daemon scaling and multi-runtime support (
 - [x] E40-S02 Implement Daemon Gateway Service
 - [x] E40-S03 Refactor Sandbox to Pure Execution Environment
 - [x] E40-S04 Agent Process Lifecycle Management
-- [ ] E40-S05 Integration Testing
+- [x] E40-S05 Integration Testing
 
 ## Story Folder
 
