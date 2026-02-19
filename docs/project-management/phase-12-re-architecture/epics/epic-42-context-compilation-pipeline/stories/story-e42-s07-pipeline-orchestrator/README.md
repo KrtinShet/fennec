@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -26,3 +26,10 @@ Build the pipeline orchestrator that composes all context sources (thread histor
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/context-pipeline/orchestrator.ts`
+- Tests: `apps/api/src/__tests__/context-pipeline/orchestrator.test.ts` (28 tests passing)
+- Build clean: `pnpm test` — 298 API tests passing
+- Acceptance: all criteria verified

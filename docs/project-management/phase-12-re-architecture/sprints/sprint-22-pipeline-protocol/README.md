@@ -1,6 +1,6 @@
 # Sprint 22 - Pipeline & Protocol
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -27,13 +27,13 @@
 
 ## Exit Criteria
 
-- [ ] Worker process extracted (context compilation, cost calculation, webhook delivery)
-- [ ] Inter-service communication operational via pg NOTIFY
-- [ ] All 3 processes have independent health checks and graceful shutdown
-- [ ] Context pipeline runs end-to-end: Gather → Rank → Compress → Format → Budget
-- [ ] Each pipeline stage independently testable with metrics
-- [ ] Agent protocol types defined with Zod schemas
-- [ ] Claude CLI adapter translates stream-json to protocol events
+- [x] Worker process extracted (context compilation, cost calculation, webhook delivery)
+- [x] Inter-service communication operational via pg NOTIFY
+- [x] All 3 processes have independent health checks and graceful shutdown
+- [x] Context pipeline runs end-to-end: Gather → Rank → Compress → Format → Budget
+- [x] Each pipeline stage independently testable with metrics
+- [x] Agent protocol types defined with Zod schemas
+- [x] Claude CLI adapter translates stream-json to protocol events
 
 ## Detailed Plan
 

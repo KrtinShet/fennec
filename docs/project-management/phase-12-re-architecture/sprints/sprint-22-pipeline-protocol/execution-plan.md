@@ -79,8 +79,8 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track F
 
-- [ ] [E42-S07 - Pipeline Metrics](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s07-pipeline-metrics-quality/tasks.md)
-  - Stage timing, quality scoring, A/B testing hooks, Grafana panels
+- [x] [E42-S07 - Pipeline Orchestrator](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s07-pipeline-orchestrator/tasks.md)
+  - Top-level orchestrator: parallel source compilation, cache, budget enforcement, telemetry, feature flag
 
 ## Sprint Cadence
 
