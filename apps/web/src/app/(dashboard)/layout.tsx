@@ -14,7 +14,6 @@ import { ProjectGate } from "@/components/project-gate";
 import { UserMenu } from "@/components/user-menu";
 import { getSession } from "@/lib/auth-server";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 
 export default async function DashboardLayout({
   children,
@@ -24,9 +23,6 @@ export default async function DashboardLayout({
   const session = await getSession();
 
   if (!session) {
-    // Clear stale session cookie to prevent redirect loops
-    const cookieStore = await cookies();
-    cookieStore.delete("better-auth.session_token");
     redirect("/login");
   }
 

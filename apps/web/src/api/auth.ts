@@ -85,6 +85,9 @@ export function useLinkSocial() {
   return useMutation({
     mutationFn: async (data: { provider: "github"; callbackURL: string }) => {
       const res = await authClient.linkSocial(data);
+      if (res.data?.url) {
+        window.location.href = res.data.url;
+      }
       return res;
     },
   });
