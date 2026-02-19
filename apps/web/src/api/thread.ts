@@ -7,6 +7,7 @@ import type { ExtendedThread, ThreadType, AgentType } from "@/types/chat";
 import type { StreamingMessage } from "@/hooks/use-thread-stream";
 import { apiClient } from "@/lib/client";
 import { queryKeys } from "@/api/query-keys";
+import { createOptimisticListMutation } from "@/lib/optimistic";
 
 // ----------------------------------------------------------------------
 
@@ -193,15 +194,31 @@ export function useThreadMessages(threadId: string) {
 export function useSendMessage(threadId: string) {
   const queryClient = useQueryClient();
 
+  type SendVars = {
+    content: string;
+    attachments?: MessageAttachment[];
+    threadType?: ThreadType;
+  };
+
+  const optimistic = createOptimisticListMutation<Message, SendVars>({
+    queryClient,
+    queryKey: queryKeys.messages.list(threadId),
+    updater: (messages, { content, attachments }) => [
+      ...messages,
+      {
+        id: `optimistic-${Date.now()}`,
+        threadId,
+        role: "user" as const,
+        content,
+        createdAt: new Date().toISOString(),
+        messageType: "text" as const,
+        attachments,
+      },
+    ],
+  });
+
   return useMutation({
-    mutationFn: async ({
-      content,
-      attachments,
-    }: {
-      content: string;
-      attachments?: MessageAttachment[];
-      threadType?: ThreadType;
-    }) => {
+    mutationFn: async ({ content, attachments }: SendVars) => {
       await apiClient<{ data: Message }>(`/api/threads/${threadId}/messages`, {
         method: "POST",
         body: JSON.stringify({
@@ -211,11 +228,9 @@ export function useSendMessage(threadId: string) {
         }),
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.messages.list(threadId),
-      });
-    },
+    onMutate: optimistic.onMutate,
+    onError: optimistic.onError,
+    onSettled: optimistic.onSettled,
   });
 }
 
@@ -256,17 +271,21 @@ export function useUpdateThread(projectId: string) {
 export function useDeleteThread(projectId: string) {
   const queryClient = useQueryClient();
 
+  const optimistic = createOptimisticListMutation<ExtendedThread, string>({
+    queryClient,
+    queryKey: queryKeys.threads.list(projectId),
+    updater: (threads, threadId) => threads.filter((t) => t.id !== threadId),
+  });
+
   return useMutation({
     mutationFn: async (threadId: string) => {
       await apiClient(`/api/projects/${projectId}/threads/${threadId}`, {
         method: "DELETE",
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.threads.list(projectId),
-      });
-    },
+    onMutate: optimistic.onMutate,
+    onError: optimistic.onError,
+    onSettled: optimistic.onSettled,
   });
 }
 
@@ -274,6 +293,15 @@ export function useDeleteThread(projectId: string) {
 
 export function useArchiveThread(projectId: string) {
   const queryClient = useQueryClient();
+
+  const optimistic = createOptimisticListMutation<ExtendedThread, string>({
+    queryClient,
+    queryKey: queryKeys.threads.list(projectId),
+    updater: (threads, threadId) =>
+      threads.map((t) =>
+        t.id === threadId ? { ...t, status: "archived" as const } : t,
+      ),
+  });
 
   return useMutation({
     mutationFn: async (threadId: string) => {
@@ -284,11 +312,9 @@ export function useArchiveThread(projectId: string) {
         },
       );
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.threads.list(projectId),
-      });
-    },
+    onMutate: optimistic.onMutate,
+    onError: optimistic.onError,
+    onSettled: optimistic.onSettled,
   });
 }
 
@@ -297,8 +323,27 @@ export function useArchiveThread(projectId: string) {
 export function useDispatchMessage(threadId: string) {
   const queryClient = useQueryClient();
 
+  type DispatchVars = { content: string };
+
+  const optimistic = createOptimisticListMutation<Message, DispatchVars>({
+    queryClient,
+    queryKey: queryKeys.messages.list(threadId),
+    updater: (messages, { content }) => [
+      ...messages,
+      {
+        id: `optimistic-${Date.now()}`,
+        threadId,
+        role: "user" as const,
+        content,
+        createdAt: new Date().toISOString(),
+        messageType: "text" as const,
+      },
+    ],
+    invalidateKeys: [queryKeys.threads.detail(threadId)],
+  });
+
   return useMutation({
-    mutationFn: async ({ content }: { content: string }) => {
+    mutationFn: async ({ content }: DispatchVars) => {
       const res = await apiClient<{
         data: {
           message: Message;
@@ -311,14 +356,9 @@ export function useDispatchMessage(threadId: string) {
       });
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.messages.list(threadId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.threads.detail(threadId),
-      });
-    },
+    onMutate: optimistic.onMutate,
+    onError: optimistic.onError,
+    onSettled: optimistic.onSettled,
   });
 }
 
@@ -333,7 +373,24 @@ export function useCompleteThread() {
         method: "POST",
       });
     },
-    onSuccess: (_data, threadId) => {
+    onMutate: async (threadId: string) => {
+      const queryKey = queryKeys.threads.detail(threadId);
+      await queryClient.cancelQueries({ queryKey });
+      const previousData = queryClient.getQueryData<ExtendedThread>(queryKey);
+      queryClient.setQueryData<ExtendedThread>(queryKey, (old) =>
+        old ? { ...old, status: "complete" as const } : old,
+      );
+      return { previousData, threadId };
+    },
+    onError: (_error, _threadId, context) => {
+      if (context?.previousData !== undefined) {
+        queryClient.setQueryData(
+          queryKeys.threads.detail(context.threadId),
+          context.previousData,
+        );
+      }
+    },
+    onSettled: (_data, _error, threadId) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.threads.detail(threadId),
       });
