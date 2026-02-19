@@ -13,7 +13,7 @@ const ExecutionRequestSchema = z.object({
   turnId: z.string().nullable(),
   taskId: z.string().nullable(),
   workspaceId: z.string().min(1),
-  sandboxId: z.string().min(1),
+  sandboxId: z.string(),
   sessionId: z.string().nullable(),
   model: z.enum(["sonnet", "opus", "haiku"]),
   systemPrompt: z.string(),
