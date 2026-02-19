@@ -10,7 +10,6 @@ import {
   useMemo,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/api/query-keys";
 import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
 import {
   createThreadConnection as createThreadConn,
@@ -21,6 +20,12 @@ import {
   handleQueryInvalidation,
   type QueryInvalidationMessage,
 } from "@/lib/query-invalidation";
+import {
+  handleThreadUpdateCache,
+  handleTaskUpdateCache,
+  handleSprintUpdateCache,
+} from "@/lib/cache-invalidation-map";
+import type { ThreadUpdateEvent, TaskUpdateEvent } from "@fennec/realtime";
 import { useSession } from "@/api/auth";
 
 // ─── Types ───────────────────────────────────────────────────
@@ -67,15 +72,21 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
 
     const unsubStatus = conn.onStatusChange(setUserConnectionStatus);
 
-    // React Query invalidation on user-level events
-    const unsubThread = conn.subscribe("thread_update", () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.threads.all() });
-    });
-    const unsubTask = conn.subscribe("task_update", () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
-    });
+    // Granular React Query cache invalidation on user-level events
+    const unsubThread = conn.subscribe<ThreadUpdateEvent>(
+      "thread_update",
+      (event) => {
+        handleThreadUpdateCache(queryClient, event);
+      },
+    );
+    const unsubTask = conn.subscribe<TaskUpdateEvent>(
+      "task_update",
+      (event) => {
+        handleTaskUpdateCache(queryClient, event);
+      },
+    );
     const unsubSprint = conn.subscribe("sprint_update", () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.sprints.all() });
+      handleSprintUpdateCache(queryClient);
     });
 
     // Server-pushed query invalidation (replaces polling)

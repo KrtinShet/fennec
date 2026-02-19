@@ -1,79 +1,54 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useWebSocket } from "@/contexts/websocket-context";
-import type { RealtimeEvent, RealtimeEventType } from "@/types/realtime-events";
-import type { TaskStatus } from "@/types/task";
-import type { ActivityType } from "@/types/activity";
-import type { UserEvent } from "@fennec/realtime";
-
-interface UseRealtimeEventsOptions {
-  /** Maximum number of events to keep in history. Defaults to 50. */
-  maxHistory?: number;
-}
-
-interface UseRealtimeEventsResult {
-  /** Full event history (newest first), capped at maxHistory. */
-  events: RealtimeEvent[];
-  /** The most recently received event, or null if none yet. */
-  latestEvent: RealtimeEvent | null;
-  /** Clear the event history. */
-  clear: () => void;
-}
+import {
+  handleThreadUpdateCache,
+  handleTaskUpdateCache,
+  handleSprintUpdateCache,
+} from "@/lib/cache-invalidation-map";
+import type {
+  ThreadUpdateEvent,
+  TaskUpdateEvent,
+  UserEvent,
+} from "@fennec/realtime";
 
 /**
- * Subscribe to real-time events by type via user WebSocket channel.
+ * Pure dispatch hook: subscribes to user-level WebSocket events and
+ * routes them to targeted React Query cache operations.
+ *
+ * Maintains NO local useState — all state lives in the React Query cache.
+ * Mount once at app level (already handled by WebSocketProvider for core events).
+ * This hook is available for components that need additional event-driven side effects.
  */
 export function useRealtimeEvents(
-  eventType: RealtimeEventType | "*",
-  options?: UseRealtimeEventsOptions,
-): UseRealtimeEventsResult {
-  const maxHistory = options?.maxHistory ?? 50;
+  eventType: string | "*",
+  onEvent?: (event: UserEvent) => void,
+): void {
   const { subscribeUser } = useWebSocket();
-  const [events, setEvents] = useState<RealtimeEvent[]>([]);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    const mapUserEvent = (ue: UserEvent): RealtimeEvent | null => {
-      switch (ue.type) {
+    const unsub = subscribeUser<UserEvent>(eventType, (event) => {
+      // Dispatch cache invalidation based on event type
+      switch (event.type) {
+        case "thread_update":
+          handleThreadUpdateCache(queryClient, event as ThreadUpdateEvent);
+          break;
         case "task_update":
-          return {
-            type: "task_status_change",
-            taskId: ue.taskId,
-            from: ((ue.oldValue as string) ?? "pending") as TaskStatus,
-            to: ((ue.newValue as string) ?? "pending") as TaskStatus,
-            timestamp: ue.timestamp,
-          };
-        case "notification":
-          return {
-            type: "activity_event",
-            activityType: "system_event" as ActivityType,
-            title: ue.title,
-            description: ue.message,
-            timestamp: ue.timestamp,
-          };
-        default:
-          return null;
+          handleTaskUpdateCache(queryClient, event as TaskUpdateEvent);
+          break;
+        case "sprint_update":
+          handleSprintUpdateCache(queryClient);
+          break;
+        // notification and query_invalidation are handled by WebSocketProvider
       }
-    };
 
-    const unsub = subscribeUser<UserEvent>(
-      eventType === "*" ? "*" : eventType,
-      (ue) => {
-        const mapped = mapUserEvent(ue);
-        if (!mapped) return;
-        if (eventType !== "*" && mapped.type !== eventType) return;
-        setEvents((prev) => [mapped, ...prev].slice(0, maxHistory));
-      },
-    );
+      // Forward to optional callback for component-specific side effects
+      onEvent?.(event);
+    });
 
     return unsub;
-  }, [eventType, maxHistory, subscribeUser]);
-
-  const latestEvent = events[0] ?? null;
-
-  const clear = useCallback(() => {
-    setEvents([]);
-  }, []);
-
-  return { events, latestEvent, clear };
+  }, [eventType, subscribeUser, queryClient, onEvent]);
 }
