@@ -1,6 +1,6 @@
 # E46 - Frontend State Simplification
 
-**Status**: Not Started
+**Status**: Done
 **Priority**: MEDIUM
 **Sprints**: SPR-23, SPR-24
 **Phase**: 12 (Re-Architecture)
@@ -62,17 +62,17 @@ Context Providers (3, down from 6)
 
 ## Stories
 
-| Story                                                                        | Title                                 | Sprints               | Status      |
-| ---------------------------------------------------------------------------- | ------------------------------------- | --------------------- | ----------- |
-| [E46-S01](./stories/story-e46-s01-state-audit/README.md)                     | State Audit                           | SPR-23 D1-2           | Done        |
-| [E46-S02](./stories/story-e46-s02-query-key-normalization/README.md)         | Query Key Normalization               | SPR-23 D3-5           | Done        |
-| [E46-S03](./stories/e46-s03-eliminate-streaming-state-duplication/README.md) | Eliminate Streaming State Duplication | SPR-23 D5 – SPR-24 D1 | Not Started |
-| [E46-S04](./stories/e46-s04-consolidate-context-providers/README.md)         | Consolidate Context Providers         | SPR-24 D2-3           | Not Started |
-| [E46-S04b](./stories/story-e46-s04-task-state-consolidation/README.md)       | Task State Consolidation              | SPR-24 D1-2           | Done        |
-| [E46-S05](./stories/e46-s05-remove-localstorage-persistence/README.md)       | Remove localStorage Persistence       | SPR-24 D4-5           | Not Started |
-| [E46-S05b](./stories/story-e46-s05-optimistic-update-patterns/README.md)     | Optimistic Update Patterns            | SPR-24                | Done        |
-| [E46-S06](./stories/story-e46-s06-suspense-error-boundaries/README.md)       | Suspense & Error Boundaries           | SPR-24                | Done        |
-| [E46-S07](./stories/story-e46-s07-realtime-cache-invalidation/README.md)     | Realtime Cache Invalidation           | SPR-24                | Done        |
+| Story                                                                        | Title                                 | Sprints               | Status |
+| ---------------------------------------------------------------------------- | ------------------------------------- | --------------------- | ------ |
+| [E46-S01](./stories/story-e46-s01-state-audit/README.md)                     | State Audit                           | SPR-23 D1-2           | Done   |
+| [E46-S02](./stories/story-e46-s02-query-key-normalization/README.md)         | Query Key Normalization               | SPR-23 D3-5           | Done   |
+| [E46-S03](./stories/e46-s03-eliminate-streaming-state-duplication/README.md) | Eliminate Streaming State Duplication | SPR-23 D5 – SPR-24 D1 | Done   |
+| [E46-S04](./stories/e46-s04-consolidate-context-providers/README.md)         | Consolidate Context Providers         | SPR-24 D2-3           | Done   |
+| [E46-S04b](./stories/story-e46-s04-task-state-consolidation/README.md)       | Task State Consolidation              | SPR-24 D1-2           | Done   |
+| [E46-S05](./stories/e46-s05-remove-localstorage-persistence/README.md)       | Remove localStorage Persistence       | SPR-24 D4-5           | Done   |
+| [E46-S05b](./stories/story-e46-s05-optimistic-update-patterns/README.md)     | Optimistic Update Patterns            | SPR-24                | Done   |
+| [E46-S06](./stories/story-e46-s06-suspense-error-boundaries/README.md)       | Suspense & Error Boundaries           | SPR-24                | Done   |
+| [E46-S07](./stories/story-e46-s07-realtime-cache-invalidation/README.md)     | Realtime Cache Invalidation           | SPR-24                | Done   |
 
 ## Acceptance Criteria
 
