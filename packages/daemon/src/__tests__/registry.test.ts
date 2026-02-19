@@ -1,15 +1,20 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   RuntimeRegistry,
   StubAgentRuntime,
   createDefaultRegistry,
 } from "../registry.js";
-import type { AgentRuntime, AgentCapabilities } from "@fennec/types";
+import type {
+  AgentRuntime,
+  AgentCapabilities,
+  HealthStatus,
+} from "@fennec/types";
 
 // ─── Helpers ────────────────────────────────────────────────────────
 
 function createMockRuntime(
   overrides?: Partial<AgentCapabilities>,
+  healthResult?: HealthStatus,
 ): AgentRuntime {
   const caps: AgentCapabilities = {
     streaming: true,
@@ -20,11 +25,15 @@ function createMockRuntime(
     supportedModels: ["test-model"],
     ...overrides,
   };
-  return {
+  const runtime: AgentRuntime = {
     getCapabilities: () => caps,
     kill: vi.fn().mockResolvedValue(undefined),
     spawn: vi.fn(),
-  } as unknown as AgentRuntime;
+  };
+  if (healthResult) {
+    runtime.checkHealth = vi.fn().mockResolvedValue(healthResult);
+  }
+  return runtime;
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────
@@ -96,10 +105,6 @@ describe("RuntimeRegistry", () => {
     it("throws when requested type and claude are both missing", () => {
       const registry = new RuntimeRegistry();
       registry.register("gemini", () => createMockRuntime());
-      // gemini is registered but not claude, and we ask for codex
-      // Should fall back to claude, but claude not registered
-      // Actually, it should try the factory for "codex" first (not found),
-      // then try claude fallback (not found), then throw
       expect(() => registry.resolve("codex")).toThrow();
     });
   });
@@ -165,7 +170,7 @@ describe("RuntimeRegistry", () => {
     });
   });
 
-  describe("healthCheck", () => {
+  describe("healthCheck (legacy)", () => {
     it("reports healthy runtimes that can instantiate and report capabilities", async () => {
       const registry = new RuntimeRegistry();
       registry.register("claude", () => createMockRuntime());
@@ -191,6 +196,201 @@ describe("RuntimeRegistry", () => {
       expect(result.unhealthy[0]!.error).toContain("Gemini API key missing");
     });
   });
+
+  describe("periodic health checks", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("runs health checks and marks runtimes healthy", async () => {
+      const registry = new RuntimeRegistry({ warn: vi.fn(), info: vi.fn() });
+      const healthyResult: HealthStatus = {
+        healthy: true,
+        latencyMs: 10,
+        lastChecked: new Date(),
+        runtimeVersion: "1.0",
+      };
+      registry.register("claude", () =>
+        createMockRuntime(undefined, healthyResult),
+      );
+
+      await registry.runHealthChecks();
+
+      const statuses = registry.getHealthStatuses();
+      expect(statuses).toHaveLength(1);
+      expect(statuses[0]!.healthy).toBe(true);
+      expect(statuses[0]!.consecutiveFailures).toBe(0);
+    });
+
+    it("marks runtime unhealthy after consecutive failures reach threshold", async () => {
+      const logger = { warn: vi.fn(), info: vi.fn() };
+      const registry = new RuntimeRegistry(logger);
+      registry.register("claude", () => {
+        throw new Error("Binary not found");
+      });
+
+      // Run 3 times (default failureThreshold)
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+
+      const status = registry.getHealthStatus("claude");
+      expect(status!.healthy).toBe(false);
+      expect(status!.consecutiveFailures).toBe(3);
+      expect(status!.error).toContain("Binary not found");
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("now unhealthy"),
+        expect.any(Object),
+      );
+    });
+
+    it("marks runtime healthy after success threshold", async () => {
+      const logger = { warn: vi.fn(), info: vi.fn() };
+      const registry = new RuntimeRegistry(logger);
+
+      // First, make it unhealthy
+      let shouldFail = true;
+      registry.register("claude", () => {
+        if (shouldFail) throw new Error("fail");
+        return createMockRuntime();
+      });
+
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+      expect(registry.getHealthStatus("claude")!.healthy).toBe(false);
+
+      // Now make it succeed
+      shouldFail = false;
+      await registry.runHealthChecks();
+
+      const status = registry.getHealthStatus("claude");
+      expect(status!.healthy).toBe(true);
+      expect(status!.consecutiveSuccesses).toBe(1);
+    });
+
+    it("uses checkHealth when available on the runtime", async () => {
+      const registry = new RuntimeRegistry({ warn: vi.fn(), info: vi.fn() });
+      const checkHealth = vi.fn().mockResolvedValue({
+        healthy: true,
+        latencyMs: 42,
+        lastChecked: new Date(),
+        runtimeVersion: "2.0",
+      });
+      const runtime = createMockRuntime();
+      runtime.checkHealth = checkHealth;
+      registry.register("claude", () => runtime);
+
+      await registry.runHealthChecks();
+
+      expect(checkHealth).toHaveBeenCalled();
+      const status = registry.getHealthStatus("claude");
+      expect(status!.latencyMs).toBe(42);
+    });
+
+    it("handles checkHealth timeout", async () => {
+      const registry = new RuntimeRegistry({ warn: vi.fn(), info: vi.fn() });
+      const runtime = createMockRuntime();
+      runtime.checkHealth = () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                healthy: true,
+                latencyMs: 0,
+                lastChecked: new Date(),
+              }),
+            10000,
+          ),
+        );
+      registry.register("claude", () => runtime);
+
+      // Use a very short timeout
+      registry.startHealthChecks({ timeoutMs: 10, intervalMs: 999999 });
+      // Wait for the initial check to run
+      await new Promise((r) => setTimeout(r, 100));
+      registry.stopHealthChecks();
+
+      const status = registry.getHealthStatus("claude");
+      expect(status!.consecutiveFailures).toBe(1);
+      expect(status!.error).toContain("timed out");
+    });
+
+    it("startHealthChecks and stopHealthChecks manage the interval", () => {
+      const registry = new RuntimeRegistry({ warn: vi.fn(), info: vi.fn() });
+      registry.register("claude", () => createMockRuntime());
+
+      registry.startHealthChecks({ intervalMs: 100000 });
+      registry.stopHealthChecks();
+      // Should not throw and interval should be cleared
+    });
+  });
+
+  describe("automatic failover", () => {
+    it("fails over to claude when requested runtime is unhealthy", async () => {
+      const logger = { warn: vi.fn(), info: vi.fn() };
+      const registry = new RuntimeRegistry(logger);
+      const claudeRuntime = createMockRuntime();
+      registry.register("claude", () => claudeRuntime);
+      registry.register("gemini", () => {
+        throw new Error("Gemini down");
+      });
+
+      // Make gemini unhealthy
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+
+      const resolved = registry.resolve("gemini");
+      expect(resolved).toBe(claudeRuntime);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("unhealthy"),
+        expect.any(Object),
+      );
+    });
+
+    it("fails over to any healthy runtime when claude is also unhealthy", async () => {
+      const logger = { warn: vi.fn(), info: vi.fn() };
+      const registry = new RuntimeRegistry(logger);
+      const codexRuntime = createMockRuntime();
+
+      registry.register("claude", () => {
+        throw new Error("Claude down");
+      });
+      registry.register("gemini", () => {
+        throw new Error("Gemini down");
+      });
+      registry.register("codex", () => codexRuntime);
+
+      // Make claude and gemini unhealthy, codex stays healthy
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+
+      const resolved = registry.resolve("claude");
+      expect(resolved).toBe(codexRuntime);
+    });
+
+    it("throws when no healthy runtimes exist", async () => {
+      const logger = { warn: vi.fn(), info: vi.fn() };
+      const registry = new RuntimeRegistry(logger);
+
+      registry.register("claude", () => {
+        throw new Error("Claude down");
+      });
+      registry.register("gemini", () => {
+        throw new Error("Gemini down");
+      });
+
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+      await registry.runHealthChecks();
+
+      expect(() => registry.resolve("claude")).toThrow(
+        "No healthy runtimes available",
+      );
+    });
+  });
 });
 
 describe("StubAgentRuntime", () => {
@@ -210,6 +410,13 @@ describe("StubAgentRuntime", () => {
     const stub = new StubAgentRuntime("amp");
     const iter = stub.spawn({} as never);
     await expect(iter[Symbol.asyncIterator]().next()).rejects.toThrow("stub");
+  });
+
+  it("reports healthy on checkHealth", async () => {
+    const stub = new StubAgentRuntime("gemini");
+    const result = await stub.checkHealth!();
+    expect(result.healthy).toBe(true);
+    expect(result.runtimeVersion).toBe("stub");
   });
 });
 

@@ -1,10 +1,16 @@
-import type { AgentRuntime, AgentCapabilities } from "@fennec/types";
+import type {
+  AgentRuntime,
+  AgentCapabilities,
+  HealthStatus,
+  HealthCheckConfig,
+} from "@fennec/types";
 import type { AgentType, IAgentAdapter } from "./adapter.types.js";
 import { ClaudeAdapter } from "./adapters/claude.js";
 import { GeminiAdapter } from "./adapters/gemini.js";
 import { CodexAdapter } from "./adapters/codex.js";
 import { AmpAdapter } from "./adapters/amp.js";
 import { OpenCodeAdapter } from "./adapters/opencode.js";
+import { createOpenAIAgentsFactory } from "./adapters/openai-protocol.js";
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -31,37 +37,82 @@ export interface WorkspaceRuntimeConfig {
   defaultAgentType?: AgentType;
 }
 
+/** Tracked health state for a single runtime. */
+export interface RuntimeHealthState {
+  agentType: AgentType;
+  healthy: boolean;
+  latencyMs: number;
+  lastChecked: Date;
+  consecutiveFailures: number;
+  consecutiveSuccesses: number;
+  error?: string;
+  runtimeVersion?: string;
+}
+
+// ─── Default health check config ────────────────────────────────────
+
+const DEFAULT_HEALTH_CONFIG: HealthCheckConfig = {
+  intervalMs: 60_000,
+  timeoutMs: 5_000,
+  failureThreshold: 3,
+  successThreshold: 1,
+};
+
 // ─── RuntimeRegistry ────────────────────────────────────────────────
 
 /**
  * Dynamic registry for AgentRuntime implementations.
  * Supports registration via factory functions, workspace-scoped resolution,
- * and fallback to Claude when a requested runtime is unavailable.
+ * periodic health checks, and automatic failover to healthy alternatives.
  */
 export class RuntimeRegistry {
   private factories = new Map<AgentType, RuntimeFactory>();
   private workspaceConfigs = new Map<string, WorkspaceRuntimeConfig>();
+  private healthStates = new Map<AgentType, RuntimeHealthState>();
+  private healthCheckInterval: ReturnType<typeof setInterval> | null = null;
+  private healthConfig: HealthCheckConfig = { ...DEFAULT_HEALTH_CONFIG };
   private logger: {
     warn: (msg: string, meta?: Record<string, unknown>) => void;
+    info?: (msg: string, meta?: Record<string, unknown>) => void;
   };
 
   constructor(logger?: {
     warn: (msg: string, meta?: Record<string, unknown>) => void;
+    info?: (msg: string, meta?: Record<string, unknown>) => void;
   }) {
     this.logger = logger ?? {
       warn: (msg: string) => console.warn(`[RuntimeRegistry] ${msg}`),
+      info: (msg: string) => console.log(`[RuntimeRegistry] ${msg}`),
     };
   }
 
   /** Register a factory for the given agent type. */
   register(agentType: AgentType, factory: RuntimeFactory): void {
     this.factories.set(agentType, factory);
+    // Initialize health state as healthy (optimistic)
+    this.healthStates.set(agentType, {
+      agentType,
+      healthy: true,
+      latencyMs: 0,
+      lastChecked: new Date(),
+      consecutiveFailures: 0,
+      consecutiveSuccesses: 0,
+    });
   }
 
-  /** Resolve and instantiate an AgentRuntime for the given agent type. */
+  /** Resolve and instantiate an AgentRuntime, with failover for unhealthy runtimes. */
   resolve(agentType: AgentType): AgentRuntime {
     const factory = this.factories.get(agentType);
     if (factory) {
+      // Check health state — if unhealthy, try failover
+      const state = this.healthStates.get(agentType);
+      if (state && !state.healthy) {
+        this.logger.warn(
+          `Runtime '${agentType}' is unhealthy (${state.consecutiveFailures} consecutive failures), attempting failover`,
+          { agentType, error: state.error },
+        );
+        return this.failover(agentType);
+      }
       return factory({ agentType });
     }
 
@@ -77,6 +128,38 @@ export class RuntimeRegistry {
 
     throw new Error(
       `No runtimes registered. Cannot resolve '${agentType}' and no fallback available.`,
+    );
+  }
+
+  /** Find a healthy alternative runtime when the requested one is unhealthy. */
+  private failover(unhealthyType: AgentType): AgentRuntime {
+    // Try claude first if it's not the unhealthy one
+    if (unhealthyType !== "claude") {
+      const claudeState = this.healthStates.get("claude");
+      const claudeFactory = this.factories.get("claude");
+      if (claudeFactory && (!claudeState || claudeState.healthy)) {
+        this.logger.warn(`Failing over from '${unhealthyType}' to 'claude'`, {
+          unhealthyType,
+        });
+        return claudeFactory({ agentType: "claude" });
+      }
+    }
+
+    // Try any other healthy runtime
+    for (const [type, factory] of this.factories) {
+      if (type === unhealthyType) continue;
+      const state = this.healthStates.get(type);
+      if (!state || state.healthy) {
+        this.logger.warn(`Failing over from '${unhealthyType}' to '${type}'`, {
+          unhealthyType,
+          fallbackType: type,
+        });
+        return factory({ agentType: type });
+      }
+    }
+
+    throw new Error(
+      `No healthy runtimes available. '${unhealthyType}' is unhealthy and no fallback is healthy.`,
     );
   }
 
@@ -108,8 +191,139 @@ export class RuntimeRegistry {
     return this.resolve(agentType);
   }
 
+  // ─── Health Check Infrastructure ──────────────────────────────────
+
+  /** Start periodic health checks for all registered runtimes. */
+  startHealthChecks(config?: Partial<HealthCheckConfig>): void {
+    if (this.healthCheckInterval) {
+      this.stopHealthChecks();
+    }
+    this.healthConfig = { ...DEFAULT_HEALTH_CONFIG, ...config };
+
+    // Run immediately, then on interval
+    void this.runHealthChecks();
+    this.healthCheckInterval = setInterval(
+      () => void this.runHealthChecks(),
+      this.healthConfig.intervalMs,
+    );
+  }
+
+  /** Stop periodic health checks. */
+  stopHealthChecks(): void {
+    if (this.healthCheckInterval) {
+      clearInterval(this.healthCheckInterval);
+      this.healthCheckInterval = null;
+    }
+  }
+
+  /** Run health checks for all registered runtimes. */
+  async runHealthChecks(): Promise<void> {
+    const checks = [...this.factories.entries()].map(
+      async ([agentType, factory]) => {
+        const state = this.healthStates.get(agentType) ?? {
+          agentType,
+          healthy: true,
+          latencyMs: 0,
+          lastChecked: new Date(),
+          consecutiveFailures: 0,
+          consecutiveSuccesses: 0,
+        };
+
+        const start = Date.now();
+        try {
+          const runtime = factory({ agentType });
+
+          // Use runtime's checkHealth if available, otherwise just verify capabilities
+          if (runtime.checkHealth) {
+            const result = await Promise.race([
+              runtime.checkHealth(),
+              new Promise<never>((_, reject) =>
+                setTimeout(
+                  () => reject(new Error("Health check timed out")),
+                  this.healthConfig.timeoutMs,
+                ),
+              ),
+            ]);
+            state.latencyMs = result.latencyMs;
+            state.runtimeVersion = result.runtimeVersion;
+            if (!result.healthy) {
+              throw new Error(
+                result.error ?? "Health check reported unhealthy",
+              );
+            }
+          } else {
+            runtime.getCapabilities();
+            state.latencyMs = Date.now() - start;
+          }
+
+          // Success
+          state.consecutiveSuccesses++;
+          state.consecutiveFailures = 0;
+          state.lastChecked = new Date();
+          state.error = undefined;
+
+          const wasUnhealthy = !state.healthy;
+          if (
+            state.consecutiveSuccesses >= this.healthConfig.successThreshold
+          ) {
+            state.healthy = true;
+          }
+          if (wasUnhealthy && state.healthy) {
+            this.log("info", `Runtime '${agentType}' is now healthy`, {
+              agentType,
+            });
+          }
+        } catch (err) {
+          // Failure
+          state.consecutiveFailures++;
+          state.consecutiveSuccesses = 0;
+          state.latencyMs = Date.now() - start;
+          state.lastChecked = new Date();
+          state.error = err instanceof Error ? err.message : String(err);
+
+          const wasHealthy = state.healthy;
+          if (state.consecutiveFailures >= this.healthConfig.failureThreshold) {
+            state.healthy = false;
+          }
+          if (wasHealthy && !state.healthy) {
+            this.logger.warn(
+              `Runtime '${agentType}' is now unhealthy after ${state.consecutiveFailures} consecutive failures`,
+              { agentType, error: state.error },
+            );
+          }
+        }
+
+        this.healthStates.set(agentType, state);
+      },
+    );
+
+    await Promise.allSettled(checks);
+  }
+
+  /** Get health status for all registered runtimes. */
+  getHealthStatuses(): RuntimeHealthState[] {
+    return [...this.healthStates.values()];
+  }
+
+  /** Get health status for a specific runtime. */
+  getHealthStatus(agentType: AgentType): RuntimeHealthState | undefined {
+    return this.healthStates.get(agentType);
+  }
+
+  private log(
+    level: "info" | "warn",
+    msg: string,
+    meta?: Record<string, unknown>,
+  ): void {
+    if (level === "info" && this.logger.info) {
+      this.logger.info(msg, meta);
+    } else {
+      this.logger.warn(msg, meta);
+    }
+  }
+
   /**
-   * Health check: verify all registered runtimes can be instantiated
+   * Legacy health check: verify all registered runtimes can be instantiated
    * and report their capabilities.
    */
   async healthCheck(): Promise<{
@@ -122,7 +336,6 @@ export class RuntimeRegistry {
     for (const agentType of this.factories.keys()) {
       try {
         const runtime = this.resolve(agentType);
-        // Verify the runtime can report capabilities
         runtime.getCapabilities();
         healthy.push(agentType);
       } catch (err) {
@@ -162,6 +375,15 @@ export class StubAgentRuntime implements AgentRuntime {
 
   getCapabilities(): AgentCapabilities {
     return this.capabilities;
+  }
+
+  async checkHealth(): Promise<HealthStatus> {
+    return {
+      healthy: true,
+      latencyMs: 0,
+      lastChecked: new Date(),
+      runtimeVersion: "stub",
+    };
   }
 
   async kill(_sessionId: string): Promise<void> {
@@ -233,6 +455,19 @@ export function createDefaultRegistry(
         supportedModels: ["opencode"],
       }),
   );
+
+  // Register OpenAI Agents adapter if feature flag is set
+  try {
+    const openAIFactory = createOpenAIAgentsFactory();
+    if (openAIFactory) {
+      registry.register("openai", openAIFactory);
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    (logger ?? { warn: console.warn }).warn(
+      `OpenAI Agents adapter skipped: ${msg}`,
+    );
+  }
 
   return registry;
 }
