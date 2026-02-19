@@ -374,6 +374,52 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(jiti@2.6.1)(jsdom@28.0.0(@noble/hashes@2.0.1))(lightningcss@1.30.2)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
+  apps/worker:
+    dependencies:
+      '@fennec/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@fennec/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
+      '@fennec/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@fennec/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
+      '@hono/node-server':
+        specifier: ^1.19.9
+        version: 1.19.9(hono@4.11.9)
+      drizzle-orm:
+        specifier: ^0.43.1
+        version: 0.43.1(@opentelemetry/api@1.9.0)(@types/pg@8.15.6)(gel@2.2.0)(kysely@0.28.11)(pg@8.18.0)(postgres@3.4.8)
+      hono:
+        specifier: ^4.7.0
+        version: 4.11.9
+      pg:
+        specifier: ^8.16.0
+        version: 8.18.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.19.11
+      '@types/pg':
+        specifier: ^8.15.4
+        version: 8.15.6
+      tsup:
+        specifier: ^8.0.0
+        version: 8.5.1(jiti@2.6.1)(postcss@8.5.6)(tsx@4.21.0)(typescript@5.9.3)(yaml@2.8.2)
+      tsx:
+        specifier: ^4.20.0
+        version: 4.21.0
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@opentelemetry/api@1.9.0)(@types/node@22.19.11)(jiti@2.6.1)(jsdom@28.0.0(@noble/hashes@2.0.1))(lightningcss@1.30.2)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
+
   packages/auth:
     dependencies:
       '@fennec/db':
@@ -405,6 +451,9 @@ importers:
 
   packages/daemon:
     dependencies:
+      '@fennec/types':
+        specifier: workspace:*
+        version: link:../types
       nanoid:
         specifier: ^5.1.5
         version: 5.1.6

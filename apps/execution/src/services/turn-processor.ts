@@ -3,6 +3,7 @@ import { thread, threadTurn, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { compileContext } from "./context-compiler";
+import { compileContextOrDelegate } from "../lib/context-bridge";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import { sendExecutionRequest } from "../lib/gateway-client";
 import type { ExecutionRequest } from "@fennec/types";
@@ -296,8 +297,10 @@ export class TurnProcessor {
         });
       }
 
-      // Compile context for dynamic system prompt
-      const compiledCtx = await compileContext({
+      // Compile context for dynamic system prompt.
+      // In distributed mode, this delegates to the worker via pg NOTIFY.
+      // In monolith mode, compiles inline for backward compatibility.
+      const compiledCtx = await compileContextOrDelegate({
         db: this.db,
         workspaceId: threadRow.workspaceId,
         projectId: threadRow.projectId,
