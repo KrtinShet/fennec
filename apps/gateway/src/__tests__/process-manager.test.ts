@@ -220,6 +220,7 @@ describe("ProcessManager", () => {
             requestId: "req-001",
             processId: 12345,
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });
@@ -269,6 +270,7 @@ describe("ProcessManager", () => {
             content: "Hello from Claude",
             role: "assistant",
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });
@@ -296,6 +298,7 @@ describe("ProcessManager", () => {
             toolName: "read_file",
             toolUseId: "tool-123",
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });
@@ -340,6 +343,7 @@ describe("ProcessManager", () => {
             type: "text_delta",
             content: "buffered",
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });
@@ -364,6 +368,7 @@ describe("ProcessManager", () => {
             requestId: "req-001",
             isError: false,
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });
@@ -384,6 +389,7 @@ describe("ProcessManager", () => {
             requestId: "req-001",
             errorMessage: "Agent process exited with code 1",
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });
@@ -446,6 +452,7 @@ describe("ProcessManager", () => {
             errorCode: "AGENT_SPAWN_FAILED",
             errorMessage: "ENOENT",
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
 
@@ -510,6 +517,7 @@ describe("ProcessManager", () => {
             requestId: "req-001",
             errorMessage: "Session killed: test reason",
           }),
+          expect.objectContaining({ threadId: "thread-001" }),
         );
       });
     });

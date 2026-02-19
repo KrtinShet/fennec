@@ -20,6 +20,7 @@ export async function deliverEvent(
   callbackUrl: string,
   token: string,
   event: ExecutionEvent,
+  context?: { threadId: string; threadChatId: string },
 ): Promise<void> {
   let lastError: Error | null = null;
 
@@ -34,7 +35,7 @@ export async function deliverEvent(
           "Content-Type": "application/json",
           "X-Daemon-Token": token,
         },
-        body: JSON.stringify(eventToCallbackBody(event)),
+        body: JSON.stringify(eventToCallbackBody(event, context)),
         signal: controller.signal,
       });
 
@@ -42,7 +43,7 @@ export async function deliverEvent(
 
       if (response.ok) {
         // Flush any buffered events for this session
-        await flushBuffer(event.requestId, callbackUrl, token);
+        await flushBuffer(event.requestId, callbackUrl, token, context);
         return;
       }
 
@@ -91,18 +92,17 @@ export async function deliverEvent(
  * Convert an ExecutionEvent to the daemon-event callback body format
  * expected by the API server's POST /api/daemon-event endpoint.
  */
-function eventToCallbackBody(event: ExecutionEvent): {
+function eventToCallbackBody(
+  event: ExecutionEvent,
+  context?: { threadId: string; threadChatId: string },
+): {
   threadId: string;
   threadChatId: string;
   messages: Array<Record<string, unknown>>;
 } {
-  // The API server expects { threadId, threadChatId, messages }.
-  // We map execution events to the existing daemon message format for backward compat.
-  // The threadChatId is derived from the requestId context.
-  // E40-S04 will provide proper threadId/threadChatId mapping.
   return {
-    threadId: "", // Will be set by E40-S04 when request context is available
-    threadChatId: "",
+    threadId: context?.threadId ?? "",
+    threadChatId: context?.threadChatId ?? "",
     messages: [{ ...event }],
   };
 }
@@ -130,6 +130,7 @@ async function flushBuffer(
   requestId: string,
   callbackUrl: string,
   token: string,
+  context?: { threadId: string; threadChatId: string },
 ): Promise<void> {
   const buffer = eventBuffers.get(requestId);
   if (!buffer || buffer.length === 0) return;
@@ -145,7 +146,7 @@ async function flushBuffer(
           "Content-Type": "application/json",
           "X-Daemon-Token": token,
         },
-        body: JSON.stringify(eventToCallbackBody(event)),
+        body: JSON.stringify(eventToCallbackBody(event, context)),
       });
 
       if (!response.ok) {

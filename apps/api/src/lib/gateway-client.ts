@@ -3,9 +3,12 @@ import type { ExecutionRequest } from "@fennec/types";
 // ─── Configuration ───────────────────────────────────────────────────────
 
 const GATEWAY_URL = process.env.GATEWAY_URL ?? "http://localhost:8890";
-const GATEWAY_SECRET =
-  process.env.GATEWAY_SECRET ?? process.env.DAEMON_SECRET ?? "";
 const REQUEST_TIMEOUT_MS = 10_000;
+
+/** Read gateway secret at call time, not module load time. */
+function getGatewaySecret(): string {
+  return process.env.GATEWAY_SECRET ?? process.env.DAEMON_SECRET ?? "";
+}
 
 // ─── Gateway Client ──────────────────────────────────────────────────────
 
@@ -24,7 +27,7 @@ export async function sendExecutionRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Gateway-Token": GATEWAY_SECRET,
+        "X-Gateway-Token": getGatewaySecret(),
       },
       body: JSON.stringify(request),
       signal: controller.signal,
@@ -77,7 +80,7 @@ export async function sendStopRequest(params: {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Gateway-Token": GATEWAY_SECRET,
+        "X-Gateway-Token": getGatewaySecret(),
       },
       body: JSON.stringify(params),
       signal: controller.signal,

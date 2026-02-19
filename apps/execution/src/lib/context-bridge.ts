@@ -1,5 +1,3 @@
-import { sql } from "drizzle-orm";
-import type { DB } from "./db";
 import {
   compileContext,
   type CompileContextOptions,
@@ -24,27 +22,7 @@ export async function compileContextOrDelegate(
 ): Promise<CompiledContext> {
   const { db, threadId } = options;
 
-  // Check for pre-compiled context in the DB
-  const rows = await db.execute(sql`
-    SELECT compiled_context, context_compiled_at
-    FROM thread
-    WHERE id = ${threadId}
-      AND compiled_context IS NOT NULL
-      AND context_compiled_at IS NOT NULL
-      AND context_compiled_at > NOW() - INTERVAL '10 minutes'
-  `);
-
-  const row = (rows as unknown as Array<Record<string, unknown>>)[0];
-  if (row?.compiled_context) {
-    const cached = row.compiled_context as CompiledContext;
-    if (cached.systemPrompt && cached.tokenEstimate) {
-      console.log(
-        `[context-bridge] Using cached compiled context for thread ${threadId}`,
-      );
-      return cached;
-    }
-  }
-
-  // Fallback: compile inline (monolith mode or cache miss)
+  // Fallback: compile inline (monolith mode)
+  // TODO: In distributed mode, check for pre-compiled context cache on thread
   return compileContext(options);
 }

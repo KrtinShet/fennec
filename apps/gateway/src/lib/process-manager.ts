@@ -13,6 +13,8 @@ import { deliverEvent, clearBuffer } from "./result-delivery";
 export interface AgentSession {
   sessionId: string;
   requestId: string;
+  threadId: string;
+  threadChatId: string;
   pid: number;
   status: "running" | "complete" | "failed";
   startedAt: Date;
@@ -94,6 +96,8 @@ export class ProcessManager {
     this.sessions.set(request.requestId, {
       sessionId: request.sessionId ?? request.requestId,
       requestId: request.requestId,
+      threadId: request.threadId,
+      threadChatId: request.turnId ?? request.taskId ?? request.requestId,
       pid: -1,
       status: "running",
       startedAt: new Date(),
@@ -160,6 +164,7 @@ export class ProcessManager {
         session.callbackUrl,
         session.callbackToken,
         errorEvent,
+        { threadId: session.threadId, threadChatId: session.threadChatId },
       ).catch((deliveryErr) => {
         console.error(
           `[gateway:${sessionId}] Failed to deliver spawn error event:`,
@@ -185,11 +190,10 @@ export class ProcessManager {
       timestamp: new Date().toISOString(),
     };
 
-    void deliverEvent(
-      session.callbackUrl,
-      session.callbackToken,
-      turnStarted,
-    ).catch((err) => {
+    void deliverEvent(session.callbackUrl, session.callbackToken, turnStarted, {
+      threadId: session.threadId,
+      threadChatId: session.threadChatId,
+    }).catch((err) => {
       console.error(
         `[gateway:${sessionId}] Failed to deliver turn_started:`,
         err,
@@ -248,11 +252,10 @@ export class ProcessManager {
       timestamp: new Date().toISOString(),
     };
 
-    void deliverEvent(
-      session.callbackUrl,
-      session.callbackToken,
-      errorEvent,
-    ).catch((err) => {
+    void deliverEvent(session.callbackUrl, session.callbackToken, errorEvent, {
+      threadId: session.threadId,
+      threadChatId: session.threadChatId,
+    }).catch((err) => {
       console.error(
         `[gateway:${session.sessionId}] Failed to deliver kill error event:`,
         err,
@@ -391,6 +394,10 @@ export class ProcessManager {
               session.callbackUrl,
               session.callbackToken,
               event,
+              {
+                threadId: session.threadId,
+                threadChatId: session.threadChatId,
+              },
             ).catch((err) => {
               console.error(
                 `[gateway:${session.sessionId}] Failed to deliver event:`,
@@ -447,6 +454,7 @@ export class ProcessManager {
           session.callbackUrl,
           session.callbackToken,
           completeEvent,
+          { threadId: session.threadId, threadChatId: session.threadChatId },
         ).catch((err) => {
           console.error(
             `[gateway:${session.sessionId}] Failed to deliver turn_complete:`,
@@ -468,6 +476,7 @@ export class ProcessManager {
           session.callbackUrl,
           session.callbackToken,
           errorEvent,
+          { threadId: session.threadId, threadChatId: session.threadChatId },
         ).catch((err) => {
           console.error(
             `[gateway:${session.sessionId}] Failed to deliver exit error:`,

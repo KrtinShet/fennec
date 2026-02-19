@@ -84,11 +84,18 @@ export function useDeleteAccount() {
 export function useLinkSocial() {
   return useMutation({
     mutationFn: async (data: { provider: "github"; callbackURL: string }) => {
-      const res = await authClient.linkSocial(data);
-      if (res.data?.url) {
-        window.location.href = res.data.url;
+      // Direct fetch — the Better Auth client SDK doesn't reliably redirect
+      const res = await fetch("/api/auth/link-social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (json.url) {
+        window.location.href = json.url;
       }
-      return res;
+      return json;
     },
   });
 }
