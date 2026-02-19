@@ -116,7 +116,7 @@ export function useGetFlowRunSteps(flowRunId: string) {
       return res.data;
     },
     enabled: !!flowRunId,
-    refetchInterval: 3000,
+    staleTime: 30_000, // TODO E39: add push invalidation for flow-run-steps
   });
 
   const memoizedValue = useMemo(

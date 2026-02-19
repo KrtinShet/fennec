@@ -56,6 +56,7 @@ import {
 } from "./services/sandbox-manager";
 import { getRealtimeHandler, getChannelManager } from "./lib/realtime";
 import { initEventBus } from "./lib/event-bus";
+import { initWsInvalidation } from "./lib/ws-invalidation";
 
 const app = new Hono<AuthEnv>().basePath("/api");
 
@@ -230,6 +231,14 @@ const server = serve(
     rt.channelManager.startHeartbeat();
     rt.channelManager.startIdleCleanup();
     console.log("WebSocket server ready on /api/ws/*");
+
+    // ─── Event Bus -> WebSocket Invalidation ───────────────────
+    try {
+      const { getEventBus } = await import("./lib/event-bus");
+      initWsInvalidation(getEventBus(), rt.channelManager, getDb());
+    } catch (err) {
+      console.error("[startup] WS invalidation init failed (non-fatal):", err);
+    }
 
     // Start the thread queue processor (async task execution)
     const processor = getQueueProcessor(getDb());

@@ -179,11 +179,18 @@ export interface NotificationEvent {
   timestamp: string;
 }
 
+export interface QueryInvalidationUserEvent {
+  type: "query_invalidation";
+  queryKeys: string[][];
+  timestamp: string;
+}
+
 export type UserEvent =
   | ThreadUpdateEvent
   | TaskUpdateEvent
   | SprintUpdateEvent
-  | NotificationEvent;
+  | NotificationEvent
+  | QueryInvalidationUserEvent;
 
 // ─── Realtime Message Wrapper ───────────────────────────────
 

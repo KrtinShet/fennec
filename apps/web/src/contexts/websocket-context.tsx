@@ -16,6 +16,10 @@ import {
   createUserConnection as createUserConn,
   createSandboxConnection as createSandboxConn,
 } from "@/lib/websocket";
+import {
+  handleQueryInvalidation,
+  type QueryInvalidationMessage,
+} from "@/lib/query-invalidation";
 import { useSession } from "@/api/auth";
 
 // ─── Types ───────────────────────────────────────────────────
@@ -73,11 +77,20 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ["sprints"] });
     });
 
+    // Server-pushed query invalidation (replaces polling)
+    const unsubQueryInvalidation = conn.subscribe<QueryInvalidationMessage>(
+      "query_invalidation",
+      (msg) => {
+        handleQueryInvalidation(queryClient, msg);
+      },
+    );
+
     return () => {
       unsubStatus();
       unsubThread();
       unsubTask();
       unsubSprint();
+      unsubQueryInvalidation();
       conn.close();
       userConnRef.current = null;
     };
