@@ -1,3 +1,8 @@
+import { initTelemetry } from "./lib/telemetry";
+
+// Initialize OpenTelemetry before other imports to ensure auto-instrumentation
+initTelemetry();
+
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";

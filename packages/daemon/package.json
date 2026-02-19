@@ -44,6 +44,11 @@
   },
   "dependencies": {
     "@fennec/types": "workspace:*",
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.212.0",
+    "@opentelemetry/resources": "^2.5.1",
+    "@opentelemetry/sdk-trace-node": "^2.5.1",
+    "@opentelemetry/semantic-conventions": "^1.39.0",
     "nanoid": "^5.1.5",
     "strip-ansi": "^7.1.0",
     "zod": "^3.23.0"
