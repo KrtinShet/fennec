@@ -240,15 +240,28 @@ const server = serve(
       console.error("[startup] WS invalidation init failed (non-fatal):", err);
     }
 
-    // Start the thread queue processor (async task execution)
-    const processor = getQueueProcessor(getDb());
-    processor.start();
+    // ─── Execution Services (monolith mode only) ────────────────
+    // In microservice mode, these run in the execution engine process.
+    const deploymentMode = process.env.FENNEC_DEPLOYMENT_MODE ?? "monolith";
+    if (deploymentMode === "monolith") {
+      // Start the thread queue processor (async task execution)
+      const processor = getQueueProcessor(getDb());
+      processor.start();
 
-    // Start the turn processor (real-time chat)
-    const turnProcessor = getTurnProcessor(getDb());
-    turnProcessor.start();
+      // Start the turn processor (real-time chat)
+      const turnProcessor = getTurnProcessor(getDb());
+      turnProcessor.start();
 
-    // Start sandbox cleanup schedule
-    startCleanupSchedule(getDb());
+      // Start sandbox cleanup schedule
+      startCleanupSchedule(getDb());
+
+      console.log(
+        "[startup] Execution services started (FENNEC_DEPLOYMENT_MODE=monolith)",
+      );
+    } else {
+      console.log(
+        `[startup] Execution services skipped (FENNEC_DEPLOYMENT_MODE=${deploymentMode})`,
+      );
+    }
   },
 );
