@@ -40,7 +40,7 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 ### Track E
 
 - [x] E41-S03 (complete) — Cost calculation, webhook delivery migrated
-- [ ] [E41-S04 - Inter-Service Communication](../../epics/epic-41-domain-service-split/stories/story-e41-s04-inter-service-communication/tasks.md)
+- [x] [E41-S04 - Inter-Service Communication](../../epics/epic-41-domain-service-split/stories/story-e41-s04-inter-service-communication/tasks.md)
   - pg NOTIFY client, trace ID propagation, service discovery
 
 ### Track F

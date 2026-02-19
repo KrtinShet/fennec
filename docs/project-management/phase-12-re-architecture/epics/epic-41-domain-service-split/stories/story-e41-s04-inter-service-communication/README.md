@@ -5,7 +5,7 @@
 - Epic: [E41 - Domain Service Split](../../README.md)
 - Sprint: Sprint 22
 - Planned window: Week 43 Day 2-4
-- Status: In Progress
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,10 @@ Harden the inter-service communication layer: implement robust pg LISTEN/NOTIFY 
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `packages/realtime/src/pg-notify-client.ts`, `packages/utils/src/trace.ts`, `apps/api/src/middleware/trace.ts`, `packages/utils/src/service-registry.ts`, `docs/system-design/cross-service-error-handling.md`
+- Commit: `b68865d` (feat(ipc): implement inter-service communication layer)
+- Typecheck: `pnpm --filter @fennec/realtime typecheck` — clean (pre-existing billing errors in api unrelated)
+- Acceptance: all criteria verified
