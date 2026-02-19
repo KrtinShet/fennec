@@ -27,3 +27,10 @@ Bootstrap OpenTelemetry SDK in `apps/api` and `packages/daemon`. Configure OTLP 
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot
+
+- Commit: `2ed9a38` feat(observability): implement E45-S01 OpenTelemetry setup
+- Tests: 4/4 pass (telemetry.test.ts)
+- Typecheck: clean (no new errors)
+- Files: `apps/api/src/lib/telemetry.ts`, `packages/daemon/src/telemetry.ts`, `containers/tempo/tempo.yaml`, `docker-compose.yml`, `.env.example`
