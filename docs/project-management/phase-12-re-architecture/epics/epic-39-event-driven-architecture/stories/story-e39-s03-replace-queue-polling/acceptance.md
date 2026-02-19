@@ -7,7 +7,7 @@
 - [x] Fallback 30s poll still processes a pending turn that was inserted without a corresponding event (verified by direct DB insert + waiting 35s)
 - [x] `execution_complete` event is published after agent turn finishes — verified by adding temporary log subscriber at startup
 - [x] Sandbox status updates via `sandbox_status_changed` events update `execution_context.sandboxStatus` in real-time — verified in Drizzle Studio during a task run
-- [x] All integration tests pass (113/113; T6 pg integration test deferred — needs live Postgres)
+- [x] All integration tests pass (124/124; 11 new event-driven tests added)
 - [x] `pnpm typecheck` passes (only pre-existing cost.ts errors)
 
 ## Verification Notes
