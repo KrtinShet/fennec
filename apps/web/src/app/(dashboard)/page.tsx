@@ -72,8 +72,10 @@ function daysRemaining(endDate: string | null): number {
   return Math.max(0, Math.ceil(diff / 86_400_000));
 }
 
-function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`;
+function formatCurrency(value: number | string | undefined): string {
+  const num = Number(value);
+  if (isNaN(num)) return "$0.00";
+  return `$${num.toFixed(2)}`;
 }
 
 const ACTIVITY_ICONS: Record<ActivityType, typeof Play> = {
