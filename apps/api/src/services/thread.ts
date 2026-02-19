@@ -345,3 +345,28 @@ export async function createMessage({
   // to avoid dual-dispatch race conditions.
   return { ...message, turnId: null };
 }
+
+// ─── Conversation Aliases (Backward Compat) ──────────────────────────────
+// Import and re-export conversation service functions under the thread module
+// so callers can gradually migrate to the conversation service.
+
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { getConversationsByProject } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { getConversationById } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { getConversationByIdOnly } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { updateConversationByIdOnly } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { createConversation } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { updateConversation } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { deleteConversation } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { archiveConversation } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { createConversationMessage } from "./conversation";
+/** @deprecated Use `import * as ConversationService from "./conversation"` instead */
+export { getMessagesByConversation } from "./conversation";

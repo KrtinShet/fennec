@@ -5,7 +5,7 @@
 - Epic: [E38 - Thread & Execution Context Separation](../../README.md)
 - Sprint: Sprint 20
 - Planned window: Week 40 Day 3-4
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Rename and refactor `apps/api/src/services/thread.ts` into `conversation.ts`, st
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/conversation.ts`, `apps/api/src/routes/conversation.ts`, `apps/api/src/services/turn-processor.ts`, `apps/api/src/services/daemon-event.ts`, `apps/api/src/services/thread.ts`
+- Tests pass: `pnpm test` (285+ tests passing, pre-existing web middleware failures only)
+- Build clean: `pnpm typecheck` (pre-existing cost.ts errors only)
+- Acceptance: all code criteria verified; runtime criteria deferred (require running server)

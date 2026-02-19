@@ -1,5 +1,11 @@
 import { and, eq, gte, sql } from "drizzle-orm";
-import { thread, threadMessage, threadTurn } from "@fennec/db";
+import {
+  thread,
+  threadMessage,
+  threadTurn,
+  conversationExecution,
+  executionContext,
+} from "@fennec/db";
 import type { DB } from "../lib/db";
 import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
 import { toThreadMessageInsert } from "./daemon-event.utils";
@@ -182,9 +188,33 @@ export async function handleDaemonEvent({
     const currentSandboxStatus =
       currentThread?.sandboxStatus as SandboxStatus | null;
 
+    // Try to look up execution_context for this thread via conversation_execution junction.
+    // During migration, threadId maps 1:1 to conversationId.
+    const [ecJunction] = await tx
+      .select({ executionContext: executionContext })
+      .from(conversationExecution)
+      .innerJoin(
+        executionContext,
+        eq(conversationExecution.executionContextId, executionContext.id),
+      )
+      .where(
+        and(
+          eq(conversationExecution.conversationId, threadId),
+          eq(conversationExecution.role, "primary"),
+        ),
+      );
+
+    const execCtx = ecJunction?.executionContext ?? null;
+    const execCtxSandboxStatus = execCtx?.sandboxStatus as SandboxStatus | null;
+
+    // Determine which sandbox status to use for transition validation
+    const effectiveSandboxStatus = execCtxSandboxStatus ?? currentSandboxStatus;
+
     // Update thread: increment message count, update preview, set status
+    // (backward compat — thread still tracks messageCount and lastMessagePreview)
     const lastInsert = filteredInserts[filteredInserts.length - 1];
     const threadUpdates: Record<string, unknown> = {};
+    const ecUpdates: Record<string, unknown> = {};
 
     if (filteredInserts.length > 0 && lastInsert) {
       threadUpdates.messageCount = sql`${thread.messageCount} + ${filteredInserts.length}`;
@@ -193,7 +223,11 @@ export async function handleDaemonEvent({
 
     // Persist sessionId for --resume on subsequent messages
     if (sessionId) {
+      // Persist to both execution_context and thread for backward compat
       threadUpdates.sessionId = sessionId;
+      if (execCtx) {
+        ecUpdates.sessionId = sessionId;
+      }
       console.log(`[daemon-event] Captured sessionId for thread ${threadId}`);
     }
 
@@ -209,14 +243,24 @@ export async function handleDaemonEvent({
       // so the next turn can reuse it without re-provisioning.
       if (isError) {
         const nextSandboxStatus: SandboxStatus = "error";
-        if (isValidSandboxTransition(currentSandboxStatus, nextSandboxStatus)) {
+        if (
+          isValidSandboxTransition(effectiveSandboxStatus, nextSandboxStatus)
+        ) {
+          // Prefer updating execution_context if it exists
+          if (execCtx) {
+            ecUpdates.sandboxStatus = nextSandboxStatus;
+            if (errorMessage) {
+              ecUpdates.bootingSubstatus = errorMessage;
+            }
+          }
+          // Always update thread for backward compat
           threadUpdates.sandboxStatus = nextSandboxStatus;
           if (errorMessage) {
             threadUpdates.bootingSubstatus = errorMessage;
           }
         } else {
           console.log(
-            `[daemon-event] Skipping invalid transition for thread ${threadId}: ${currentSandboxStatus} -> ${nextSandboxStatus}`,
+            `[daemon-event] Skipping invalid transition for thread ${threadId}: ${effectiveSandboxStatus} -> ${nextSandboxStatus}`,
           );
         }
       }
@@ -224,6 +268,14 @@ export async function handleDaemonEvent({
 
     if (Object.keys(threadUpdates).length > 0) {
       await tx.update(thread).set(threadUpdates).where(eq(thread.id, threadId));
+    }
+
+    // Update execution_context if we have updates
+    if (execCtx && Object.keys(ecUpdates).length > 0) {
+      await tx
+        .update(executionContext)
+        .set(ecUpdates)
+        .where(eq(executionContext.id, execCtx.id));
     }
 
     // Mark turn as completed/failed on terminal events

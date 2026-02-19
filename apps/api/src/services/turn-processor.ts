@@ -6,6 +6,7 @@ import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
+import * as executionContextService from "./execution-context";
 import type { TurnProcessorConfig } from "./types";
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -176,11 +177,19 @@ export class TurnProcessor {
       return;
     }
 
-    // Check if thread is locked by the queue processor (task execution).
-    // If so, re-queue the turn to avoid racing with the task processor.
-    if (threadRow.lockedBy) {
+    // Fetch the primary execution context for this thread (if it exists).
+    // During migration, threadId is used as conversationId since IDs map 1:1.
+    const execCtx = await executionContextService.getPrimaryExecutionContext({
+      db: this.db,
+      conversationId: threadId,
+    });
+
+    // Check if locked by the queue processor (task execution).
+    // Prefer execution_context lock check; fall back to thread row.
+    const lockedBy = execCtx?.lockedBy ?? threadRow.lockedBy;
+    if (lockedBy) {
       console.log(
-        `[turn-processor] Thread ${threadId} is locked by ${threadRow.lockedBy}, re-queuing turn ${turnRecord.id}`,
+        `[turn-processor] Thread ${threadId} is locked by ${lockedBy}, re-queuing turn ${turnRecord.id}`,
       );
       await this.db
         .update(threadTurn)
@@ -200,15 +209,29 @@ export class TurnProcessor {
     }
 
     try {
+      // Determine sandbox status: prefer execution_context, fall back to thread
+      const currentSandboxStatus =
+        execCtx?.sandboxStatus ?? threadRow.sandboxStatus;
+
       // Provision sandbox if not already running
-      if (threadRow.sandboxStatus !== "running") {
-        await this.db
-          .update(thread)
-          .set({
+      if (currentSandboxStatus !== "running") {
+        // Update sandbox status on execution_context if available, else thread
+        if (execCtx) {
+          await executionContextService.updateExecutionContextStatus({
+            db: this.db,
+            id: execCtx.id,
             sandboxStatus: "booting",
             bootingSubstatus: "Provisioning sandbox...",
-          })
-          .where(eq(thread.id, threadId));
+          });
+        } else {
+          await this.db
+            .update(thread)
+            .set({
+              sandboxStatus: "booting",
+              bootingSubstatus: "Provisioning sandbox...",
+            })
+            .where(eq(thread.id, threadId));
+        }
 
         // Resolve repo credentials from the thread's project
         const { repositoryUrl, branch, githubToken } =
@@ -222,6 +245,15 @@ export class TurnProcessor {
           branch,
           githubToken,
           onStatusUpdate: async (status, message) => {
+            if (execCtx) {
+              await executionContextService.updateExecutionContextStatus({
+                db: this.db,
+                id: execCtx.id,
+                sandboxStatus: status,
+                bootingSubstatus: message ?? undefined,
+              });
+            }
+            // Always update thread too for backward compat
             await this.db
               .update(thread)
               .set({
@@ -245,6 +277,9 @@ export class TurnProcessor {
       const daemonPermissionMode =
         turnRecord.permissionMode === "full" ? "allowAll" : "plan";
 
+      // Prefer sessionId from execution_context, fall back to thread
+      const sessionId = execCtx?.sessionId ?? threadRow.sessionId;
+
       // Send to daemon via Unix socket
       const message = JSON.stringify({
         type: "claude",
@@ -252,7 +287,7 @@ export class TurnProcessor {
         prompt: promptMessage.content,
         model: turnRecord.model ?? this.config.defaultModel,
         agent: "claudeCode",
-        sessionId: threadRow.sessionId,
+        sessionId,
         threadId,
         threadChatId: turnRecord.id,
         permissionMode: daemonPermissionMode,

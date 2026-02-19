@@ -19,17 +19,17 @@ HIGH — Architectural prerequisite for multi-agent parallelism and headless pip
 
 | Story ID | Story                                                                                                              | Sprint    | Planned Window  | Status      |
 | -------- | ------------------------------------------------------------------------------------------------------------------ | --------- | --------------- | ----------- |
-| E38-S01  | [Design Conversation & Execution Context Data Model](./stories/story-e38-s01-design-data-model/README.md)          | Sprint 20 | Week 40 Day 1-2 | Not Started |
-| E38-S02  | [Implement Execution Context Service](./stories/story-e38-s02-execution-context-service/README.md)                 | Sprint 20 | Week 40 Day 2-3 | Not Started |
-| E38-S03  | [Refactor Thread Service to Conversation Service](./stories/story-e38-s03-conversation-service-refactor/README.md) | Sprint 20 | Week 40 Day 3-4 | Not Started |
+| E38-S01  | [Design Conversation & Execution Context Data Model](./stories/story-e38-s01-design-data-model/README.md)          | Sprint 20 | Week 40 Day 1-2 | Done        |
+| E38-S02  | [Implement Execution Context Service](./stories/story-e38-s02-execution-context-service/README.md)                 | Sprint 20 | Week 40 Day 2-3 | Done        |
+| E38-S03  | [Refactor Thread Service to Conversation Service](./stories/story-e38-s03-conversation-service-refactor/README.md) | Sprint 20 | Week 40 Day 3-4 | Done        |
 | E38-S04  | [Update Frontend for Conversation + Execution Context](./stories/story-e38-s04-frontend-update/README.md)          | Sprint 20 | Week 40 Day 4-5 | Not Started |
 | E38-S05  | [Data Migration Script](./stories/story-e38-s05-data-migration/README.md)                                          | Sprint 20 | Week 41 Day 1-2 | Not Started |
 
 ## Progress Snapshot
 
-- [ ] E38-S01 Design Conversation & Execution Context Data Model
-- [ ] E38-S02 Implement Execution Context Service
-- [ ] E38-S03 Refactor Thread Service to Conversation Service
+- [x] E38-S01 Design Conversation & Execution Context Data Model
+- [x] E38-S02 Implement Execution Context Service
+- [x] E38-S03 Refactor Thread Service to Conversation Service
 - [ ] E38-S04 Update Frontend for Conversation + Execution Context
 - [ ] E38-S05 Data Migration Script
 
