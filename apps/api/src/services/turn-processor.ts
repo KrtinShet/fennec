@@ -1,11 +1,11 @@
 import { eq, and, sql } from "drizzle-orm";
 import { thread, threadTurn, threadMessage } from "@fennec/db";
 import type { DB } from "../lib/db";
-import { defaultUnixSocketPath } from "@fennec/daemon/shared";
-import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
+import { sendExecutionRequest } from "../lib/gateway-client";
+import type { ExecutionRequest } from "@fennec/types";
 import * as executionContextService from "./execution-context";
 import type { TurnProcessorConfig } from "./types";
 import { getEventBus } from "../lib/event-bus";
@@ -34,7 +34,6 @@ const DEFAULT_CONFIG: TurnProcessorConfig = {
   maxConcurrentPerWorkspace: DEFAULT_MAX_CONCURRENT,
   daemonToken: process.env.DAEMON_SECRET ?? "",
   defaultModel: "sonnet",
-  socketPath: defaultUnixSocketPath,
 };
 
 export class TurnProcessor {
@@ -311,36 +310,36 @@ export class TurnProcessor {
         threadId,
       });
 
-      // Map permission mode to daemon protocol
-      const daemonPermissionMode =
+      // Map permission mode to gateway protocol
+      const gatewayPermissionMode: ExecutionRequest["permissionMode"] =
         turnRecord.permissionMode === "full" ? "allowAll" : "plan";
 
       // Prefer sessionId from execution_context, fall back to thread
       const sessionId = execCtx?.sessionId ?? threadRow.sessionId;
 
-      // Send to daemon via Unix socket
-      const message = JSON.stringify({
-        type: "claude",
-        token: this.config.daemonToken,
-        prompt: promptMessage.content,
-        model: turnRecord.model ?? this.config.defaultModel,
-        agent: "claudeCode",
-        sessionId,
+      // Send to gateway via HTTP
+      const execRequest: ExecutionRequest = {
+        requestId: turnRecord.id,
         threadId,
-        threadChatId: turnRecord.id,
-        permissionMode: daemonPermissionMode,
-        systemPrompt: compiledCtx.systemPrompt,
-        mcpConfigPath: "/home/user/.fennec/mcp.json",
-      });
+        turnId: turnRecord.id,
+        taskId: null,
+        workspaceId: threadRow.workspaceId,
+        sandboxId: execCtx?.sandboxId ?? threadRow.sandboxId ?? "",
+        sessionId: sessionId,
+        model: (turnRecord.model ??
+          this.config.defaultModel) as ExecutionRequest["model"],
+        systemPrompt: compiledCtx.systemPrompt ?? "",
+        userMessage: promptMessage.content,
+        permissionMode: gatewayPermissionMode,
+        mcpConfig: null,
+        envVars: {},
+        resumeSession: !!sessionId,
+      };
 
-      await writeToUnixSocket({
-        unixSocketPath: this.config.socketPath,
-        dataStr: message,
-        timeout: 5000,
-      });
+      await sendExecutionRequest(execRequest);
 
       console.log(
-        `[turn-processor] Turn ${turnRecord.id} sent to daemon (mode=${turnRecord.permissionMode})`,
+        `[turn-processor] Turn ${turnRecord.id} sent to gateway (mode=${turnRecord.permissionMode})`,
       );
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : "Unknown error";

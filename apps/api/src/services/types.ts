@@ -72,7 +72,6 @@ export interface QueueProcessorConfig {
   maxConcurrent: number;
   daemonToken: string;
   defaultModel: string;
-  socketPath: string;
 }
 
 // ─── Turn Processor Types ───────────────────────────────────────────────────
@@ -85,7 +84,6 @@ export interface TurnProcessorConfig {
   maxConcurrentPerWorkspace: number;
   daemonToken: string;
   defaultModel: string;
-  socketPath: string;
 }
 
 // ─── Daemon Event Types ──────────────────────────────────────────────────────

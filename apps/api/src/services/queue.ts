@@ -1,8 +1,6 @@
 import { eq, and, sql, asc } from "drizzle-orm";
 import { thread, task } from "@fennec/db";
 import type { DB } from "../lib/db";
-import { defaultUnixSocketPath } from "@fennec/daemon/shared";
-import { writeToUnixSocket } from "@fennec/daemon/runtime";
 import {
   getOrCreateSandboxForThread,
   getOrCreateSandboxForExecutionContext,
@@ -16,6 +14,8 @@ import {
 } from "./execution-context";
 import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
+import { sendExecutionRequest, sendStopRequest } from "../lib/gateway-client";
+import type { ExecutionRequest } from "@fennec/types";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
 import { getEventBus } from "../lib/event-bus";
 import { channelFor } from "@fennec/realtime";
@@ -97,7 +97,6 @@ const DEFAULT_CONFIG: QueueProcessorConfig = {
   maxConcurrent: DEFAULT_MAX_CONCURRENT,
   daemonToken: "", // resolved lazily via getDaemonToken() at dispatch time
   defaultModel: "sonnet",
-  socketPath: process.env.DAEMON_SOCKET_PATH || defaultUnixSocketPath,
 };
 
 export class ThreadQueueProcessor {
@@ -450,19 +449,28 @@ export class ThreadQueueProcessor {
       // Build prompt
       const prompt = buildTaskPrompt(taskRecord);
 
-      // Send to daemon
-      await sendToDaemon({
+      // Send to gateway
+      const execRequest: ExecutionRequest = {
+        requestId: taskRecord.id,
         threadId,
-        threadChatId: taskRecord.id,
-        prompt,
-        token: getDaemonToken(),
-        model: taskRecord.agentModel ?? this.config.defaultModel,
+        turnId: null,
+        taskId: taskRecord.id,
+        workspaceId: taskRecord.workspaceId,
+        sandboxId: ecId,
         sessionId: threadRow.sessionId,
-        socketPath: this.config.socketPath,
-        systemPrompt: compiledCtx.systemPrompt,
-      });
+        model: (taskRecord.agentModel ??
+          this.config.defaultModel) as ExecutionRequest["model"],
+        systemPrompt: compiledCtx.systemPrompt ?? "",
+        userMessage: prompt,
+        permissionMode: "allowAll",
+        mcpConfig: null,
+        envVars: {},
+        resumeSession: !!threadRow.sessionId,
+      };
 
-      console.log(`[queue] Task ${taskRecord.id} sent to daemon`);
+      await sendExecutionRequest(execRequest);
+
+      console.log(`[queue] Task ${taskRecord.id} sent to gateway`);
     } catch (err) {
       const errorMsg =
         err instanceof Error ? err.message : "Unknown execution error";
@@ -673,88 +681,20 @@ function buildTaskPrompt(taskRecord: {
   return parts.join("\n");
 }
 
-const SOCKET_RETRY_ATTEMPTS = 2;
-const SOCKET_RETRY_DELAY_MS = 500;
-
-/** Send a task to the daemon via Unix socket with retry for transient errors. */
-async function sendToDaemon({
-  threadId,
-  threadChatId,
-  prompt,
-  token,
-  model = "sonnet",
-  sessionId = null,
-  socketPath = defaultUnixSocketPath,
-  systemPrompt,
-}: {
-  threadId: string;
-  threadChatId: string;
-  prompt: string;
-  token: string;
-  model?: string;
-  sessionId?: string | null;
-  socketPath?: string;
-  systemPrompt?: string;
-}): Promise<void> {
-  const message = JSON.stringify({
-    type: "claude",
-    token,
-    prompt,
-    model,
-    agent: "claudeCode",
-    sessionId,
-    threadId,
-    threadChatId,
-    systemPrompt,
-  });
-
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= SOCKET_RETRY_ATTEMPTS; attempt++) {
-    try {
-      await writeToUnixSocket({
-        unixSocketPath: socketPath,
-        dataStr: message,
-        timeout: 5000,
-      });
-      return;
-    } catch (err) {
-      lastError = err;
-      if (attempt < SOCKET_RETRY_ATTEMPTS) {
-        console.warn(
-          `[queue] sendToDaemon socket attempt ${attempt} failed, retrying in ${SOCKET_RETRY_DELAY_MS}ms...`,
-        );
-        await new Promise((resolve) =>
-          setTimeout(resolve, SOCKET_RETRY_DELAY_MS),
-        );
-      }
-    }
-  }
-  throw lastError;
-}
-
-/** Send a stop command to the daemon. */
+/** Send a stop command to the gateway. */
 export async function stopDaemonProcess({
   threadId,
   threadChatId,
-  token,
-  socketPath = defaultUnixSocketPath,
 }: {
   threadId: string;
   threadChatId: string;
-  token: string;
+  token?: string;
   socketPath?: string;
 }): Promise<void> {
-  const message = JSON.stringify({
-    type: "stop",
+  await sendStopRequest({
+    requestId: threadChatId,
     threadId,
     threadChatId,
-    token,
-  });
-
-  await writeToUnixSocket({
-    unixSocketPath: socketPath,
-    dataStr: message,
-    timeout: 5000,
   });
 }
 
