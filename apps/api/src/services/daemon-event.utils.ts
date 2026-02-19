@@ -17,7 +17,12 @@ export function extractProtocolContent(event: ProtocolEvent): string | null {
     case "tool_result":
       return event.content || null;
     case "error":
-      return event.message;
+      return (
+        event.message ??
+        ((event as unknown as Record<string, unknown>)
+          .errorMessage as string) ??
+        "Unknown error"
+      );
     case "status_change":
       return null;
     case "cost_report":
@@ -168,13 +173,20 @@ export function protocolEventToThreadMessageInsert(
       };
     }
     case "error": {
+      // Support both ProtocolEvent (event.message) and ExecutionEventError (event.errorMessage)
+      const errorContent =
+        event.message ??
+        (event as unknown as Record<string, unknown>).errorMessage ??
+        "Unknown error";
       return {
         threadId,
         role: "system",
-        content: event.message,
+        content: errorContent as string,
         metadata: {
           type: "error",
-          code: event.code,
+          code:
+            event.code ??
+            ((event as unknown as Record<string, unknown>).errorCode as string),
           retryable: event.retryable,
           protocolVersion: event.protocolVersion,
         },

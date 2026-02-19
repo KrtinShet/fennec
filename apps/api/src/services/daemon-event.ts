@@ -94,7 +94,7 @@ export async function handleDaemonEvent({
         role: "user" | "assistant" | "system";
         content: string;
         metadata: Record<string, unknown>;
-      } => v !== null,
+      } => v !== null && v.content != null && v.content !== "",
     )
     .map((insert) => ({
       ...insert,
