@@ -117,6 +117,7 @@ export async function updateTask({
           taskId: updated.id,
           workspaceId: updated.workspaceId,
           projectId: updated.projectId,
+          publishedAt: Date.now(),
         },
       })
       .catch((err) => {

@@ -14,18 +14,18 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 
 ### Track C
 
-- [ ] [E39-S03 - Replace Queue Polling](../../epics/epic-39-event-driven-architecture/stories/story-e39-s03-replace-queue-polling/tasks.md) (start)
+- [x] [E39-S03 - Replace Queue Polling](../../epics/epic-39-event-driven-architecture/stories/story-e39-s03-replace-queue-polling/tasks.md) (start)
   - Turn processor triggers on turn_created notification
   - Queue processor triggers on task_queued notification
 
 ### Track D
 
-- [ ] [E40-S01 - Design Daemon Gateway](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s01-design-stateless-daemon-gateway/tasks.md)
+- [x] [E40-S01 - Design Daemon Gateway](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s01-design-stateless-daemon-gateway/tasks.md)
   - Architecture doc, API contract, deployment topology
 
 ### Track E
 
-- [ ] [E41-S01 - Design Service Boundaries](../../epics/epic-41-domain-service-split/stories/story-e41-s01-design-service-boundary-architecture/tasks.md)
+- [x] [E41-S01 - Design Service Boundaries](../../epics/epic-41-domain-service-split/stories/story-e41-s01-design-service-boundary-architecture/tasks.md)
   - Service mapping (API server vs execution engine vs worker)
   - DB connection strategy, IPC design
 
@@ -33,7 +33,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 
 ### Track C
 
-- [ ] E39-S03 (complete) — Sandbox manager listens for execution_complete
+- [x] E39-S03 (complete) — Sandbox manager listens for execution_complete
 - [ ] [E39-S04 - Frontend WebSocket Push](../../epics/epic-39-event-driven-architecture/stories/story-e39-s04-frontend-websocket-push/tasks.md)
   - Server pushes React Query invalidation keys via WebSocket
   - Remove refetchInterval from all hooks

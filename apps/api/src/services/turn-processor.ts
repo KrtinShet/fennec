@@ -8,10 +8,14 @@ import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import * as executionContextService from "./execution-context";
 import type { TurnProcessorConfig } from "./types";
+import { getEventBus } from "../lib/event-bus";
+import { channelFor } from "@fennec/realtime";
+import type { TurnCreatedEvent } from "@fennec/realtime";
+import type { Unsubscribe } from "@fennec/realtime";
 
 // ─── Constants ───────────────────────────────────────────────────────────
 
-const DEFAULT_POLL_INTERVAL_MS = 2000;
+const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_MAX_CONCURRENT = 2; // Separate from task concurrency
 const MAX_RETRIES = 3;
 const RETRY_DELAYS_MS = [3_000, 10_000, 30_000];
@@ -38,6 +42,7 @@ export class TurnProcessor {
   private config: TurnProcessorConfig;
   private timer: ReturnType<typeof setInterval> | null = null;
   private processing = false;
+  private unsubscribe: Unsubscribe | null = null;
 
   constructor(db: DB, config?: Partial<TurnProcessorConfig>) {
     this.db = db;
@@ -47,13 +52,35 @@ export class TurnProcessor {
   start(): void {
     if (this.timer) return;
     console.log(
-      `[turn-processor] Starting (poll=${this.config.pollIntervalMs}ms, maxConcurrent=${this.config.maxConcurrentPerWorkspace}/workspace)`,
+      `[turn-processor] Starting (event-driven + fallback poll=${this.config.pollIntervalMs}ms, maxConcurrent=${this.config.maxConcurrentPerWorkspace}/workspace)`,
     );
+
+    // Primary dispatch: subscribe to turn_created events via event bus
+    try {
+      const eventBus = getEventBus();
+      void eventBus.subscribeFromPg(channelFor("turns"));
+      this.unsubscribe = eventBus.subscribe(
+        "turn_created",
+        async (event: TurnCreatedEvent) => {
+          this.handleTurnCreated(event);
+        },
+      );
+      console.log("[turn-processor] Subscribed to turn_created events");
+    } catch (err) {
+      console.error(
+        "[turn-processor] Failed to subscribe to events, relying on fallback poll:",
+        err,
+      );
+    }
+
+    // Safety fallback poll — primary dispatch via event bus
     this.timer = setInterval(() => this.tick(), this.config.pollIntervalMs);
     void this.tick();
   }
 
   stop(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -61,9 +88,20 @@ export class TurnProcessor {
     }
   }
 
-  /** Trigger an immediate tick (used when a new turn is created). */
-  triggerImmediate(): void {
-    void this.tick();
+  /** Handle a turn_created event — dispatch directly to the workspace. */
+  private handleTurnCreated(event: TurnCreatedEvent): void {
+    const elapsed = event.payload.publishedAt
+      ? Date.now() - event.payload.publishedAt
+      : -1;
+    console.log(
+      `[turn-processor] Turn picked up from event in ${elapsed}ms (turn=${event.payload.turnId})`,
+    );
+    void this.processWorkspace(event.payload.workspaceId).catch((err) => {
+      console.error(
+        `[turn-processor] Error processing workspace from event:`,
+        err,
+      );
+    });
   }
 
   private async tick(): Promise<void> {

@@ -16,6 +16,7 @@ export interface TurnCreatedEvent {
     turnId: string;
     conversationId: string;
     workspaceId: string;
+    publishedAt?: number;
   };
 }
 
@@ -45,6 +46,7 @@ export interface TaskQueuedEvent {
     taskId: string;
     workspaceId: string;
     projectId: string;
+    publishedAt?: number;
   };
 }
 

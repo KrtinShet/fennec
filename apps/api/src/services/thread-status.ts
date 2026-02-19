@@ -185,8 +185,28 @@ export async function onAgentTurnComplete({
       `[thread-status] Thread ${threadId}: dispatching queued message ${oldest.id}, turn ${turn?.id}`,
     );
 
-    // Trigger turn processor immediately instead of waiting for 2s polling cycle
-    triggerTurnProcessor(db);
+    // Publish turn_created event to event bus — drives event-driven dispatch
+    if (turn?.id) {
+      const [threadRow3] = await db
+        .select({ workspaceId: thread.workspaceId })
+        .from(thread)
+        .where(eq(thread.id, threadId));
+      if (threadRow3?.workspaceId) {
+        void getEventBus()
+          .publish({
+            type: "turn_created",
+            payload: {
+              turnId: turn.id,
+              conversationId: threadId,
+              workspaceId: threadRow3.workspaceId,
+              publishedAt: Date.now(),
+            },
+          })
+          .catch((err) => {
+            console.error("[thread-status] Event bus publish error:", err);
+          });
+      }
+    }
 
     // Keep status as working — the turn processor will pick up the pending turn
     return;
@@ -316,10 +336,7 @@ export async function handleUserMessage({
     fromStatus: status,
   });
 
-  // Trigger turn processor immediately instead of waiting for 2s polling cycle
-  triggerTurnProcessor(db);
-
-  // Publish turn_created event to event bus (fire-and-forget)
+  // Publish turn_created event to event bus — drives event-driven dispatch
   if (turn?.id) {
     const [threadRow2] = await db
       .select({ workspaceId: thread.workspaceId })
@@ -333,6 +350,7 @@ export async function handleUserMessage({
             turnId: turn.id,
             conversationId: threadId,
             workspaceId: threadRow2.workspaceId,
+            publishedAt: Date.now(),
           },
         })
         .catch((err) => {
@@ -512,20 +530,4 @@ export async function reopenThread({
     toStatus: "awaiting_input",
     fromStatus: "complete",
   });
-}
-
-/**
- * Trigger the turn processor immediately (fire-and-forget).
- * Uses dynamic import to avoid circular dependencies.
- */
-function triggerTurnProcessor(db: DB): void {
-  void (async () => {
-    try {
-      const { getTurnProcessor } = await import("./turn-processor");
-      const processor = getTurnProcessor(db);
-      processor.triggerImmediate();
-    } catch {
-      // Non-fatal: turn processor will pick it up on next poll cycle
-    }
-  })();
 }

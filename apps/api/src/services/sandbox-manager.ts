@@ -23,6 +23,7 @@ import type {
   GetOrCreateExecutionContextOptions,
 } from "./types";
 import { updateExecutionContextStatus } from "./execution-context";
+import type { IEventBus } from "@fennec/realtime";
 
 /** @deprecated Use getOrCreateSandboxForExecutionContext instead. Will be removed after migration. */
 export async function getOrCreateSandboxForThread(
@@ -674,4 +675,54 @@ export function stopCleanupSchedule(): void {
     _cleanupTimer = null;
     console.log("[sandbox-manager] Cleanup schedule stopped");
   }
+}
+
+/**
+ * Subscribe to execution_complete and sandbox_status_changed events
+ * to update execution_context status in real-time without polling.
+ */
+export function initSandboxEventListeners(eventBus: IEventBus, db: DB): void {
+  eventBus.subscribe("execution_complete", async (event) => {
+    const { executionContextId, sandboxStatus } = event.payload;
+    try {
+      await updateSandboxStatus({
+        db,
+        executionContextId,
+        sandboxStatus: sandboxStatus as SandboxStatus,
+      });
+      console.log(
+        `[sandbox-manager] execution_complete: updated EC ${executionContextId} → ${sandboxStatus}`,
+      );
+    } catch (err) {
+      console.error(
+        `[sandbox-manager] Failed to process execution_complete for EC ${executionContextId}:`,
+        err,
+      );
+    }
+  });
+
+  eventBus.subscribe("sandbox_status_changed", async (event) => {
+    const { executionContextId, sandboxStatus, bootingSubstatus } =
+      event.payload;
+    try {
+      await updateSandboxStatus({
+        db,
+        executionContextId,
+        sandboxStatus: sandboxStatus as SandboxStatus,
+        bootingSubstatus,
+      });
+      console.log(
+        `[sandbox-manager] sandbox_status_changed: updated EC ${executionContextId} → ${sandboxStatus}${bootingSubstatus ? ` (${bootingSubstatus})` : ""}`,
+      );
+    } catch (err) {
+      console.error(
+        `[sandbox-manager] Failed to process sandbox_status_changed for EC ${executionContextId}:`,
+        err,
+      );
+    }
+  });
+
+  console.log(
+    "[sandbox-manager] Subscribed to execution_complete and sandbox_status_changed events",
+  );
 }

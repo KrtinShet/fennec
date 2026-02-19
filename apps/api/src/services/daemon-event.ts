@@ -173,7 +173,8 @@ export async function handleDaemonEvent({
   }
 
   // Atomic transaction: batch insert messages + read thread + update thread + update turn
-  await db.transaction(async (tx) => {
+  // Returns execCtxId for post-transaction event publishing
+  const execCtxId = await db.transaction(async (tx) => {
     // Batch insert messages
     if (filteredInserts.length > 0) {
       await tx.insert(threadMessage).values(filteredInserts);
@@ -294,6 +295,8 @@ export async function handleDaemonEvent({
         .where(eq(threadTurn.id, threadChatId));
       console.log(`[daemon-event] Turn ${threadChatId} marked ${turnStatus}`);
     }
+
+    return execCtx?.id ?? null;
   });
 
   // Publish daemon_message event (fire-and-forget)
@@ -320,6 +323,44 @@ export async function handleDaemonEvent({
       await onAgentTurnComplete({ db, threadId });
     } catch (err) {
       console.error("[daemon-event] onAgentTurnComplete error:", err);
+    }
+
+    // Publish execution_complete event (fire-and-forget)
+    if (execCtxId) {
+      const completeSandboxStatus = isError ? "error" : "hibernated";
+      void getEventBus()
+        .publish({
+          type: "execution_complete",
+          payload: {
+            executionContextId: execCtxId,
+            sandboxStatus: completeSandboxStatus,
+          },
+        })
+        .catch((err) => {
+          console.error(
+            "[daemon-event] execution_complete publish error:",
+            err,
+          );
+        });
+
+      // Publish sandbox_status_changed so clients get real-time status updates
+      void getEventBus()
+        .publish({
+          type: "sandbox_status_changed",
+          payload: {
+            executionContextId: execCtxId,
+            sandboxStatus: completeSandboxStatus,
+            ...(isError && errorMessage
+              ? { bootingSubstatus: errorMessage }
+              : {}),
+          },
+        })
+        .catch((err) => {
+          console.error(
+            "[daemon-event] sandbox_status_changed publish error:",
+            err,
+          );
+        });
     }
 
     // Deliver response to Telegram (fire-and-forget)

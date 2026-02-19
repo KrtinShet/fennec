@@ -17,10 +17,14 @@ import {
 import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
+import { getEventBus } from "../lib/event-bus";
+import { channelFor } from "@fennec/realtime";
+import type { TaskQueuedEvent } from "@fennec/realtime";
+import type { Unsubscribe } from "@fennec/realtime";
 
 // ─── Constants ───────────────────────────────────────────────────────────
 
-const DEFAULT_POLL_INTERVAL_MS = 2000;
+const DEFAULT_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_MAX_CONCURRENT = 3;
 const MAX_RETRIES = 3;
 const RETRY_DELAYS_MS = [5_000, 15_000, 45_000];
@@ -102,30 +106,66 @@ export class ThreadQueueProcessor {
   private rateLimiter = new WorkspaceRateLimiter();
   private timer: ReturnType<typeof setInterval> | null = null;
   private processing = false;
+  private unsubscribe: Unsubscribe | null = null;
 
   constructor(db: DB, config?: Partial<QueueProcessorConfig>) {
     this.db = db;
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
-  /** Start the polling loop. */
+  /** Start the event-driven processor with fallback polling. */
   start(): void {
     if (this.timer) return;
     console.log(
-      `[queue] Starting processor (poll=${this.config.pollIntervalMs}ms, maxConcurrent=${this.config.maxConcurrent})`,
+      `[queue] Starting processor (event-driven + fallback poll=${this.config.pollIntervalMs}ms, maxConcurrent=${this.config.maxConcurrent})`,
     );
+
+    // Primary dispatch: subscribe to task_queued events via event bus
+    try {
+      const eventBus = getEventBus();
+      void eventBus.subscribeFromPg(channelFor("tasks"));
+      this.unsubscribe = eventBus.subscribe(
+        "task_queued",
+        async (event: TaskQueuedEvent) => {
+          this.handleTaskQueued(event);
+        },
+      );
+      console.log("[queue] Subscribed to task_queued events");
+    } catch (err) {
+      console.error(
+        "[queue] Failed to subscribe to events, relying on fallback poll:",
+        err,
+      );
+    }
+
+    // Safety fallback poll — primary dispatch via event bus
     this.timer = setInterval(() => this.tick(), this.config.pollIntervalMs);
     // Run immediately on start
     void this.tick();
   }
 
-  /** Stop the polling loop. */
+  /** Stop the processor. */
   stop(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
       console.log("[queue] Processor stopped");
     }
+  }
+
+  /** Handle a task_queued event — dispatch directly to the workspace. */
+  private handleTaskQueued(event: TaskQueuedEvent): void {
+    const elapsed = event.payload.publishedAt
+      ? Date.now() - event.payload.publishedAt
+      : -1;
+    console.log(
+      `[queue] Task picked up from event in ${elapsed}ms (task=${event.payload.taskId})`,
+    );
+    void this.processWorkspace(event.payload.workspaceId).catch((err) => {
+      console.error(`[queue] Error processing workspace from event:`, err);
+    });
   }
 
   /** Single tick of the polling loop. */

@@ -5,7 +5,7 @@
 - Epic: [E39 - Event-Driven Architecture](../../README.md)
 - Sprint: Sprint 20
 - Planned window: Week 40 Day 4-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -26,3 +26,12 @@ Remove the `setInterval` polling loop from both `TurnProcessor` and the queue `Q
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/turn-processor.ts`, `apps/api/src/services/queue.ts`, `apps/api/src/services/sandbox-manager.ts`, `apps/api/src/services/daemon-event.ts`, `packages/realtime/src/events.types.ts`
+- TurnProcessor: setInterval(2000) → eventBus.subscribeFromPg('turns') + setInterval(30_000) fallback
+- QueueProcessor: same pattern for 'tasks' channel
+- initSandboxEventListeners(): subscribes to execution_complete and sandbox_status_changed
+- daemon-event.ts: publishes execution_complete and sandbox_status_changed on turn completion
+- Tests: 113/113 passing; typecheck clean (pre-existing cost.ts errors only)

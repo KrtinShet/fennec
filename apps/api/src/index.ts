@@ -50,7 +50,10 @@ import executionContextRoutes from "./routes/execution-context";
 import conversationRoutes from "./routes/conversation";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
-import { startCleanupSchedule } from "./services/sandbox-manager";
+import {
+  startCleanupSchedule,
+  initSandboxEventListeners,
+} from "./services/sandbox-manager";
 import { getRealtimeHandler, getChannelManager } from "./lib/realtime";
 import { initEventBus } from "./lib/event-bus";
 
@@ -208,6 +211,17 @@ const server = serve(
       await initEventBus();
     } catch (err) {
       console.error("[startup] Event bus init failed (non-fatal):", err);
+    }
+
+    // ─── Sandbox Event Listeners ──────────────────────────────────
+    try {
+      const { getEventBus } = await import("./lib/event-bus");
+      initSandboxEventListeners(getEventBus(), getDb());
+    } catch (err) {
+      console.error(
+        "[startup] Sandbox event listeners init failed (non-fatal):",
+        err,
+      );
     }
 
     // ─── WebSocket ────────────────────────────────────────────────
