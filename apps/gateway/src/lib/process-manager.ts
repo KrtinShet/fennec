@@ -355,9 +355,14 @@ export class ProcessManager {
   }
 
   private filterEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+    // Strip env vars that cause Claude CLI to detect a parent session and refuse to start
+    const BLOCKED_PREFIXES = ["CLAUDECODE", "CLAUDE_CODE_"];
     const result: Record<string, string> = {};
     for (const [key, value] of Object.entries(env)) {
-      if (value !== undefined) {
+      if (
+        value !== undefined &&
+        !BLOCKED_PREFIXES.some((p) => key.startsWith(p))
+      ) {
         result[key] = value;
       }
     }
