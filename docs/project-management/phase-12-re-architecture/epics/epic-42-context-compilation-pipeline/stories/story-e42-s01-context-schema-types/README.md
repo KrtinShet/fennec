@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -26,3 +26,10 @@ Define the core type system for the context compilation pipeline: `ContextPacket
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `packages/types/src/context-pipeline.types.ts`
+- Exported from: `packages/types/src/index.ts`
+- Typecheck: `pnpm --filter @fennec/types typecheck` — clean
+- Acceptance: all criteria verified

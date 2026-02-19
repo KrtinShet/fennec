@@ -19,7 +19,7 @@ HIGH — Context quality is the single most important determinant of agent outpu
 
 | Story ID | Story                                                                                        | Sprint | Status  |
 | -------- | -------------------------------------------------------------------------------------------- | ------ | ------- |
-| E42-S01  | [Context Schema & Types](./stories/story-e42-s01-context-schema-types/README.md)             | SPR-22 | Planned |
+| E42-S01  | [Context Schema & Types](./stories/story-e42-s01-context-schema-types/README.md)             | SPR-22 | Done    |
 | E42-S02  | [Thread History Compiler](./stories/story-e42-s02-thread-history-compiler/README.md)         | SPR-22 | Planned |
 | E42-S03  | [Codebase Snippet Injector](./stories/story-e42-s03-codebase-snippet-injector/README.md)     | SPR-22 | Planned |
 | E42-S04  | [Workspace Settings Injector](./stories/story-e42-s04-workspace-settings-injector/README.md) | SPR-22 | Planned |
@@ -29,7 +29,7 @@ HIGH — Context quality is the single most important determinant of agent outpu
 
 ## Progress Snapshot
 
-- [ ] E42-S01 Context Schema & Types
+- [x] E42-S01 Context Schema & Types
 - [ ] E42-S02 Thread History Compiler
 - [ ] E42-S03 Codebase Snippet Injector
 - [ ] E42-S04 Workspace Settings Injector
