@@ -1,5 +1,5 @@
 import { eq, and, inArray, lt, sql } from "drizzle-orm";
-import { thread } from "@fennec/db";
+import { thread, executionContext } from "@fennec/db";
 import type { DB } from "../lib/db";
 import type {
   SandboxProvider,
@@ -20,9 +20,11 @@ import { NotFoundError } from "../lib/errors";
 import type {
   GetOrCreateSandboxForThreadOptions,
   GetOrCreateSandboxResult,
+  GetOrCreateExecutionContextOptions,
 } from "./types";
+import { updateExecutionContextStatus } from "./execution-context";
 
-/** Get or create a sandbox for a thread, tracking state in the DB. */
+/** @deprecated Use getOrCreateSandboxForExecutionContext instead. Will be removed after migration. */
 export async function getOrCreateSandboxForThread(
   options: GetOrCreateSandboxForThreadOptions,
 ): Promise<GetOrCreateSandboxResult> {
@@ -207,25 +209,242 @@ export async function getOrCreateSandboxForThread(
   return { session, sandboxId: session.sandboxId, isNew };
 }
 
-/** Update sandbox status in DB with optional booting substatus. */
+/** Update sandbox status in DB with optional booting substatus. Supports both thread and execution context targets. */
 export async function updateSandboxStatus({
   db,
   threadId,
+  executionContextId,
   sandboxStatus,
   bootingSubstatus,
 }: {
   db: DB;
-  threadId: string;
+  threadId?: string;
+  executionContextId?: string;
   sandboxStatus: SandboxStatus;
   bootingSubstatus?: string;
 }): Promise<void> {
-  await db
-    .update(thread)
-    .set({
-      sandboxStatus,
-      bootingSubstatus: bootingSubstatus ?? null,
-    })
-    .where(eq(thread.id, threadId));
+  if (executionContextId) {
+    await db
+      .update(executionContext)
+      .set({
+        sandboxStatus,
+        bootingSubstatus: bootingSubstatus ?? null,
+      })
+      .where(eq(executionContext.id, executionContextId));
+  } else if (threadId) {
+    await db
+      .update(thread)
+      .set({
+        sandboxStatus,
+        bootingSubstatus: bootingSubstatus ?? null,
+      })
+      .where(eq(thread.id, threadId));
+  }
+}
+
+/** Get or create a sandbox for an execution context, tracking state in the DB. */
+export async function getOrCreateSandboxForExecutionContext(
+  options: GetOrCreateExecutionContextOptions & { db: DB },
+): Promise<GetOrCreateSandboxResult> {
+  const {
+    db,
+    existingContextId,
+    workspaceId,
+    projectId,
+    provider = "docker",
+    repositoryUrl,
+    branch,
+    githubToken,
+    agentCredentials,
+    envVars: userEnvVars,
+    onStatusUpdate,
+  } = options;
+
+  let staleSandboxId: string | null = null;
+
+  const { session, isNew, ecId, resolvedProjectId } = await db.transaction(
+    async (tx) => {
+      // Get or create the execution context row
+      let ecRow: typeof executionContext.$inferSelect;
+      if (existingContextId) {
+        const [existing] = await tx.execute(
+          sql`SELECT * FROM execution_context WHERE id = ${existingContextId} FOR UPDATE`,
+        );
+        const typed =
+          existing as unknown as typeof executionContext.$inferSelect;
+        if (!typed)
+          throw new NotFoundError("ExecutionContext", existingContextId);
+        ecRow = typed;
+      } else {
+        const [created] = await tx
+          .insert(executionContext)
+          .values({
+            workspaceId,
+            projectId: projectId ?? null,
+          })
+          .returning();
+        ecRow = created;
+      }
+
+      const existingSandboxId = ecRow.sandboxId;
+      const _isNew = !existingSandboxId;
+
+      // If there's an existing sandbox in error/stopped state, mark for cleanup
+      if (
+        existingSandboxId &&
+        ecRow.sandboxStatus &&
+        ["error", "stopped"].includes(ecRow.sandboxStatus)
+      ) {
+        staleSandboxId = existingSandboxId;
+        await tx
+          .update(executionContext)
+          .set({ sandboxId: null, sandboxProvider: null })
+          .where(eq(executionContext.id, ecRow.id));
+      }
+
+      // Update status to provisioning
+      await updateSandboxStatus({
+        db: tx as unknown as DB,
+        executionContextId: ecRow.id,
+        sandboxStatus: "provisioning",
+      });
+      onStatusUpdate?.("provisioning", "Starting sandbox...");
+
+      // Build environment
+      const sandboxEnv = getSandboxEnv({
+        ghToken: githubToken,
+        userEnvVars,
+        agentCredentials,
+      });
+
+      // Get or create the sandbox session
+      const _session = await getOrCreateSandbox({
+        provider,
+        sandboxId: existingSandboxId ?? undefined,
+        envVars: sandboxEnv,
+        onStatusUpdate: (update) => {
+          onStatusUpdate?.(update.status, update.message);
+        },
+      });
+
+      // Persist sandbox info to execution_context
+      await tx
+        .update(executionContext)
+        .set({
+          sandboxId: _session.sandboxId,
+          sandboxProvider: provider,
+          sandboxStatus: "running",
+          sessionId: _session.sandboxId,
+        })
+        .where(eq(executionContext.id, ecRow.id));
+
+      return {
+        session: _session,
+        isNew: _isNew,
+        ecId: ecRow.id,
+        resolvedProjectId: ecRow.projectId ?? undefined,
+      };
+    },
+  );
+
+  // Hibernate stale sandbox outside the transaction (best-effort)
+  if (staleSandboxId) {
+    try {
+      const sandboxProv = await getSandboxProvider(provider);
+      await sandboxProv.hibernateById(staleSandboxId);
+    } catch {
+      // Best-effort — container may already be gone
+    }
+  }
+
+  // Run setup outside the transaction (long-running network operations)
+  try {
+    if (isNew && repositoryUrl) {
+      await updateSandboxStatus({
+        db,
+        executionContextId: ecId,
+        sandboxStatus: "booting",
+        bootingSubstatus: "Cloning repository...",
+      });
+      const setupResult = await setupSandboxOneTime(session, {
+        repoUrl: repositoryUrl,
+        branch,
+        threadId: ecId, // use ecId as identifier for branch naming
+        ghToken: githubToken,
+        onStatusUpdate: (update) => {
+          onStatusUpdate?.(update.status, update.message);
+        },
+      });
+
+      // Persist feature branch name
+      await db
+        .update(executionContext)
+        .set({ featureBranch: setupResult.branchName })
+        .where(eq(executionContext.id, ecId));
+    } else if (repositoryUrl) {
+      await updateSandboxStatus({
+        db,
+        executionContextId: ecId,
+        sandboxStatus: "booting",
+        bootingSubstatus: "Refreshing credentials...",
+      });
+      await setupSandboxEveryTime(session, {
+        repoUrl: repositoryUrl,
+        threadId: ecId,
+        ghToken: githubToken,
+        onStatusUpdate: (update) => {
+          onStatusUpdate?.(update.status, update.message);
+        },
+      });
+    }
+  } catch (setupErr) {
+    console.error(
+      `[sandbox-manager] Setup failed for EC ${ecId} (sandbox ${session.sandboxId}), cleaning up container`,
+    );
+    try {
+      const sandboxProvider = await getSandboxProvider(provider);
+      await sandboxProvider.hibernateById(session.sandboxId);
+    } catch {
+      // Best-effort cleanup
+    }
+    await db
+      .update(executionContext)
+      .set({
+        sandboxId: null,
+        sandboxProvider: null,
+        sandboxStatus: "error",
+        bootingSubstatus:
+          setupErr instanceof Error ? setupErr.message : "Setup failed",
+      })
+      .where(eq(executionContext.id, ecId));
+    throw setupErr;
+  }
+
+  // Ensure .fennec directory exists before writing MCP config
+  await session.runCommand("mkdir -p /home/user/.fennec");
+
+  // Write MCP config for agent to use Fennec tools
+  const apiUrl = process.env.API_URL || "http://localhost:8889/api";
+  const mcpConfig = buildMcpConfig({
+    token: process.env.DAEMON_SECRET ?? "",
+    apiUrl,
+    workspaceId,
+    projectId: resolvedProjectId,
+    threadId: ecId,
+  });
+  await session.writeTextFile(
+    "/home/user/.fennec/mcp.json",
+    JSON.stringify(mcpConfig, null, 2),
+  );
+
+  await updateSandboxStatus({
+    db,
+    executionContextId: ecId,
+    sandboxStatus: "running",
+  });
+  onStatusUpdate?.("running", "Sandbox ready");
+
+  return { session, sandboxId: session.sandboxId, isNew };
 }
 
 /** Hibernate the sandbox for a thread (e.g., on thread completion). */

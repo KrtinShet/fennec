@@ -3,7 +3,17 @@ import { thread, task } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
-import { getOrCreateSandboxForThread } from "./sandbox-manager";
+import {
+  getOrCreateSandboxForThread,
+  getOrCreateSandboxForExecutionContext,
+} from "./sandbox-manager";
+import {
+  createExecutionContext,
+  getPrimaryExecutionContext,
+  updateExecutionContextStatus,
+  acquireExecutionLock,
+  releaseExecutionLock,
+} from "./execution-context";
 import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import type { TokenBucket, QueueProcessorConfig } from "./types";
@@ -272,8 +282,10 @@ export class ThreadQueueProcessor {
   /**
    * Full execution flow for a single task:
    * 1. Validate thread exists
-   * 2. Provision/boot sandbox
-   * 3. Send prompt to daemon
+   * 2. Get or create execution context
+   * 3. Acquire lock on execution context
+   * 4. Provision/boot sandbox
+   * 5. Send prompt to daemon
    */
   private async executeTask(
     taskRecord: typeof task.$inferSelect,
@@ -296,58 +308,96 @@ export class ThreadQueueProcessor {
       return;
     }
 
-    // Atomically try to lock the thread for this task
-    const lockResult = await this.db.execute(sql`
-      UPDATE thread
-      SET locked_by = ${taskRecord.id}, locked_at = NOW()
-      WHERE id = ${threadId}
-        AND (locked_by IS NULL OR locked_at < NOW() - INTERVAL '24 hours')
-      RETURNING id
-    `);
+    // Get or create an execution context for this task
+    let ecId: string;
+    try {
+      // Try to find an existing primary context for this thread (used as conversationId)
+      const existing = await getPrimaryExecutionContext({
+        db: this.db,
+        conversationId: threadId,
+      });
+      if (existing) {
+        ecId = existing.id;
+      } else {
+        const created = await createExecutionContext({
+          db: this.db,
+          workspaceId: taskRecord.workspaceId,
+          projectId: threadRow.projectId ?? undefined,
+          conversationId: threadId,
+        });
+        ecId = created.id;
+      }
+    } catch {
+      // Fallback: create a headless execution context
+      const created = await createExecutionContext({
+        db: this.db,
+        workspaceId: taskRecord.workspaceId,
+        projectId: threadRow.projectId ?? undefined,
+        headless: true,
+      });
+      ecId = created.id;
+    }
 
-    const lockRows =
-      (lockResult as unknown as Array<Record<string, unknown>>) ?? [];
-    if (lockRows.length === 0) {
+    // Acquire lock on execution context
+    try {
+      await acquireExecutionLock({
+        db: this.db,
+        id: ecId,
+        userId: taskRecord.id,
+      });
+    } catch {
       console.log(
-        `[queue] Thread ${threadId} is locked, re-queuing task ${taskRecord.id}`,
+        `[queue] ExecutionContext ${ecId} is locked, re-queuing task ${taskRecord.id}`,
       );
       await this.requeueTask(taskRecord.id);
       return;
     }
 
+    // Also lock the thread for backward compatibility during migration
+    await this.db.execute(sql`
+      UPDATE thread
+      SET locked_by = ${taskRecord.id}, locked_at = NOW()
+      WHERE id = ${threadId}
+        AND (locked_by IS NULL OR locked_at < NOW() - INTERVAL '24 hours')
+    `);
+
     try {
-      // Provision sandbox if not already running
-      if (threadRow.sandboxStatus !== "running") {
-        await this.db
-          .update(thread)
-          .set({
-            sandboxStatus: "booting",
-            bootingSubstatus: "Provisioning sandbox...",
-          })
-          .where(eq(thread.id, threadId));
+      // Update execution context status
+      await updateExecutionContextStatus({
+        db: this.db,
+        id: ecId,
+        status: "provisioning",
+      });
 
-        // Resolve repo credentials from the thread's project
-        const { repositoryUrl, branch, githubToken } =
-          await resolveRepoCredentials(this.db, threadRow);
+      // Resolve repo credentials from the thread's project
+      const { repositoryUrl, branch, githubToken } =
+        await resolveRepoCredentials(this.db, threadRow);
 
-        await getOrCreateSandboxForThread({
-          db: this.db,
-          threadId,
-          workspaceId: taskRecord.workspaceId,
-          repositoryUrl,
-          branch,
-          githubToken,
-          onStatusUpdate: async (status, message) => {
-            await this.db
-              .update(thread)
-              .set({
-                sandboxStatus: status,
-                bootingSubstatus: message ?? null,
-              })
-              .where(eq(thread.id, threadId));
-          },
-        });
-      }
+      // Provision sandbox via execution context
+      await getOrCreateSandboxForExecutionContext({
+        db: this.db,
+        existingContextId: ecId,
+        workspaceId: taskRecord.workspaceId,
+        projectId: threadRow.projectId ?? undefined,
+        repositoryUrl,
+        branch,
+        githubToken,
+        onStatusUpdate: async (status, message) => {
+          await updateExecutionContextStatus({
+            db: this.db,
+            id: ecId,
+            sandboxStatus: status,
+            bootingSubstatus: message ?? undefined,
+          });
+        },
+      });
+
+      // Update execution context to running
+      await updateExecutionContextStatus({
+        db: this.db,
+        id: ecId,
+        status: "running",
+      });
 
       // Compile context for dynamic system prompt
       const compiledCtx = await compileContext({
@@ -386,7 +436,19 @@ export class ThreadQueueProcessor {
       // Retry with backoff
       await this.handleRetry(taskRecord, errorMsg);
     } finally {
-      // Always release thread lock so other tasks can use this thread
+      // Release execution context lock
+      try {
+        await releaseExecutionLock({
+          db: this.db,
+          id: ecId,
+          userId: taskRecord.id,
+          isAdmin: true,
+        });
+      } catch {
+        // Best-effort release
+      }
+
+      // Also release thread lock for backward compatibility
       await this.db.execute(sql`
         UPDATE thread
         SET locked_by = NULL, locked_at = NULL

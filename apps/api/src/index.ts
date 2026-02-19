@@ -46,10 +46,12 @@ import { integrationRoutes } from "./routes/integrations";
 import { webhookFlowRoutes } from "./routes/webhook-flow";
 import { personaRoutes } from "./routes/personas";
 import { templateRoutes } from "./routes/templates";
+import executionContextRoutes from "./routes/execution-context";
 import { getQueueProcessor } from "./services/queue";
 import { getTurnProcessor } from "./services/turn-processor";
 import { startCleanupSchedule } from "./services/sandbox-manager";
 import { getRealtimeHandler, getChannelManager } from "./lib/realtime";
+import { initEventBus } from "./lib/event-bus";
 
 const app = new Hono<AuthEnv>().basePath("/api");
 
@@ -189,14 +191,22 @@ app.route("/", integrationRoutes);
 app.route("/", webhookFlowRoutes);
 app.route("/", templateRoutes);
 app.route("/", personaRoutes);
+app.route("/", executionContextRoutes);
 
 const server = serve(
   {
     fetch: app.fetch,
     port: 8889,
   },
-  (info) => {
+  async (info) => {
     console.log(`API server running on http://localhost:${info.port}`);
+
+    // ─── Event Bus (PG LISTEN/NOTIFY) ─────────────────────────────
+    try {
+      await initEventBus();
+    } catch (err) {
+      console.error("[startup] Event bus init failed (non-fatal):", err);
+    }
 
     // ─── WebSocket ────────────────────────────────────────────────
     const rt = getRealtimeHandler();

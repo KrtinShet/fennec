@@ -6,6 +6,7 @@ import type {
 
 // ─── Sandbox Manager Types ───────────────────────────────────────────────────
 
+/** @deprecated Use GetOrCreateExecutionContextOptions instead. Will be removed after migration. */
 export interface GetOrCreateSandboxForThreadOptions {
   db: any; // DB type
   threadId: string;
@@ -23,6 +24,39 @@ export interface GetOrCreateSandboxResult {
   session: ISandboxSession;
   sandboxId: string;
   isNew: boolean;
+}
+
+// ─── Execution Context Types ────────────────────────────────────────────────
+
+export interface CreateExecutionContextOptions {
+  workspaceId: string;
+  projectId?: string;
+  conversationId?: string;
+  headless?: boolean;
+  provider?: SandboxProvider;
+  repositoryUrl?: string;
+  branch?: string;
+  githubToken?: string;
+  agentCredentials?: Record<string, string>;
+  envVars?: Record<string, string>;
+}
+
+export interface ExecutionContextResult {
+  id: string;
+  workspaceId: string;
+  projectId: string | null;
+  status: string;
+  sandboxId: string | null;
+  sandboxProvider: string | null;
+  sessionId: string | null;
+  daemonToken: string | null;
+  headless: boolean;
+  createdAt: Date;
+}
+
+export interface GetOrCreateExecutionContextOptions extends CreateExecutionContextOptions {
+  existingContextId?: string;
+  onStatusUpdate?: (status: SandboxStatus, message?: string) => void;
 }
 
 // ─── Queue Processor Types ───────────────────────────────────────────────────
