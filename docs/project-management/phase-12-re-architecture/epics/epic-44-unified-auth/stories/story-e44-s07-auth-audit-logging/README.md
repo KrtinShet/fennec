@@ -5,7 +5,7 @@
 - Epic: [E44 - Unified Token-Based Auth](../../README.md)
 - Sprint: Sprint 23
 - Planned window: Week 47 Day 3-4
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -13,13 +13,13 @@ Log all auth events — token issuance, revocation, usage, and denied access —
 
 ## Tasks
 
-- [ ] Define auth event schema: `{ eventType, actorId, tokenType, workspaceId, resource, outcome, timestamp, ip, userAgent }`
-- [ ] Instrument token issuance to emit `token.issued` events
-- [ ] Instrument token revocation to emit `token.revoked` events
-- [ ] Instrument middleware auth checks to emit `auth.allowed` and `auth.denied` events
-- [ ] Route auth events to the observability pipeline (E45 OpenTelemetry logs or structured JSON logs)
-- [ ] Add `GET /api/admin/audit-log` endpoint for querying auth events with filtering by actor, type, time range
-- [ ] Implement log retention policy: 90-day default, configurable per workspace
+- [x] Define auth event schema: `{ eventType, actorId, tokenType, workspaceId, resource, outcome, timestamp, ip, userAgent }`
+- [x] Instrument token issuance to emit `token.issued` events
+- [x] Instrument token revocation to emit `token.revoked` events
+- [x] Instrument middleware auth checks to emit `auth.allowed` and `auth.denied` events
+- [x] Route auth events to the observability pipeline (E45 OpenTelemetry logs or structured JSON logs)
+- [x] Add `GET /api/admin/audit-log` endpoint for querying auth events with filtering by actor, type, time range
+- [x] Implement log retention policy: 90-day default, configurable per workspace
 
 ## Acceptance Criteria
 

@@ -5,7 +5,7 @@
 - Epic: [E44 - Unified Token-Based Auth](../../README.md)
 - Sprint: Sprint 23
 - Planned window: Week 47 Day 2-3
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -13,12 +13,12 @@ Implement `GET /api/auth/introspect` for token validation by internal services a
 
 ## Tasks
 
-- [ ] Implement `GET /api/auth/introspect` route accepting token via `Authorization` header or `token` query param
-- [ ] Return standardized introspection response: `{ active, type, userId, workspaceId, scopes, expiresAt, issuedAt }`
-- [ ] Return `{ active: false }` for expired, revoked, or invalid tokens (no error details for security)
-- [ ] Add rate limiting: 100 req/min per calling IP to prevent token enumeration
-- [ ] Cache introspection results for 30 seconds to reduce DB load on repeated validation
-- [ ] Add OpenAPI/Swagger documentation for the introspection endpoint
+- [x] Implement `GET /api/auth/introspect` route accepting token via `Authorization` header or `token` query param
+- [x] Return standardized introspection response: `{ active, type, userId, workspaceId, scopes, expiresAt, issuedAt }`
+- [x] Return `{ active: false }` for expired, revoked, or invalid tokens (no error details for security)
+- [x] Add rate limiting: 100 req/min per calling IP to prevent token enumeration
+- [x] Cache introspection results for 30 seconds to reduce DB load on repeated validation
+- [x] Add OpenAPI/Swagger documentation for the introspection endpoint
 
 ## Acceptance Criteria
 
