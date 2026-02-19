@@ -127,3 +127,58 @@ junction: conversation.id + execution_context.id → conversation_execution (rol
 3. **Preserve IDs** — Conversation IDs match thread IDs for URL compatibility
 4. **Idempotent migration** — Backfill script can be re-run without side effects
 5. **1-sprint grace period** — Old table kept alive for emergency rollback
+
+---
+
+## Production Deployment Runbook
+
+Step-by-step instructions for running the thread-to-conversation migration in production.
+
+### Prerequisites
+
+- Database credentials with write access (`DATABASE_URL`)
+- `pg_dump` available on the deployment machine
+- All E38-S01 schema changes deployed (`pnpm db:push` completed)
+- E38-S02/S03 dual-write code deployed and verified
+
+### Steps
+
+1. **Take full DB backup:**
+
+   ```bash
+   pg_dump -Fc -f backup.dump $DATABASE_URL
+   ```
+
+2. **Deploy schema** (additive -- adds new tables, no breakage):
+
+   ```bash
+   pnpm db:push
+   ```
+
+3. **Deploy API with dual-write code** (E38-S02/S03 already merged):
+   - Verify dual-write is active by creating a test thread and checking that both `thread` and `conversation` tables have the new row.
+
+4. **Run migration:**
+
+   ```bash
+   npx tsx packages/db/src/migrations/migrate-thread-to-conversation.ts
+   ```
+
+5. **Verify:** Migration log should show 0 mismatches in the validation step. If validation fails:
+   - Check the specific mismatch IDs in the log output
+   - Fix root cause, then re-run (script is idempotent)
+   - If data is corrupted, rollback: `npx tsx packages/db/src/migrations/rollback-conversation-to-thread.ts --force`
+   - Restore from backup if needed: `pg_restore -d $DATABASE_URL backup.dump`
+
+6. **Deploy frontend update** (E38-S04):
+   - Frontend now reads from `conversation` endpoints instead of `thread` endpoints.
+
+7. **Monitor for 1 week** -- verify no regressions:
+   - Check error rates on conversation endpoints
+   - Verify message counts match between old and new tables
+   - Monitor sandbox/execution_context lifecycle events
+
+8. **Remove dual-write code + thread table deprecation** (E38-S05 cleanup sprint):
+   - Remove dual-write from API services
+   - Add `deprecated_at` column to `thread` table
+   - After 1 additional sprint, drop `thread` and `thread_message` tables
