@@ -1,73 +1,41 @@
+/**
+ * Webhook Flow Mapping Routes — DEFERRED
+ *
+ * The Flow Editor feature has been strategically deferred.
+ * All endpoints return 501 Not Implemented.
+ * See: docs/system-design/flow-editor-deferral-adr.md
+ */
+
 import { Hono } from "hono";
 import type { AuthEnv } from "../middleware/auth";
-import { getDb } from "../lib/db";
-import { handleError } from "../middleware/error-handler";
-import * as webhookFlowService from "../services/webhook-flow";
 
 const router = new Hono<AuthEnv>();
 
-// GET /workspaces/:workspaceId/webhook-mappings — list mappings
-router.get("/workspaces/:workspaceId/webhook-mappings", async (c) => {
-  try {
-    const db = getDb();
-    const { workspaceId } = c.req.param();
-    const data = await webhookFlowService.getWebhookMappings({
-      db,
-      workspaceId,
-    });
-    return c.json({ data });
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+const notImplemented = {
+  error: "Not Implemented",
+  message:
+    "Flow Editor is deferred. See docs/system-design/flow-editor-deferral-adr.md",
+  status: 501,
+};
 
-// POST /workspaces/:workspaceId/webhook-mappings — create mapping
-router.post("/workspaces/:workspaceId/webhook-mappings", async (c) => {
-  try {
-    const db = getDb();
-    const { workspaceId } = c.req.param();
-    const body = await c.req.json();
-    const data = await webhookFlowService.createWebhookMapping({
-      db,
-      workspaceId,
-      eventType: body.eventType,
-      flowId: body.flowId,
-      enabled: body.enabled,
-      config: body.config,
-    });
-    return c.json({ data }, 201);
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+// GET /workspaces/:workspaceId/webhook-mappings
+router.get("/workspaces/:workspaceId/webhook-mappings", (c) =>
+  c.json(notImplemented, 501),
+);
 
-// PUT /workspaces/:workspaceId/webhook-mappings/:id — update mapping
-router.put("/workspaces/:workspaceId/webhook-mappings/:id", async (c) => {
-  try {
-    const db = getDb();
-    const { id } = c.req.param();
-    const body = await c.req.json();
-    const data = await webhookFlowService.updateWebhookMapping({
-      db,
-      mappingId: id,
-      updates: body,
-    });
-    return c.json({ data });
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+// POST /workspaces/:workspaceId/webhook-mappings
+router.post("/workspaces/:workspaceId/webhook-mappings", (c) =>
+  c.json(notImplemented, 501),
+);
 
-// DELETE /workspaces/:workspaceId/webhook-mappings/:id — delete mapping
-router.delete("/workspaces/:workspaceId/webhook-mappings/:id", async (c) => {
-  try {
-    const db = getDb();
-    const { id } = c.req.param();
-    await webhookFlowService.deleteWebhookMapping({ db, mappingId: id });
-    return c.json({ data: { success: true } });
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+// PUT /workspaces/:workspaceId/webhook-mappings/:id
+router.put("/workspaces/:workspaceId/webhook-mappings/:id", (c) =>
+  c.json(notImplemented, 501),
+);
+
+// DELETE /workspaces/:workspaceId/webhook-mappings/:id
+router.delete("/workspaces/:workspaceId/webhook-mappings/:id", (c) =>
+  c.json(notImplemented, 501),
+);
 
 export { router as webhookFlowRoutes };

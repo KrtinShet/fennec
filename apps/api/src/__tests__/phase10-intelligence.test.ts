@@ -335,29 +335,7 @@ describe("knowledge: search pattern", () => {
   });
 });
 
-// ─── Webhook Flow Bridge Logic ──────────────────────────────────────────
-
-describe("webhook-flow: event type mapping", () => {
-  const WEBHOOK_EVENT_TYPES = [
-    "github.pull_request",
-    "github.push",
-    "github.issue_comment",
-    "github.pull_request_review_comment",
-    "github.check_run",
-  ];
-
-  it("all GitHub event types follow naming convention", () => {
-    for (const eventType of WEBHOOK_EVENT_TYPES) {
-      expect(eventType).toMatch(/^github\.\w+/);
-    }
-  });
-
-  it("event type list is comprehensive for GitHub webhooks", () => {
-    expect(WEBHOOK_EVENT_TYPES).toContain("github.pull_request");
-    expect(WEBHOOK_EVENT_TYPES).toContain("github.push");
-    expect(WEBHOOK_EVENT_TYPES).toContain("github.check_run");
-  });
-});
+// ─── Webhook Flow Bridge Logic (DEFERRED) ──────────────────────────────
 
 // ─── Integration Framework Logic ────────────────────────────────────────
 

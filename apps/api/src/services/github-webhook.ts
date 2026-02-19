@@ -8,8 +8,6 @@ import {
   project,
 } from "@fennec/db";
 import type { DB } from "../lib/db";
-import { getWebhookMappingsByEventType } from "./webhook-flow";
-import { executeFlow } from "./flow-engine";
 
 // ─── @fennec Mention Detection ──────────────────────────────────────────────
 
@@ -352,55 +350,4 @@ async function findThreadByBranch(db: DB, branchName: string) {
   }
 
   return null;
-}
-
-// ─── Webhook-to-Flow Bridge ─────────────────────────────────────────────────
-
-export async function triggerFlowsFromWebhook({
-  db,
-  workspaceId,
-  eventType,
-  eventData,
-}: {
-  db: DB;
-  workspaceId: string;
-  eventType: string;
-  eventData: Record<string, unknown>;
-}): Promise<void> {
-  // Find all enabled webhook-flow mappings for this event type
-  const mappings = await getWebhookMappingsByEventType({
-    db,
-    workspaceId,
-    eventType,
-  });
-
-  if (!mappings.length) {
-    return; // No flows configured for this event
-  }
-
-  // Trigger each mapped flow
-  for (const mapping of mappings) {
-    try {
-      await executeFlow({
-        db,
-        flowId: mapping.flowId,
-        triggeredBy: `webhook:${eventType}`,
-        input: {
-          workspaceId,
-          eventType,
-          eventData,
-          webhookMappingId: mapping.id,
-          ...eventData,
-        },
-      });
-      console.log(
-        `[github-webhook] Triggered flow ${mapping.flowId} for event ${eventType}`,
-      );
-    } catch (error) {
-      console.error(
-        `[github-webhook] Failed to trigger flow ${mapping.flowId} for event ${eventType}:`,
-        error instanceof Error ? error.message : String(error),
-      );
-    }
-  }
 }

@@ -6,8 +6,6 @@ import {
   ForbiddenError,
   ConflictError,
 } from "../lib/errors";
-import { FlowPausedError } from "../services/flow-engine";
-
 describe("Error classes extend AppError", () => {
   it("ConflictError extends AppError with status 409", () => {
     const err = new ConflictError("already locked");
@@ -40,17 +38,6 @@ describe("Error classes extend AppError", () => {
     expect(err).toBeInstanceOf(AppError);
     expect(err.statusCode).toBe(400);
     expect(err.code).toBe("VALIDATION_ERROR");
-  });
-
-  it("FlowPausedError extends AppError with status 425", () => {
-    const err = new FlowPausedError("run-1", "step-1", "approval-1");
-    expect(err).toBeInstanceOf(AppError);
-    expect(err).toBeInstanceOf(Error);
-    expect(err.statusCode).toBe(425);
-    expect(err.code).toBe("FLOW_PAUSED");
-    expect(err.flowRunId).toBe("run-1");
-    expect(err.stepId).toBe("step-1");
-    expect(err.approvalId).toBe("approval-1");
   });
 
   it("AppError with custom status code returns correct status", () => {

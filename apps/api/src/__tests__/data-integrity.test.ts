@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { calculateNextRun } from "../services/flow-engine";
 
 describe("Data Integrity", () => {
   describe("Billing service DB import", () => {
@@ -49,33 +48,14 @@ describe("Data Integrity", () => {
     });
   });
 
-  describe("Cron field consistency", () => {
-    it("flow-engine uses triggerConfig.schedule consistently", async () => {
+  describe("Flow engine deferred", () => {
+    it("flow-engine.ts is a deferred stub", async () => {
       const fs = await import("fs");
       const content = fs.readFileSync(
         new URL("../services/flow-engine.ts", import.meta.url),
         "utf-8",
       );
-      // The processDueAutomations function should use .schedule, not .cron
-      expect(content).not.toContain("triggerConfig.cron");
-      expect(content).toContain("triggerConfig.schedule");
-    });
-
-    it("calculateNextRun handles standard 5-field cron expressions", () => {
-      const next = calculateNextRun("*/5 * * * *");
-      expect(next).toBeInstanceOf(Date);
-      expect(next.getTime()).toBeGreaterThan(Date.now());
-      // Minutes should be a multiple of 5
-      expect(next.getMinutes() % 5).toBe(0);
-    });
-
-    it("calculateNextRun throws for invalid cron expressions", () => {
-      expect(() => calculateNextRun("invalid")).toThrow(
-        "Invalid cron expression",
-      );
-      expect(() => calculateNextRun("* * *")).toThrow(
-        "Invalid cron expression",
-      );
+      expect(content).toContain("DEFERRED");
     });
   });
 
