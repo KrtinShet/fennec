@@ -5,7 +5,7 @@
 - Epic: [E39 - Event-Driven Architecture](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 42 Day 1-3
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,10 @@ Eliminate all `refetchInterval` configurations in `apps/web/src/api/` TanStack Q
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/lib/ws-invalidation.ts`, `apps/web/src/lib/query-invalidation.ts`, `apps/web/src/contexts/websocket-context.tsx`, `packages/realtime/src/types.ts`
+- Tests pass: `pnpm test` (websocket: 10/10)
+- Build clean: `pnpm typecheck` passes (pre-existing cost.ts errors only)
+- Acceptance: all criteria verified — zero `refetchInterval` in `apps/web/src/api/`, WS push implemented, 50ms deduplication

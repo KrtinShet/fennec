@@ -34,7 +34,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 ### Track C
 
 - [x] E39-S03 (complete) — Sandbox manager listens for execution_complete
-- [ ] [E39-S04 - Frontend WebSocket Push](../../epics/epic-39-event-driven-architecture/stories/story-e39-s04-frontend-websocket-push/tasks.md)
+- [x] [E39-S04 - Frontend WebSocket Push](../../epics/epic-39-event-driven-architecture/stories/story-e39-s04-frontend-websocket-push/tasks.md)
   - Server pushes React Query invalidation keys via WebSocket
   - Remove refetchInterval from all hooks
 
