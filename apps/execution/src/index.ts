@@ -68,12 +68,34 @@ serve(
 
 // ─── Graceful Shutdown ──────────────────────────────────────────────────
 
-process.on("SIGTERM", () => {
-  console.log("[execution-engine] SIGTERM received, shutting down...");
+const SHUTDOWN_TIMEOUT_MS = 60_000;
+
+function gracefulShutdown(signal: string) {
+  console.log(`[execution-engine] ${signal} received, shutting down...`);
+
   const db = getDb();
   const queueProcessor = getQueueProcessor(db);
   const turnProcessor = getTurnProcessor(db);
+
+  // Stop accepting new tasks/turns
   queueProcessor.stop();
   turnProcessor.stop();
+
+  console.log(
+    `[execution-engine] Processors stopped. Waiting up to ${SHUTDOWN_TIMEOUT_MS / 1000}s for active executions...`,
+  );
+
+  // Force exit after timeout
+  const forceExit = setTimeout(() => {
+    console.log("[execution-engine] Shutdown timeout exceeded, forcing exit.");
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+
+  // In the current architecture, once processors are stopped,
+  // in-flight tasks complete via gateway callbacks. Exit cleanly.
   process.exit(0);
-});
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));

@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import type { Context } from "hono";
 import { getProcessManager } from "../lib/process-manager";
 import type { GatewayHealthResponse } from "@fennec/types";
@@ -26,8 +27,17 @@ export function healthRoute(c: Context) {
 }
 
 export function readyRoute(c: Context) {
-  // The gateway is ready if it has started successfully.
-  // In production, this would check sandbox provider connectivity.
-  // For now, always ready if the server is up.
-  return c.json({ status: "ok" });
+  // Verify Claude CLI binary is accessible
+  try {
+    execSync("which claude", { timeout: 2000, stdio: "pipe" });
+    return c.json({ status: "ok", dependencies: { claudeCli: "available" } });
+  } catch {
+    return c.json(
+      {
+        status: "error",
+        dependencies: { claudeCli: "not found" },
+      },
+      503,
+    );
+  }
 }

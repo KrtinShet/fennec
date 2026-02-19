@@ -40,6 +40,11 @@ export class JobRunner {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
+  /** Get the number of currently in-flight jobs. */
+  getActiveJobCount(): number {
+    return this.inFlightCount;
+  }
+
   /** Register a handler for a pg NOTIFY channel. */
   subscribe(channel: string, handler: JobHandler): void {
     this.handlers.set(channel, handler);

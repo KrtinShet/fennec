@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: execution-engine
+  namespace: fennec
+  labels:
+    app: execution-engine
+    app.kubernetes.io/part-of: fennec
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: execution-engine
+  template:
+    metadata:
+      labels:
+        app: execution-engine
+    spec:
+      terminationGracePeriodSeconds: 65
+      containers:
+        - name: execution-engine
+          image: fennec/execution-engine:latest
+          ports:
+            - containerPort: 8891
+              name: http
+          envFrom:
+            - configMapRef:
+                name: fennec-config
+            - secretRef:
+                name: fennec-secrets
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8891
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/ready
+              port: 8891
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: execution-engine
+  namespace: fennec
+  labels:
+    app: execution-engine
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8891
+      targetPort: 8891
+      protocol: TCP
+      name: http
+  selector:
+    app: execution-engine
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: execution-engine
+  namespace: fennec
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: execution-engine
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80

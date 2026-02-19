@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { daemonEventRoutes } from "./routes/daemon-event";
+import { getDb } from "./lib/db";
 
 export function createApp() {
   const app = new Hono().basePath("/api");
@@ -71,6 +72,32 @@ export function createApp() {
       version: "0.1.0",
       dependencies,
     });
+  });
+
+  // ─── Readiness Check (Public) ──────────────────────────────────────────
+  app.get("/ready", async (c) => {
+    try {
+      const db = getDb();
+      const start = Date.now();
+      await db.execute("SELECT 1");
+      const latencyMs = Date.now() - start;
+      return c.json({
+        status: "ok",
+        dependencies: {
+          database: { status: "ok", latencyMs },
+        },
+      });
+    } catch {
+      return c.json(
+        {
+          status: "error",
+          dependencies: {
+            database: { status: "error" },
+          },
+        },
+        503,
+      );
+    }
   });
 
   // ─── Daemon Event Route (Daemon Token Auth, no user session) ────────────

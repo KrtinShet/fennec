@@ -20,8 +20,8 @@ serve(
 
 // ─── Graceful Shutdown ──────────────────────────────────────────────────
 
-process.on("SIGTERM", () => {
-  console.log("[gateway] SIGTERM received, draining sessions...");
+function gracefulShutdown(signal: string) {
+  console.log(`[gateway] ${signal} received, draining sessions...`);
   const pm = getProcessManager();
   pm.drainAndShutdown()
     .then(() => {
@@ -32,4 +32,7 @@ process.on("SIGTERM", () => {
       console.error("[gateway] Error during drain:", err);
       process.exit(1);
     });
-});
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));

@@ -9,11 +9,21 @@ services:
       POSTGRES_DB: fennec
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   redis:
     image: redis:7-alpine
     ports:
       - "6381:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   sandbox:
     build:
@@ -28,6 +38,35 @@ services:
   # ─── Application Services (split mode) ──────────────────────────────
   # These services are only started when using the "split" profile.
   # In default (monolith) mode, everything runs in the API server.
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    profiles:
+      - split
+    ports:
+      - "8889:8889"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/fennec
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET}"
+      BETTER_AUTH_URL: http://localhost:8889
+      CORS_ORIGIN: "http://localhost:8888"
+      EXECUTION_ENGINE_URL: http://execution:8891
+      GATEWAY_URL: http://gateway:8890
+      FENNEC_DEPLOYMENT_MODE: microservice
+      NODE_ENV: "${NODE_ENV:-development}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8889/api/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   execution:
     build:
@@ -47,8 +86,16 @@ services:
       WORKER_URL: http://worker:8892
       NODE_ENV: "${NODE_ENV:-development}"
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8891/api/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   worker:
     build:
@@ -63,7 +110,14 @@ services:
       WORKER_PORT: "8892"
       NODE_ENV: "${NODE_ENV:-development}"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8892/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   gateway:
     build:
@@ -82,7 +136,14 @@ services:
       API_URL: http://api:8889/api
       NODE_ENV: "${NODE_ENV:-development}"
     depends_on:
-      - execution
+      execution:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8890/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   pgdata:

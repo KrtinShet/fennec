@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fennec-config
+  namespace: fennec
+  labels:
+    app.kubernetes.io/part-of: fennec
+data:
+  NODE_ENV: "production"
+  CORS_ORIGIN: "https://app.fennec.dev"
+  FENNEC_DEPLOYMENT_MODE: "microservice"
+
+  # Inter-service URLs (resolved via K8s DNS)
+  EXECUTION_ENGINE_URL: "http://execution-engine:8891"
+  GATEWAY_URL: "http://gateway:8890"
+  WORKER_URL: "http://worker:8892"
+  API_URL: "http://api-server:8889/api"

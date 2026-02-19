@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: fennec
+  labels:
+    app: worker
+    app.kubernetes.io/part-of: fennec
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      terminationGracePeriodSeconds: 125
+      containers:
+        - name: worker
+          image: fennec/worker:latest
+          ports:
+            - containerPort: 8892
+              name: http
+          envFrom:
+            - configMapRef:
+                name: fennec-config
+            - secretRef:
+                name: fennec-secrets
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8892
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8892
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker
+  namespace: fennec
+  labels:
+    app: worker
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8892
+      targetPort: 8892
+      protocol: TCP
+      name: http
+  selector:
+    app: worker
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: worker
+  namespace: fennec
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: worker
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 70

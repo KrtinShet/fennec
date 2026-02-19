@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: fennec
+  labels:
+    app: gateway
+    app.kubernetes.io/part-of: fennec
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      terminationGracePeriodSeconds: 35
+      containers:
+        - name: gateway
+          image: fennec/gateway:latest
+          ports:
+            - containerPort: 8890
+              name: http
+          envFrom:
+            - configMapRef:
+                name: fennec-config
+            - secretRef:
+                name: fennec-secrets
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8890
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8890
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: fennec
+  labels:
+    app: gateway
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8890
+      targetPort: 8890
+      protocol: TCP
+      name: http
+  selector:
+    app: gateway

@@ -318,3 +318,43 @@ const server = serve(
     }
   },
 );
+
+// ─── Graceful Shutdown ──────────────────────────────────────────────────
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+function gracefulShutdown(signal: string) {
+  console.log(`[api-server] ${signal} received, shutting down gracefully...`);
+
+  // Stop accepting new connections
+  server.close(() => {
+    console.log("[api-server] Server closed, no new connections accepted.");
+  });
+
+  // Stop monolith-mode execution services if running
+  const deploymentMode = process.env.FENNEC_DEPLOYMENT_MODE ?? "monolith";
+  if (deploymentMode === "monolith") {
+    const db = getDb();
+    getQueueProcessor(db).stop();
+    getTurnProcessor(db).stop();
+  }
+
+  // Wait for in-flight requests to complete, then exit
+  const forceExit = setTimeout(() => {
+    console.log(
+      `[api-server] Shutdown timeout (${SHUTDOWN_TIMEOUT_MS}ms) exceeded, forcing exit.`,
+    );
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+
+  // server.close callback fires when all connections are closed
+  server.on("close", () => {
+    console.log("[api-server] All connections drained, exiting.");
+    clearTimeout(forceExit);
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));

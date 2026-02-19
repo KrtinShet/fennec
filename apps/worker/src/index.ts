@@ -17,6 +17,7 @@ const JOB_TIMEOUT_MS = parseInt(
   process.env.WORKER_JOB_TIMEOUT_MS ?? "120000",
   10,
 );
+const SHUTDOWN_TIMEOUT_MS = 120_000;
 
 if (!DATABASE_URL) {
   console.error("[worker] DATABASE_URL is required");
@@ -31,24 +32,31 @@ app.get("/health", (c) => {
   return c.json({
     service: "worker",
     status: "ok",
+    activeJobs: jobRunner?.getActiveJobCount() ?? 0,
     uptime: process.uptime(),
     version: "0.1.0",
   });
 });
 
-app.get("/ready", (c) => {
-  // Check that the DB connection is available
+app.get("/ready", async (c) => {
   try {
-    getDb();
+    const db = getDb();
+    const start = Date.now();
+    await db.execute("SELECT 1");
+    const latencyMs = Date.now() - start;
     return c.json({
       status: "ok",
-      dependencies: { database: "connected" },
+      dependencies: {
+        database: { status: "ok", latencyMs },
+      },
     });
   } catch {
     return c.json(
       {
         status: "error",
-        dependencies: { database: "disconnected" },
+        dependencies: {
+          database: { status: "error" },
+        },
       },
       503,
     );
@@ -100,18 +108,35 @@ serve(
 
 // ─── Graceful Shutdown ──────────────────────────────────────────────────
 
-process.on("SIGTERM", async () => {
-  console.log("[worker] SIGTERM received, shutting down...");
-  if (jobRunner) {
-    await jobRunner.stop();
-  }
-  process.exit(0);
-});
+function gracefulShutdown(signal: string) {
+  console.log(`[worker] ${signal} received, shutting down...`);
 
-process.on("SIGINT", async () => {
-  console.log("[worker] SIGINT received, shutting down...");
-  if (jobRunner) {
-    await jobRunner.stop();
+  if (!jobRunner) {
+    process.exit(0);
+    return;
   }
-  process.exit(0);
-});
+
+  // Stop accepting new jobs
+  jobRunner
+    .stop()
+    .then(() => {
+      console.log("[worker] Job runner stopped, exiting.");
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("[worker] Error stopping job runner:", err);
+      process.exit(1);
+    });
+
+  // Force exit after timeout
+  const forceExit = setTimeout(() => {
+    console.log(
+      `[worker] Shutdown timeout (${SHUTDOWN_TIMEOUT_MS / 1000}s) exceeded, forcing exit.`,
+    );
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
