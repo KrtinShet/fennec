@@ -156,7 +156,7 @@ services:
       - ./containers/tempo/tempo.yaml:/etc/tempo.yaml
 
   grafana:
-    image: grafana/grafana:11-oss
+    image: grafana/grafana:latest
     ports:
       - "3300:3000"
     environment:
