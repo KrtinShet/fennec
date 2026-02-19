@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Build a workspace settings injector that injects workspace-level configuration, 
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/context-pipeline/workspace-settings-injector.ts`
+- Tests: `apps/api/src/__tests__/context-pipeline/workspace-settings-injector.test.ts` — 16 tests passing
+- Commit: `c9e490d` (feat(context-pipeline): add workspace settings injector)
+- Acceptance: all criteria verified

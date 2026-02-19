@@ -62,8 +62,8 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track F
 
-- [ ] [E42-S04 - Compress Stage](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s04-implement-compress-stage/tasks.md)
-  - LLM summarization, token counting, verbatim window
+- [x] [E42-S04 - Workspace Settings Injector](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s04-workspace-settings-injector/tasks.md)
+  - Workspace config resolver, agent instructions, tool allowlists, project overrides
 
 ## Week 44 Day 2-4
 
