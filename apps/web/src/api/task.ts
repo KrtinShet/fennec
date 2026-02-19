@@ -6,6 +6,7 @@ import type { Task } from "@/types/task";
 import { normalizeTask } from "@/types/task";
 import { apiClient } from "@/lib/client";
 import { queryKeys } from "@/api/query-keys";
+import { createOptimisticListMutation } from "@/lib/optimistic";
 
 // ----------------------------------------------------------------------
 
@@ -31,6 +32,42 @@ export function useGetTasks(projectId: string, _workspaceId: string) {
       tasksRefetch: refetch,
     }),
     [data, error, isLoading, isRefetching, refetch],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+export function useSprintTasks(
+  sprintId: string,
+  projectId: string,
+  filters?: { status?: string; priority?: string; assignee?: string },
+) {
+  const { data, isLoading, error, isRefetching } = useQuery({
+    queryKey: queryKeys.tasks.bySprint(sprintId),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (filters?.status) params.set("status", filters.status);
+      if (filters?.priority) params.set("priority", filters.priority);
+      if (filters?.assignee) params.set("assignee", filters.assignee);
+      const qs = params.toString();
+      const url = `/api/projects/${projectId}/sprints/${sprintId}/tasks${qs ? `?${qs}` : ""}`;
+      const res = await apiClient<{ data: unknown[] }>(url);
+      return res.data.map(normalizeTask);
+    },
+    enabled: !!sprintId && !!projectId,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      tasks: (data as Task[]) ?? [],
+      tasksLoading: isLoading,
+      tasksError: error,
+      tasksValidating: isRefetching,
+      tasksEmpty: !isLoading && !data?.length,
+    }),
+    [data, error, isLoading, isRefetching],
   );
 
   return memoizedValue;
@@ -84,16 +121,23 @@ export function useCreateTask(projectId: string, workspaceId: string) {
 export function useUpdateTask(projectId: string) {
   const queryClient = useQueryClient();
 
+  type UpdateVars = {
+    id: string;
+    updates: Partial<
+      Pick<Task, "status" | "title" | "description" | "priority" | "tags">
+    > & { dependencies?: string[] };
+  };
+
+  const optimistic = createOptimisticListMutation<Task, UpdateVars>({
+    queryClient,
+    queryKey: queryKeys.tasks.list(projectId),
+    updater: (tasks, { id, updates }) =>
+      tasks.map((t) => (t.id === id ? { ...t, ...updates } : t)),
+    invalidateKeys: [queryKeys.tasks.all()],
+  });
+
   return useMutation({
-    mutationFn: async ({
-      id,
-      updates,
-    }: {
-      id: string;
-      updates: Partial<
-        Pick<Task, "status" | "title" | "description" | "priority" | "tags">
-      > & { dependencies?: string[] };
-    }) => {
+    mutationFn: async ({ id, updates }: UpdateVars) => {
       const res = await apiClient<{ data: unknown }>(
         `/api/projects/${projectId}/tasks/${id}`,
         {
@@ -103,9 +147,9 @@ export function useUpdateTask(projectId: string) {
       );
       return normalizeTask(res.data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
-    },
+    onMutate: optimistic.onMutate,
+    onError: optimistic.onError,
+    onSettled: optimistic.onSettled,
   });
 }
 

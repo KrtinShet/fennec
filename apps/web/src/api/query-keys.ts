@@ -75,6 +75,7 @@ export const queryKeys = {
   tasks: {
     all: () => ["tasks"] as const,
     list: (projectId: string) => ["tasks", projectId] as const,
+    bySprint: (sprintId: string) => ["tasks", "sprint", sprintId] as const,
     detail: (taskId: string) => ["task", taskId] as const,
   },
 
