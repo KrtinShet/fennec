@@ -26,9 +26,9 @@
       "default": "./src/adapter.types.ts"
     },
     "./protocol": {
-      "import": "./src/adapters/claude-protocol-adapter.ts",
-      "require": "./src/adapters/claude-protocol-adapter.ts",
-      "default": "./src/adapters/claude-protocol-adapter.ts"
+      "import": "./src/protocol/index.ts",
+      "require": "./src/protocol/index.ts",
+      "default": "./src/protocol/index.ts"
     }
   },
   "engines": {

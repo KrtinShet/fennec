@@ -12,6 +12,8 @@ import {
   broadcastStatusChange,
   broadcastTurnComplete,
 } from "@fennec/realtime";
+import { normalizeClaudeOutput } from "@fennec/daemon/protocol";
+import type { ProtocolEvent } from "@fennec/types";
 
 /**
  * Daemon event routes.
@@ -53,20 +55,101 @@ function getDaemonToken(headers: Headers): string | null {
   return null;
 }
 
-/** Extract text from Claude CLI message content blocks. */
-function extractTextContent(content: unknown[]): string {
-  const parts: string[] = [];
-  for (const block of content) {
-    if (typeof block === "string") {
-      parts.push(block);
-    } else if (typeof block === "object" && block !== null && "type" in block) {
-      const b = block as Record<string, unknown>;
-      if (b.type === "text" && typeof b.text === "string") {
-        parts.push(b.text);
-      }
+/**
+ * Normalize raw messages to ProtocolEvents for broadcasting.
+ * Converts Claude stream-json messages to the canonical protocol format.
+ */
+function normalizeMessagesToProtocolEvents(
+  messages: Record<string, unknown>[],
+): ProtocolEvent[] {
+  const events: ProtocolEvent[] = [];
+  for (const msg of messages) {
+    const normalized = normalizeClaudeOutput(JSON.stringify(msg));
+    if (normalized) {
+      events.push(...normalized);
     }
   }
-  return parts.join("");
+  return events;
+}
+
+/**
+ * Broadcast protocol events via WebSocket.
+ * Translates ProtocolEvents to the realtime broadcast format.
+ */
+function broadcastProtocolEvents(
+  threadId: string,
+  events: ProtocolEvent[],
+): void {
+  const channelManager = getChannelManager();
+  let sessionId: string | undefined;
+
+  for (const event of events) {
+    // Extract session ID from events that carry it
+    if (!sessionId && "sessionId" in event && event.sessionId) {
+      sessionId = event.sessionId;
+    }
+
+    switch (event.type) {
+      case "text_delta":
+        broadcastAgentOutput(
+          channelManager,
+          threadId,
+          event.content,
+          "assistant",
+          { sessionId: event.sessionId },
+        );
+        break;
+
+      case "tool_use":
+        broadcastAgentOutput(
+          channelManager,
+          threadId,
+          `Tool call: ${event.name}`,
+          "tool_use",
+          { sessionId: event.sessionId },
+        );
+        break;
+
+      case "tool_result":
+        broadcastAgentOutput(
+          channelManager,
+          threadId,
+          event.content,
+          "tool_result",
+          {},
+        );
+        break;
+
+      case "status_change": {
+        broadcastStatusChange(
+          channelManager,
+          threadId,
+          event.fromStatus,
+          event.toStatus,
+        );
+
+        // Terminal status changes also trigger turn complete
+        if (
+          event.toStatus === "complete" ||
+          event.toStatus === "stopped" ||
+          event.toStatus === "failed" ||
+          event.toStatus === "error"
+        ) {
+          const sid = event.sessionId ?? sessionId ?? "";
+          broadcastTurnComplete(channelManager, threadId, sid);
+        }
+        break;
+      }
+
+      case "error":
+        broadcastStatusChange(channelManager, threadId, "running", "error");
+        break;
+
+      // cost_report events don't need broadcasting
+      case "cost_report":
+        break;
+    }
+  }
 }
 
 router.post("/daemon-event", async (c) => {
@@ -127,77 +210,10 @@ router.post("/daemon-event", async (c) => {
       body: parseResult.data as any,
     });
 
-    // Fire-and-forget: broadcast realtime events after DB commit
+    // Fire-and-forget: broadcast via protocol events
     try {
-      const channelManager = getChannelManager();
-      let sessionId: string | undefined;
-
-      for (const msg of messages) {
-        const m = msg as Record<string, unknown>;
-        const type = m.type as string;
-
-        // Extract session_id from messages that carry it
-        if (!sessionId && typeof m.session_id === "string") {
-          sessionId = m.session_id;
-        }
-
-        if (type === "assistant") {
-          const message = m.message as {
-            content: unknown[];
-          };
-          const text = extractTextContent(message.content);
-          if (text) {
-            broadcastAgentOutput(channelManager, threadId, text, "assistant", {
-              sessionId: m.session_id as string | undefined,
-              parentToolUseId: m.parent_tool_use_id as string | null,
-            });
-          }
-        } else if (type === "user") {
-          const message = m.message as {
-            content: unknown[];
-          };
-          const text = extractTextContent(message.content);
-          if (text) {
-            broadcastAgentOutput(
-              channelManager,
-              threadId,
-              text,
-              "tool_result",
-              {
-                sessionId: m.session_id as string | undefined,
-                parentToolUseId: m.parent_tool_use_id as string | null,
-              },
-            );
-          }
-        } else if (
-          type === "result" ||
-          type === "custom-stop" ||
-          type === "custom-error"
-        ) {
-          const sid = sessionId ?? (m.session_id as string) ?? "";
-          broadcastTurnComplete(channelManager, threadId, sid);
-
-          const toStatus =
-            type === "custom-error" || (m.is_error as boolean)
-              ? "error"
-              : "stopped";
-          broadcastStatusChange(channelManager, threadId, "running", toStatus);
-        }
-        // Broadcast system init events (tools / MCP info) for UI awareness
-        if (
-          type === "system" &&
-          (m as Record<string, unknown>).subtype === "init"
-        ) {
-          const tools = (m as Record<string, unknown>).tools;
-          const mcpServers = (m as Record<string, unknown>).mcp_servers;
-          if (tools || mcpServers) {
-            broadcastAgentOutput(channelManager, threadId, "", "assistant", {
-              sessionId: m.session_id as string | undefined,
-              metadata: { event: "agent_init", tools, mcpServers },
-            });
-          }
-        }
-      }
+      const protocolEvents = normalizeMessagesToProtocolEvents(messages);
+      broadcastProtocolEvents(threadId, protocolEvents);
     } catch (err) {
       console.error("[daemon-event] broadcast error (non-fatal):", err);
     }
