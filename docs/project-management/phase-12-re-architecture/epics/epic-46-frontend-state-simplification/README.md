@@ -68,6 +68,7 @@ Context Providers (3, down from 6)
 | [E46-S02](./stories/story-e46-s02-query-key-normalization/README.md)         | Query Key Normalization               | SPR-23 D3-5           | Done        |
 | [E46-S03](./stories/e46-s03-eliminate-streaming-state-duplication/README.md) | Eliminate Streaming State Duplication | SPR-23 D5 – SPR-24 D1 | Not Started |
 | [E46-S04](./stories/e46-s04-consolidate-context-providers/README.md)         | Consolidate Context Providers         | SPR-24 D2-3           | Not Started |
+| [E46-S04b](./stories/story-e46-s04-task-state-consolidation/README.md)       | Task State Consolidation              | SPR-24 D1-2           | Done        |
 | [E46-S05](./stories/e46-s05-remove-localstorage-persistence/README.md)       | Remove localStorage Persistence       | SPR-24 D4-5           | Not Started |
 
 ## Acceptance Criteria
