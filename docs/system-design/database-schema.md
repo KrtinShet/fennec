@@ -475,3 +475,142 @@ The following schema additions are planned but not yet built:
 ### External Integrations
 
 - **`slack_installation`** / **`slack_account`** / **`slack_settings`**: Slack bot integration for thread creation from Slack
+
+---
+
+## v3: Schema Evolution
+
+> Status: Planned (Phase 12 / E38 — Thread & Execution Context Separation)
+> This section describes new tables and migrations planned for Phase 12.
+
+### New Tables
+
+#### `conversation`
+
+Replaces the conversation-state portion of `thread`. Owns the user-visible chat history; has no knowledge of sandboxes or execution.
+
+| Column                 | Type      | Constraints                  | Notes                                                              |
+| ---------------------- | --------- | ---------------------------- | ------------------------------------------------------------------ |
+| `id`                   | uuid      | PK, default uuid             |                                                                    |
+| `workspace_id`         | uuid      | FK -> workspace (CASCADE)    |                                                                    |
+| `project_id`           | uuid      | FK -> project (SET NULL)     | Optional project scope                                             |
+| `title`                | text      | nullable                     | Display title                                                      |
+| `type`                 | enum      | NOT NULL, default "freeform" | `freeform` / `planning` / `debug` / `brainstorm` / `meeting_notes` |
+| `status`               | enum      | NOT NULL, default "active"   | `active` / `awaiting_input` / `complete` / `archived`              |
+| `agent_type`           | enum      | nullable                     | Default agent type for this conversation                           |
+| `agent_model`          | text      | nullable                     | Default model for this conversation                                |
+| `message_count`        | integer   | NOT NULL, default 0          | Denormalized count                                                 |
+| `last_message_preview` | text      | nullable                     | Denormalized preview                                               |
+| `created_at`           | timestamp | NOT NULL, defaultNow         |                                                                    |
+| `updated_at`           | timestamp | NOT NULL, auto-update        |                                                                    |
+
+**Indexes:** `workspace_id`, `project_id`, `status`
+
+Note: `thread` table is not dropped — it's migrated. v3 introduces `conversation` as the new name, and `thread` becomes a view or alias during the transition period.
+
+#### `execution_context`
+
+Owns all execution state: sandbox lifecycle, agent session, locking, daemon credentials. Created per turn (or per task execution).
+
+| Column             | Type      | Constraints                  | Notes                                                                       |
+| ------------------ | --------- | ---------------------------- | --------------------------------------------------------------------------- |
+| `id`               | uuid      | PK, default uuid             |                                                                             |
+| `workspace_id`     | uuid      | FK -> workspace (CASCADE)    |                                                                             |
+| `conversation_id`  | uuid      | FK -> conversation (CASCADE) | Which conversation triggered this execution                                 |
+| `turn_id`          | uuid      | FK -> thread_turn (SET NULL) | Which turn (if conversational)                                              |
+| `task_id`          | uuid      | FK -> task (SET NULL)        | Which task (if task-based)                                                  |
+| `status`           | enum      | NOT NULL, default "pending"  | `pending` / `provisioning` / `running` / `completed` / `failed` / `stopped` |
+| `agent_type`       | enum      | NOT NULL                     | Which agent ran this execution                                              |
+| `agent_model`      | text      | NOT NULL                     | Which model                                                                 |
+| `session_id`       | text      | nullable                     | Agent CLI session ID for `--resume`                                         |
+| `sandbox_id`       | text      | nullable                     | Cloud sandbox identifier                                                    |
+| `sandbox_provider` | enum      | nullable                     | `e2b` / `docker` / `daytona` / `mock`                                       |
+| `sandbox_status`   | enum      | nullable                     | Sandbox lifecycle status                                                    |
+| `daemon_token`     | text      | nullable                     | Short-lived JWT for daemon gateway authentication                           |
+| `locked_by`        | text      | nullable                     | Process ID or request ID holding execution lock                             |
+| `locked_at`        | timestamp | nullable                     |                                                                             |
+| `lock_expires_at`  | timestamp | nullable                     | Auto-expires stale locks                                                    |
+| `input_tokens`     | integer   | nullable                     | Tokens consumed (populated on completion)                                   |
+| `output_tokens`    | integer   | nullable                     | Tokens produced                                                             |
+| `cost_usd`         | numeric   | nullable                     | Cost attributed to this execution                                           |
+| `error_message`    | text      | nullable                     | Error details if failed                                                     |
+| `started_at`       | timestamp | nullable                     | When execution actually began (not when it was requested)                   |
+| `completed_at`     | timestamp | nullable                     |                                                                             |
+| `created_at`       | timestamp | NOT NULL, defaultNow         |                                                                             |
+| `updated_at`       | timestamp | NOT NULL, auto-update        |                                                                             |
+
+**Indexes:** `workspace_id`, `conversation_id`, `task_id`, `status`, `sandbox_id`
+
+#### `conversation_execution`
+
+Junction table linking conversations to execution contexts. Enables future optimization where one sandbox serves multiple conversations (shared context).
+
+| Column                 | Type      | Constraints                       | Notes                |
+| ---------------------- | --------- | --------------------------------- | -------------------- |
+| `id`                   | uuid      | PK, default uuid                  |                      |
+| `conversation_id`      | uuid      | FK -> conversation (CASCADE)      |                      |
+| `execution_context_id` | uuid      | FK -> execution_context (CASCADE) |                      |
+| `role`                 | enum      | NOT NULL, default "primary"       | `primary` / `shared` |
+| `created_at`           | timestamp | NOT NULL, defaultNow              |                      |
+
+**Unique constraint:** `(conversation_id, execution_context_id)`
+**Indexes:** `conversation_id`, `execution_context_id`
+
+#### `event_log`
+
+Append-only audit log of all system events (pg LISTEN/NOTIFY audit trail). Enables replaying events, debugging, and compliance.
+
+| Column                 | Type      | Constraints                          | Notes                                                       |
+| ---------------------- | --------- | ------------------------------------ | ----------------------------------------------------------- |
+| `id`                   | uuid      | PK, default uuid                     |                                                             |
+| `channel`              | text      | NOT NULL                             | pg notify channel name (e.g. `execution_event`)             |
+| `event_type`           | text      | NOT NULL                             | Type discriminator (e.g. `assistant_text`, `turn_complete`) |
+| `payload`              | jsonb     | NOT NULL                             | Full event payload                                          |
+| `workspace_id`         | uuid      | nullable, FK -> workspace (SET NULL) | For workspace-scoped events                                 |
+| `execution_context_id` | uuid      | nullable, FK -> execution_context    | For execution-scoped events                                 |
+| `conversation_id`      | uuid      | nullable, FK -> conversation         | For conversation-scoped events                              |
+| `task_id`              | uuid      | nullable, FK -> task                 | For task-scoped events                                      |
+| `created_at`           | timestamp | NOT NULL, defaultNow                 | Event timestamp                                             |
+
+**Indexes:** `channel`, `event_type`, `workspace_id`, `execution_context_id`, `(workspace_id, created_at)` composite
+**Retention:** Events older than 90 days can be archived or purged (configurable)
+
+Note: `event_log` is write-only from the application's perspective. The pg LISTEN/NOTIFY system delivers events in real-time; `event_log` is a durability layer for debugging and replay.
+
+### Migration Strategy: thread → conversation + execution_context
+
+The `thread` table currently conflates conversation and execution state. Migration plan:
+
+**Step 1 (backwards-compatible):** Create `conversation`, `execution_context`, `conversation_execution` tables. New records write to both old and new tables.
+
+**Step 2 (backfill):** Migrate existing `thread` records:
+
+- For each `thread`: INSERT INTO `conversation` (conversation columns), INSERT INTO `execution_context` (execution columns), INSERT INTO `conversation_execution` (junction)
+- Link existing `thread_message` → `conversation_message` (rename + FK update)
+- Link existing `thread_turn` → updated with `execution_context_id`
+
+**Step 3 (cut-over):** Routes, services, and the frontend switch to reading from `conversation` + `execution_context`. Old `thread` table becomes a view: `CREATE VIEW thread AS SELECT ...` (compatibility shim).
+
+**Step 4 (cleanup):** Remove the `thread` view and any remaining legacy references.
+
+### Updated ER Diagram (v3)
+
+```mermaid
+erDiagram
+    user ||--o{ conversation : "participates"
+    workspace ||--o{ conversation : "contains"
+    workspace ||--o{ execution_context : "contains"
+
+    conversation ||--o{ conversation_message : "has messages"
+    conversation ||--o{ thread_turn : "has turns"
+    conversation ||--o{ conversation_execution : "linked to"
+
+    execution_context ||--o{ conversation_execution : "linked to"
+    execution_context ||--o{ event_log : "produces events"
+
+    thread_turn }o--|| conversation_message : "triggered by"
+    thread_turn }o--o| execution_context : "runs in"
+
+    task }o--o| execution_context : "runs in"
+    task ||--o{ event_log : "produces events"
+```

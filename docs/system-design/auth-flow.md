@@ -252,3 +252,164 @@ These are separate from user authentication — they're workspace-level secrets 
 | `GITHUB_CLIENT_SECRET`      | GitHub OAuth app client secret    |
 | `DAEMON_SECRET`             | Shared secret for daemon → server |
 | `GITHUB_APP_WEBHOOK_SECRET` | GitHub webhook HMAC secret        |
+
+---
+
+## v3: Unified JWT Auth
+
+> Status: Planned (Phase 12 / E44 — Unified Token-Based Auth)
+> This section describes the target auth design after Phase 12 E44 is implemented.
+
+### Current Problems
+
+v2 has three separate auth mechanisms with inconsistent semantics:
+
+1. **Session cookie** (`better-auth.session_token`) — for web browser sessions
+2. **X-Daemon-Token header** — static shared secret for daemon → server communication
+3. **WebSocket query param** — session token passed as `?token=` query string
+
+These mechanisms have different lifetimes, validation paths, and workspace scoping rules. Adding a new service type (CLI, MCP server, integration webhook) requires a new auth mechanism.
+
+### Scoped JWT Design
+
+v3 replaces all three mechanisms with a single JWT standard. All tokens are JWTs signed with the same secret (`JWT_SECRET`), differentiated by their `scope` claim:
+
+```typescript
+interface FennecJWT {
+  // Standard JWT claims
+  iss: "fennec"; // Issuer
+  iat: number; // Issued at (Unix timestamp)
+  exp: number; // Expiration (Unix timestamp)
+  jti: string; // JWT ID (for revocation)
+
+  // Fennec claims
+  sub: string; // Subject ID (userId, daemonId, etc.)
+  scope: FennecTokenScope; // What this token can do
+  workspaceId?: string; // Workspace scope (if applicable)
+  projectId?: string; // Project scope (if applicable)
+}
+
+type FennecTokenScope =
+  | "user:*" // Full user session (web browser)
+  | "user:read" // Read-only user session
+  | "daemon:*" // Daemon gateway → API server communication
+  | "cli:*" // CLI tool session
+  | "cli:read" // CLI read-only
+  | "webhook:github" // GitHub webhook delivery
+  | "mcp:*" // MCP server → Fennec API
+  | "admin:*"; // Admin operations (internal only)
+```
+
+**Token lifetimes by scope:**
+
+| Scope            | Lifetime | Renewable          | Revocable       |
+| ---------------- | -------- | ------------------ | --------------- |
+| `user:*`         | 24 hours | Yes (sliding)      | Yes             |
+| `cli:*`          | 30 days  | Yes                | Yes             |
+| `daemon:*`       | 1 hour   | Yes (auto-refresh) | Yes             |
+| `mcp:*`          | 1 hour   | No                 | Yes             |
+| `webhook:github` | N/A      | N/A                | N/A (HMAC-only) |
+| `admin:*`        | 1 hour   | No                 | Yes             |
+
+### Single Verification Middleware
+
+All routes use the same `jwtMiddleware`:
+
+```typescript
+const jwtMiddleware = createMiddleware<JwtEnv>(async (c, next) => {
+  // Extract token from: Authorization header, cookie, or ?token= query param
+  const token = extractToken(c.req);
+
+  if (!token) {
+    return c.json({ error: { code: "UNAUTHORIZED" } }, 401);
+  }
+
+  // Verify signature + expiration
+  const payload = await verifyJwt(token, process.env.JWT_SECRET!);
+
+  // Check revocation list (Redis set: `revoked:${jti}`)
+  if (await isRevoked(payload.jti)) {
+    return c.json({ error: { code: "TOKEN_REVOKED" } }, 401);
+  }
+
+  // Scope-based route authorization
+  const requiredScope = c.get("requiredScope") as FennecTokenScope;
+  if (requiredScope && !scopeIncludes(payload.scope, requiredScope)) {
+    return c.json({ error: { code: "INSUFFICIENT_SCOPE" } }, 403);
+  }
+
+  c.set("jwt", payload);
+  c.set("userId", payload.sub);
+  c.set("workspaceId", payload.workspaceId);
+  await next();
+});
+```
+
+### Token Lifecycle
+
+**Issue:** `POST /api/auth/token` (scoped token factory)
+
+```typescript
+// Request
+interface TokenRequest {
+  grantType: "session_exchange" | "client_credentials" | "refresh";
+  scope: FennecTokenScope;
+  workspaceId?: string;
+  projectId?: string;
+  refreshToken?: string; // For "refresh" grant type
+}
+
+// Response
+interface TokenResponse {
+  accessToken: string; // JWT
+  tokenType: "Bearer";
+  expiresIn: number; // Seconds
+  refreshToken?: string; // Only for user:* and cli:* scopes
+  scope: FennecTokenScope;
+}
+```
+
+**Verify:** All middleware calls `verifyJwt(token)` inline — no round-trip to auth server
+
+**Refresh:** `POST /api/auth/token/refresh` — accepts refresh token, returns new access token
+
+**Revoke:** `POST /api/auth/token/revoke` — adds JTI to Redis revocation set, TTL = token remaining lifetime
+
+**Introspect:** `GET /api/auth/token/introspect` — returns token claims (scope, expiry, subject) without revealing the secret
+
+### Migration Path from Current Auth
+
+v3 auth is introduced alongside existing auth, then old mechanisms deprecated:
+
+**Phase A (SPR-23 E44-S01 to E44-S04):**
+
+- Introduce JWT issuance endpoint
+- Add `jwtMiddleware` as a secondary middleware (parallel to existing `authMiddleware`)
+- New routes use JWT middleware; existing routes unchanged
+
+**Phase B (SPR-23 E44-S05):**
+
+- Daemon tokens migrated: daemon gateway requests short-lived `daemon:*` JWT at startup
+- Static `DAEMON_SECRET` env var deprecated (still supported as fallback)
+
+**Phase C (SPR-24):**
+
+- Web browser sessions migrated: Better Auth session cookie replaced by `user:*` JWT in httpOnly cookie
+- `BETTER_AUTH_SECRET` and Better Auth session flow deprecated
+- Old `authMiddleware` removed
+- WebSocket `?token=` param now accepts JWT (no change to client-side code)
+
+### v3 Auth Route Matrix
+
+| Route Pattern                    | Scope Required      | Notes                                     |
+| -------------------------------- | ------------------- | ----------------------------------------- |
+| `GET /api/health`                | None                | Public                                    |
+| `POST /api/auth/token`           | None                | Token issuance (with valid session/creds) |
+| `POST /api/auth/token/revoke`    | Any valid token     | Revoke self                               |
+| `GET /api/auth/token/introspect` | Any valid token     | Inspect self                              |
+| `POST /api/daemon-event`         | `daemon:*`          | Replaced X-Daemon-Token header            |
+| `POST /api/webhooks/github`      | N/A (HMAC)          | GitHub HMAC verification (unchanged)      |
+| `/api/ws/**`                     | `user:*` or `cli:*` | JWT in `?token=` param                    |
+| `GET /api/**` (read)             | `user:read` minimum | Standard API routes                       |
+| `POST/PUT/DELETE /api/**`        | `user:*`            | Mutating API routes                       |
+| `/api/internal/**`               | `admin:*`           | Internal process-to-process communication |

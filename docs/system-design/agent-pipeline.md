@@ -282,3 +282,171 @@ Prevents runaway processes:
 2. Clear polling interval
 3. Call `adapter.onProcessKilled()` for agent-specific cleanup (e.g., Claude fixes session logs, removes temp files)
 4. Remove from `activeProcesses` map
+
+---
+
+## v3: Agent-Agnostic Protocol
+
+> Status: Planned (Phase 12 / E47 — Agent-Agnostic Protocol)
+> This section describes the target design after Phase 12 E47 is implemented.
+
+### Protocol Specification
+
+All agent runtimes (Claude CLI, Gemini CLI, OpenAI Agents SDK, custom runners) share a unified protocol. The Execution Engine communicates with any agent through this protocol, not through agent-specific command strings.
+
+**Input format (ExecutionRequest):**
+
+```typescript
+interface ExecutionRequest {
+  executionContextId: string; // Links to execution_context table
+  conversationId: string; // Which conversation this continues
+  prompt: string; // User message or task description
+  systemPrompt: string; // Compiled context (output of context pipeline)
+  sessionId?: string; // For resuming existing agent session
+  agentConfig: AgentConfig; // Agent type + model + permissions
+  tools: ToolManifest[]; // MCP tools available to this agent
+  budget: TokenBudget; // Max input/output tokens
+  metadata: Record<string, string>; // Workspace/project/thread IDs for attribution
+}
+
+interface AgentConfig {
+  agentType: "claude" | "gemini" | "codex" | "openai-agents" | "custom";
+  model: string; // e.g. "claude-opus-4-6", "gpt-4o"
+  permissionMode: "plan" | "full"; // Controls tool access scope
+  customRunnerUrl?: string; // For "custom" agent type
+}
+
+interface TokenBudget {
+  maxInputTokens: number;
+  maxOutputTokens: number;
+  hardStop: boolean; // Kill agent if over budget vs graceful stop
+}
+```
+
+**Output events (ExecutionEvent):**
+
+All agent output is normalized into typed events before leaving the adapter layer:
+
+```typescript
+type ExecutionEvent =
+  | { type: "session_init"; sessionId: string; capabilities: string[] }
+  | { type: "assistant_text"; content: string; tokenCount?: number }
+  | { type: "tool_call"; toolName: string; toolUseId: string; input: unknown }
+  | {
+      type: "tool_result";
+      toolUseId: string;
+      content: string;
+      isError: boolean;
+    }
+  | {
+      type: "cost_report";
+      inputTokens: number;
+      outputTokens: number;
+      costUsd: number;
+    }
+  | { type: "turn_complete"; sessionId: string; summary?: string }
+  | {
+      type: "execution_error";
+      code: string;
+      message: string;
+      retryable: boolean;
+    }
+  | {
+      type: "agent_stopped";
+      reason: "user_stop" | "idle_timeout" | "budget_exceeded";
+    };
+```
+
+**Capability negotiation:**
+
+Before spawning an agent, the protocol negotiates capabilities:
+
+```typescript
+interface AgentCapabilities {
+  supportsSessionResume: boolean; // Agent can --resume a previous session
+  supportsStreaming: boolean; // Agent outputs in stream-json format
+  supportsMcpTools: boolean; // Agent accepts MCP tool configs
+  supportsPermissionModes: boolean; // Agent supports plan/full permission modes
+  maxContextTokens: number; // Agent's context window limit
+}
+```
+
+### Adapter Pattern
+
+Each agent runtime is wrapped by an adapter implementing `IAgentAdapter`:
+
+```typescript
+interface IAgentAdapter {
+  // Introspection
+  getAgentType(): AgentType;
+  getCapabilities(): AgentCapabilities;
+  getRequiredEnvVars(): string[];
+
+  // Execution
+  buildCommand(request: ExecutionRequest): string;
+  parseOutput(line: string, state: ParseState): ExecutionEvent | null;
+  onProcessKilled(executionContextId: string): Promise<void>;
+
+  // Config
+  getConfigDir(): string;
+  getEnvVars(credentials: AgentCredentials): Record<string, string>;
+}
+```
+
+Current adapters and planned adapters:
+
+| Adapter           | File                        | Status  | Notes                               |
+| ----------------- | --------------------------- | ------- | ----------------------------------- |
+| `ClaudeAdapter`   | `adapters/claude.ts`        | Built   | stream-json output, session resume  |
+| `GeminiAdapter`   | `adapters/gemini.ts`        | Built   | delta accumulation, proxy mode      |
+| `CodexAdapter`    | `adapters/codex.ts`         | Built   | Non-standard output parsing         |
+| `AmpAdapter`      | `adapters/amp.ts`           | Built   | Filters echoed messages             |
+| `OpenCodeAdapter` | `adapters/opencode.ts`      | Built   | Custom line parser                  |
+| `OpenAIAdapter`   | `adapters/openai-agents.ts` | Planned | OpenAI Agents SDK, streaming events |
+| `CustomAdapter`   | `adapters/custom.ts`        | Planned | HTTP webhook to custom runner       |
+
+### Daemon as Stateless Gateway
+
+In v3, the daemon moves from an in-sandbox stateful process to an external stateless gateway service:
+
+```
+Execution Engine
+    │
+    │  POST /execute  {ExecutionRequest}
+    ▼
+Daemon Gateway Service (external, stateless)
+    │
+    ├── Resolves sandbox endpoint (SSH/API)
+    ├── Writes agent config to sandbox via remote exec
+    ├── Spawns agent process in sandbox via SSH or provider API
+    ├── Streams stdout/stderr back via SSE or WebSocket
+    │
+    │  Emits: ExecutionEvent stream
+    ▼
+Execution Engine
+    │
+    ├── Writes events to event_log table (pg LISTEN/NOTIFY)
+    ├── Updates execution_context status
+    └── WebSocket push to browser
+```
+
+**Key properties of stateless gateway:**
+
+- No in-memory process state — all state in PostgreSQL event_log
+- Gateway instances are interchangeable (consistent hashing by sandboxId for affinity)
+- Crash recovery: if gateway dies, Execution Engine re-dispatches to another instance
+- The agent session in the sandbox is preserved (process keeps running in sandbox)
+- Gateway reconnects to the running process via its PID file or process group
+
+### Protocol Flow
+
+```
+ExecutionEngine → POST /execute → DaemonGateway
+    DaemonGateway → SSH exec / provider API → Sandbox
+        Sandbox runs: claude -p --output-format stream-json ...
+        Sandbox stdout → DaemonGateway stdout reader
+    DaemonGateway → adapter.parseOutput(line) → ExecutionEvent
+    DaemonGateway → SSE stream → ExecutionEngine
+ExecutionEngine → INSERT event_log → pg NOTIFY execution_event
+API Server ← pg LISTEN execution_event → broadcastAgentOutput → Browser
+```

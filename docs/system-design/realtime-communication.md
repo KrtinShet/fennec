@@ -390,3 +390,144 @@ Agent in sandbox produces output
   → Browser receives agent_output event
   → React component renders streaming output
 ```
+
+---
+
+## v3: PgNotify + Push Invalidation
+
+> Status: Planned (Phase 12 / E39 — Event-Driven Architecture)
+> This section describes the target realtime architecture after Phase 12 E39 is implemented.
+
+### PostgreSQL Notification Channels
+
+v3 replaces the HTTP polling model with PostgreSQL `LISTEN/NOTIFY` as the server-side event bus. The WebSocket server listens on pg channels and pushes events to clients.
+
+**PostgreSQL notification channels:**
+
+| pg Channel            | Payload                                          | Subscribed by            |
+| --------------------- | ------------------------------------------------ | ------------------------ |
+| `turn_created`        | `{ turnId, conversationId, workspaceId }`        | Execution Engine         |
+| `task_status_changed` | `{ taskId, oldStatus, newStatus, workspaceId }`  | Worker, API WS Server    |
+| `execution_complete`  | `{ executionContextId, conversationId, result }` | API Server, Worker       |
+| `execution_event`     | `{ executionContextId, event: ExecutionEvent }`  | API Server WS Server     |
+| `sandbox_event`       | `{ sandboxId, type, payload }`                   | Execution Engine         |
+| `budget_exceeded`     | `{ workspaceId, limitType, amountUsd }`          | Execution Engine, Worker |
+| `cost_recorded`       | `{ workspaceId, projectId, amountUsd }`          | API Server               |
+
+### PgNotify Service Architecture
+
+A `PgNotifyService` runs within the API Server and Execution Engine processes:
+
+```typescript
+class PgNotifyService {
+  // Server-side: fire a notification
+  async notify(channel: PgChannel, payload: unknown): Promise<void> {
+    await db.execute(
+      sql`SELECT pg_notify(${channel}, ${JSON.stringify(payload)})`,
+    );
+  }
+
+  // Server-side: subscribe to a channel (long-lived pg connection)
+  subscribe(
+    channel: PgChannel,
+    handler: (payload: unknown) => void,
+  ): Unsubscribe {
+    // Uses a dedicated pg client in LISTEN mode
+    // Not the connection pool — pool connections can't hold LISTEN state
+  }
+
+  // Internal: dedicated listener connection
+  private listenerClient: pg.Client; // Single persistent connection
+}
+```
+
+**Design constraints:**
+
+- Each `LISTEN` channel requires a dedicated or pooled pg connection
+- The listener connection is separate from the Drizzle connection pool
+- Payloads are JSON strings, max ~8KB (pg limit); large data passes IDs, not full records
+- `NOTIFY` is transactional — fired when the transaction commits, not when `NOTIFY` is called
+- Delivery is best-effort: if no listeners are active, the notification is lost (not queued)
+
+### WebSocket Push Cache Invalidation Pattern
+
+Instead of broadcasting full entity data over WebSocket, v3 sends typed invalidation signals that tell the frontend exactly which React Query cache keys to invalidate or update optimistically:
+
+```typescript
+// Server sends this over WebSocket instead of full entity data
+interface CacheInvalidationEvent {
+  type: "cache_invalidation";
+  targets: Array<{
+    queryKey: string[];
+    strategy: "invalidate" | "remove" | "optimistic_update";
+    optimisticData?: unknown;
+  }>;
+  timestamp: string;
+}
+```
+
+**Frontend handling:**
+
+```typescript
+// WebSocketContext subscribes to cache_invalidation events
+connection.subscribe("cache_invalidation", (event: CacheInvalidationEvent) => {
+  for (const target of event.targets) {
+    if (target.strategy === "invalidate") {
+      queryClient.invalidateQueries({ queryKey: target.queryKey });
+    } else if (
+      target.strategy === "optimistic_update" &&
+      target.optimisticData
+    ) {
+      queryClient.setQueryData(target.queryKey, target.optimisticData);
+    } else if (target.strategy === "remove") {
+      queryClient.removeQueries({ queryKey: target.queryKey });
+    }
+  }
+});
+```
+
+**Benefits over v2 event-triggered refetching:**
+
+- Frontend never handles entity-specific event types (no `thread_update`, `task_update` etc.)
+- Cache invalidation is centrally defined on the server — frontend is a dumb consumer
+- Optimistic updates avoid refetch round-trips for status changes that are known outcomes
+- New entity types don't require frontend code changes, only server-side invalidation rules
+
+### Eliminating All Polling
+
+v3 systematically removes every polling loop:
+
+| v2 Polling Location           | Frequency | v3 Replacement                                 |
+| ----------------------------- | --------- | ---------------------------------------------- |
+| `TurnProcessor.tick()`        | 2s        | pg LISTEN `turn_created`                       |
+| `ThreadQueueProcessor.tick()` | 2s        | pg LISTEN `task_queued`                        |
+| React Query `refetchInterval` | varies    | WebSocket `cache_invalidation` push            |
+| Thread status in sidebar      | 5s        | WebSocket `optimistic_update` on status change |
+| Task list status              | 10s       | WebSocket `cache_invalidation` on task events  |
+| Sandbox status (booting)      | 3s        | pg LISTEN `sandbox_event` → WebSocket push     |
+
+### v3 Realtime Architecture Diagram
+
+```
+PostgreSQL
+  ├── pg_notify('execution_event', payload)     ← fired by Execution Engine
+  ├── pg_notify('task_status_changed', payload) ← fired by Worker
+  └── pg_notify('sandbox_event', payload)       ← fired by Sandbox Manager
+
+API Server (LISTEN on pg channels)
+  ├── execution_event   → broadcastAgentOutput() → thread:<id> WebSocket
+  ├── task_status_changed → build cache_invalidation signal → user:<id> WebSocket
+  └── sandbox_event    → broadcastSandboxStatus() → sandbox:<id> WebSocket
+
+Browser
+  ├── thread:<id> WebSocket
+  │     → receives agent_output events (streaming text)
+  │     → renders in real-time in chat panel
+  │
+  ├── user:<id> WebSocket
+  │     → receives cache_invalidation signals
+  │     → triggers TanStack Query invalidation/optimistic updates
+  │
+  └── sandbox:<id> WebSocket
+        → receives PTY output events (terminal panel)
+```
