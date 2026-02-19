@@ -8,7 +8,10 @@ import {
 } from "@fennec/db";
 import type { DB } from "../lib/db";
 import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
-import { toThreadMessageInsert } from "./daemon-event.utils";
+import {
+  toThreadMessageInsert,
+  protocolEventToThreadMessageInsert,
+} from "./daemon-event.utils";
 import { createHash } from "crypto";
 import { insertCostEvent } from "./cost";
 import { getEventBus } from "../lib/event-bus";
@@ -72,9 +75,17 @@ export async function handleDaemonEvent({
 }): Promise<{ success: boolean; insertedCount: number }> {
   const { messages, threadId, threadChatId, messageId } = body;
 
-  // Parse messages into DB inserts and add dedupKeys
+  // Parse messages into DB inserts and add dedupKeys.
+  // Support both legacy ClaudeMessage format (from daemon) and
+  // ExecutionEvent format (from gateway result-delivery).
   const inserts = messages
-    .map((msg) => toThreadMessageInsert(threadId, msg))
+    .map((msg) => {
+      // Try legacy format first, then gateway ExecutionEvent format
+      const legacy = toThreadMessageInsert(threadId, msg as any);
+      if (legacy) return legacy;
+      // Gateway sends ExecutionEvent objects with type: "text_delta", "tool_use", etc.
+      return protocolEventToThreadMessageInsert(threadId, msg as any);
+    })
     .filter(
       (
         v,
@@ -118,8 +129,12 @@ export async function handleDaemonEvent({
         sessionId = message.session_id;
       }
     }
+    // Gateway ExecutionEvents carry sessionId on turn_started/turn_complete
+    if (!sessionId && message.sessionId) {
+      sessionId = message.sessionId as string;
+    }
 
-    // Detect terminal events
+    // Detect terminal events — legacy format
     if (
       message.type === "result" ||
       message.type === "custom-stop" ||
@@ -127,9 +142,24 @@ export async function handleDaemonEvent({
     ) {
       isTerminal = true;
     }
+    // Detect terminal events — gateway ExecutionEvent format
+    if (message.type === "turn_complete") {
+      isTerminal = true;
+      if (message.isError) {
+        isError = true;
+        errorMessage =
+          (message.result as string) ?? "Agent finished with error";
+      }
+    }
     if (message.type === "custom-error") {
       isError = true;
       errorMessage = message.error_info ?? "Agent encountered an error";
+    }
+    // Gateway error events (spawn failures, etc.)
+    if (message.type === "error" && message.errorCode) {
+      isTerminal = true;
+      isError = true;
+      errorMessage = (message.errorMessage as string) ?? "Agent error";
     }
     if (message.type === "result" && message.is_error) {
       isError = true;
