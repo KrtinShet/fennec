@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Message, MessageAttachment } from "@/types/chat";
 import type { ExtendedThread, ThreadType, AgentType } from "@/types/chat";
+import type { StreamingMessage } from "@/hooks/use-thread-stream";
 import { apiClient } from "@/lib/client";
 import { queryKeys } from "@/api/query-keys";
 
@@ -134,6 +135,54 @@ export function useGetMessages(threadId: string) {
       messagesEmpty: !isLoading && !data?.length,
     }),
     [data, error, isLoading, isRefetching],
+  );
+
+  return memoizedValue;
+}
+
+// ----------------------------------------------------------------------
+
+/**
+ * Unified hook that combines persisted messages from the server with
+ * in-flight streaming messages from the React Query cache.
+ * This is the single source of truth for thread message data.
+ */
+export function useThreadMessages(threadId: string) {
+  const {
+    messages,
+    messagesLoading,
+    messagesError,
+    messagesValidating,
+    messagesEmpty,
+  } = useGetMessages(threadId);
+
+  const { data: streamingMessages } = useQuery<StreamingMessage[]>({
+    queryKey: queryKeys.messages.streaming(threadId),
+    queryFn: () => [],
+    enabled: !!threadId,
+    // Never refetch — this is only populated via setQueryData from the stream hook
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+
+  const memoizedValue = useMemo(
+    () => ({
+      messages,
+      streamingMessages: streamingMessages ?? [],
+      messagesLoading,
+      messagesError,
+      messagesValidating,
+      messagesEmpty: messagesEmpty && !streamingMessages?.length,
+      isStreaming: (streamingMessages?.length ?? 0) > 0,
+    }),
+    [
+      messages,
+      streamingMessages,
+      messagesLoading,
+      messagesError,
+      messagesValidating,
+      messagesEmpty,
+    ],
   );
 
   return memoizedValue;

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/api/query-keys";
 import { useWebSocket } from "@/contexts/websocket-context";
 import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
+import type { Message } from "@/types/chat";
 import type {
   AgentOutputEvent,
   StatusChangeEvent,
@@ -30,8 +31,6 @@ export type ThreadStatus =
   | "error";
 
 export interface UseThreadStreamResult {
-  /** In-flight streaming messages (cleared on turn_complete). */
-  streamingMessages: StreamingMessage[];
   /** Current thread agent status. */
   threadStatus: ThreadStatus;
   /** WebSocket connection status. */
@@ -46,6 +45,12 @@ export interface UseThreadStreamResult {
 
 let streamIdCounter = 0;
 
+/**
+ * Subscribes to WebSocket events for a thread and writes streaming messages
+ * directly into the React Query cache under a dedicated streaming key.
+ * On turn_complete, clears streaming messages and invalidates the persisted
+ * messages query so React Query refetches from the server.
+ */
 export function useThreadStream(
   threadId: string | undefined,
   enabled = true,
@@ -53,20 +58,23 @@ export function useThreadStream(
   const { createThreadConnection } = useWebSocket();
   const queryClient = useQueryClient();
 
-  const [streamingMessages, setStreamingMessages] = useState<
-    StreamingMessage[]
-  >([]);
   const [threadStatus, setThreadStatus] = useState<ThreadStatus>("idle");
   const [connectionStatus, setConnectionStatus] =
     useState<ConnectionStatus>("disconnected");
+  const [isStreaming, setIsStreaming] = useState(false);
 
   const connRef = useRef<RealtimeConnection | null>(null);
 
   useEffect(() => {
     if (!threadId || !enabled) {
       setConnectionStatus("disconnected");
-      setStreamingMessages([]);
       setThreadStatus("idle");
+      setIsStreaming(false);
+      // Clear any lingering streaming messages from cache
+      queryClient.setQueryData(
+        queryKeys.messages.streaming(threadId ?? ""),
+        [],
+      );
       return;
     }
 
@@ -86,7 +94,14 @@ export function useThreadStream(
           parentToolUseId: event.parentToolUseId,
           timestamp: event.timestamp,
         };
-        setStreamingMessages((prev) => [...prev, msg]);
+
+        // Write directly into React Query cache
+        queryClient.setQueryData<StreamingMessage[]>(
+          queryKeys.messages.streaming(threadId),
+          (prev) => [...(prev ?? []), msg],
+        );
+
+        setIsStreaming(true);
         setThreadStatus("working");
       },
     );
@@ -121,11 +136,12 @@ export function useThreadStream(
     const unsubTurnComplete = conn.subscribe<TurnCompleteEvent>(
       "turn_complete",
       () => {
-        // Clear streaming state — React Query refetch handles permanent cache
-        setStreamingMessages([]);
+        // Clear streaming messages from cache
+        queryClient.setQueryData(queryKeys.messages.streaming(threadId), []);
+        setIsStreaming(false);
         setThreadStatus("awaiting_input");
 
-        // Final invalidation for messages
+        // Invalidate persisted messages so React Query refetches
         queryClient.invalidateQueries({
           queryKey: queryKeys.messages.list(threadId),
         });
@@ -143,10 +159,9 @@ export function useThreadStream(
   }, [threadId, enabled, createThreadConnection, queryClient]);
 
   return {
-    streamingMessages,
     threadStatus,
     connectionStatus,
-    isStreaming: streamingMessages.length > 0,
+    isStreaming,
     hasError: connectionStatus === "error",
   };
 }

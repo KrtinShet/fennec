@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { queryKeys } from "@/api/query-keys";
+import type { StreamingMessage } from "@/hooks/use-thread-stream";
 
 // ─── Mocks ──────────────────────────────────────────────────
 
@@ -64,6 +65,18 @@ function createWrapper() {
   return { Wrapper, queryClient };
 }
 
+/** Helper to read streaming messages from the query cache. */
+function getStreamingMessages(
+  queryClient: QueryClient,
+  threadId: string,
+): StreamingMessage[] {
+  return (
+    queryClient.getQueryData<StreamingMessage[]>(
+      queryKeys.messages.streaming(threadId),
+    ) ?? []
+  );
+}
+
 // ─── Tests ──────────────────────────────────────────────────
 
 // Import after mocks are set up
@@ -94,7 +107,6 @@ describe("useThreadStream", () => {
     });
 
     expect(result.current.connectionStatus).toBe("disconnected");
-    expect(result.current.streamingMessages).toEqual([]);
     expect(result.current.threadStatus).toBe("idle");
     expect(result.current.isStreaming).toBe(false);
     expect(createThreadConnection).not.toHaveBeenCalled();
@@ -107,7 +119,6 @@ describe("useThreadStream", () => {
     });
 
     expect(result.current.connectionStatus).toBe("disconnected");
-    expect(result.current.streamingMessages).toEqual([]);
     expect(result.current.threadStatus).toBe("idle");
     expect(result.current.isStreaming).toBe(false);
     expect(createThreadConnection).not.toHaveBeenCalled();
@@ -122,9 +133,9 @@ describe("useThreadStream", () => {
     expect(createThreadConnection).toHaveBeenCalledWith("thread-1");
   });
 
-  it("accumulates streaming messages on agent_output", () => {
-    const { Wrapper } = createWrapper();
-    const { result } = renderHook(() => useThreadStream("thread-1"), {
+  it("writes streaming messages to query cache on agent_output", () => {
+    const { Wrapper, queryClient } = createWrapper();
+    renderHook(() => useThreadStream("thread-1"), {
       wrapper: Wrapper,
     });
 
@@ -137,9 +148,10 @@ describe("useThreadStream", () => {
       });
     });
 
-    expect(result.current.streamingMessages).toHaveLength(1);
-    expect(result.current.streamingMessages[0].content).toBe("Hello");
-    expect(result.current.streamingMessages[0].messageType).toBe("assistant");
+    const msgs = getStreamingMessages(queryClient, "thread-1");
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].content).toBe("Hello");
+    expect(msgs[0].messageType).toBe("assistant");
 
     act(() => {
       mockConn.triggerEvent("agent_output", {
@@ -150,17 +162,17 @@ describe("useThreadStream", () => {
       });
     });
 
-    expect(result.current.streamingMessages).toHaveLength(2);
-    expect(result.current.streamingMessages[1].content).toBe("World");
+    const msgs2 = getStreamingMessages(queryClient, "thread-1");
+    expect(msgs2).toHaveLength(2);
+    expect(msgs2[1].content).toBe("World");
   });
 
-  it("clears streaming messages on turn_complete", () => {
-    const { Wrapper } = createWrapper();
-    const { result } = renderHook(() => useThreadStream("thread-1"), {
+  it("clears streaming messages from cache on turn_complete", () => {
+    const { Wrapper, queryClient } = createWrapper();
+    renderHook(() => useThreadStream("thread-1"), {
       wrapper: Wrapper,
     });
 
-    // Add some messages
     act(() => {
       mockConn.triggerEvent("agent_output", {
         type: "agent_output",
@@ -176,9 +188,8 @@ describe("useThreadStream", () => {
       });
     });
 
-    expect(result.current.streamingMessages).toHaveLength(2);
+    expect(getStreamingMessages(queryClient, "thread-1")).toHaveLength(2);
 
-    // Trigger turn_complete
     act(() => {
       mockConn.triggerEvent("turn_complete", {
         type: "turn_complete",
@@ -186,7 +197,7 @@ describe("useThreadStream", () => {
       });
     });
 
-    expect(result.current.streamingMessages).toEqual([]);
+    expect(getStreamingMessages(queryClient, "thread-1")).toEqual([]);
   });
 
   it("tracks threadStatus from status_change events", () => {
@@ -283,7 +294,7 @@ describe("useThreadStream", () => {
     expect(result.current.threadStatus).toBe("idle");
   });
 
-  it("isStreaming reflects presence of streaming messages", () => {
+  it("isStreaming reflects streaming activity", () => {
     const { Wrapper } = createWrapper();
     const { result } = renderHook(() => useThreadStream("thread-1"), {
       wrapper: Wrapper,
@@ -424,7 +435,6 @@ describe("useThreadStream", () => {
       wrapper: Wrapper,
     });
 
-    // Get into working state first
     act(() => {
       mockConn.triggerEvent("agent_output", {
         type: "agent_output",
@@ -456,9 +466,9 @@ describe("useThreadStream", () => {
     expect(mockConn.conn.close).toHaveBeenCalled();
   });
 
-  it("preserves optional fields from agent_output events", () => {
-    const { Wrapper } = createWrapper();
-    const { result } = renderHook(() => useThreadStream("thread-1"), {
+  it("writes optional fields to query cache from agent_output events", () => {
+    const { Wrapper, queryClient } = createWrapper();
+    renderHook(() => useThreadStream("thread-1"), {
       wrapper: Wrapper,
     });
 
@@ -473,9 +483,8 @@ describe("useThreadStream", () => {
       });
     });
 
-    expect(result.current.streamingMessages[0].sessionId).toBe("session-123");
-    expect(result.current.streamingMessages[0].parentToolUseId).toBe(
-      "tool-456",
-    );
+    const msgs = getStreamingMessages(queryClient, "thread-1");
+    expect(msgs[0].sessionId).toBe("session-123");
+    expect(msgs[0].parentToolUseId).toBe("tool-456");
   });
 });

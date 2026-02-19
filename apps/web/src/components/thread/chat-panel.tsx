@@ -4,7 +4,7 @@ import { useState, useCallback, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Send, Loader2, Square } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { useGetMessages, useDispatchMessage } from "@/api/thread";
+import { useThreadMessages, useDispatchMessage } from "@/api/thread";
 import { useThreadStream } from "@/hooks/use-thread-stream";
 import { apiClient } from "@/lib/client";
 import { MessageList } from "./message-list";
@@ -150,11 +150,11 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel({ threadId, className }: ChatPanelProps) {
-  const { messages, messagesLoading } = useGetMessages(threadId);
+  const { messages, streamingMessages, messagesLoading, isStreaming } =
+    useThreadMessages(threadId);
   const dispatch = useDispatchMessage(threadId);
   const stopAgent = useStopAgent(threadId);
-  const { streamingMessages, threadStatus, isStreaming } =
-    useThreadStream(threadId);
+  const { threadStatus } = useThreadStream(threadId);
 
   const handleSend = useCallback(
     (content: string) => {

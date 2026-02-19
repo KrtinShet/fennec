@@ -67,6 +67,8 @@ export const queryKeys = {
   // ── Messages ──────────────────────────────────────────────
   messages: {
     list: (threadId: string) => ["messages", threadId] as const,
+    streaming: (threadId: string) =>
+      ["messages", threadId, "streaming"] as const,
   },
 
   // ── Tasks ─────────────────────────────────────────────────

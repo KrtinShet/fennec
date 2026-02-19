@@ -13,7 +13,7 @@ import { SprintPlanCard } from "@/components/chat/sprint-plan-card";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  useGetMessages,
+  useThreadMessages,
   useGetThreads,
   useDispatchMessage,
   useGetThread,
@@ -344,13 +344,13 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   const workspaceId = currentWorkspace?.id || "";
   const { threads, threadsLoading } = useGetThreads(projectId, workspaceId);
   const { thread: threadDetail } = useGetThread(threadId, projectId);
-  const { messages, messagesLoading } = useGetMessages(threadId);
+  const { messages, streamingMessages, messagesLoading, isStreaming } =
+    useThreadMessages(threadId);
   const sendMessage = useDispatchMessage(threadId);
   const completeThread = useCompleteThread();
 
   // ── Thread streaming (real-time agent output) ─────────────────────
-  const { streamingMessages, threadStatus, connectionStatus, isStreaming } =
-    useThreadStream(threadId);
+  const { threadStatus, connectionStatus } = useThreadStream(threadId);
 
   // ── Resolve the current thread ───────────────────────────────────
   const currentThread = useMemo(() => {
