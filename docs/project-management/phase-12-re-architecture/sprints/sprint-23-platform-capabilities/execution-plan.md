@@ -45,7 +45,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track H
 
-- [ ] [E44-S03 - CLI Token Management](../../epics/epic-44-unified-auth/stories/story-e44-s03-cli-token-management/README.md)
+- [x] [E44-S03 - CLI Token Management](../../epics/epic-44-unified-auth/stories/story-e44-s03-cli-token-management/README.md)
   - CLI login produces scoped JWT, OS keychain storage
 - [x] [E44-S04 - Workspace Permission Middleware](../../epics/epic-44-unified-auth/stories/story-e44-s04-workspace-permission-middleware/README.md)
   - requirePermission(scope) factory, role-based access
