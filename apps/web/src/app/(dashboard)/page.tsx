@@ -12,10 +12,8 @@ import {
   Flame,
   Loader2,
   Play,
-  ShieldCheck,
   Target,
   Terminal,
-  Workflow,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -30,7 +28,6 @@ import {
 import { useGetDashboard } from "@/api/dashboard";
 import { useGetCosts } from "@/api/cost";
 import { useGetActivity } from "@/api/activity";
-import { useGetFlowApprovals } from "@/api/flow";
 import {
   useLiveTaskStream,
   type LiveTaskPhase,
@@ -43,7 +40,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApprovalCard } from "@/components/flows/approval-card";
 import type { ActivityType } from "@/types/activity";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -83,10 +79,6 @@ const ACTIVITY_ICONS: Record<ActivityType, typeof Play> = {
   task_completed: CheckCircle2,
   task_failed: XCircle,
   system_event: Zap,
-  flow_run_started: Workflow,
-  flow_run_completed: Workflow,
-  flow_run_failed: Workflow,
-  flow_approval_pending: ShieldCheck,
 };
 
 const ACTIVITY_BG: Record<ActivityType, string> = {
@@ -94,10 +86,6 @@ const ACTIVITY_BG: Record<ActivityType, string> = {
   task_completed: "bg-emerald-500/10",
   task_failed: "bg-red-500/10",
   system_event: "bg-amber-500/10",
-  flow_run_started: "bg-blue-500/10",
-  flow_run_completed: "bg-emerald-500/10",
-  flow_run_failed: "bg-red-500/10",
-  flow_approval_pending: "bg-amber-500/10",
 };
 
 const ACTIVITY_COLORS: Record<ActivityType, string> = {
@@ -105,10 +93,6 @@ const ACTIVITY_COLORS: Record<ActivityType, string> = {
   task_completed: "text-emerald-400",
   task_failed: "text-red-400",
   system_event: "text-amber-400",
-  flow_run_started: "text-blue-400",
-  flow_run_completed: "text-emerald-400",
-  flow_run_failed: "text-red-400",
-  flow_approval_pending: "text-amber-400",
 };
 
 const STATUS_DOT_COLORS: Record<string, string> = {
@@ -377,8 +361,6 @@ export default function CockpitDashboard() {
   const dashboard = useGetDashboard(projectId);
   const { timeSeries, costsLoading } = useGetCosts(projectId);
   const { events: activityEvents } = useGetActivity(projectId);
-  const { approvals: pendingApprovals } = useGetFlowApprovals(projectId);
-
   const { entries: liveEntries } = useLiveTaskStream({ maxEntries: 8 });
 
   const { projects: projectsList } = useGetProjects(workspaceId);
@@ -480,13 +462,6 @@ export default function CockpitDashboard() {
             icon={DollarSign}
             iconBg="bg-violet-500/10 ring-1 ring-violet-500/20"
             iconColor="text-violet-400"
-          />
-          <StatCard
-            label="Pending Approvals"
-            value={pendingApprovals.length}
-            icon={ShieldCheck}
-            iconBg="bg-amber-500/10 ring-1 ring-amber-500/20"
-            iconColor="text-amber-400"
           />
         </div>
 
@@ -591,48 +566,7 @@ export default function CockpitDashboard() {
         </section>
 
         {/* ── Pending Approvals + Live Task Stream ────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Pending Approvals */}
-          <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-amber-400" />
-              <h2 className="text-sm font-semibold tracking-tight">
-                Pending Approvals
-              </h2>
-              {pendingApprovals.length > 0 && (
-                <Badge className="text-[9px] px-1.5 py-0 bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  {pendingApprovals.length}
-                </Badge>
-              )}
-            </div>
-
-            {pendingApprovals.length === 0 ? (
-              <Card>
-                <CardContent className="flex items-center justify-center py-8">
-                  <p className="text-sm text-muted-foreground">
-                    No pending approvals.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-3">
-                {pendingApprovals.map((run) => {
-                  const flow = null as { name: string } | null; // TODO: fetch flow by ID from API
-                  return (
-                    <ApprovalCard
-                      key={run.id}
-                      run={run}
-                      flowName={flow?.name ?? "Unknown Flow"}
-                      onApprove={() => {}}
-                      onReject={() => {}}
-                      onDiscuss={() => {}}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
+        <div className="grid grid-cols-1 gap-4">
           {/* Live Task Stream */}
           <section className="space-y-3">
             <div className="flex items-center gap-2">

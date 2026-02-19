@@ -1,15 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import {
-  CheckCircle,
-  XCircle,
-  Clock,
-  Zap,
-  Workflow,
-  ShieldCheck,
-  ChevronDown,
-} from "lucide-react";
+import { CheckCircle, XCircle, Clock, Zap, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -64,42 +56,6 @@ const TYPE_CONFIG: Record<
     badgeClass:
       "bg-zinc-500/10 text-zinc-400 border-zinc-500/20 hover:bg-zinc-500/15",
     lineClass: "bg-zinc-500/20",
-  },
-  flow_run_started: {
-    icon: Workflow,
-    dotClass: "bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]",
-    iconBgClass: "bg-blue-500/15 ring-1 ring-blue-500/25",
-    iconColorClass: "text-blue-400",
-    badgeClass:
-      "bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/15",
-    lineClass: "bg-blue-500/20",
-  },
-  flow_run_completed: {
-    icon: Workflow,
-    dotClass: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]",
-    iconBgClass: "bg-emerald-500/15 ring-1 ring-emerald-500/25",
-    iconColorClass: "text-emerald-400",
-    badgeClass:
-      "bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/15",
-    lineClass: "bg-emerald-500/20",
-  },
-  flow_run_failed: {
-    icon: Workflow,
-    dotClass: "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]",
-    iconBgClass: "bg-red-500/15 ring-1 ring-red-500/25",
-    iconColorClass: "text-red-400",
-    badgeClass:
-      "bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/15",
-    lineClass: "bg-red-500/20",
-  },
-  flow_approval_pending: {
-    icon: ShieldCheck,
-    dotClass: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]",
-    iconBgClass: "bg-amber-500/15 ring-1 ring-amber-500/25",
-    iconColorClass: "text-amber-400",
-    badgeClass:
-      "bg-amber-500/10 text-amber-400 border-amber-500/20 hover:bg-amber-500/15",
-    lineClass: "bg-amber-500/20",
   },
 };
 
