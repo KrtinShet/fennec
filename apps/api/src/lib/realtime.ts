@@ -1,7 +1,15 @@
-import { ChannelManager, createRealtimeHandler } from "@fennec/realtime";
+import {
+  ChannelManager,
+  createRealtimeHandler,
+  type ChannelId,
+  type RealtimeEvent,
+} from "@fennec/realtime";
 import { createAuth } from "@fennec/auth";
 import { thread, workspaceMember } from "@fennec/db";
 import { eq, and } from "drizzle-orm";
+import { SpanStatusCode } from "@opentelemetry/api";
+import { SpanName, SpanAttr } from "@fennec/types";
+import { tracer } from "./telemetry";
 import { getDb } from "./db";
 
 let _handler: ReturnType<typeof createRealtimeHandler> | null = null;
@@ -81,4 +89,33 @@ export function getRealtimeHandler() {
 /** Convenience accessor for broadcasting from other modules (e.g. daemon-event). */
 export function getChannelManager(): ChannelManager {
   return getRealtimeHandler().channelManager;
+}
+
+/**
+ * Broadcast a message to a channel with OTel tracing.
+ * Creates a WS_MESSAGE span with event type and channel attributes.
+ */
+export async function tracedBroadcast(
+  channelId: ChannelId,
+  event: RealtimeEvent,
+): Promise<void> {
+  await tracer.startActiveSpan(SpanName.WS_MESSAGE, async (span) => {
+    span.setAttribute(SpanAttr.WS_EVENT_TYPE, event.type);
+    span.setAttribute(SpanAttr.WS_CHANNEL, channelId);
+
+    try {
+      const cm = getChannelManager();
+      cm.broadcast(channelId, event);
+      span.setStatus({ code: SpanStatusCode.OK });
+    } catch (err) {
+      span.setStatus({
+        code: SpanStatusCode.ERROR,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      span.recordException(err as Error);
+      throw err;
+    } finally {
+      span.end();
+    }
+  });
 }

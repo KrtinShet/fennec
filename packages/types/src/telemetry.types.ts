@@ -21,6 +21,18 @@ export const SpanName = {
   DAEMON_SPAWN: "daemon.spawn",
   DAEMON_STREAM: "daemon.stream",
   DAEMON_DELIVER: "daemon.deliver",
+
+  // HTTP request spans
+  HTTP_REQUEST: "http.request",
+
+  // Database spans
+  DB_QUERY: "db.query",
+
+  // Auth spans
+  AUTH_VERIFY: "auth.verify",
+
+  // WebSocket spans
+  WS_MESSAGE: "ws.message",
 } as const;
 
 export type SpanName = (typeof SpanName)[keyof typeof SpanName];
@@ -44,6 +56,23 @@ export const SpanAttr = {
   MESSAGE_COUNT: "fennec.message_count",
   TOKEN_COUNT: "fennec.token_count",
   DURATION_MS: "fennec.duration_ms",
+
+  // HTTP attributes
+  HTTP_METHOD: "http.method",
+  HTTP_ROUTE: "http.route",
+  HTTP_STATUS_CODE: "http.status_code",
+
+  // DB attributes
+  DB_TABLE: "db.table",
+  DB_OPERATION: "db.operation",
+
+  // Auth attributes
+  AUTH_METHOD: "fennec.auth.method",
+  AUTH_TOKEN_TYPE: "fennec.auth.token_type",
+
+  // WebSocket attributes
+  WS_EVENT_TYPE: "ws.event_type",
+  WS_CHANNEL: "ws.channel",
 } as const;
 
 export type SpanAttr = (typeof SpanAttr)[keyof typeof SpanAttr];
