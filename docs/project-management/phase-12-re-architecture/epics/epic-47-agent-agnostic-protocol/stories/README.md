@@ -5,6 +5,6 @@
 | E47-S01  | [Agent Protocol Types](./story-e47-s01-agent-protocol-types/README.md)                     | Done        |
 | E47-S02  | [Claude CLI Adapter](./story-e47-s02-claude-cli-adapter/README.md)                         | Done        |
 | E47-S03  | [Implement Adapters for Other Agents](./e47-s03-implement-adapters-other-agents/README.md) | Not Started |
-| E47-S04  | [Refactor Daemon to Speak Protocol](./e47-s04-refactor-daemon-to-speak-protocol/README.md) | Not Started |
+| E47-S04  | [Protocol Message Normalization](./story-e47-s04-protocol-message-normalization/README.md) | Done        |
 | E47-S05  | [Protocol Conformance Test Suite](./e47-s05-protocol-conformance-test-suite/README.md)     | Not Started |
 | E47-S06  | [Agent Capability Negotiation](./e47-s06-agent-capability-negotiation/README.md)           | Not Started |
