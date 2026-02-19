@@ -22,6 +22,10 @@ export const SpanName = {
   DAEMON_STREAM: "daemon.stream",
   DAEMON_DELIVER: "daemon.deliver",
 
+  // Tool call spans
+  TOOL_CALL: "tool.call",
+  TOOL_RESULT: "tool.result",
+
   // HTTP request spans
   HTTP_REQUEST: "http.request",
 
@@ -70,9 +74,39 @@ export const SpanAttr = {
   AUTH_METHOD: "fennec.auth.method",
   AUTH_TOKEN_TYPE: "fennec.auth.token_type",
 
+  // Tool call attributes
+  TOOL_NAME: "fennec.tool.name",
+  TOOL_USE_ID: "fennec.tool.use_id",
+  TOOL_IS_ERROR: "fennec.tool.is_error",
+
+  // Trace context propagation
+  TRACE_ID: "fennec.trace.id",
+  TRACEPARENT: "fennec.traceparent",
+
   // WebSocket attributes
   WS_EVENT_TYPE: "ws.event_type",
   WS_CHANNEL: "ws.channel",
 } as const;
 
 export type SpanAttr = (typeof SpanAttr)[keyof typeof SpanAttr];
+
+// ─── Auth Audit Event Types ─────────────────────────────────────────────
+export type AuthEventType =
+  | "token.issued"
+  | "token.revoked"
+  | "token.rotated"
+  | "token.expired"
+  | "auth.allowed"
+  | "auth.denied";
+
+export interface AuthAuditEvent {
+  eventType: AuthEventType;
+  actorId: string | null;
+  tokenType: string | null;
+  workspaceId: string | null;
+  resource: string;
+  outcome: "success" | "failure";
+  timestamp: string;
+  ip: string | null;
+  userAgent: string | null;
+}

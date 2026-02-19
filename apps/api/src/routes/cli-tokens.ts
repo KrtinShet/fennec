@@ -3,6 +3,7 @@ import { issueToken, revokeToken } from "@fennec/auth";
 import { tokens } from "@fennec/db";
 import { eq, and, isNull, gt } from "drizzle-orm";
 import { getDb } from "../lib/db";
+import { emitAuthEvent, buildAuthEvent } from "../lib/auth-audit";
 import type { AuthEnv } from "../middleware/auth";
 
 const app = new Hono<AuthEnv>();
@@ -24,6 +25,18 @@ app.post("/auth/tokens/cli", async (c) => {
     scopes,
     ttlSeconds: 30 * 24 * 3600,
   });
+
+  emitAuthEvent(
+    buildAuthEvent("token.issued", {
+      actorId: userId,
+      tokenType: "cli",
+      workspaceId,
+      resource: "/auth/tokens/cli",
+      outcome: "success",
+      ip: c.req.header("x-forwarded-for") ?? null,
+      userAgent: c.req.header("user-agent") ?? null,
+    }),
+  );
 
   return c.json({
     token: issued.token,
@@ -82,6 +95,18 @@ app.delete("/auth/tokens/:id", async (c) => {
   }
 
   await revokeToken(db, tokenId);
+
+  emitAuthEvent(
+    buildAuthEvent("token.revoked", {
+      actorId: userId,
+      tokenType: "cli",
+      resource: `/auth/tokens/${tokenId}`,
+      outcome: "success",
+      ip: c.req.header("x-forwarded-for") ?? null,
+      userAgent: c.req.header("user-agent") ?? null,
+    }),
+  );
+
   return c.json({ ok: true });
 });
 
@@ -119,6 +144,18 @@ app.post("/auth/tokens/:id/rotate", async (c) => {
     ttlSeconds: 30 * 24 * 3600,
   });
   await revokeToken(db, tokenId);
+
+  emitAuthEvent(
+    buildAuthEvent("token.rotated", {
+      actorId: userId,
+      tokenType: "cli",
+      workspaceId: oldToken.workspaceId,
+      resource: `/auth/tokens/${tokenId}/rotate`,
+      outcome: "success",
+      ip: c.req.header("x-forwarded-for") ?? null,
+      userAgent: c.req.header("user-agent") ?? null,
+    }),
+  );
 
   return c.json({
     token: result.token,

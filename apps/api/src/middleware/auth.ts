@@ -21,6 +21,7 @@ import type { TokenScope, WorkspaceRole } from "@fennec/types";
 import { SpanName, SpanAttr } from "@fennec/types";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { tracer } from "../lib/telemetry";
+import { emitAuthEvent, buildAuthEvent } from "../lib/auth-audit";
 import { getDb } from "../lib/db";
 
 export type WorkspaceContext = {
@@ -65,6 +66,10 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
     return;
   }
 
+  const ip =
+    c.req.header("x-forwarded-for") ?? c.req.header("x-real-ip") ?? null;
+  const userAgent = c.req.header("user-agent") ?? null;
+  const resource = c.req.path;
   const span = tracer.startSpan(SpanName.AUTH_VERIFY);
 
   try {
@@ -83,6 +88,18 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
         span.setAttribute(SpanAttr.AUTH_METHOD, "jwt");
         span.setAttribute(SpanAttr.AUTH_TOKEN_TYPE, "jwt");
         span.setStatus({ code: SpanStatusCode.OK });
+
+        emitAuthEvent(
+          buildAuthEvent("auth.allowed", {
+            actorId: claims.sub,
+            tokenType: "jwt",
+            workspaceId: claims.wid,
+            resource,
+            outcome: "success",
+            ip,
+            userAgent,
+          }),
+        );
 
         // Auto-refresh: if TTL < 50% remaining, issue new JWT in response header
         if (jwtRemainingTTLFraction(claims) < 0.5) {
@@ -104,6 +121,17 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
             code: SpanStatusCode.ERROR,
             message: "Invalid or expired JWT",
           });
+
+          emitAuthEvent(
+            buildAuthEvent("auth.denied", {
+              tokenType: "jwt",
+              resource,
+              outcome: "failure",
+              ip,
+              userAgent,
+            }),
+          );
+
           return c.json(
             {
               error: {
@@ -130,6 +158,17 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
         code: SpanStatusCode.ERROR,
         message: "Authentication required",
       });
+
+      emitAuthEvent(
+        buildAuthEvent("auth.denied", {
+          tokenType: "session",
+          resource,
+          outcome: "failure",
+          ip,
+          userAgent,
+        }),
+      );
+
       return c.json(
         {
           error: {
@@ -149,6 +188,18 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
 
     span.setAttribute(SpanAttr.AUTH_TOKEN_TYPE, "session");
     span.setStatus({ code: SpanStatusCode.OK });
+
+    emitAuthEvent(
+      buildAuthEvent("auth.allowed", {
+        actorId: session.user.id,
+        tokenType: "session",
+        resource,
+        outcome: "success",
+        ip,
+        userAgent,
+      }),
+    );
+
     await next();
   } finally {
     span.end();
