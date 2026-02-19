@@ -395,8 +395,12 @@ Agent in sandbox produces output
 
 ## v3: PgNotify + Push Invalidation
 
-> Status: Planned (Phase 12 / E39 — Event-Driven Architecture)
-> This section describes the target realtime architecture after Phase 12 E39 is implemented.
+> Status: **Partially Implemented** (Phase 12 / E39 — Event-Driven Architecture)
+> The `PgNotifyService` class is implemented in `packages/realtime/src/pg-notify.ts`.
+> The `CompositeEventBus` in `packages/realtime/src/composite-event-bus.ts` bridges
+> pg notifications into the local event bus. The `FennecEvent` catalog and channel
+> naming (`channelFor()`) are implemented in `packages/realtime/src/events.types.ts`
+> and `packages/realtime/src/channels.ts`. Full push invalidation is in progress.
 
 ### PostgreSQL Notification Channels
 

@@ -287,8 +287,10 @@ Token storage: `tokens` table (see `packages/db/src/schema/tokens.ts`). Raw toke
 
 ## v3: Unified JWT Auth
 
-> Status: Planned (Phase 12 / E44 — Unified Token-Based Auth)
-> This section describes the target auth design after Phase 12 E44 is implemented.
+> Status: **Partially Implemented** (Phase 12 / E44 — Unified Token-Based Auth)
+> E44-S01 is complete: token schema, issuance, and validation are implemented in `packages/auth/src/token.ts`
+> and `packages/db/src/schema/tokens.ts`. The JWT payload, scopes, and `tokens` table are live.
+> Full migration (Phases B and C below) is planned.
 
 ### Current Problems
 

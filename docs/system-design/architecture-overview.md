@@ -1,7 +1,7 @@
 # Architecture Overview
 
 > Fennec v2 — AI-native development operating system.
-> Last updated: 2026-02-17
+> Last updated: 2026-02-20
 
 ---
 
@@ -91,24 +91,29 @@ CLI (apps/cli):
 
 ## Apps
 
-| App        | Tech                                            | Purpose                                                  | Status       |
-| ---------- | ----------------------------------------------- | -------------------------------------------------------- | ------------ |
-| `apps/web` | Next.js 16, React 19, Tailwind v4, Radix/shadcn | Main web app — threads, tasks, sprints, flows, dashboard | **Built**    |
-| `apps/api` | Hono, Node.js                                   | REST API server, auth, WebSocket, services               | **Built**    |
-| `apps/cli` | Commander + Ink                                 | Terminal client for thread/task management               | **Scaffold** |
+| App              | Tech                                            | Purpose                                                     | Status       |
+| ---------------- | ----------------------------------------------- | ----------------------------------------------------------- | ------------ |
+| `apps/web`       | Next.js 16, React 19, Tailwind v4, Radix/shadcn | Main web app — threads, tasks, sprints, flows, dashboard    | **Built**    |
+| `apps/api`       | Hono, Node.js                                   | REST API server, auth, WebSocket, domain CRUD services      | **Built**    |
+| `apps/execution` | Hono, Node.js                                   | Execution engine — turn/queue processing, sandbox lifecycle | **Built**    |
+| `apps/gateway`   | Hono, Node.js                                   | Daemon gateway — spawns/manages agent CLI processes         | **Built**    |
+| `apps/worker`    | Hono, Node.js                                   | Background jobs — context compilation, cost calculation     | **Built**    |
+| `apps/cli`       | Commander + Ink                                 | Terminal client for thread/task management                  | **Scaffold** |
 
 ## Packages
 
-| Package              | Purpose                                                                | Status    |
-| -------------------- | ---------------------------------------------------------------------- | --------- |
-| `@fennec/db`         | Drizzle ORM schema (27+ tables), migrations, queries                   | **Built** |
-| `@fennec/types`      | Shared TypeScript types                                                | **Built** |
-| `@fennec/auth`       | Better Auth config + client                                            | **Built** |
-| `@fennec/realtime`   | WebSocket server — channel manager, heartbeat, idle cleanup            | **Built** |
-| `@fennec/sandbox`    | Sandbox lifecycle: create, setup, git clone, daemon install, hibernate | **Built** |
-| `@fennec/daemon`     | Agent process manager, Unix socket IPC, message delivery               | **Built** |
-| `@fennec/mcp-server` | MCP tools for agents (tasks, context, knowledge, messaging)            | **Built** |
-| `@fennec/utils`      | Encryption, retry, error handling                                      | **Built** |
+| Package                    | Purpose                                                             | Status    |
+| -------------------------- | ------------------------------------------------------------------- | --------- |
+| `@fennec/db`               | Drizzle ORM schema (27+ tables), migrations, queries                | **Built** |
+| `@fennec/types`            | Shared TypeScript types (includes agent protocol types)             | **Built** |
+| `@fennec/auth`             | Better Auth config + client, JWT token schema (E44-S01)             | **Built** |
+| `@fennec/realtime`         | WebSocket server, pg LISTEN/NOTIFY event bus, CompositeEventBus     | **Built** |
+| `@fennec/sandbox`          | Sandbox lifecycle: create, setup, git clone, hibernate              | **Built** |
+| `@fennec/daemon`           | Agent process manager, agent protocol normalizers, message delivery | **Built** |
+| `@fennec/mcp-server`       | MCP tools for agents (tasks, context, knowledge, messaging)         | **Built** |
+| `@fennec/utils`            | Encryption, retry, error handling                                   | **Built** |
+| `@fennec/cli-api-contract` | CLI-to-API contract types                                           | **Built** |
+| `@fennec/templates`        | Thread/task/prompt templates                                        | **Built** |
 
 **Tests**: 275+ Vitest unit tests, Playwright E2E suite.
 
@@ -118,7 +123,7 @@ CLI (apps/cli):
 
 ### 1. Separate API Server (Hono) instead of Next.js API Routes
 
-Fennec runs a standalone Hono server on port 3001 rather than using Next.js API routes. This enables:
+Fennec runs a standalone Hono server on port 8889 rather than using Next.js API routes. This enables:
 
 - Independent scaling of API and frontend
 - Cleaner separation of concerns
@@ -215,25 +220,41 @@ Route mounting order in `apps/api/src/index.ts` matters for auth:
 
 ```
 Host / VPS
-  ├─── apps/api (Hono, port 3001)
+  ├─── apps/api (Hono, port 8889)
   │      ├── REST API routes (35+ route files)
   │      ├── WebSocket server (@fennec/realtime via Hono WS adapter)
   │      │     ├── thread:<id> channels (agent chat streaming)
   │      │     ├── sandbox:<id>:<provider> channels (PTY terminal proxy)
   │      │     └── user:<id> channels (notifications)
-  │      ├── Services: turn-processor, queue, sandbox-manager, daemon-event,
-  │      │             context-compiler, thread-status, cost, budget
-  │      └── Daemon event handler (receives agent output, broadcasts via WS)
+  │      ├── Domain services: workspace, project, thread CRUD, billing, settings
+  │      └── Event bus bridge (pg LISTEN → local dispatch → WebSocket push)
+  │
+  ├─── apps/execution (Hono, port 8891)
+  │      ├── TurnProcessor — claims pending turns, dispatches to gateway
+  │      ├── ThreadQueueProcessor — claims queued tasks, dispatches to gateway
+  │      ├── SandboxManager — provisions/resumes/hibernates sandboxes
+  │      └── Daemon event handler — receives agent output, updates DB
+  │
+  ├─── apps/gateway (Hono, port 8890)
+  │      ├── POST /execute — spawns agent CLI processes
+  │      ├── POST /stop — kills running agent processes
+  │      ├── ProcessManager — tracks active agent sessions, idle watchdog
+  │      └── Streams results back via WebSocket or HTTP fallback
+  │
+  ├─── apps/worker (Hono, port 8892)
+  │      ├── JobRunner — pg LISTEN for background job dispatch
+  │      ├── worker:compile_context — assembles system prompts
+  │      └── worker:calculate_cost — cost attribution and recording
   │
   ├─── apps/web (Next.js, port 3000)
   │      ├── Chat panel (subscribes to thread:<id> WebSocket channel)
   │      └── Terminal panel (xterm.js, subscribes to sandbox:<id> channel)
   │
   ├─── PostgreSQL (local docker-compose or Neon/Supabase)
-  └─── Redis (optional, for queue processing)
+  │      └── pg LISTEN/NOTIFY for cross-process event bus
+  └─── Redis (optional, for rate limiting and caching)
 
 E2B / Docker ──── Sandboxes (per-thread, persistent across turns)
-  ├─── Fennec Daemon (Unix socket, spawns agents, buffers output)
   ├─── Agent CLI processes (Claude Code, Gemini, Codex, Amp, Opencode)
   ├─── MCP Server (fennec-mcp — tasks, context, knowledge tools)
   ├─── PTY access via sandbox provider SDK (for web terminal)
@@ -245,14 +266,14 @@ CLI (local machine)
   └─── claude --resume <sessionId> (native agent CLI interaction)
 ```
 
-For local development: `docker compose up -d` gives PostgreSQL + Redis. Apps run via `pnpm dev` (Turborepo). Sandboxes use Docker provider locally, E2B in production.
+For local development: `docker compose up -d` gives PostgreSQL + Redis. All five apps run via `pnpm dev` (Turborepo). Sandboxes use Docker provider locally, E2B in production.
 
 ---
 
-## Phase 12: v3 Architecture Vision
+## Phase 12: v3 Architecture (In Progress)
 
-> Status: Planned (Phase 12, SPR-20 through SPR-24)
-> This section describes the target architecture after Phase 12 re-architecture is complete.
+> Status: **In Progress** (Phase 12, SPR-20 through SPR-24)
+> The 3-process split, event bus, agent protocol, and gateway are implemented. Context pipeline and full JWT migration are planned.
 
 ### 3-Process Split
 

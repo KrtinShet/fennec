@@ -1,7 +1,7 @@
 # Data Flow
 
 > How data flows through the system from user input to agent output.
-> Last updated: 2026-02-17
+> Last updated: 2026-02-20
 
 ---
 
@@ -350,8 +350,11 @@ Agents inside sandboxes can call Fennec via MCP tools (`@fennec/mcp-server`):
 
 ## v3: Event-Driven Data Flow
 
-> Status: Planned (Phase 12 / E39 — Event-Driven Architecture)
-> This section describes the target data flow after Phase 12 E38+E39 are implemented.
+> Status: **Partially Implemented** (Phase 12 / E39 — Event-Driven Architecture)
+> The pg LISTEN/NOTIFY event bus is implemented in `packages/realtime/src/pg-notify.ts` with
+> `PgNotifyService`, `CompositeEventBus`, and typed `FennecEvent` catalog. The execution engine
+> (`apps/execution/`) and worker (`apps/worker/`) use pg NOTIFY for dispatch.
+> Full polling elimination and WebSocket push cache invalidation are in progress.
 
 ### PostgreSQL LISTEN/NOTIFY Event Channels
 

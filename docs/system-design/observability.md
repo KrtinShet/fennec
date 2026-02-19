@@ -2,7 +2,10 @@
 
 > Phase 12 / E45 — First-Class Observability
 > How Fennec instruments, traces, and monitors the entire execution pipeline.
-> Status: Planned (SPR-23)
+> Status: **Partially Implemented** (SPR-23)
+> E45-S01 (OpenTelemetry Setup) is complete. Grafana dashboards and alerting rules
+> are provisioned at `containers/grafana/`. The telemetry SDK setup and dashboard
+> definitions are in place; full trace propagation across all 3 processes is in progress.
 
 ---
 

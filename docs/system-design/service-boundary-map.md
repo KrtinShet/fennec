@@ -1,6 +1,7 @@
 # Service Boundary Map
 
 > Maps every file in `apps/api/src/` to its destination process after the domain service split (E41).
+> Status: **Implemented** — `apps/execution/`, `apps/gateway/`, and `apps/worker/` are live.
 
 ## Overview
 

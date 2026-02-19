@@ -287,14 +287,45 @@ Prevents runaway processes:
 
 ## v3: Agent-Agnostic Protocol
 
-> Status: Planned (Phase 12 / E47 — Agent-Agnostic Protocol)
-> This section describes the target design after Phase 12 E47 is implemented.
+> Status: **Partially Implemented** (Phase 12 / E47 — Agent-Agnostic Protocol)
+> The protocol schema, event types, and output normalizers for Claude, OpenAI, and Gemini are implemented
+> in `packages/daemon/src/protocol/`. The runtime registry is defined in `packages/types/`.
+> The stateless gateway architecture is implemented in `apps/gateway/`.
+
+### Implementation Status
+
+The protocol is implemented across two locations:
+
+- **Type definitions**: `packages/types/` — `AgentConfig`, `AgentInput`, `AgentMessage`, `AgentCapabilities`, `ProtocolEvent`, `ToolCall`, `ToolDefinition` types, plus the `AGENT_PROTOCOL_VERSION` constant.
+- **Zod schemas & normalizers**: `packages/daemon/src/protocol/` — Zod validation schemas (`schema.ts`), output normalizers for Claude, OpenAI, and Gemini streaming formats (`normalize.ts`), and a tool call router (`tool-router.ts`).
+- **Gateway service**: `apps/gateway/` — HTTP server that receives `POST /execute` requests, spawns agent CLI processes, and streams results back.
 
 ### Protocol Specification
 
 All agent runtimes (Claude CLI, Gemini CLI, OpenAI Agents SDK, custom runners) share a unified protocol. The Execution Engine communicates with any agent through this protocol, not through agent-specific command strings.
 
-**Input format (ExecutionRequest):**
+**Input format (AgentInput — implemented in `packages/types/`):**
+
+```typescript
+interface AgentInput {
+  systemPrompt: string; // Compiled context
+  messages: AgentMessage[]; // Conversation history
+  tools: ToolDefinition[]; // Available tools
+  config: AgentConfig; // Agent type + model + permissions
+  sessionId?: string; // For resuming existing agent session
+}
+
+interface AgentConfig {
+  model: string; // e.g. "claude-sonnet-4-6"
+  temperature?: number;
+  maxTokens?: number;
+  permissionMode?: "allowAll" | "plan";
+  mcpConfig?: Record<string, unknown> | null;
+  envVars?: Record<string, string>;
+}
+```
+
+**Note**: The original `ExecutionRequest` design below is the target contract for the gateway's HTTP API. The `AgentInput` type above is the protocol-level abstraction used by normalizers and adapters.
 
 ```typescript
 interface ExecutionRequest {
@@ -323,39 +354,64 @@ interface TokenBudget {
 }
 ```
 
-**Output events (ExecutionEvent):**
+**Output events (ProtocolEvent — implemented in `packages/types/` and `packages/daemon/src/protocol/schema.ts`):**
 
-All agent output is normalized into typed events before leaving the adapter layer:
+All agent output is normalized into typed `ProtocolEvent` values before leaving the adapter layer. Each event carries a `protocolVersion` field for forward compatibility.
 
 ```typescript
-type ExecutionEvent =
-  | { type: "session_init"; sessionId: string; capabilities: string[] }
-  | { type: "assistant_text"; content: string; tokenCount?: number }
-  | { type: "tool_call"; toolName: string; toolUseId: string; input: unknown }
+type ProtocolEvent =
+  | {
+      type: "text_delta";
+      protocolVersion: string;
+      content: string;
+      sessionId?: string;
+    }
+  | {
+      type: "tool_use";
+      protocolVersion: string;
+      id: string;
+      name: string;
+      arguments: Record<string, unknown>;
+      sessionId?: string;
+    }
   | {
       type: "tool_result";
+      protocolVersion: string;
       toolUseId: string;
       content: string;
       isError: boolean;
     }
   | {
-      type: "cost_report";
-      inputTokens: number;
-      outputTokens: number;
-      costUsd: number;
-    }
-  | { type: "turn_complete"; sessionId: string; summary?: string }
-  | {
-      type: "execution_error";
+      type: "error";
+      protocolVersion: string;
       code: string;
       message: string;
       retryable: boolean;
     }
   | {
-      type: "agent_stopped";
-      reason: "user_stop" | "idle_timeout" | "budget_exceeded";
+      type: "cost_report";
+      protocolVersion: string;
+      inputTokens: number;
+      outputTokens: number;
+      cacheReadTokens?: number;
+      model: string;
+    }
+  | {
+      type: "status_change";
+      protocolVersion: string;
+      fromStatus: string;
+      toStatus: string;
+      sessionId?: string;
     };
 ```
+
+**Output normalizers** (`packages/daemon/src/protocol/normalize.ts`) convert each agent's raw streaming output into `ProtocolEvent[]`:
+
+| Normalizer              | Agent Format                | Implemented |
+| ----------------------- | --------------------------- | ----------- |
+| `normalizeClaudeOutput` | Claude CLI `stream-json`    | Yes         |
+| `normalizeOpenAISSE`    | OpenAI `data: {...}` SSE    | Yes         |
+| `normalizeGeminiStream` | Gemini streaming JSON lines | Yes         |
 
 **Capability negotiation:**
 
@@ -406,6 +462,8 @@ Current adapters and planned adapters:
 | `CustomAdapter`   | `adapters/custom.ts`        | Planned | HTTP webhook to custom runner       |
 
 ### Daemon as Stateless Gateway
+
+> Implemented in `apps/gateway/` — the gateway runs as a standalone Hono service on port 8890.
 
 In v3, the daemon moves from an in-sandbox stateful process to an external stateless gateway service:
 

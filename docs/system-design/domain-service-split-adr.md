@@ -1,6 +1,6 @@
 # ADR: Domain Service Split — 3-Process Architecture
 
-> **Status:** Proposed
+> **Status:** Accepted / **Implemented**
 > **Date:** 2026-02-19
 > **Deciders:** Fennec core team
 > **Relates to:** E41 (Domain Service Split), E39 (Event-Driven Architecture), E40 (Daemon Gateway)

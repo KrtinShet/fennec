@@ -1,13 +1,16 @@
 # Event Bus Architecture
 
+> Status: **Implemented** (Phase 12 / E39)
+> Primary source: `packages/realtime/src/`
+
 ## Overview
 
 Fennec's event bus is a two-layer system:
 
-1. **PostgreSQL LISTEN/NOTIFY** — Cross-process events (API ↔ daemon, API ↔ future workers)
-2. **Node.js EventEmitter** — In-process dispatch (turn processor, queue processor, WebSocket broadcaster within the same API process)
+1. **PostgreSQL LISTEN/NOTIFY** — Cross-process events (API ↔ execution engine ↔ worker). Implemented in `packages/realtime/src/pg-notify.ts` (`PgNotifyService` class).
+2. **Node.js EventEmitter** — In-process dispatch (turn processor, queue processor, WebSocket broadcaster within the same process). Implemented in `packages/realtime/src/local-event-bus.ts` (`LocalEventBus` class).
 
-A **CompositeEventBus** combines both layers in the API server, ensuring events reach both remote processes and local handlers without redundant PG round-trips.
+A **CompositeEventBus** (`packages/realtime/src/composite-event-bus.ts`) combines both layers in each process, ensuring events reach both remote processes and local handlers without redundant PG round-trips.
 
 ## Event Flow
 

@@ -2,6 +2,7 @@
 
 **Related**: [Daemon Gateway Architecture](./daemon-gateway-architecture.md)
 **Epic**: E40 — Daemon as Stateless Gateway
+**Status**: Implemented — sandbox lifecycle updated for external gateway architecture
 
 ---
 

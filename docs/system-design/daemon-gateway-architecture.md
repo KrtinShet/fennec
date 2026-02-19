@@ -1,6 +1,6 @@
 # ADR: Daemon Gateway Architecture
 
-**Status**: Accepted
+**Status**: Accepted / **Implemented** in `apps/gateway/`
 **Date**: 2026-02-19
 **Epic**: E40 — Daemon as Stateless Gateway
 

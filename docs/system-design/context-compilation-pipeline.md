@@ -2,7 +2,10 @@
 
 > Phase 12 / E42 — Context Compilation Pipeline
 > How agent context is assembled, ranked, compressed, formatted, and budget-capped before each agent turn.
-> Status: Planned (SPR-22)
+> Status: **Partially Implemented** (SPR-22)
+> The worker process (`apps/worker/src/jobs/context-compiler.ts`) handles context compilation
+> via pg NOTIFY dispatch. The full 5-stage pipeline with ranking and compression is planned;
+> currently uses the v2 `compileContext()` approach within the worker process.
 
 ---
 
