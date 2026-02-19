@@ -4,7 +4,7 @@
 
 - Epic: [E47 - Agent-Agnostic Protocol](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 

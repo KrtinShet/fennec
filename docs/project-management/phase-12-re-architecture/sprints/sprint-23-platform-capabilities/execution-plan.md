@@ -14,12 +14,12 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track H
 
-- [ ] [E44-S01 - Token Schema & Issuance](../../epics/epic-44-unified-auth/stories/story-e44-s01-token-schema-issuance/README.md)
+- [x] [E44-S01 - Token Schema & Issuance](../../epics/epic-44-unified-auth/stories/story-e44-s01-token-schema-issuance/README.md)
   - JWT structure, scope taxonomy, Drizzle schema, signing keys
 
 ### Track I
 
-- [ ] [E45-S01 - OpenTelemetry Setup](../../epics/epic-45-observability/stories/story-e45-s01-opentelemetry-setup/README.md)
+- [x] [E45-S01 - OpenTelemetry Setup](../../epics/epic-45-observability/stories/story-e45-s01-opentelemetry-setup/README.md)
   - packages/telemetry scaffold, OTLP exporters, Jaeger for local dev
 
 ### Track J

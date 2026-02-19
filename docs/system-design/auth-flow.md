@@ -253,6 +253,36 @@ These are separate from user authentication — they're workspace-level secrets 
 | `DAEMON_SECRET`             | Shared secret for daemon → server |
 | `GITHUB_APP_WEBHOOK_SECRET` | GitHub webhook HMAC secret        |
 
+## Auth Mechanism Inventory (E44-S01 Audit)
+
+| Mechanism       | Files                                                           | Token Format                                       | Validation Method                          | Revocation          | Scope Support |
+| --------------- | --------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ | ------------------- | ------------- |
+| Session cookie  | `packages/auth/src/index.ts`, `apps/api/src/middleware/auth.ts` | `better-auth.session_token` cookie                 | `auth.api.getSession()` via Better Auth    | Yes (session table) | No            |
+| Daemon token    | `apps/api/src/routes/daemon-event.ts`                           | `X-Daemon-Token` header or `Authorization: Bearer` | Timing-safe compare vs `DAEMON_SECRET` env | No                  | No            |
+| WebSocket token | `apps/api/src/lib/realtime.ts`                                  | `?token=` query param (session token)              | Bearer plugin via `auth.api.getSession()`  | Yes (session table) | No            |
+| CLI auth        | `apps/api/src/routes/cli-auth.ts`                               | Session token via browser redirect                 | Same as session cookie                     | Yes                 | No            |
+| GitHub webhook  | `apps/api/src/routes/github-webhook.ts`                         | `x-hub-signature-256` header                       | HMAC-SHA256 verification                   | N/A                 | N/A           |
+
+## Unified Token Schema (E44-S01)
+
+JWT payload: `{ sub, iss: 'fennec', aud, iat, exp, jti, scope[], wid, typ }`
+
+Default scopes per token type:
+
+- **session**: `user:read`, `user:write`, `workspace:read`
+- **cli**: `cli:read`, `cli:write`, `cli:execute`
+- **daemon**: `daemon:write`, `daemon:execute`
+- **webhook**: `thread:read`
+
+TTL per token type:
+
+- **session**: 1 hour
+- **cli**: 30 days
+- **daemon**: 5 minutes
+- **webhook**: 90 days
+
+Token storage: `tokens` table (see `packages/db/src/schema/tokens.ts`). Raw tokens are SHA-256 hashed before storage; lookup is by hash.
+
 ---
 
 ## v3: Unified JWT Auth

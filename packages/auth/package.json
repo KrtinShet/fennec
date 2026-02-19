@@ -9,14 +9,18 @@
     "./client": "./src/client.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fennec/db": "workspace:*",
-    "better-auth": "^1.2.0"
+    "@fennec/types": "workspace:*",
+    "better-auth": "^1.2.0",
+    "drizzle-orm": "^0.43.0"
   },
   "devDependencies": {
     "@types/node": "^25.2.3",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^4.0.18"
   }
 }
