@@ -5,7 +5,7 @@
 - Epic: [E44 - Unified Token-Based Auth](../../README.md)
 - Sprint: Sprint 23
 - Planned window: Week 47 Day 1-2
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -13,13 +13,13 @@ Replace the static `X-Daemon-Token` header with rotating short-lived tokens. Whe
 
 ## Tasks
 
-- [ ] Issue daemon token at sandbox provisioning time with `daemon` type, execution context scope, and 5-min TTL
-- [ ] Pass daemon token to sandbox as environment variable during setup
-- [ ] Update daemon's API client to send token via `Authorization: Bearer <token>` header
-- [ ] Implement daemon token refresh: API returns a new token in `X-Daemon-Token-Refresh` response header
-- [ ] Update `daemon-event` route to validate daemon tokens through the unified token system
-- [ ] Add automatic token refresh in daemon HTTP client (refresh when TTL < 60s remaining)
-- [ ] Remove static `DAEMON_TOKEN` environment variable and `X-Daemon-Token` header support
+- [x] Issue daemon token at sandbox provisioning time with `daemon` type, execution context scope, and 5-min TTL
+- [x] Pass daemon token to sandbox as environment variable during setup
+- [x] Update daemon's API client to send token via `Authorization: Bearer <token>` header
+- [x] Implement daemon token refresh: API returns a new token in `X-Daemon-Token-Refresh` response header
+- [x] Update `daemon-event` route to validate daemon tokens through the unified token system
+- [x] Add automatic token refresh in daemon HTTP client (refresh when TTL < 60s remaining)
+- [x] Remove static `DAEMON_TOKEN` environment variable and `X-Daemon-Token` header support
 
 ## Acceptance Criteria
 

@@ -66,7 +66,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track H
 
-- [ ] [E44-S05 - Daemon Token Upgrade](../../epics/epic-44-unified-auth/stories/story-e44-s05-daemon-token-upgrade/README.md)
+- [x] [E44-S05 - Daemon Token Upgrade](../../epics/epic-44-unified-auth/stories/story-e44-s05-daemon-token-upgrade/README.md)
   - Rotating 5-min daemon tokens
 - [ ] [E44-S06 - Token Introspection](../../epics/epic-44-unified-auth/stories/story-e44-s06-token-introspection/README.md)
 - [ ] [E44-S07 - Auth Audit Logging](../../epics/epic-44-unified-auth/stories/story-e44-s07-auth-audit-logging/README.md)
