@@ -5,7 +5,7 @@
 - Epic: [E40 - Daemon as Stateless Gateway](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 41 Day 2-4
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,11 @@ Build the daemon gateway as a standalone Hono service (`apps/gateway/`) that rec
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/gateway/src/` (index.ts, app.ts, routes/execute.ts, routes/health.ts, lib/result-delivery.ts, lib/process-manager.ts, lib/auth.ts), `apps/api/src/lib/gateway-client.ts`
+- Modified: `apps/api/src/services/queue.ts`, `apps/api/src/services/turn-processor.ts`, `apps/api/src/services/types.ts`
+- Tests pass: 17 gateway tests, 124 API tests (all passing)
+- Build clean: `pnpm build` and `pnpm typecheck` pass for `@fennec/gateway`
+- Acceptance: all criteria verified — `writeToUnixSocket` removed, gateway-client is sole dispatch point

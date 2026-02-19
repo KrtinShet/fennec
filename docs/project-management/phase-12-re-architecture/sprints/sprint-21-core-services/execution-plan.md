@@ -40,7 +40,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 
 ### Track D
 
-- [ ] [E40-S02 - Implement Gateway Service](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s02-implement-daemon-gateway-service/tasks.md)
+- [x] [E40-S02 - Implement Gateway Service](../../epics/epic-40-daemon-stateless-gateway/stories/story-e40-s02-implement-daemon-gateway-service/tasks.md)
   - Scaffold apps/gateway, execution request handler, result streaming
 
 ## Week 42 Day 1-3
