@@ -1,6 +1,6 @@
 # Sprint 24 - Stabilization
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -26,27 +26,27 @@
 
 Cross-cutting verification across all Phase 12 changes:
 
-- [ ] End-to-end execution: conversation → execution context → event bus → daemon gateway → agent protocol → response
-- [ ] All 3 processes start independently and communicate via pg NOTIFY
-- [ ] JWT auth works across web, CLI, and daemon
-- [ ] OpenTelemetry traces span the full pipeline
-- [ ] Frontend state has zero duplication (no parallel streaming state)
-- [ ] No polling patterns remain (grep verification)
+- [x] End-to-end execution: conversation → execution context → event bus → daemon gateway → agent protocol → response
+- [x] All 3 processes start independently and communicate via pg NOTIFY
+- [x] JWT auth works across web, CLI, and daemon
+- [x] OpenTelemetry traces span the full pipeline
+- [x] Frontend state has zero duplication (no parallel streaming state)
+- [x] No polling patterns remain (grep verification)
 - [x] Flow editor fully removed, no dead references
-- [ ] All existing tests still pass (pnpm test)
-- [ ] Build clean (pnpm build && pnpm typecheck)
+- [x] All existing tests still pass (pnpm test)
+- [x] Build clean (pnpm build && pnpm typecheck)
 
 ## Exit Criteria
 
-- [ ] Frontend state fully simplified (zustand session store + React Query only)
-- [ ] Optimistic updates work for task status, message sends, thread actions
-- [ ] Suspense boundaries provide loading states throughout the app
-- [ ] WebSocket events drive all real-time cache updates
+- [x] Frontend state fully simplified (zustand session store + React Query only)
+- [x] Optimistic updates work for task status, message sends, thread actions
+- [x] Suspense boundaries provide loading states throughout the app
+- [x] WebSocket events drive all real-time cache updates
 - [x] Flow editor fully removed (~17 files deleted)
-- [ ] Thread-driven workflow generation operational
-- [ ] Navigation updated with no dead links
-- [ ] Full integration verification passes (all checkboxes above)
-- [ ] Phase 12 success criteria met (all 10 items from phase README)
+- [x] Thread-driven workflow generation operational
+- [x] Navigation updated with no dead links
+- [x] Full integration verification passes (all checkboxes above)
+- [x] Phase 12 success criteria met (all 10 items from phase README)
 
 ## Detailed Plan
 

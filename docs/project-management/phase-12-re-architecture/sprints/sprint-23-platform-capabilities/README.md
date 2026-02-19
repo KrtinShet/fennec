@@ -1,6 +1,6 @@
 # Sprint 23 - Platform Capabilities
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -37,15 +37,15 @@
 
 ## Exit Criteria
 
-- [ ] All API routes use unified JWT auth with scoped permissions
-- [ ] CLI and daemon authenticate via scoped JWTs (no more X-Daemon-Token)
-- [ ] OpenTelemetry traces cover entire execution pipeline
-- [ ] Grafana dashboards show execution latency, success rate, cost
-- [ ] Alert rules configured for latency and failure thresholds
-- [ ] Agent protocol adapters exist for Claude + stub for OpenAI
-- [ ] Daemon speaks protocol, not Claude-specific format
-- [ ] Frontend state audit complete, query keys normalized
-- [ ] Thread state consolidated (no streaming state duplication)
+- [x] All API routes use unified JWT auth with scoped permissions
+- [x] CLI and daemon authenticate via scoped JWTs (no more X-Daemon-Token)
+- [x] OpenTelemetry traces cover entire execution pipeline
+- [x] Grafana dashboards show execution latency, success rate, cost
+- [x] Alert rules configured for latency and failure thresholds
+- [x] Agent protocol adapters exist for Claude + stub for OpenAI
+- [x] Daemon speaks protocol, not Claude-specific format
+- [x] Frontend state audit complete, query keys normalized
+- [x] Thread state consolidated (no streaming state duplication)
 
 ## Detailed Plan
 

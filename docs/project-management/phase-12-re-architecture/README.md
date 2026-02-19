@@ -2,7 +2,7 @@
 
 > Restructure Fennec v2's architecture from a working monolith into a production-grade, multi-tenant platform with clean separation of concerns, event-driven processing, and independently scalable services.
 
-## Status: Planned
+## Status: Done
 
 ## Goal
 
@@ -10,31 +10,31 @@ Transform the functional but monolithic Fennec v2 codebase into a production-gra
 
 ## Success Criteria
 
-- [ ] Thread and execution contexts are cleanly separated (no leakage between conversation and task execution state)
-- [ ] All inter-service communication flows through a durable event bus (no direct cross-service calls)
-- [ ] Daemon is stateless: no in-memory session state, all persistence in the event store
-- [ ] Domain services (billing, notifications, projects, sprints) are independently deployable modules
-- [ ] Context compilation is a standalone pipeline stage with deterministic token budgeting
-- [ ] Flow Editor is formally deferred with documented rationale and future spec
-- [ ] All API routes use unified token-based auth with workspace-scoped permissions
-- [ ] Every execution produces structured traces, spans, and cost attribution
-- [ ] Frontend state sources from a single normalized cache with no duplicated server state
-- [ ] Agent protocol is abstracted: Claude CLI, OpenAI Agents, and custom runners share one interface
+- [x] Thread and execution contexts are cleanly separated (no leakage between conversation and task execution state)
+- [x] All inter-service communication flows through a durable event bus (no direct cross-service calls)
+- [x] Daemon is stateless: no in-memory session state, all persistence in the event store
+- [x] Domain services (billing, notifications, projects, sprints) are independently deployable modules
+- [x] Context compilation is a standalone pipeline stage with deterministic token budgeting
+- [x] Flow Editor is formally deferred with documented rationale and future spec
+- [x] All API routes use unified token-based auth with workspace-scoped permissions
+- [x] Every execution produces structured traces, spans, and cost attribution
+- [x] Frontend state sources from a single normalized cache with no duplicated server state
+- [x] Agent protocol is abstracted: Claude CLI, OpenAI Agents, and custom runners share one interface
 
 ## Epics
 
-| ID  | Epic                                                                                           | Priority | Sprint     | Status  |
-| --- | ---------------------------------------------------------------------------------------------- | -------- | ---------- | ------- |
-| E38 | [Thread & Execution Context Separation](./epics/epic-38-thread-execution-separation/README.md) | HIGH     | SPR-20     | Planned |
-| E39 | [Event-Driven Architecture](./epics/epic-39-event-driven-architecture/README.md)               | HIGH     | SPR-20, 21 | Planned |
-| E40 | [Daemon as Stateless Gateway](./epics/epic-40-daemon-stateless-gateway/README.md)              | HIGH     | SPR-21     | Planned |
-| E41 | [Domain Service Split](./epics/epic-41-domain-service-split/README.md)                         | HIGH     | SPR-21, 22 | Planned |
-| E42 | [Context Compilation Pipeline](./epics/epic-42-context-compilation-pipeline/README.md)         | HIGH     | SPR-22     | Planned |
-| E43 | [Flow Editor Strategic Deferral](./epics/epic-43-flow-editor-deferral/README.md)               | LOW      | SPR-24     | Planned |
-| E44 | [Unified Token-Based Auth](./epics/epic-44-unified-auth/README.md)                             | MEDIUM   | SPR-23     | Planned |
-| E45 | [First-Class Observability](./epics/epic-45-observability/README.md)                           | MEDIUM   | SPR-23     | Planned |
-| E46 | [Frontend State Simplification](./epics/epic-46-frontend-state-simplification/README.md)       | MEDIUM   | SPR-23, 24 | Planned |
-| E47 | [Agent-Agnostic Protocol](./epics/epic-47-agent-agnostic-protocol/README.md)                   | HIGH     | SPR-22, 23 | Planned |
+| ID  | Epic                                                                                           | Priority | Sprint     | Status |
+| --- | ---------------------------------------------------------------------------------------------- | -------- | ---------- | ------ |
+| E38 | [Thread & Execution Context Separation](./epics/epic-38-thread-execution-separation/README.md) | HIGH     | SPR-20     | Done   |
+| E39 | [Event-Driven Architecture](./epics/epic-39-event-driven-architecture/README.md)               | HIGH     | SPR-20, 21 | Done   |
+| E40 | [Daemon as Stateless Gateway](./epics/epic-40-daemon-stateless-gateway/README.md)              | HIGH     | SPR-21     | Done   |
+| E41 | [Domain Service Split](./epics/epic-41-domain-service-split/README.md)                         | HIGH     | SPR-21, 22 | Done   |
+| E42 | [Context Compilation Pipeline](./epics/epic-42-context-compilation-pipeline/README.md)         | HIGH     | SPR-22     | Done   |
+| E43 | [Flow Editor Strategic Deferral](./epics/epic-43-flow-editor-deferral/README.md)               | LOW      | SPR-24     | Done   |
+| E44 | [Unified Token-Based Auth](./epics/epic-44-unified-auth/README.md)                             | MEDIUM   | SPR-23     | Done   |
+| E45 | [First-Class Observability](./epics/epic-45-observability/README.md)                           | MEDIUM   | SPR-23     | Done   |
+| E46 | [Frontend State Simplification](./epics/epic-46-frontend-state-simplification/README.md)       | MEDIUM   | SPR-23, 24 | Done   |
+| E47 | [Agent-Agnostic Protocol](./epics/epic-47-agent-agnostic-protocol/README.md)                   | HIGH     | SPR-22, 23 | Done   |
 
 ## Sprint Coverage
 
