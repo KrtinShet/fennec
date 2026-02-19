@@ -2,6 +2,7 @@ import { type DB } from "../lib/db";
 import { task } from "@fennec/db";
 import { eq, and } from "drizzle-orm";
 import { NotFoundError } from "../lib/errors";
+import { getEventBus } from "../lib/event-bus";
 
 export async function getTasksByProject({
   db,
@@ -106,6 +107,23 @@ export async function updateTask({
     .where(and(eq(task.id, taskId), eq(task.projectId, projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Task", taskId);
+
+  // Publish task_queued event when status transitions to queued
+  if (updates.status === "queued" && updated.workspaceId && updated.projectId) {
+    void getEventBus()
+      .publish({
+        type: "task_queued",
+        payload: {
+          taskId: updated.id,
+          workspaceId: updated.workspaceId,
+          projectId: updated.projectId,
+        },
+      })
+      .catch((err) => {
+        console.error("[task] Event bus publish error:", err);
+      });
+  }
+
   return updated;
 }
 

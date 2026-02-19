@@ -12,6 +12,7 @@ import { checkpointThread } from "./git-checkpoint";
 import { ConflictError } from "../lib/errors";
 import { defaultUnixSocketPath } from "@fennec/daemon/shared";
 import { writeToUnixSocket } from "@fennec/daemon/runtime";
+import { getEventBus } from "../lib/event-bus";
 
 type ThreadStatus =
   | "active"
@@ -317,6 +318,28 @@ export async function handleUserMessage({
 
   // Trigger turn processor immediately instead of waiting for 2s polling cycle
   triggerTurnProcessor(db);
+
+  // Publish turn_created event to event bus (fire-and-forget)
+  if (turn?.id) {
+    const [threadRow2] = await db
+      .select({ workspaceId: thread.workspaceId })
+      .from(thread)
+      .where(eq(thread.id, threadId));
+    if (threadRow2?.workspaceId) {
+      void getEventBus()
+        .publish({
+          type: "turn_created",
+          payload: {
+            turnId: turn.id,
+            conversationId: threadId,
+            workspaceId: threadRow2.workspaceId,
+          },
+        })
+        .catch((err) => {
+          console.error("[thread-status] Event bus publish error:", err);
+        });
+    }
+  }
 
   console.log(
     `[thread-status] Thread ${threadId}: message dispatched, turn ${turn?.id}`,

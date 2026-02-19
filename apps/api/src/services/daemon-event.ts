@@ -5,6 +5,7 @@ import type { DaemonEventAPIBody } from "@fennec/daemon/shared";
 import { toThreadMessageInsert } from "./daemon-event.utils";
 import { createHash } from "crypto";
 import { insertCostEvent } from "./cost";
+import { getEventBus } from "../lib/event-bus";
 
 type SandboxStatus =
   | "provisioning"
@@ -242,6 +243,23 @@ export async function handleDaemonEvent({
       console.log(`[daemon-event] Turn ${threadChatId} marked ${turnStatus}`);
     }
   });
+
+  // Publish daemon_message event (fire-and-forget)
+  if (filteredInserts.length > 0) {
+    const lastMsg = filteredInserts[filteredInserts.length - 1]!;
+    void getEventBus()
+      .publish({
+        type: "daemon_message",
+        payload: {
+          conversationId: threadId,
+          role: lastMsg.role,
+          content: lastMsg.content.slice(0, 500),
+        },
+      })
+      .catch((err) => {
+        console.error("[daemon-event] Event bus publish error:", err);
+      });
+  }
 
   // Run thread status machine OUTSIDE the transaction — it may do further writes
   if (isTerminal) {
