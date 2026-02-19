@@ -18,15 +18,15 @@ MEDIUM — Essential for production operation and cost management. Without obser
 
 ## Stories
 
-| Story ID | Story                                                                            | Sprint    | Planned Window  | Status      |
-| -------- | -------------------------------------------------------------------------------- | --------- | --------------- | ----------- |
-| E45-S01  | [OpenTelemetry Setup](./stories/story-e45-s01-opentelemetry-setup/README.md)     | Sprint 23 | Week 46 Day 1-2 | Done        |
-| E45-S02  | [Execution Trace Model](./stories/story-e45-s02-execution-trace-model/README.md) | Sprint 23 | Week 46 Day 2-3 | Done        |
-| E45-S03  | [Agent Turn Tracing](./stories/story-e45-s03-agent-turn-tracing/README.md)       | Sprint 23 | Week 46 Day 3-4 | Done        |
-| E45-S04  | [Tool Call Spans](./stories/story-e45-s04-tool-call-spans/README.md)             | Sprint 23 | Week 47 Day 1-2 | Done        |
-| E45-S05  | [Cost Attribution](./stories/story-e45-s05-cost-attribution/README.md)           | Sprint 23 | Week 47 Day 2-3 | Done        |
-| E45-S06  | [Metrics Dashboard](./stories/story-e45-s06-metrics-dashboard/README.md)         | Sprint 23 | Week 47 Day 3-4 | Done        |
-| E45-S07  | [Cost Reporting API](./stories/story-e45-s07-cost-reporting-api/README.md)       | Sprint 23 | Week 47 Day 4-5 | Not Started |
+| Story ID | Story                                                                            | Sprint    | Planned Window  | Status |
+| -------- | -------------------------------------------------------------------------------- | --------- | --------------- | ------ |
+| E45-S01  | [OpenTelemetry Setup](./stories/story-e45-s01-opentelemetry-setup/README.md)     | Sprint 23 | Week 46 Day 1-2 | Done   |
+| E45-S02  | [Execution Trace Model](./stories/story-e45-s02-execution-trace-model/README.md) | Sprint 23 | Week 46 Day 2-3 | Done   |
+| E45-S03  | [Agent Turn Tracing](./stories/story-e45-s03-agent-turn-tracing/README.md)       | Sprint 23 | Week 46 Day 3-4 | Done   |
+| E45-S04  | [Tool Call Spans](./stories/story-e45-s04-tool-call-spans/README.md)             | Sprint 23 | Week 47 Day 1-2 | Done   |
+| E45-S05  | [Cost Attribution](./stories/story-e45-s05-cost-attribution/README.md)           | Sprint 23 | Week 47 Day 2-3 | Done   |
+| E45-S06  | [Metrics Dashboard](./stories/story-e45-s06-metrics-dashboard/README.md)         | Sprint 23 | Week 47 Day 3-4 | Done   |
+| E45-S07  | [Cost Reporting API](./stories/story-e45-s07-cost-reporting-api/README.md)       | Sprint 23 | Week 47 Day 4-5 | Done   |
 
 ## Progress Snapshot
 
@@ -36,7 +36,7 @@ MEDIUM — Essential for production operation and cost management. Without obser
 - [x] E45-S04 Tool Call Spans
 - [x] E45-S05 Cost Attribution
 - [x] E45-S06 Metrics Dashboard
-- [ ] E45-S07 Cost Reporting API
+- [x] E45-S07 Cost Reporting API
 
 ## Story Folder
 
