@@ -32,7 +32,7 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track F
 
-- [ ] [E42-S02 - Gather Stage](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s02-implement-gather-stage/tasks.md)
+- [x] [E42-S02 - Thread History Compiler](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s02-thread-history-compiler/tasks.md)
   - Message, task, codebase, knowledge, git history gatherers
 
 ## Week 43 Day 3-5
@@ -45,12 +45,12 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track F
 
-- [ ] [E42-S03 - Rank Stage](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s03-implement-rank-stage/tasks.md)
+- [x] [E42-S03 - Codebase Snippet Injector](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s03-codebase-snippet-injector/tasks.md)
   - Relevance scoring, recency decay, priority signals
 
 ### Track G
 
-- [ ] [E47-S02 - Claude CLI Adapter](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s02-claude-cli-adapter/tasks.md)
+- [x] [E47-S02 - Claude CLI Adapter](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s02-claude-cli-adapter/tasks.md)
   - Wrap Claude stream-json → protocol events, tool call translation
 
 ## Week 44 Day 1-2

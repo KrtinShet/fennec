@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Build a codebase snippet injector that searches project files, performs symbol l
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/context-pipeline/codebase-snippet-injector.ts`
+- Tests: `apps/api/src/__tests__/context-pipeline/codebase-snippet-injector.test.ts` — 32 tests passing
+- Typecheck: clean (pre-existing billing errors unrelated)
+- Acceptance: all criteria verified

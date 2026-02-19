@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -26,3 +26,10 @@ Build a thread history compiler that extracts and ranks relevant thread messages
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/context-pipeline/thread-history-compiler.ts`
+- Tests: `apps/api/src/__tests__/context-pipeline/thread-history-compiler.test.ts` — 23 tests passing
+- Typecheck: clean
+- Acceptance: all criteria verified

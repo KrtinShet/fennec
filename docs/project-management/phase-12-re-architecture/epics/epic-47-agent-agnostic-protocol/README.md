@@ -60,7 +60,7 @@ Output Events (harness adapter → protocol → daemon)
 | Story                                                                    | Title                               | Sprints               | Status      |
 | ------------------------------------------------------------------------ | ----------------------------------- | --------------------- | ----------- |
 | [E47-S01](./stories/story-e47-s01-agent-protocol-types/README.md)        | Agent Protocol Types                | SPR-22 D1-2           | Done        |
-| [E47-S02](./stories/e47-s02-implement-claude-protocol-adapter/README.md) | Implement Claude Protocol Adapter   | SPR-22 D3-4           | Not Started |
+| [E47-S02](./stories/story-e47-s02-claude-cli-adapter/README.md)          | Claude CLI Adapter                  | SPR-22 D3-4           | Done        |
 | [E47-S03](./stories/e47-s03-implement-adapters-other-agents/README.md)   | Implement Adapters for Other Agents | SPR-22 D5 – SPR-23 D2 | Not Started |
 | [E47-S04](./stories/e47-s04-refactor-daemon-to-speak-protocol/README.md) | Refactor Daemon to Speak Protocol   | SPR-23 D2-4           | Not Started |
 | [E47-S05](./stories/e47-s05-protocol-conformance-test-suite/README.md)   | Protocol Conformance Test Suite     | SPR-23 D4-5           | Not Started |

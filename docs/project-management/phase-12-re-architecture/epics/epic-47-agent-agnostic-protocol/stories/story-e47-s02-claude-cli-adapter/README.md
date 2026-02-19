@@ -4,7 +4,7 @@
 
 - Epic: [E47 - Agent-Agnostic Protocol](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -25,3 +25,10 @@ Wrap the existing Claude CLI daemon logic (`packages/daemon/src/claude.ts` + `ad
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `packages/daemon/src/adapters/claude-protocol-adapter.ts`
+- Tests: `packages/daemon/src/__tests__/claude-protocol-adapter.test.ts` — 18 tests passing (30 total in package)
+- Typecheck: `pnpm --filter @fennec/daemon typecheck` — clean
+- Acceptance: all criteria verified
