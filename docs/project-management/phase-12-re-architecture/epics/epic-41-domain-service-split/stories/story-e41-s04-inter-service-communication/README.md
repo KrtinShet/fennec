@@ -5,7 +5,7 @@
 - Epic: [E41 - Domain Service Split](../../README.md)
 - Sprint: Sprint 22
 - Planned window: Week 43 Day 2-4
-- Status: Not Started
+- Status: In Progress
 
 ## Goal
 

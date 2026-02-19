@@ -25,5 +25,64 @@ services:
     stdin_open: true
     tty: true
 
+  # ─── Application Services (split mode) ──────────────────────────────
+  # These services are only started when using the "split" profile.
+  # In default (monolith) mode, everything runs in the API server.
+
+  execution:
+    build:
+      context: .
+      dockerfile: apps/execution/Dockerfile
+    profiles:
+      - split
+    ports:
+      - "8891:8891"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/fennec
+      EXECUTION_PORT: "8891"
+      DAEMON_SECRET: "${DAEMON_SECRET}"
+      GATEWAY_URL: http://gateway:8890
+      GATEWAY_SECRET: "${GATEWAY_SECRET}"
+      API_URL: http://api:8889/api
+      WORKER_URL: http://worker:8892
+      NODE_ENV: "${NODE_ENV:-development}"
+    depends_on:
+      - postgres
+      - redis
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    profiles:
+      - split
+    ports:
+      - "8892:8892"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/fennec
+      WORKER_PORT: "8892"
+      NODE_ENV: "${NODE_ENV:-development}"
+    depends_on:
+      - postgres
+
+  gateway:
+    build:
+      context: .
+      dockerfile: apps/gateway/Dockerfile
+    profiles:
+      - split
+    ports:
+      - "8890:8890"
+    environment:
+      DAEMON_SECRET: "${DAEMON_SECRET}"
+      GATEWAY_SECRET: "${GATEWAY_SECRET}"
+      GATEWAY_PORT: "8890"
+      GATEWAY_MAX_SESSIONS: "${GATEWAY_MAX_SESSIONS:-10}"
+      EXECUTION_ENGINE_URL: http://execution:8891
+      API_URL: http://api:8889/api
+      NODE_ENV: "${NODE_ENV:-development}"
+    depends_on:
+      - execution
+
 volumes:
   pgdata:

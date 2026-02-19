@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import crypto from "node:crypto";
 import { AppError } from "../lib/errors";
+import { getTraceId, generateTraceId, TRACE_ID_HEADER } from "@fennec/utils";
 
 /**
  * Daemon event routes for the execution engine.
@@ -70,6 +71,19 @@ router.post("/daemon-event", async (c) => {
       );
     }
 
+    // Propagate or generate trace ID
+    const traceId = getTraceId(c.req.raw.headers) ?? generateTraceId();
+    console.log(
+      JSON.stringify({
+        level: "info",
+        process: "execution-engine",
+        event: "daemon_event_received",
+        traceId,
+        threadId: parseResult.data.threadId,
+        timestamp: new Date().toISOString(),
+      }),
+    );
+
     // Forward the validated request to the API server's daemon-event endpoint.
     // The API server has the full daemon-event service with all dependencies
     // (cost tracking, thread-status machine, task cascade, telegram delivery).
@@ -78,6 +92,7 @@ router.post("/daemon-event", async (c) => {
       headers: {
         "Content-Type": "application/json",
         "X-Daemon-Token": daemonSecret,
+        [TRACE_ID_HEADER]: traceId,
       },
       body: JSON.stringify(parseResult.data),
     });

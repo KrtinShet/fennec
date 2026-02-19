@@ -132,6 +132,7 @@ export class JobRunner {
       (payload.turnId as string) ??
       (payload.requestId as string) ??
       "unknown";
+    const traceId = (payload.traceId as string) ?? undefined;
     const startTime = Date.now();
 
     this.inFlightCount++;
@@ -142,6 +143,7 @@ export class JobRunner {
         event: "job_start",
         jobType,
         entityId,
+        ...(traceId && { traceId }),
         timestamp: new Date().toISOString(),
       }),
     );
@@ -160,6 +162,7 @@ export class JobRunner {
           event: "job_complete",
           jobType,
           entityId,
+          ...(traceId && { traceId }),
           durationMs,
           success: true,
           timestamp: new Date().toISOString(),
@@ -175,6 +178,7 @@ export class JobRunner {
           event: "job_failed",
           jobType,
           entityId,
+          ...(traceId && { traceId }),
           durationMs,
           success: false,
           error: errorMessage,

@@ -1,4 +1,5 @@
 import type { ExecutionRequest } from "@fennec/types";
+import { TRACE_ID_HEADER } from "@fennec/utils";
 
 // ─── Configuration ───────────────────────────────────────────────────────
 
@@ -14,17 +15,23 @@ const REQUEST_TIMEOUT_MS = 10_000;
  */
 export async function sendExecutionRequest(
   request: ExecutionRequest,
+  options?: { traceId?: string },
 ): Promise<{ requestId: string; status: string }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Gateway-Token": GATEWAY_SECRET,
+  };
+  if (options?.traceId) {
+    headers[TRACE_ID_HEADER] = options.traceId;
+  }
+
   try {
     const response = await fetch(`${GATEWAY_URL}/execute`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Gateway-Token": GATEWAY_SECRET,
-      },
+      headers,
       body: JSON.stringify(request),
       signal: controller.signal,
     });

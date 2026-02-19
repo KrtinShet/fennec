@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleError } from "./middleware/error-handler";
 import { requestMetrics } from "./middleware/request-metrics";
+import { traceMiddleware } from "./middleware/trace";
 import { authMiddleware, type AuthEnv } from "./middleware/auth";
 import { createAuth } from "@fennec/auth";
 import { getDb } from "./lib/db";
@@ -75,9 +76,17 @@ app.use(
     origin: parseCorsOrigin(process.env.CORS_ORIGIN),
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", "X-Daemon-Token"],
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Daemon-Token",
+      "X-Trace-Id",
+    ],
   }),
 );
+
+// ─── Trace ID ────────────────────────────────────────────────────────
+app.use("*", traceMiddleware);
 
 // ─── Request Metrics ──────────────────────────────────────────────────
 app.use("*", requestMetrics);
@@ -86,11 +95,55 @@ app.use("*", requestMetrics);
 app.onError(handleError);
 
 // ─── Health Check (Public) ──────────────────────────────────────────────
-app.get("/health", (c) => {
+app.get("/health", async (c) => {
+  const dependencies: Record<
+    string,
+    { status: string; latencyMs?: number; error?: string }
+  > = {};
+
+  // Check downstream services (degrade, don't die)
+  const checks = [
+    {
+      name: "execution-engine",
+      url: process.env.EXECUTION_ENGINE_URL ?? "http://localhost:8891",
+    },
+    {
+      name: "gateway",
+      url: process.env.GATEWAY_URL ?? "http://localhost:8890",
+    },
+  ];
+
+  await Promise.all(
+    checks.map(async ({ name, url }) => {
+      const start = Date.now();
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        const res = await fetch(`${url}/health`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        dependencies[name] = {
+          status: res.ok ? "ok" : "unhealthy",
+          latencyMs: Date.now() - start,
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Unknown error";
+        console.warn(`[health] Dependency ${name} unhealthy: ${msg}`);
+        dependencies[name] = {
+          status: "unhealthy",
+          latencyMs: Date.now() - start,
+          error: msg,
+        };
+      }
+    }),
+  );
+
   return c.json({
     status: "ok",
     uptime: process.uptime(),
     version: "0.1.0",
+    dependencies,
   });
 });
 

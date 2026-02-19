@@ -4,6 +4,8 @@ export * from "./event-bus.types";
 export { channelFor, parseEventChannel, MAX_CHANNEL_LENGTH } from "./channels";
 export type { EventChannelType, ParsedEventChannel } from "./channels";
 export { PgNotifyService } from "./pg-notify";
+export { PgNotifyClient } from "./pg-notify-client";
+export type { PgNotifyClientOptions } from "./pg-notify-client";
 export { LocalEventBus } from "./local-event-bus";
 export { CompositeEventBus } from "./composite-event-bus";
 export { ChannelManager } from "./channel-manager";
