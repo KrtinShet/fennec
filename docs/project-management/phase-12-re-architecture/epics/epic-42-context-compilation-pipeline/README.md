@@ -23,7 +23,7 @@ HIGH — Context quality is the single most important determinant of agent outpu
 | E42-S02  | [Thread History Compiler](./stories/story-e42-s02-thread-history-compiler/README.md)         | SPR-22 | Done    |
 | E42-S03  | [Codebase Snippet Injector](./stories/story-e42-s03-codebase-snippet-injector/README.md)     | SPR-22 | Done    |
 | E42-S04  | [Workspace Settings Injector](./stories/story-e42-s04-workspace-settings-injector/README.md) | SPR-22 | Done    |
-| E42-S05  | [Token Budget Enforcer](./stories/story-e42-s05-token-budget-enforcer/README.md)             | SPR-22 | Planned |
+| E42-S05  | [Token Budget Enforcer](./stories/story-e42-s05-token-budget-enforcer/README.md)             | SPR-22 | Done    |
 | E42-S06  | [Context Cache Layer](./stories/story-e42-s06-context-cache-layer/README.md)                 | SPR-22 | Done    |
 | E42-S07  | [Pipeline Orchestrator](./stories/story-e42-s07-pipeline-orchestrator/README.md)             | SPR-22 | Planned |
 
@@ -33,7 +33,7 @@ HIGH — Context quality is the single most important determinant of agent outpu
 - [x] E42-S02 Thread History Compiler
 - [x] E42-S03 Codebase Snippet Injector
 - [x] E42-S04 Workspace Settings Injector
-- [ ] E42-S05 Token Budget Enforcer
+- [x] E42-S05 Token Budget Enforcer
 - [x] E42-S06 Context Cache Layer
 - [ ] E42-S07 Pipeline Orchestrator
 

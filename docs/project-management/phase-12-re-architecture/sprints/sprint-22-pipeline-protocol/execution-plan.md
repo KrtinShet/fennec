@@ -69,8 +69,8 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track F
 
-- [ ] [E42-S05 - Format Stage](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s05-implement-format-stage/tasks.md)
-  - Agent-specific templates, tool injection, template registry
+- [x] [E42-S05 - Token Budget Enforcer](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s05-token-budget-enforcer/tasks.md)
+  - Calibrated token counting, elastic per-source allocation, priority truncation, hard cap guarantee
 
 - [x] [E42-S06 - Context Cache Layer](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s06-context-cache-layer/tasks.md)
   - Redis-backed cache, deterministic key generation, TTL, graceful degradation

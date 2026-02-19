@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Build a token budget enforcer that applies hard cap enforcement with priority-ba
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/context-pipeline/token-budget-enforcer.ts`
+- Tests: `apps/api/src/__tests__/context-pipeline/token-budget-enforcer.test.ts` — 41 tests passing
+- Commit: `24bd2b4` (feat(context-pipeline): add token budget enforcer with priority truncation)
+- Acceptance: all criteria verified
