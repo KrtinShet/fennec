@@ -32,7 +32,7 @@ export async function deliverEvent(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          "X-Daemon-Token": token,
         },
         body: JSON.stringify(eventToCallbackBody(event)),
         signal: controller.signal,
@@ -143,7 +143,7 @@ async function flushBuffer(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          "X-Daemon-Token": token,
         },
         body: JSON.stringify(eventToCallbackBody(event)),
       });
