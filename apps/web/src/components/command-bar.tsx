@@ -432,18 +432,18 @@ export function CommandBar() {
             threads.slice(0, 6).map((thread) => (
               <Command.Item
                 key={thread.id}
-                value={`thread ${thread.id} ${thread.title} ${thread.type} ${thread.lastMessagePreview}`}
+                value={`thread ${thread.id} ${thread.title ?? ""} ${thread.type} ${thread.lastMessagePreview ?? ""}`}
                 keywords={[
                   thread.id,
-                  thread.title,
+                  thread.title ?? "",
                   thread.type,
-                  thread.lastMessagePreview,
+                  thread.lastMessagePreview ?? "",
                 ]}
                 onSelect={() =>
                   navigateWithRecent(`/chat/${thread.id}`, {
                     id: thread.id,
                     type: "thread",
-                    label: thread.title,
+                    label: thread.title ?? "Untitled",
                   })
                 }
                 className={ITEM_CLS}

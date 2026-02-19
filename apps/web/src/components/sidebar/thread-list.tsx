@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 interface Thread {
   id: string;
-  title: string;
+  title: string | null;
   updated_at?: string;
   created_at?: string;
 }

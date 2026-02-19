@@ -167,6 +167,78 @@ export interface SprintAction {
   reasoning: string;
 }
 
+// ─── Conversation types (thread → conversation migration) ────────────────
+
+export type ConversationType =
+  | "freeform"
+  | "planning"
+  | "debug"
+  | "brainstorm"
+  | "meeting_notes";
+
+export type ConversationStatus =
+  | "active"
+  | "awaiting_input"
+  | "complete"
+  | "archived";
+
+export type AgentType = "claude" | "gemini" | "codex" | "amp" | "opencode";
+
+export interface Conversation {
+  id: string;
+  workspaceId: string;
+  projectId: string | null;
+  title: string | null;
+  type: ConversationType;
+  status: ConversationStatus;
+  messageCount: number;
+  lastMessagePreview: string | null;
+  agentType: string | null;
+  agentModel: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationMessage {
+  id: string;
+  conversationId: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  metadata: Record<string, unknown> | null;
+  source: "web" | "cloud" | "local" | "system" | "telegram";
+  createdAt: string;
+}
+
+export type ExecutionContextStatus =
+  | "idle"
+  | "provisioning"
+  | "booting"
+  | "running"
+  | "waiting"
+  | "complete"
+  | "error"
+  | "archived";
+
+/** Client-safe subset of ExecutionContext (excludes daemonToken). */
+export interface ExecutionContext {
+  id: string;
+  workspaceId: string;
+  projectId: string | null;
+  status: ExecutionContextStatus;
+  sandboxId: string | null;
+  sandboxProvider: "e2b" | "docker" | "daytona" | "mock" | null;
+  sandboxStatus: string | null;
+  bootingSubstatus: string | null;
+  sessionId: string | null;
+  lockedBy: string | null;
+  lockType: "local" | "cloud" | null;
+  lockedAt: string | null;
+  featureBranch: string | null;
+  headless: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // ─── Extended types (previously in mock/data.ts) ─────────────────────────
 
 export type ThreadType =
@@ -176,12 +248,5 @@ export type ThreadType =
   | "debug"
   | "freeform";
 
-export type AgentType = "claude" | "gemini" | "codex" | "amp" | "opencode";
-
-export interface ExtendedThread extends Thread {
-  type: ThreadType;
-  agentType?: AgentType | null;
-  agentModel?: string | null;
-  messageCount: number;
-  lastMessagePreview: string;
-}
+/** @deprecated Use `Conversation` instead. */
+export type ExtendedThread = Conversation;

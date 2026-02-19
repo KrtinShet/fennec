@@ -39,6 +39,7 @@ import type {
   SprintAction,
   PRDDraft,
   SprintPlan,
+  AgentType,
 } from "@/types/chat";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -386,7 +387,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
   /* eslint-disable react-hooks/set-state-in-effect -- syncing derived state */
   useEffect(() => {
     if (currentThread) {
-      setThreadTitle(currentThread.title);
+      setThreadTitle(currentThread.title ?? "");
     }
   }, [currentThread]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -763,7 +764,7 @@ export default function ThreadPage({ params }: ThreadPageProps) {
           connectionStatus={connectionStatus}
           gitInfo={gitInfo}
           modelInfo={modelInfo}
-          agentType={currentThread.agentType}
+          agentType={currentThread.agentType as AgentType | null}
           onToggleTerminal={handleToggleTerminal}
           terminalOpen={terminalOpen}
           onStop={handleStop}
