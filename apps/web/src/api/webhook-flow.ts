@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -21,7 +22,7 @@ interface WebhookFlowMapping {
 
 export function useGetWebhookMappings(workspaceId: string) {
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["webhook-mappings", workspaceId],
+    queryKey: queryKeys.webhookMappings.list(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: WebhookFlowMapping[] }>(
         `/api/workspaces/${workspaceId}/webhook-mappings`,
@@ -69,7 +70,7 @@ export function useCreateWebhookMapping(workspaceId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["webhook-mappings", workspaceId],
+        queryKey: queryKeys.webhookMappings.list(workspaceId),
       });
     },
   });
@@ -101,7 +102,7 @@ export function useUpdateWebhookMapping(workspaceId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["webhook-mappings", workspaceId],
+        queryKey: queryKeys.webhookMappings.list(workspaceId),
       });
     },
   });
@@ -121,7 +122,7 @@ export function useDeleteWebhookMapping(workspaceId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["webhook-mappings", workspaceId],
+        queryKey: queryKeys.webhookMappings.list(workspaceId),
       });
     },
   });

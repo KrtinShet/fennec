@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 interface SetupScript {
   id: string;
@@ -17,7 +18,7 @@ interface SetupScript {
 
 export function useGetSetupScript(repositoryId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["setupScript", repositoryId],
+    queryKey: queryKeys.setupScripts.detail(repositoryId),
     queryFn: async () => {
       const res = await apiClient<{ data: SetupScript | null }>(
         `/api/repositories/${repositoryId}/setup-script`,
@@ -55,7 +56,7 @@ export function useSaveSetupScript() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["setupScript", variables.repositoryId],
+        queryKey: queryKeys.setupScripts.detail(variables.repositoryId),
       });
     },
   });
@@ -73,7 +74,7 @@ export function useDeleteSetupScript() {
     },
     onSuccess: (_data, repositoryId) => {
       queryClient.invalidateQueries({
-        queryKey: ["setupScript", repositoryId],
+        queryKey: queryKeys.setupScripts.detail(repositoryId),
       });
     },
   });

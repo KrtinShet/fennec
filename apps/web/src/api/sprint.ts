@@ -5,12 +5,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SprintWithTasks } from "@/types/sprint";
 import { normalizeSprint } from "@/types/sprint";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetSprints(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["sprints", projectId],
+    queryKey: queryKeys.sprints.list(projectId),
     queryFn: async () => {
       const res = await apiClient<{ data: SprintWithTasks[] }>(
         `/api/projects/${projectId}/sprints`,
@@ -38,7 +39,7 @@ export function useGetSprints(projectId: string) {
 
 export function useGetSprint(sprintId: string, projectId: string) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["sprint", sprintId],
+    queryKey: queryKeys.sprints.detail(sprintId),
     queryFn: async () => {
       const res = await apiClient<{ data: SprintWithTasks }>(
         `/api/projects/${projectId}/sprints/${sprintId}`,
@@ -90,7 +91,9 @@ export function useCreateSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.sprints.list(projectId),
+      });
     },
   });
 }
@@ -120,7 +123,9 @@ export function useUpdateSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.sprints.list(projectId),
+      });
     },
   });
 }
@@ -140,7 +145,9 @@ export function useDeleteSprint(projectId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.sprints.list(projectId),
+      });
     },
   });
 }
@@ -159,7 +166,9 @@ export function useStartSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.sprints.list(projectId),
+      });
     },
   });
 }
@@ -178,7 +187,9 @@ export function useCompleteSprint(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.sprints.list(projectId),
+      });
     },
   });
 }

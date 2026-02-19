@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -38,7 +39,7 @@ interface ApplyTemplateResult {
 
 export function useGetTemplates() {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["templates"],
+    queryKey: queryKeys.templates.all(),
     queryFn: async () => {
       const res = await apiClient<{ data: WorkspaceTemplate[] }>(
         "/api/templates",
@@ -77,10 +78,18 @@ export function useApplyTemplate(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", workspaceId] });
-      queryClient.invalidateQueries({ queryKey: ["skills", workspaceId] });
-      queryClient.invalidateQueries({ queryKey: ["personas", workspaceId] });
-      queryClient.invalidateQueries({ queryKey: ["settings", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.projects.list(workspaceId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.skills.byWorkspace(workspaceId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.personas.list(workspaceId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.settings.list(workspaceId),
+      });
     },
   });
 }

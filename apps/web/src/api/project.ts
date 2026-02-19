@@ -4,12 +4,13 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
 import type { ExtendedProject } from "@/types/project";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetProjects(workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["projects", workspaceId],
+    queryKey: queryKeys.projects.list(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedProject[] }>(
         `/api/workspaces/${workspaceId}/projects`,
@@ -37,7 +38,7 @@ export function useGetProjects(workspaceId: string) {
 
 export function useGetProject(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["project", projectId],
+    queryKey: queryKeys.projects.detail(projectId),
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedProject }>(
         `/api/projects/${projectId}`,
@@ -78,7 +79,9 @@ export function useCreateProject(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.projects.list(workspaceId),
+      });
     },
   });
 }
@@ -109,9 +112,9 @@ export function useUpdateProject() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["project", variables.id],
+        queryKey: queryKeys.projects.detail(variables.id),
       });
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.all() });
     },
   });
 }
@@ -128,7 +131,7 @@ export function useDeleteProject() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.all() });
     },
   });
 }

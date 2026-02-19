@@ -4,12 +4,13 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ExecutionContext } from "@/types/chat";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetExecutionContexts(conversationId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["execution-contexts", conversationId],
+    queryKey: queryKeys.executionContexts.list(conversationId),
     queryFn: async () => {
       const res = await apiClient<{ data: ExecutionContext[] }>(
         `/api/conversations/${conversationId}/execution-contexts`,
@@ -37,7 +38,7 @@ export function useGetExecutionContexts(conversationId: string) {
 
 export function useGetExecutionContext(contextId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["execution-context", contextId],
+    queryKey: queryKeys.executionContexts.detail(contextId),
     queryFn: async () => {
       const res = await apiClient<{ data: ExecutionContext }>(
         `/api/execution-contexts/${contextId}`,
@@ -82,7 +83,7 @@ export function useCreateExecutionContext(conversationId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["execution-contexts", conversationId],
+        queryKey: queryKeys.executionContexts.list(conversationId),
       });
     },
   });

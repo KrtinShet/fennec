@@ -4,12 +4,13 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ExtendedWorkspace } from "@/types/workspace";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetWorkspaces() {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["workspaces"],
+    queryKey: queryKeys.workspaces.all(),
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedWorkspace[] }>(
         "/api/workspaces",
@@ -36,7 +37,7 @@ export function useGetWorkspaces() {
 
 export function useGetWorkspace(id: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["workspaces", id],
+    queryKey: queryKeys.workspaces.detail(id),
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedWorkspace }>(
         `/api/workspaces/${id}`,
@@ -82,7 +83,7 @@ export function useCreateWorkspace() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all() });
     },
   });
 }
@@ -112,7 +113,7 @@ export function useUpdateWorkspace() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all() });
     },
   });
 }
@@ -129,7 +130,7 @@ export function useDeleteWorkspace() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all() });
     },
   });
 }

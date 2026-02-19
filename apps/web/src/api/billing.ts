@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 import type {
   CreditBalance,
   CreditTransaction,
@@ -17,7 +18,7 @@ import type {
 
 export function useGetCreditBalance() {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["credit-balance"],
+    queryKey: queryKeys.billing.creditBalance(),
     queryFn: async () => {
       const res = await apiClient<{
         data: CreditBalance & { recentTransactions: CreditTransaction[] };
@@ -44,7 +45,7 @@ export function useGetCreditBalance() {
 
 export function useGetCreditHistory(limit = 20) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["credit-history", limit],
+    queryKey: queryKeys.billing.creditHistory(limit),
     queryFn: async () => {
       const res = await apiClient<{
         data: CreditBalance & { recentTransactions: CreditTransaction[] };
@@ -92,7 +93,7 @@ interface SubscriptionData {
 
 export function useGetSubscription(workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["subscription", workspaceId],
+    queryKey: queryKeys.billing.subscription(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: SubscriptionData }>(
         `/api/billing/subscription?workspaceId=${workspaceId}`,
@@ -159,7 +160,7 @@ export function useGetUsageReport(
   if (options?.granularity) params.set("granularity", options.granularity);
 
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["usage-report", workspaceId, options],
+    queryKey: queryKeys.billing.usageReport(workspaceId, options ?? {}),
     queryFn: async () => {
       const res = await apiClient<{ data: UsageReport }>(
         `/api/usage/report?${params}`,
@@ -201,7 +202,9 @@ export function useUpdateAutoReload() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["credit-balance"] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.billing.creditBalance(),
+      });
     },
   });
 }

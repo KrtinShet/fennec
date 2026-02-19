@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -25,7 +26,7 @@ interface Skill {
 export function useGetSkills(workspaceId: string, projectId?: string | null) {
   const queryParams = projectId ? `?projectId=${projectId}` : "";
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["skills", workspaceId, projectId ?? "workspace"],
+    queryKey: queryKeys.skills.list(workspaceId, projectId ?? undefined),
     queryFn: async () => {
       const res = await apiClient<{ data: Skill[] }>(
         `/api/workspaces/${workspaceId}/skills${queryParams}`,
@@ -74,7 +75,9 @@ export function useCreateSkill(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["skills", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.skills.byWorkspace(workspaceId),
+      });
     },
   });
 }
@@ -107,7 +110,9 @@ export function useUpdateSkill(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["skills", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.skills.byWorkspace(workspaceId),
+      });
     },
   });
 }
@@ -125,7 +130,9 @@ export function useDeleteSkill(workspaceId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["skills", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.skills.byWorkspace(workspaceId),
+      });
     },
   });
 }
@@ -152,7 +159,9 @@ export function useReorderSkills(workspaceId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["skills", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.skills.byWorkspace(workspaceId),
+      });
     },
   });
 }

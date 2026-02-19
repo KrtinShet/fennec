@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ActivityEvent } from "@/types/activity";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -14,7 +15,7 @@ export function useGetActivity(
   const limit = options?.limit ?? 50;
 
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["activity", projectId, limit],
+    queryKey: queryKeys.activity.list(projectId, limit),
     queryFn: async () => {
       const res = await apiClient<{ data: ActivityEvent[] }>(
         `/api/projects/${projectId}/activity?limit=${limit}`,

@@ -5,12 +5,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Message, MessageAttachment } from "@/types/chat";
 import type { ExtendedThread, ThreadType, AgentType } from "@/types/chat";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetThreads(projectId: string, _workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["threads", projectId],
+    queryKey: queryKeys.threads.list(projectId),
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedThread[] }>(
         `/api/projects/${projectId}/threads`,
@@ -38,7 +39,7 @@ export function useGetThreads(projectId: string, _workspaceId: string) {
 
 export function useGetThread(threadId: string, projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["thread", threadId],
+    queryKey: queryKeys.threads.detail(threadId),
     queryFn: async () => {
       const res = await apiClient<{ data: ExtendedThread }>(
         `/api/projects/${projectId}/threads/${threadId}`,
@@ -103,7 +104,9 @@ export function useCreateThread(workspaceId: string, projectId: string) {
       return thread.id;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.list(projectId),
+      });
     },
   });
 }
@@ -112,7 +115,7 @@ export function useCreateThread(workspaceId: string, projectId: string) {
 
 export function useGetMessages(threadId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["messages", threadId],
+    queryKey: queryKeys.messages.list(threadId),
     queryFn: async () => {
       const res = await apiClient<{ data: Message[] }>(
         `/api/threads/${threadId}/messages`,
@@ -160,7 +163,9 @@ export function useSendMessage(threadId: string) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages", threadId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.messages.list(threadId),
+      });
     },
   });
 }
@@ -190,7 +195,9 @@ export function useUpdateThread(projectId: string) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.list(projectId),
+      });
     },
   });
 }
@@ -207,7 +214,9 @@ export function useDeleteThread(projectId: string) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.list(projectId),
+      });
     },
   });
 }
@@ -227,7 +236,9 @@ export function useArchiveThread(projectId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["threads", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.list(projectId),
+      });
     },
   });
 }
@@ -252,8 +263,12 @@ export function useDispatchMessage(threadId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messages", threadId] });
-      queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.messages.list(threadId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.detail(threadId),
+      });
     },
   });
 }
@@ -270,7 +285,9 @@ export function useCompleteThread() {
       });
     },
     onSuccess: (_data, threadId) => {
-      queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.detail(threadId),
+      });
     },
   });
 }
@@ -287,7 +304,9 @@ export function useReopenThread() {
       });
     },
     onSuccess: (_data, threadId) => {
-      queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.threads.detail(threadId),
+      });
     },
   });
 }
@@ -309,7 +328,7 @@ interface PullRequest {
 
 export function useGetPRForThread(threadId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["thread-pr", threadId],
+    queryKey: queryKeys.threads.pr(threadId),
     queryFn: async () => {
       const res = await apiClient<{ data: PullRequest | null }>(
         `/api/threads/${threadId}/pr`,

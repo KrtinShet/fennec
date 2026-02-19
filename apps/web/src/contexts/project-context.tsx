@@ -8,6 +8,7 @@ import React, {
   useCallback,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/api/query-keys";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useGetProjects } from "@/api/project";
 
@@ -70,7 +71,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshProjects = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.projects.all() });
   }, [queryClient]);
 
   return (

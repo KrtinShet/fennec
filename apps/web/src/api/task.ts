@@ -5,12 +5,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@/types/task";
 import { normalizeTask } from "@/types/task";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetTasks(projectId: string, _workspaceId: string) {
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["tasks", projectId],
+    queryKey: queryKeys.tasks.list(projectId),
     queryFn: async () => {
       const res = await apiClient<{ data: unknown[] }>(
         `/api/projects/${projectId}/tasks`,
@@ -71,7 +72,9 @@ export function useCreateTask(projectId: string, workspaceId: string) {
       return normalizeTask(res.data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.tasks.list(projectId),
+      });
     },
   });
 }
@@ -101,7 +104,7 @@ export function useUpdateTask(projectId: string) {
       return normalizeTask(res.data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
     },
   });
 }
@@ -110,7 +113,7 @@ export function useUpdateTask(projectId: string) {
 
 export function useGetTask(taskId: string, projectId: string) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["task", taskId],
+    queryKey: queryKeys.tasks.detail(taskId),
     queryFn: async () => {
       const res = await apiClient<{ data: unknown }>(
         `/api/projects/${projectId}/tasks/${taskId}`,
@@ -148,7 +151,7 @@ export function useDeleteTask(projectId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
     },
   });
 }
@@ -170,7 +173,7 @@ export function useAssignTask(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
     },
   });
 }
@@ -191,7 +194,7 @@ export function useRetryTask(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
     },
   });
 }

@@ -8,12 +8,13 @@ import type { ActivityEvent } from "@/types/activity";
 import type { CostSummary } from "@/types/cost";
 import type { AgentRun } from "@/types/agent";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetDashboard(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["dashboard", projectId],
+    queryKey: queryKeys.dashboard.detail(projectId),
     queryFn: async () => {
       const res = await apiClient<{
         data: {

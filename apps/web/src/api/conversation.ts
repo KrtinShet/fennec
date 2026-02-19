@@ -9,12 +9,13 @@ import type {
   AgentType,
 } from "@/types/chat";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetConversations(projectId: string, _workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["conversations", projectId],
+    queryKey: queryKeys.conversations.list(projectId),
     queryFn: async () => {
       const res = await apiClient<{ data: Conversation[] }>(
         `/api/projects/${projectId}/conversations`,
@@ -42,7 +43,7 @@ export function useGetConversations(projectId: string, _workspaceId: string) {
 
 export function useGetConversation(conversationId: string, projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["conversation", conversationId],
+    queryKey: queryKeys.conversations.detail(conversationId),
     queryFn: async () => {
       const res = await apiClient<{ data: Conversation }>(
         `/api/projects/${projectId}/conversations/${conversationId}`,
@@ -69,7 +70,7 @@ export function useGetConversation(conversationId: string, projectId: string) {
 
 export function useGetConversationMessages(conversationId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["conversation-messages", conversationId],
+    queryKey: queryKeys.conversations.messages(conversationId),
     queryFn: async () => {
       const res = await apiClient<{ data: ConversationMessage[] }>(
         `/api/conversations/${conversationId}/messages`,
@@ -136,7 +137,7 @@ export function useCreateConversation(workspaceId: string, projectId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["conversations", projectId],
+        queryKey: queryKeys.conversations.list(projectId),
       });
     },
   });
@@ -171,7 +172,7 @@ export function useUpdateConversation(projectId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["conversations", projectId],
+        queryKey: queryKeys.conversations.list(projectId),
       });
     },
   });
@@ -193,7 +194,7 @@ export function useDeleteConversation(projectId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["conversations", projectId],
+        queryKey: queryKeys.conversations.list(projectId),
       });
     },
   });
@@ -220,10 +221,10 @@ export function useDispatchConversationTurn(conversationId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["conversation-messages", conversationId],
+        queryKey: queryKeys.conversations.messages(conversationId),
       });
       queryClient.invalidateQueries({
-        queryKey: ["conversation", conversationId],
+        queryKey: queryKeys.conversations.detail(conversationId),
       });
     },
   });

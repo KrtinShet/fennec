@@ -8,6 +8,7 @@ import React, {
   useCallback,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/api/query-keys";
 import {
   useGetWorkspaces,
   useCreateWorkspace as useCreateWorkspaceMutation,
@@ -140,7 +141,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshWorkspaces = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.workspaces.all(),
+    });
   }, [queryClient]);
 
   return (

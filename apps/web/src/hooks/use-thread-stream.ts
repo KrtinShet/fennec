@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/api/query-keys";
 import { useWebSocket } from "@/contexts/websocket-context";
 import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
 import type {
@@ -111,7 +112,9 @@ export function useThreadStream(
         }
 
         // Invalidate thread detail for status changes
-        queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.threads.detail(threadId),
+        });
       },
     );
 
@@ -123,7 +126,9 @@ export function useThreadStream(
         setThreadStatus("awaiting_input");
 
         // Final invalidation for messages
-        queryClient.invalidateQueries({ queryKey: ["messages", threadId] });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.messages.list(threadId),
+        });
       },
     );
 

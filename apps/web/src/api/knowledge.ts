@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -27,7 +28,7 @@ export function useGetDocuments(
 ) {
   const queryParams = projectId ? `?projectId=${projectId}` : "";
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["knowledge", workspaceId, projectId ?? "workspace"],
+    queryKey: queryKeys.knowledge.list(workspaceId, projectId ?? undefined),
     queryFn: async () => {
       const res = await apiClient<{ data: KnowledgeDocument[] }>(
         `/api/workspaces/${workspaceId}/knowledge${queryParams}`,
@@ -75,7 +76,9 @@ export function useCreateDocument(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["knowledge", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.knowledge.byWorkspace(workspaceId),
+      });
     },
   });
 }
@@ -108,7 +111,9 @@ export function useUpdateDocument(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["knowledge", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.knowledge.byWorkspace(workspaceId),
+      });
     },
   });
 }
@@ -126,7 +131,9 @@ export function useDeleteDocument(workspaceId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["knowledge", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.knowledge.byWorkspace(workspaceId),
+      });
     },
   });
 }
@@ -135,7 +142,7 @@ export function useDeleteDocument(workspaceId: string) {
 
 export function useSearchDocuments(workspaceId: string, query: string) {
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["knowledge", "search", workspaceId, query],
+    queryKey: queryKeys.knowledge.search(workspaceId, query),
     queryFn: async () => {
       const res = await apiClient<{ data: KnowledgeDocument[] }>(
         `/api/workspaces/${workspaceId}/knowledge/search?q=${encodeURIComponent(query)}`,

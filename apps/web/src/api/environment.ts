@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 interface EnvVar {
   id: string;
@@ -17,7 +18,7 @@ interface EnvVar {
 
 export function useGetEnvVars(repositoryId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["envVars", repositoryId],
+    queryKey: queryKeys.envVars.list(repositoryId),
     queryFn: async () => {
       const res = await apiClient<{ data: EnvVar[] }>(
         `/api/repositories/${repositoryId}/env`,
@@ -61,7 +62,7 @@ export function useCreateEnvVar() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["envVars", variables.repositoryId],
+        queryKey: queryKeys.envVars.list(variables.repositoryId),
       });
     },
   });
@@ -90,7 +91,7 @@ export function useUpdateEnvVar() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["envVars", variables.repositoryId],
+        queryKey: queryKeys.envVars.list(variables.repositoryId),
       });
     },
   });
@@ -107,7 +108,7 @@ export function useDeleteEnvVar() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["envVars", variables.repositoryId],
+        queryKey: queryKeys.envVars.list(variables.repositoryId),
       });
     },
   });

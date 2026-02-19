@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -19,7 +20,7 @@ interface OnboardingStatus {
 
 export function useGetOnboardingStatus() {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["onboarding", "status"],
+    queryKey: queryKeys.onboarding.status(),
     queryFn: async () => {
       const res = await apiClient<{ data: OnboardingStatus }>(
         "/api/onboarding/status",
@@ -54,7 +55,7 @@ export function useCompleteOnboardingStep() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["onboarding"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.onboarding.all() });
     },
   });
 }
@@ -73,7 +74,7 @@ export function useSkipOnboardingStep() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["onboarding"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.onboarding.all() });
     },
   });
 }
@@ -91,7 +92,7 @@ export function useDismissOnboarding() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["onboarding"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.onboarding.all() });
     },
   });
 }

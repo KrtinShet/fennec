@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ export interface GitHubRepoItem {
 
 export function useGitHubRepos() {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["github", "repos"],
+    queryKey: queryKeys.github.repos(),
     queryFn: async () => {
       const res = await apiClient<{
         data: GitHubRepoItem[] | null;
@@ -86,7 +87,7 @@ export function useGitHubRepos() {
 
 export function useGetPRsForThread(threadId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["github", "prs", threadId],
+    queryKey: queryKeys.github.prs(threadId),
     queryFn: async () => {
       const res = await apiClient<{ data: GitHubPR[] }>(
         `/api/threads/${threadId}/prs`,
@@ -114,7 +115,7 @@ export function useGetPRsForThread(threadId: string) {
 
 export function useGetCheckRuns(threadId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["github", "checkRuns", threadId],
+    queryKey: queryKeys.github.checkRuns(threadId),
     queryFn: async () => {
       const res = await apiClient<{ data: GitHubCheckRun[] }>(
         `/api/threads/${threadId}/check-runs`,
@@ -142,7 +143,7 @@ export function useGetCheckRuns(threadId: string) {
 
 export function useGetInstallations(workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["github", "installations", workspaceId],
+    queryKey: queryKeys.github.installations(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: GitHubInstallation[] }>(
         `/api/workspaces/${workspaceId}/github/installations`,

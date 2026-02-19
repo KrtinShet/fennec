@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFennecAuthClient } from "@fennec/auth/client";
+import { queryKeys } from "@/api/query-keys";
 
 export const authClient = createFennecAuthClient();
 
@@ -17,7 +18,7 @@ export function useUpdateProfile() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["session"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.session() });
     },
   });
 }
@@ -37,7 +38,7 @@ export function useChangePassword() {
 
 export function useListSessions() {
   return useQuery({
-    queryKey: ["sessions"],
+    queryKey: queryKeys.auth.sessions(),
     queryFn: async () => {
       const res = await authClient.listSessions();
       return res.data ?? [];
@@ -53,7 +54,7 @@ export function useRevokeSession() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.sessions() });
     },
   });
 }
@@ -66,7 +67,7 @@ export function useRevokeAllSessions() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auth.sessions() });
     },
   });
 }

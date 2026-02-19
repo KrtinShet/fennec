@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -22,7 +23,7 @@ interface Persona {
 
 export function useGetPersonas(workspaceId: string) {
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["personas", workspaceId],
+    queryKey: queryKeys.personas.list(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: Persona[] }>(
         `/api/workspaces/${workspaceId}/personas`,
@@ -70,7 +71,9 @@ export function useCreatePersona(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["personas", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.personas.list(workspaceId),
+      });
     },
   });
 }
@@ -100,7 +103,9 @@ export function useUpdatePersona(workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["personas", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.personas.list(workspaceId),
+      });
     },
   });
 }
@@ -118,7 +123,9 @@ export function useDeletePersona(workspaceId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["personas", workspaceId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.personas.list(workspaceId),
+      });
     },
   });
 }

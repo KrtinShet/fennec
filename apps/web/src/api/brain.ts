@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ export function useDecomposeMission() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["thread", variables.threadId, "messages"],
+        queryKey: queryKeys.brain.threadMessages(variables.threadId),
       });
     },
   });
@@ -99,10 +100,10 @@ export function useApproveProposals() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["tasks", variables.projectId],
+        queryKey: queryKeys.tasks.list(variables.projectId),
       });
       queryClient.invalidateQueries({
-        queryKey: ["thread", variables.threadId, "messages"],
+        queryKey: queryKeys.brain.threadMessages(variables.threadId),
       });
     },
   });
@@ -132,7 +133,7 @@ export function useReviewTask() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["task", variables.taskId],
+        queryKey: queryKeys.tasks.detail(variables.taskId),
       });
     },
   });

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 interface Automation {
   id: string;
@@ -22,7 +23,7 @@ interface Automation {
 
 export function useGetAutomations(workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["automations", workspaceId],
+    queryKey: queryKeys.automations.list(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: Automation[] }>(
         `/api/workspaces/${workspaceId}/automations`,
@@ -46,7 +47,7 @@ export function useGetAutomations(workspaceId: string) {
 
 export function useGetAutomation(automationId: string, workspaceId: string) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["automation", automationId],
+    queryKey: queryKeys.automations.detail(automationId),
     queryFn: async () => {
       const res = await apiClient<{ data: Automation }>(
         `/api/workspaces/${workspaceId}/automations/${automationId}`,
@@ -91,7 +92,7 @@ export function useCreateAutomation() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["automations", variables.workspaceId],
+        queryKey: queryKeys.automations.list(variables.workspaceId),
       });
     },
   });
@@ -125,10 +126,10 @@ export function useUpdateAutomation() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["automations", variables.workspaceId],
+        queryKey: queryKeys.automations.list(variables.workspaceId),
       });
       queryClient.invalidateQueries({
-        queryKey: ["automation", variables.automationId],
+        queryKey: queryKeys.automations.detail(variables.automationId),
       });
     },
   });
@@ -148,7 +149,7 @@ export function useDeleteAutomation() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["automations", variables.workspaceId],
+        queryKey: queryKeys.automations.list(variables.workspaceId),
       });
     },
   });
@@ -167,10 +168,10 @@ export function useToggleAutomation() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["automations", variables.workspaceId],
+        queryKey: queryKeys.automations.list(variables.workspaceId),
       });
       queryClient.invalidateQueries({
-        queryKey: ["automation", variables.automationId],
+        queryKey: queryKeys.automations.detail(variables.automationId),
       });
     },
   });

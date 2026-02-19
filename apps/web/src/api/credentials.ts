@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 interface Credential {
   id: string;
@@ -18,7 +19,7 @@ interface Credential {
 
 export function useGetCredentials(workspaceId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["credentials", workspaceId],
+    queryKey: queryKeys.credentials.list(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: Credential[] }>(
         `/api/workspaces/${workspaceId}/credentials`,
@@ -61,7 +62,7 @@ export function useCreateCredential() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["credentials", variables.workspaceId],
+        queryKey: queryKeys.credentials.list(variables.workspaceId),
       });
     },
   });
@@ -88,7 +89,7 @@ export function useUpdateCredential() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["credentials", variables.workspaceId],
+        queryKey: queryKeys.credentials.list(variables.workspaceId),
       });
     },
   });
@@ -105,7 +106,7 @@ export function useDeleteCredential() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["credentials", variables.workspaceId],
+        queryKey: queryKeys.credentials.list(variables.workspaceId),
       });
     },
   });

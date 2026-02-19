@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 interface McpServer {
   id: string;
@@ -18,7 +19,7 @@ interface McpServer {
 
 export function useGetMcpServers(repositoryId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["mcpServers", repositoryId],
+    queryKey: queryKeys.mcpServers.list(repositoryId),
     queryFn: async () => {
       const res = await apiClient<{ data: McpServer[] }>(
         `/api/repositories/${repositoryId}/mcp-servers`,
@@ -63,7 +64,7 @@ export function useCreateMcpServer() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["mcpServers", variables.repositoryId],
+        queryKey: queryKeys.mcpServers.list(variables.repositoryId),
       });
     },
   });
@@ -95,7 +96,7 @@ export function useUpdateMcpServer() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["mcpServers", variables.repositoryId],
+        queryKey: queryKeys.mcpServers.list(variables.repositoryId),
       });
     },
   });
@@ -112,7 +113,7 @@ export function useDeleteMcpServer() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["mcpServers", variables.repositoryId],
+        queryKey: queryKeys.mcpServers.list(variables.repositoryId),
       });
     },
   });

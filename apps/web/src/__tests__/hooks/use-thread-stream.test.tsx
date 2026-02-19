@@ -2,6 +2,7 @@ import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { queryKeys } from "@/api/query-keys";
 
 // ─── Mocks ──────────────────────────────────────────────────
 
@@ -340,7 +341,9 @@ describe("useThreadStream", () => {
     });
 
     expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: ["messages", "thread-1"] }),
+      expect.objectContaining({
+        queryKey: queryKeys.messages.list("thread-1"),
+      }),
     );
   });
 
@@ -360,7 +363,9 @@ describe("useThreadStream", () => {
     });
 
     expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: ["thread", "thread-1"] }),
+      expect.objectContaining({
+        queryKey: queryKeys.threads.detail("thread-1"),
+      }),
     );
   });
 
@@ -387,7 +392,9 @@ describe("useThreadStream", () => {
 
     // Should NOT invalidate messages during streaming
     expect(invalidateSpy).not.toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: ["messages", "thread-1"] }),
+      expect.objectContaining({
+        queryKey: queryKeys.messages.list("thread-1"),
+      }),
     );
   });
 

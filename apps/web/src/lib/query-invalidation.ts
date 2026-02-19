@@ -7,6 +7,7 @@
  */
 
 import type { QueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/api/query-keys";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -71,12 +72,16 @@ export function invalidateConversation(
   queryClient: QueryClient,
   conversationId: string,
 ): void {
-  queryClient.invalidateQueries({ queryKey: ["thread", conversationId] });
   queryClient.invalidateQueries({
-    queryKey: ["conversation", conversationId],
+    queryKey: queryKeys.threads.detail(conversationId),
   });
-  queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
   queryClient.invalidateQueries({
-    queryKey: ["conversation-messages", conversationId],
+    queryKey: queryKeys.conversations.detail(conversationId),
+  });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.messages.list(conversationId),
+  });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.conversations.messages(conversationId),
   });
 }

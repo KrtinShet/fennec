@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -27,7 +28,7 @@ interface UpdateBudgetParams {
 
 export function useGetBudget(workspaceId: string) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["budget", workspaceId],
+    queryKey: queryKeys.budget.detail(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: BudgetUtilization }>(
         `/api/workspaces/${workspaceId}/budget`,
@@ -67,7 +68,7 @@ export function useUpdateBudget() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["budget", variables.workspaceId],
+        queryKey: queryKeys.budget.detail(variables.workspaceId),
       });
     },
   });

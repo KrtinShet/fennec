@@ -4,12 +4,13 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Flow, FlowTemplate, FlowRun } from "@/types/flow";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
 export function useGetFlows(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["flows", projectId],
+    queryKey: queryKeys.flows.list(projectId),
     queryFn: async () => {
       const [flowsRes, templatesRes] = await Promise.all([
         apiClient<{ data: Flow[] }>(`/api/projects/${projectId}/flows`),
@@ -39,7 +40,7 @@ export function useGetFlows(projectId: string) {
 
 export function useGetFlow(flowId: string, projectId: string) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["flow", flowId],
+    queryKey: queryKeys.flows.detail(flowId),
     queryFn: async () => {
       const res = await apiClient<{ data: Flow }>(
         `/api/projects/${projectId}/flows/${flowId}`,
@@ -65,7 +66,7 @@ export function useGetFlow(flowId: string, projectId: string) {
 
 export function useGetFlowRuns(flowId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["flow-runs", flowId],
+    queryKey: queryKeys.flows.runs(flowId),
     queryFn: async () => {
       const res = await apiClient<{ data: FlowRun[] }>(
         `/api/flows/${flowId}/runs`,
@@ -108,7 +109,7 @@ export interface FlowRunStepRecord {
 
 export function useGetFlowRunSteps(flowRunId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["flow-run-steps", flowRunId],
+    queryKey: queryKeys.flows.runSteps(flowRunId),
     queryFn: async () => {
       const res = await apiClient<{ data: FlowRunStepRecord[] }>(
         `/api/flow-runs/${flowRunId}/steps`,
@@ -137,7 +138,7 @@ export function useGetFlowRunSteps(flowRunId: string) {
 
 export function useGetFlowApprovals(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["flow-approvals", projectId],
+    queryKey: queryKeys.flows.approvals(projectId),
     queryFn: async () => {
       const res = await apiClient<{ data: FlowRun[] }>(
         `/api/projects/${projectId}/flow-approvals`,
@@ -183,7 +184,9 @@ export function useCreateFlow(projectId: string, _workspaceId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["flows", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.flows.list(projectId),
+      });
     },
   });
 }
@@ -221,7 +224,7 @@ export function useUpdateFlow(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["flows"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.flows.all() });
     },
   });
 }
@@ -241,7 +244,7 @@ export function useDeleteFlow(projectId: string) {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["flows"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.flows.all() });
     },
   });
 }
@@ -269,8 +272,8 @@ export function useTriggerFlow(projectId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["flows"] });
-      queryClient.invalidateQueries({ queryKey: ["flow-runs"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.flows.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.flows.allRuns() });
     },
   });
 }
@@ -289,8 +292,10 @@ export function useApproveFlow() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["flows"] });
-      queryClient.invalidateQueries({ queryKey: ["flow-approvals"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.flows.all() });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.flows.allApprovals(),
+      });
     },
   });
 }
@@ -315,8 +320,10 @@ export function useRejectFlow() {
       return res;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["flows"] });
-      queryClient.invalidateQueries({ queryKey: ["flow-approvals"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.flows.all() });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.flows.allApprovals(),
+      });
     },
   });
 }

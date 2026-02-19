@@ -10,6 +10,7 @@ import {
   useMemo,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/api/query-keys";
 import type { RealtimeConnection, ConnectionStatus } from "@/lib/websocket";
 import {
   createThreadConnection as createThreadConn,
@@ -68,13 +69,13 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
 
     // React Query invalidation on user-level events
     const unsubThread = conn.subscribe("thread_update", () => {
-      queryClient.invalidateQueries({ queryKey: ["threads"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.threads.all() });
     });
     const unsubTask = conn.subscribe("task_update", () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all() });
     });
     const unsubSprint = conn.subscribe("sprint_update", () => {
-      queryClient.invalidateQueries({ queryKey: ["sprints"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sprints.all() });
     });
 
     // Server-pushed query invalidation (replaces polling)

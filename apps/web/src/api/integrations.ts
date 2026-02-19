@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ----------------------------------------------------------------------
 
@@ -23,7 +24,7 @@ interface Integration {
 
 export function useGetIntegrations(workspaceId: string) {
   const { data, isLoading, error, isRefetching, refetch } = useQuery({
-    queryKey: ["integrations", workspaceId],
+    queryKey: queryKeys.integrations.list(workspaceId),
     queryFn: async () => {
       const res = await apiClient<{ data: Integration[] }>(
         `/api/workspaces/${workspaceId}/integrations`,
@@ -70,7 +71,7 @@ export function useCreateIntegration(workspaceId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["integrations", workspaceId],
+        queryKey: queryKeys.integrations.list(workspaceId),
       });
     },
   });
@@ -100,7 +101,7 @@ export function useUpdateIntegration(workspaceId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["integrations", workspaceId],
+        queryKey: queryKeys.integrations.list(workspaceId),
       });
     },
   });
@@ -120,7 +121,7 @@ export function useDeleteIntegration(workspaceId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["integrations", workspaceId],
+        queryKey: queryKeys.integrations.list(workspaceId),
       });
     },
   });

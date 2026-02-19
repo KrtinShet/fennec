@@ -13,12 +13,13 @@ import type {
   ThreadCostSummary,
 } from "@/types/cost";
 import { apiClient } from "@/lib/client";
+import { queryKeys } from "@/api/query-keys";
 
 // ─── Cost by Project ────────────────────────────────────────────────────────
 
 export function useGetCosts(projectId: string) {
   const { data, isLoading, error, isRefetching } = useQuery({
-    queryKey: ["costs", projectId],
+    queryKey: queryKeys.costs.list(projectId),
     queryFn: async () => {
       const res = await apiClient<{
         data: {
@@ -61,7 +62,7 @@ export function useGetWorkspaceCosts(
   const qs = params.toString();
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["workspace-costs", workspaceId, timeRange],
+    queryKey: queryKeys.costs.workspace(workspaceId, timeRange),
     queryFn: async () => {
       const res = await apiClient<{ data: WorkspaceCostSummary }>(
         `/api/workspaces/${workspaceId}/costs${qs ? `?${qs}` : ""}`,
@@ -93,7 +94,7 @@ export function useGetCostByModel(
   const qs = params.toString();
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["cost-by-model", workspaceId, timeRange],
+    queryKey: queryKeys.costs.byModel(workspaceId, timeRange),
     queryFn: async () => {
       const res = await apiClient<{ data: CostByModelEntry[] }>(
         `/api/workspaces/${workspaceId}/costs/by-model${qs ? `?${qs}` : ""}`,
@@ -126,7 +127,7 @@ export function useGetCostTimeSeries(
   if (timeRange?.to) params.set("to", timeRange.to);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["cost-time-series", workspaceId, groupBy, timeRange],
+    queryKey: queryKeys.costs.timeSeries(workspaceId, groupBy, timeRange),
     queryFn: async () => {
       const res = await apiClient<{ data: CostTimeSeriesEntry[] }>(
         `/api/workspaces/${workspaceId}/costs/time-series?${params}`,
@@ -150,7 +151,7 @@ export function useGetCostTimeSeries(
 
 export function useGetThreadCosts(threadId: string) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["thread-costs", threadId],
+    queryKey: queryKeys.costs.thread(threadId),
     queryFn: async () => {
       const res = await apiClient<{ data: ThreadCostSummary }>(
         `/api/threads/${threadId}/costs`,
