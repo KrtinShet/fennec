@@ -24,7 +24,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track J
 
-- [ ] [E46-S01 - State Audit](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s01-state-audit/tasks.md)
+- [x] [E46-S01 - State Audit](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s01-state-audit/tasks.md)
   - Inventory all useState/context/useEffect state patterns
 - [ ] [E47-S03 - Runtime Registry](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s03-runtime-registry/tasks.md)
   - Refactor harness registry to use AgentRuntime interface

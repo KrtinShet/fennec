@@ -64,7 +64,7 @@ Context Providers (3, down from 6)
 
 | Story                                                                        | Title                                 | Sprints               | Status      |
 | ---------------------------------------------------------------------------- | ------------------------------------- | --------------------- | ----------- |
-| [E46-S01](./stories/e46-s01-design-simplified-state-architecture/README.md)  | Design Simplified State Architecture  | SPR-23 D1-2           | Not Started |
+| [E46-S01](./stories/story-e46-s01-state-audit/README.md)                     | State Audit                           | SPR-23 D1-2           | Done        |
 | [E46-S02](./stories/e46-s02-implement-session-store/README.md)               | Implement Session Store               | SPR-23 D3-5           | Not Started |
 | [E46-S03](./stories/e46-s03-eliminate-streaming-state-duplication/README.md) | Eliminate Streaming State Duplication | SPR-23 D5 – SPR-24 D1 | Not Started |
 | [E46-S04](./stories/e46-s04-consolidate-context-providers/README.md)         | Consolidate Context Providers         | SPR-24 D2-3           | Not Started |
