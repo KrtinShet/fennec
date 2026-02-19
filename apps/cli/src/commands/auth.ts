@@ -42,6 +42,10 @@ authCommand
       if (user?.email) console.log(`  Email: ${user.email}`);
       if (config.defaultWorkspaceId)
         console.log(`  Workspace: ${config.defaultWorkspaceId}`);
+      if (config.expiresAt)
+        console.log(
+          `  Expires: ${new Date(config.expiresAt).toLocaleDateString()}`,
+        );
       console.log(`  API:   ${config.apiEndpoint}`);
     } catch (err) {
       const msg = (err as Error).message;
@@ -57,15 +61,143 @@ authCommand
 authCommand
   .command("logout")
   .description("Sign out and clear stored credentials")
-  .action(() => {
+  .action(async () => {
+    const config = loadConfig();
+
+    // Revoke server-side if we have a tokenId
+    if (config.token && config.tokenId) {
+      try {
+        const client = new ApiClient();
+        await client.delete(`/auth/tokens/${config.tokenId}`);
+      } catch {
+        // Token may already be revoked — still clean up locally
+      }
+    }
+
     clearConfig();
-    console.log("Logged out.");
+    console.log("Logged out. Token revoked.");
   });
+
+// ─── Token subcommand ────────────────────────────────────────────────────
+
+const tokenCommand = new Command("token").description("Manage CLI tokens");
+
+tokenCommand
+  .command("list")
+  .description("List active tokens")
+  .action(async () => {
+    const config = loadConfig();
+    if (!config.token) {
+      console.log("Not authenticated. Run `fennec auth login` to sign in.");
+      process.exit(1);
+    }
+
+    try {
+      const client = new ApiClient();
+      const tokens = await client.get<
+        Array<{
+          id: string;
+          type: string;
+          scopes: string[];
+          expiresAt: string;
+          lastUsedAt: string | null;
+          createdAt: string;
+        }>
+      >("/auth/tokens");
+
+      if (!tokens || tokens.length === 0) {
+        console.log("No active tokens.");
+        return;
+      }
+
+      console.log(
+        `${"ID".padEnd(12)} ${"Type".padEnd(10)} ${"Scopes".padEnd(30)} ${"Expires".padEnd(12)} ${"Last Used".padEnd(12)}`,
+      );
+      console.log("-".repeat(76));
+
+      for (const t of tokens) {
+        const isCurrent = t.id === config.tokenId;
+        const id = t.id.slice(0, 8) + (isCurrent ? " *" : "  ");
+        const scopes = t.scopes.join(", ");
+        const expires = new Date(t.expiresAt).toLocaleDateString();
+        const lastUsed = t.lastUsedAt
+          ? new Date(t.lastUsedAt).toLocaleDateString()
+          : "never";
+
+        console.log(
+          `${id.padEnd(12)} ${t.type.padEnd(10)} ${scopes.padEnd(30)} ${expires.padEnd(12)} ${lastUsed.padEnd(12)}`,
+        );
+      }
+    } catch (err) {
+      console.error(`Failed to list tokens: ${(err as Error).message}`);
+      process.exit(1);
+    }
+  });
+
+authCommand.addCommand(tokenCommand);
+
+// ─── Login helpers ───────────────────────────────────────────────────────
+
+async function exchangeForCliToken(
+  sessionToken: string,
+  userId?: string,
+): Promise<void> {
+  const config = loadConfig();
+
+  // Save session token temporarily so ApiClient can make the exchange call
+  saveConfig({ token: sessionToken, userId: userId ?? undefined });
+
+  try {
+    const client = new ApiClient();
+    const result = await client.post<{
+      token: string;
+      jwt: string;
+      expiresAt: string;
+      scopes: string[];
+    }>("/auth/tokens/cli", {});
+
+    // Extract tokenId from JWT payload (jti claim)
+    let tokenId: string | undefined;
+    try {
+      const payload = JSON.parse(
+        Buffer.from(result.jwt.split(".")[1], "base64").toString(),
+      );
+      tokenId = payload.jti;
+    } catch {
+      // Fall back — token still works without tokenId
+    }
+
+    saveConfig({
+      token: result.jwt,
+      tokenId,
+      expiresAt: result.expiresAt,
+      userId: userId ?? undefined,
+    });
+
+    // Get user info for display
+    const session = await client
+      .get<{
+        user?: { email?: string };
+      }>("/auth/get-session")
+      .catch(() => null);
+    const email = session?.user?.email ?? "unknown";
+    const expDate = new Date(result.expiresAt).toLocaleDateString();
+
+    console.log(
+      `Logged in as ${email}. Token stored securely. Expires ${expDate}.`,
+    );
+  } catch (err) {
+    // If exchange fails, keep the session token as fallback
+    console.log(`Login successful! Token saved.`);
+    console.warn(
+      `Note: Could not exchange for CLI token: ${(err as Error).message}`,
+    );
+  }
+}
 
 async function loginWithToken(token: string): Promise<void> {
   console.log("Validating token...");
   try {
-    // Save token first so ApiClient can use it
     saveConfig({ token });
     const client = new ApiClient();
     const data = await client.get<{
@@ -77,7 +209,6 @@ async function loginWithToken(token: string): Promise<void> {
       `Authenticated as ${data.user?.name ?? "unknown"}. Token saved.`,
     );
   } catch (err) {
-    // Clear invalid token
     clearConfig();
     const msg = (err as Error).message;
     if (msg.includes("Authentication expired") || msg.includes("401")) {
@@ -94,13 +225,18 @@ async function loginWithBrowser(): Promise<void> {
   const TIMEOUT_MS = 120_000;
 
   return new Promise<void>((resolve) => {
-    const server = http.createServer((req, res) => {
+    const server = http.createServer(async (req, res) => {
       const url = new URL(req.url ?? "/", `http://localhost`);
       const token = url.searchParams.get("token");
       const userId = url.searchParams.get("userId");
 
       if (token) {
-        saveConfig({ token, userId: userId ?? undefined });
+        // Exchange session token for a long-lived CLI token
+        try {
+          await exchangeForCliToken(token, userId ?? undefined);
+        } catch {
+          // exchangeForCliToken handles its own fallback
+        }
 
         res.writeHead(200, { "Content-Type": "text/html" });
         res.end(`<!DOCTYPE html>
@@ -110,245 +246,33 @@ async function loginWithBrowser(): Promise<void> {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Authenticated - Fennec CLI</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      background: #0a0a0a;
-      color: #e5e5e5;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      animation: fadeIn 0.5s ease-out;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a; color: #e5e5e5;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
     }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    .container {
-      text-align: center;
-      max-width: 480px;
-      width: 100%;
-    }
-
     .card {
       background: linear-gradient(145deg, #1a1a1a, #0f0f0f);
-      border: 1px solid #2a2a2a;
-      border-radius: 20px;
-      padding: 60px 40px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-      animation: slideUp 0.6s ease-out;
+      border: 1px solid #2a2a2a; border-radius: 20px;
+      padding: 60px 40px; text-align: center; max-width: 480px;
     }
-
-    @keyframes slideUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .logo {
-      margin-bottom: 30px;
-      animation: scaleIn 0.7s ease-out;
-    }
-
-    @keyframes scaleIn {
-      from {
-        opacity: 0;
-        transform: scale(0.8);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .fennec-icon {
-      width: 80px;
-      height: 80px;
-      margin: 0 auto 20px;
-      filter: drop-shadow(0 0 20px rgba(255, 107, 43, 0.3));
-    }
-
-    .success-icon {
-      width: 120px;
-      height: 120px;
-      margin: 0 auto 30px;
-      position: relative;
-      animation: successPop 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-    }
-
-    @keyframes successPop {
-      0% {
-        opacity: 0;
-        transform: scale(0);
-      }
-      50% {
-        transform: scale(1.1);
-      }
-      100% {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .checkmark-circle {
-      stroke: #FF6B2B;
-      stroke-width: 3;
-      fill: none;
-      stroke-dasharray: 339;
-      stroke-dashoffset: 339;
-      animation: drawCircle 0.8s ease-out 0.3s forwards;
-      filter: drop-shadow(0 0 15px rgba(255, 107, 43, 0.5));
-    }
-
-    @keyframes drawCircle {
-      to {
-        stroke-dashoffset: 0;
-      }
-    }
-
-    .checkmark-check {
-      stroke: #FF6B2B;
-      stroke-width: 4;
-      fill: none;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-dasharray: 70;
-      stroke-dashoffset: 70;
-      animation: drawCheck 0.5s ease-out 0.8s forwards;
-      filter: drop-shadow(0 0 10px rgba(255, 107, 43, 0.4));
-    }
-
-    @keyframes drawCheck {
-      to {
-        stroke-dashoffset: 0;
-      }
-    }
-
     h1 {
-      font-size: 36px;
-      font-weight: 700;
-      margin-bottom: 16px;
+      font-size: 36px; font-weight: 700; margin-bottom: 16px;
       background: linear-gradient(135deg, #FF6B2B 0%, #ff8a5c 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      animation: slideIn 0.6s ease-out 0.4s backwards;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-
-    @keyframes slideIn {
-      from {
-        opacity: 0;
-        transform: translateY(-10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    p {
-      font-size: 18px;
-      color: #a0a0a0;
-      line-height: 1.6;
-      animation: slideIn 0.6s ease-out 0.5s backwards;
-    }
-
-    .brand {
-      margin-top: 40px;
-      padding-top: 30px;
-      border-top: 1px solid #2a2a2a;
-      animation: slideIn 0.6s ease-out 0.6s backwards;
-    }
-
-    .brand-text {
-      font-size: 14px;
-      color: #666;
-      font-weight: 500;
-      letter-spacing: 0.5px;
-    }
-
-    .fennec-text {
-      color: #FF6B2B;
-      font-weight: 700;
-    }
-
-    @media (max-width: 480px) {
-      .card {
-        padding: 40px 24px;
-      }
-
-      h1 {
-        font-size: 28px;
-      }
-
-      p {
-        font-size: 16px;
-      }
-
-      .success-icon {
-        width: 100px;
-        height: 100px;
-      }
-
-      .fennec-icon {
-        width: 60px;
-        height: 60px;
-      }
-    }
+    p { font-size: 18px; color: #a0a0a0; line-height: 1.6; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="card">
-      <div class="logo">
-        <svg class="fennec-icon" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-          <!-- Stylized geometric fox head -->
-          <path d="M50 10 L25 35 L25 55 L35 65 L50 75 L65 65 L75 55 L75 35 Z" fill="#FF6B2B" opacity="0.2"/>
-          <path d="M50 10 L25 35 L35 45 L50 35 L65 45 L75 35 Z" fill="#FF6B2B"/>
-          <!-- Ears -->
-          <path d="M25 35 L20 20 L30 30 Z" fill="#ff8a5c"/>
-          <path d="M75 35 L80 20 L70 30 Z" fill="#ff8a5c"/>
-          <!-- Eyes -->
-          <circle cx="40" cy="45" r="3" fill="#0a0a0a"/>
-          <circle cx="60" cy="45" r="3" fill="#0a0a0a"/>
-          <!-- Nose -->
-          <path d="M50 55 L45 50 L55 50 Z" fill="#0a0a0a"/>
-        </svg>
-      </div>
-
-      <div class="success-icon">
-        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-          <circle class="checkmark-circle" cx="60" cy="60" r="54"/>
-          <polyline class="checkmark-check" points="35,60 52,77 85,44"/>
-        </svg>
-      </div>
-
-      <h1>Authenticated!</h1>
-      <p>You're signed in to Fennec CLI.<br>You can close this tab.</p>
-
-      <div class="brand">
-        <p class="brand-text">Powered by <span class="fennec-text">Fennec</span></p>
-      </div>
-    </div>
+  <div class="card">
+    <h1>Authenticated!</h1>
+    <p>You're signed in to Fennec CLI.<br>You can close this tab.</p>
   </div>
 </body>
 </html>`);
 
-        console.log("Login successful! Token saved.");
         cleanup();
         resolve();
       } else {

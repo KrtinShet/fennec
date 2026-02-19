@@ -5,6 +5,8 @@ import os from "node:os";
 export interface FennecConfig {
   apiEndpoint: string;
   token?: string;
+  tokenId?: string;
+  expiresAt?: string;
   userId?: string;
   defaultWorkspaceId?: string;
   defaultProjectId?: string;

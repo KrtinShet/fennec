@@ -9,6 +9,7 @@ import { cors } from "hono/cors";
 import { handleError } from "./middleware/error-handler";
 import { requestMetrics } from "./middleware/request-metrics";
 import { traceMiddleware } from "./middleware/trace";
+import { telemetryMiddleware } from "./middleware/telemetry";
 import { authMiddleware, type AuthEnv } from "./middleware/auth";
 import { createAuth } from "@fennec/auth";
 import { getDb } from "./lib/db";
@@ -44,6 +45,7 @@ import { githubReposRouter } from "./routes/github-repos";
 import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
 import { cliRoutes } from "./routes/cli";
 import cliAuthRoutes from "./routes/cli-auth";
+import { cliTokenRoutes } from "./routes/cli-tokens";
 import authRefreshRoutes from "./routes/auth-refresh";
 import settingsRoutes from "./routes/settings";
 import { harnessRoutes } from "./routes/harnesses";
@@ -93,6 +95,9 @@ app.use(
 
 // ─── Trace ID ────────────────────────────────────────────────────────
 app.use("*", traceMiddleware);
+
+// ─── OTel Request Tracing ──────────────────────────────────────────────
+app.use("*", telemetryMiddleware);
 
 // ─── Request Metrics ──────────────────────────────────────────────────
 app.use("*", requestMetrics);
@@ -260,6 +265,7 @@ app.route("/", webhookFlowRoutes);
 app.route("/", templateRoutes);
 app.route("/", personaRoutes);
 app.route("/", executionContextRoutes);
+app.route("/", cliTokenRoutes);
 
 const server = serve(
   {
