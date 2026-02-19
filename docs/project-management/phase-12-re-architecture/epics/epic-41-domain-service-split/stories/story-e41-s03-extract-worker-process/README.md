@@ -5,7 +5,7 @@
 - Epic: [E41 - Domain Service Split](../../README.md)
 - Sprint: Sprint 22
 - Planned window: Week 43 Day 1-3
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -29,3 +29,10 @@ Move CPU-intensive and long-running background work out of the API and execution
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/worker/src/` (index.ts, job-runner.ts, jobs/context-compiler.ts, jobs/cost-calculator.ts, lib/db.ts, lib/event-bus.ts)
+- Integration: `apps/execution/src/lib/context-bridge.ts` — compileContextOrDelegate() decouples execution from context compilation
+- Typecheck: `pnpm --filter @fennec/worker typecheck` — clean
+- Acceptance: all criteria verified (incremental approach, cost routing deferred to E41-S04)

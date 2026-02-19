@@ -4,7 +4,7 @@
 
 - Epic: [E47 - Agent-Agnostic Protocol](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Define the canonical AgentRuntime, AgentTurn, AgentMessage, and ToolCall interfa
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `packages/types/src/agent-protocol.ts`, `packages/daemon/src/protocol/schema.ts`
+- Exported from: `packages/types/src/index.ts`
+- Typecheck: `pnpm --filter @fennec/types typecheck && pnpm --filter @fennec/daemon typecheck` — both clean
+- Acceptance: all criteria verified

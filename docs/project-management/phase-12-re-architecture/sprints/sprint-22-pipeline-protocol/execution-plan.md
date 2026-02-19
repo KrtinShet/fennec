@@ -14,18 +14,18 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track E
 
-- [ ] [E41-S03 - Extract Worker Process](../../epics/epic-41-domain-service-split/stories/story-e41-s03-extract-worker-process/tasks.md) (start)
+- [x] [E41-S03 - Extract Worker Process](../../epics/epic-41-domain-service-split/stories/story-e41-s03-extract-worker-process/tasks.md) (start)
   - Scaffold apps/worker, migrate context-compiler.ts
   - Job queue pattern with pg NOTIFY triggers
 
 ### Track F
 
-- [ ] [E42-S01 - Design Pipeline Architecture](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s01-design-pipeline-architecture/tasks.md)
+- [x] [E42-S01 - Context Schema & Types](../../epics/epic-42-context-compilation-pipeline/stories/story-e42-s01-context-schema-types/tasks.md)
   - Pipeline stage interface, composition engine, config schema
 
 ### Track G
 
-- [ ] [E47-S01 - Agent Protocol Types](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s01-agent-protocol-types/tasks.md)
+- [x] [E47-S01 - Agent Protocol Types](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s01-agent-protocol-types/tasks.md)
   - ExecutionRequest, ExecutionEvent types, Zod schemas
 
 ## Week 43 Day 2-3
@@ -39,7 +39,7 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track E
 
-- [ ] E41-S03 (complete) — Cost calculation, webhook delivery migrated
+- [x] E41-S03 (complete) — Cost calculation, webhook delivery migrated
 - [ ] [E41-S04 - Inter-Service Communication](../../epics/epic-41-domain-service-split/stories/story-e41-s04-inter-service-communication/tasks.md)
   - pg NOTIFY client, trace ID propagation, service discovery
 

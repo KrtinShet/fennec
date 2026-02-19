@@ -22,7 +22,7 @@ HIGH — Enables independent scaling, reduces latency spikes from context compil
 | -------- | -------------------------------------------------------------------------------------------------------------- | ------------ | --------------- | ----------- |
 | E41-S01  | [Design Service Boundary Architecture](./stories/story-e41-s01-design-service-boundary-architecture/README.md) | Sprint 21    | Week 42 Day 1-2 | Done        |
 | E41-S02  | [Extract Execution Engine](./stories/story-e41-s02-extract-execution-engine/README.md)                         | Sprint 21-22 | Week 42 Day 3-5 | Done        |
-| E41-S03  | [Extract Worker Process](./stories/story-e41-s03-extract-worker-process/README.md)                             | Sprint 22    | Week 43 Day 1-3 | Not Started |
+| E41-S03  | [Extract Worker Process](./stories/story-e41-s03-extract-worker-process/README.md)                             | Sprint 22    | Week 43 Day 1-3 | Done        |
 | E41-S04  | [Inter-Service Communication](./stories/story-e41-s04-inter-service-communication/README.md)                   | Sprint 22    | Week 43 Day 2-4 | Not Started |
 | E41-S05  | [Service Health & Scaling](./stories/story-e41-s05-service-health-scaling/README.md)                           | Sprint 22    | Week 43 Day 4-5 | Not Started |
 
@@ -30,7 +30,7 @@ HIGH — Enables independent scaling, reduces latency spikes from context compil
 
 - [x] E41-S01 Design Service Boundary Architecture
 - [x] E41-S02 Extract Execution Engine
-- [ ] E41-S03 Extract Worker Process
+- [x] E41-S03 Extract Worker Process
 - [ ] E41-S04 Inter-Service Communication
 - [ ] E41-S05 Service Health & Scaling
 

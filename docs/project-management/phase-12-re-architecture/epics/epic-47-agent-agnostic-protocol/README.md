@@ -57,14 +57,14 @@ Output Events (harness adapter → protocol → daemon)
 
 ## Stories
 
-| Story                                                                      | Title                               | Sprints               | Status      |
-| -------------------------------------------------------------------------- | ----------------------------------- | --------------------- | ----------- |
-| [E47-S01](./stories/e47-s01-design-agent-protocol-specification/README.md) | Design Agent Protocol Specification | SPR-22 D1-2           | Not Started |
-| [E47-S02](./stories/e47-s02-implement-claude-protocol-adapter/README.md)   | Implement Claude Protocol Adapter   | SPR-22 D3-4           | Not Started |
-| [E47-S03](./stories/e47-s03-implement-adapters-other-agents/README.md)     | Implement Adapters for Other Agents | SPR-22 D5 – SPR-23 D2 | Not Started |
-| [E47-S04](./stories/e47-s04-refactor-daemon-to-speak-protocol/README.md)   | Refactor Daemon to Speak Protocol   | SPR-23 D2-4           | Not Started |
-| [E47-S05](./stories/e47-s05-protocol-conformance-test-suite/README.md)     | Protocol Conformance Test Suite     | SPR-23 D4-5           | Not Started |
-| [E47-S06](./stories/e47-s06-agent-capability-negotiation/README.md)        | Agent Capability Negotiation        | SPR-23 D5             | Not Started |
+| Story                                                                    | Title                               | Sprints               | Status      |
+| ------------------------------------------------------------------------ | ----------------------------------- | --------------------- | ----------- |
+| [E47-S01](./stories/story-e47-s01-agent-protocol-types/README.md)        | Agent Protocol Types                | SPR-22 D1-2           | Done        |
+| [E47-S02](./stories/e47-s02-implement-claude-protocol-adapter/README.md) | Implement Claude Protocol Adapter   | SPR-22 D3-4           | Not Started |
+| [E47-S03](./stories/e47-s03-implement-adapters-other-agents/README.md)   | Implement Adapters for Other Agents | SPR-22 D5 – SPR-23 D2 | Not Started |
+| [E47-S04](./stories/e47-s04-refactor-daemon-to-speak-protocol/README.md) | Refactor Daemon to Speak Protocol   | SPR-23 D2-4           | Not Started |
+| [E47-S05](./stories/e47-s05-protocol-conformance-test-suite/README.md)   | Protocol Conformance Test Suite     | SPR-23 D4-5           | Not Started |
+| [E47-S06](./stories/e47-s06-agent-capability-negotiation/README.md)      | Agent Capability Negotiation        | SPR-23 D5             | Not Started |
 
 ## Acceptance Criteria
 
