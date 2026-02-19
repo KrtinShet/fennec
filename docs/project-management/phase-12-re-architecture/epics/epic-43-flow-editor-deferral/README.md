@@ -68,6 +68,10 @@ LOW — The Flow Editor is a future capability that competes with threads for th
 
 - `@xyflow/react` (React Flow / XYFlow) from `apps/web/package.json`
 
+## ADR
+
+- [ADR-001: Defer Flow Editor](../../../../adr/ADR-001-defer-flow-editor.md)
+
 ## Story Folder
 
 - [Story Index](./stories/README.md)
