@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { task } from "@fennec/db";
 import type { AuthEnv } from "../middleware/auth";
+import { requirePermission } from "../middleware/workspace-permission";
 import { getDb } from "../lib/db";
 import { requireWorkspaceMember } from "../lib/workspace-auth";
 import { handleError } from "../middleware/error-handler";
@@ -21,55 +22,61 @@ const threadQueueRoutes = new Hono<AuthEnv>();
  * POST /thread-queue/process/:workspaceId
  * Manually trigger queue processing for a workspace.
  */
-threadQueueRoutes.post("/thread-queue/process/:workspaceId", async (c) => {
-  try {
-    const db = getDb();
-    const { workspaceId } = c.req.param();
-    const userId = c.get("userId");
-    await requireWorkspaceMember(db, userId, workspaceId);
-    const processor = getQueueProcessor(db);
-    const result = await processor.processWorkspaceQueue(workspaceId);
-    return c.json({ data: result });
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+threadQueueRoutes.post(
+  "/thread-queue/process/:workspaceId",
+  requirePermission("workspace:write"),
+  async (c) => {
+    try {
+      const db = getDb();
+      const workspaceId = c.get("workspace")!.id;
+      const processor = getQueueProcessor(db);
+      const result = await processor.processWorkspaceQueue(workspaceId);
+      return c.json({ data: result });
+    } catch (err) {
+      return handleError(err as Error, c);
+    }
+  },
+);
 
 /**
  * GET /thread-queue/status/:workspaceId
  * Get queue status: active, queued, failed counts and concurrency limit.
  */
-threadQueueRoutes.get("/thread-queue/status/:workspaceId", async (c) => {
-  try {
-    const db = getDb();
-    const { workspaceId } = c.req.param();
-    const userId = c.get("userId");
-    await requireWorkspaceMember(db, userId, workspaceId);
-    const processor = getQueueProcessor(db);
-    const status = await processor.getQueueStatus(workspaceId);
-    return c.json({ data: status });
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+threadQueueRoutes.get(
+  "/thread-queue/status/:workspaceId",
+  requirePermission("workspace:read"),
+  async (c) => {
+    try {
+      const db = getDb();
+      const workspaceId = c.get("workspace")!.id;
+      const processor = getQueueProcessor(db);
+      const status = await processor.getQueueStatus(workspaceId);
+      return c.json({ data: status });
+    } catch (err) {
+      return handleError(err as Error, c);
+    }
+  },
+);
 
 /**
  * GET /thread-queue/failed/:workspaceId
  * Get failed tasks (dead letter queue) for a workspace.
  */
-threadQueueRoutes.get("/thread-queue/failed/:workspaceId", async (c) => {
-  try {
-    const db = getDb();
-    const { workspaceId } = c.req.param();
-    const userId = c.get("userId");
-    await requireWorkspaceMember(db, userId, workspaceId);
-    const processor = getQueueProcessor(db);
-    const failed = await processor.getFailedTasks(workspaceId);
-    return c.json({ data: failed });
-  } catch (err) {
-    return handleError(err as Error, c);
-  }
-});
+threadQueueRoutes.get(
+  "/thread-queue/failed/:workspaceId",
+  requirePermission("workspace:read"),
+  async (c) => {
+    try {
+      const db = getDb();
+      const workspaceId = c.get("workspace")!.id;
+      const processor = getQueueProcessor(db);
+      const failed = await processor.getFailedTasks(workspaceId);
+      return c.json({ data: failed });
+    } catch (err) {
+      return handleError(err as Error, c);
+    }
+  },
+);
 
 /**
  * POST /thread-queue/retry/:taskId

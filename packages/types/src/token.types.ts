@@ -10,12 +10,51 @@ export type TokenScope =
   | "project:write"
   | "thread:read"
   | "thread:write"
+  | "task:read"
+  | "task:write"
   | "daemon:write"
   | "daemon:execute"
   | "cli:read"
   | "cli:write"
   | "cli:execute"
   | "admin:*";
+
+export type WorkspaceRole = "owner" | "admin" | "member" | "viewer";
+
+/** Maps workspace roles to their granted scopes */
+export const ROLE_SCOPES: Record<WorkspaceRole, TokenScope[]> = {
+  owner: [
+    "workspace:read",
+    "workspace:write",
+    "workspace:admin",
+    "project:read",
+    "project:write",
+    "thread:read",
+    "thread:write",
+    "task:read",
+    "task:write",
+  ],
+  admin: [
+    "workspace:read",
+    "workspace:write",
+    "project:read",
+    "project:write",
+    "thread:read",
+    "thread:write",
+    "task:read",
+    "task:write",
+  ],
+  member: [
+    "workspace:read",
+    "project:read",
+    "project:write",
+    "thread:read",
+    "thread:write",
+    "task:read",
+    "task:write",
+  ],
+  viewer: ["workspace:read", "project:read", "thread:read", "task:read"],
+};
 
 export interface TokenPayload {
   sub: string;

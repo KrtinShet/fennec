@@ -16,6 +16,7 @@ export const workspaceMemberRoleEnum = pgEnum("workspace_member_role", [
   "owner",
   "admin",
   "member",
+  "viewer",
 ]);
 
 export const workspace = pgTable("workspace", {
