@@ -5,7 +5,7 @@
 - Epic: [E41 - Domain Service Split](../../README.md)
 - Sprint: Sprint 22
 - Planned window: Week 43 Day 4-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,12 @@ Each process has independent health checks, graceful shutdown, and scaling confi
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/index.ts`, `apps/execution/src/index.ts`, `apps/worker/src/index.ts`, `apps/gateway/src/index.ts`, `docker-compose.yml`, `infra/k8s/`
+- K8s manifests: `infra/k8s/{configmap,api-server,execution-engine,worker,gateway}.yaml`
+- Baseline doc: `docs/system-design/service-performance-baseline.md`
+- Commit: `d910cdc` (feat(health): add service health checks, graceful shutdown, k8s manifests)
+- Build: `pnpm build` succeeds for all packages and apps
+- Acceptance: all criteria verified

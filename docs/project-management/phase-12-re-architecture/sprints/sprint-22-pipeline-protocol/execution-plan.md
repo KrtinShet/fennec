@@ -57,7 +57,7 @@ Track F and G run in parallel. Track E wraps up domain service split from SPR-21
 
 ### Track E
 
-- [ ] [E41-S05 - Service Health & Scaling](../../epics/epic-41-domain-service-split/stories/story-e41-s05-service-health-scaling/tasks.md)
+- [x] [E41-S05 - Service Health & Scaling](../../epics/epic-41-domain-service-split/stories/story-e41-s05-service-health-scaling/tasks.md)
   - /health + /ready on all processes, graceful shutdown, Docker Compose update
 
 ### Track F
