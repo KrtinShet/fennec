@@ -1,7 +1,13 @@
 import type { IDaemonRuntime } from "./runtime.types.js";
 
 /** Supported agent types */
-export type AgentType = "claude" | "gemini" | "codex" | "amp" | "opencode";
+export type AgentType =
+  | "claude"
+  | "gemini"
+  | "codex"
+  | "amp"
+  | "opencode"
+  | "openai";
 
 /** Options passed to an adapter when spawning an agent process */
 export type AgentSpawnOptions = {
