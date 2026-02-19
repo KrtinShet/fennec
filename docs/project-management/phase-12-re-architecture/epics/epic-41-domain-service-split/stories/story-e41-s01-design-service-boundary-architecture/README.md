@@ -5,7 +5,7 @@
 - Epic: [E41 - Domain Service Split](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 42 Day 1-2
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -29,3 +29,12 @@ Produce a complete architecture document mapping each current service file to it
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `docs/system-design/service-boundary-map.md`, `docs/system-design/domain-service-split-adr.md`, `.env.example`
+- 50+ service files mapped to 3 processes (API Server, Execution Engine, Worker)
+- DB pool sizes: API=10, Execution=5, Worker=3 → total=20 (well under max_connections=100)
+- 5 pg NOTIFY channels defined with full payload schemas
+- FENNEC_DEPLOYMENT_MODE monolith compatibility mode for incremental migration
+- Acceptance: all 8 criteria verified
