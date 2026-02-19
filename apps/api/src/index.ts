@@ -44,6 +44,7 @@ import { githubReposRouter } from "./routes/github-repos";
 import { billingRoutes, billingWebhookRoutes } from "./routes/billing";
 import { cliRoutes } from "./routes/cli";
 import cliAuthRoutes from "./routes/cli-auth";
+import authRefreshRoutes from "./routes/auth-refresh";
 import settingsRoutes from "./routes/settings";
 import { harnessRoutes } from "./routes/harnesses";
 import { skillRoutes } from "./routes/skills";
@@ -180,6 +181,9 @@ app.get("/ready", async (c) => {
 
 // ─── CLI Auth (Public — browser-based CLI login) ────────────────────────
 app.route("/", cliAuthRoutes);
+
+// ─── JWT Refresh (Public — no session required) ──────────────────────────
+app.route("/", authRefreshRoutes);
 
 // ─── Better Auth Routes (Public) ────────────────────────────────────────
 app.on(["POST", "GET"], "/auth/*", async (c) => {

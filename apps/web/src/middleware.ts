@@ -12,11 +12,19 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check for session cookie
+  // Check for JWT cookie first, then fall back to session cookie
+  const jwtCookie = request.cookies.get("fennec-jwt");
   const sessionToken = request.cookies.get("better-auth.session_token");
 
-  if (!sessionToken) {
+  if (!jwtCookie && !sessionToken) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // If JWT cookie present, add Authorization header to API proxy requests
+  if (jwtCookie) {
+    const response = NextResponse.next();
+    response.headers.set("Authorization", `Bearer ${jwtCookie.value}`);
+    return response;
   }
 
   return NextResponse.next();

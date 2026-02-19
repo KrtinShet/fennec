@@ -43,3 +43,12 @@ export {
   TokenExpiredError,
   TokenRevokedError,
 } from "./errors";
+export { getPrivateKey, getPublicKey } from "./keys";
+export {
+  issueSessionJWT,
+  verifyJWT,
+  jwtRemainingTTLFraction,
+  issueRefreshToken,
+  JWT_TTL_SECONDS,
+} from "./jwt";
+export type { SessionJWTClaims } from "./jwt";

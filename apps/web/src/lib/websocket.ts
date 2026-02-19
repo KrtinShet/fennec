@@ -212,18 +212,29 @@ class RealtimeConnectionImpl implements RealtimeConnection {
 
 // ─── Factory Functions ───────────────────────────────────────
 
+/** Read JWT from fennec-jwt cookie if available, otherwise use provided token */
+function getAuthToken(fallbackToken: string): string {
+  if (typeof document !== "undefined") {
+    const match = document.cookie.match(/fennec-jwt=([^\s;]+)/);
+    if (match?.[1]) return match[1];
+  }
+  return fallbackToken;
+}
+
 export function createThreadConnection(
   threadId: string,
   token: string,
 ): RealtimeConnection {
-  const url = `${getWsBaseUrl()}/ws/thread/${threadId}?token=${encodeURIComponent(token)}`;
+  const authToken = getAuthToken(token);
+  const url = `${getWsBaseUrl()}/ws/thread/${threadId}?token=${encodeURIComponent(authToken)}`;
   const conn = new RealtimeConnectionImpl(url);
   conn.connect();
   return conn;
 }
 
 export function createUserConnection(token: string): RealtimeConnection {
-  const url = `${getWsBaseUrl()}/ws/user?token=${encodeURIComponent(token)}`;
+  const authToken = getAuthToken(token);
+  const url = `${getWsBaseUrl()}/ws/user?token=${encodeURIComponent(authToken)}`;
   const conn = new RealtimeConnectionImpl(url);
   conn.connect();
   return conn;
@@ -234,7 +245,8 @@ export function createSandboxConnection(
   provider: string,
   token: string,
 ): RealtimeConnection {
-  const url = `${getWsBaseUrl()}/ws/sandbox/${sandboxId}/${provider}?token=${encodeURIComponent(token)}`;
+  const authToken = getAuthToken(token);
+  const url = `${getWsBaseUrl()}/ws/sandbox/${sandboxId}/${provider}?token=${encodeURIComponent(authToken)}`;
   const conn = new RealtimeConnectionImpl(url);
   conn.connect();
   return conn;
