@@ -19,7 +19,7 @@ HIGH — Prerequisite for independent daemon scaling and multi-runtime support (
 
 | Story ID | Story                                                                                                                 | Sprint    | Planned Window  | Status      |
 | -------- | --------------------------------------------------------------------------------------------------------------------- | --------- | --------------- | ----------- |
-| E40-S01  | [Design Stateless Daemon Gateway Architecture](./stories/story-e40-s01-design-stateless-daemon-gateway/README.md)     | Sprint 21 | Week 41 Day 1-2 | Not Started |
+| E40-S01  | [Design Stateless Daemon Gateway Architecture](./stories/story-e40-s01-design-stateless-daemon-gateway/README.md)     | Sprint 21 | Week 41 Day 1-2 | Done        |
 | E40-S02  | [Implement Daemon Gateway Service](./stories/story-e40-s02-implement-daemon-gateway-service/README.md)                | Sprint 21 | Week 41 Day 2-4 | Not Started |
 | E40-S03  | [Refactor Sandbox to Pure Execution Environment](./stories/story-e40-s03-refactor-sandbox-pure-environment/README.md) | Sprint 21 | Week 41 Day 3-5 | Not Started |
 | E40-S04  | [Agent Process Lifecycle Management](./stories/story-e40-s04-agent-process-lifecycle-management/README.md)            | Sprint 21 | Week 42 Day 1-3 | Not Started |
@@ -27,7 +27,7 @@ HIGH — Prerequisite for independent daemon scaling and multi-runtime support (
 
 ## Progress Snapshot
 
-- [ ] E40-S01 Design Stateless Daemon Gateway Architecture
+- [x] E40-S01 Design Stateless Daemon Gateway Architecture
 - [ ] E40-S02 Implement Daemon Gateway Service
 - [ ] E40-S03 Refactor Sandbox to Pure Execution Environment
 - [ ] E40-S04 Agent Process Lifecycle Management

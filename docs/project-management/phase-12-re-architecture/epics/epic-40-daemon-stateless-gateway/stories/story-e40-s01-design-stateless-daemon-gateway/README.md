@@ -5,7 +5,7 @@
 - Epic: [E40 - Daemon as Stateless Gateway](../../README.md)
 - Sprint: Sprint 21
 - Planned window: Week 41 Day 1-2
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,11 @@ Produce a complete architecture document for the daemon gateway: how execution r
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `docs/system-design/daemon-gateway-architecture.md`, `packages/types/src/gateway.types.ts`, `docs/system-design/sandbox-contract.md`
+- All 3 writeToUnixSocket call sites (queue.ts:717, queue.ts:757, turn-processor.ts:336) identified and documented
+- Types: ExecutionRequest, ExecutionEvent (5 variants), GatewayHealthResponse, GatewayErrorCode
+- Typecheck: @fennec/types clean; pre-existing billing errors in @fennec/api unrelated
+- Acceptance: all 7 criteria verified
