@@ -1,13 +1,20 @@
-# Data Flow
+# 03 — Execution Pipeline
 
-> How data flows through the system from user input to agent output.
+> End-to-end data flows from user input to agent output and back.
 > Last updated: 2026-02-20
 
 ---
 
-## Primary Flow: Turn-Based Execution
+## Overview
 
-User sends a message in a thread → agent executes → results stream back in real time.
+Fennec has two execution paths that share the same sandbox, daemon, and event infrastructure:
+
+1. **Turn-based (conversational)** — User sends a message in a thread, agent executes, results stream back in real time.
+2. **Task-based (queue)** — Tasks execute asynchronously with priority ordering and dependency cascading.
+
+---
+
+## Primary Flow: Turn-Based Execution
 
 ```mermaid
 sequenceDiagram
@@ -90,7 +97,6 @@ sequenceDiagram
 ### 1. Thread Creation
 
 **Entry:** `apps/api/src/routes/thread.ts` — `POST /api/projects/:projectId/threads`
-**Flow:**
 
 1. Route validates input, inserts thread into DB (status: `active`)
 2. Broadcasts thread creation via WebSocket (`user:<userId>` channel)
@@ -99,7 +105,6 @@ sequenceDiagram
 ### 2. Message Dispatch
 
 **Entry:** `apps/api/src/services/thread-status.ts` — `handleUserMessage()`
-**Flow:**
 
 1. Insert `threadMessage` into DB (role: `user`, source: `web`)
 2. If thread status is `working` (agent busy):
@@ -108,14 +113,13 @@ sequenceDiagram
    - Message will be dispatched when current turn completes
 3. If thread status is `active` or `awaiting_input`:
    - Create `threadTurn` record (status: `pending`, linked to the prompt message)
-   - Transition thread status → `working`
+   - Transition thread status --> `working`
    - Call `turnProcessor.triggerImmediate()` to process immediately
 
 ### 3. Turn Processing
 
 **Entry:** `apps/api/src/services/turn-processor.ts` — `TurnProcessor` class
 **Trigger:** 2-second polling loop + immediate trigger on new turn creation
-**Flow:**
 
 1. `tick()` — Query all workspaces that have pending turns
 2. `processWorkspace(workspaceId)` — Enforce concurrency (max 2 turns per workspace)
@@ -130,11 +134,10 @@ sequenceDiagram
 ### 4. Sandbox Setup
 
 **Entry:** `apps/api/src/services/sandbox-manager.ts` — `getOrCreateSandboxForThread()`
-**Flow:**
 
 1. Transaction with `FOR UPDATE` lock on thread row (prevents concurrent sandbox creation)
-2. If `thread.sandboxId` exists → attempt to resume existing sandbox
-3. If no sandbox or resume fails → provision new via `@fennec/sandbox` provider
+2. If `thread.sandboxId` exists --> attempt to resume existing sandbox
+3. If no sandbox or resume fails --> provision new via `@fennec/sandbox` provider
 4. `setupSandboxOneTime()` (new sandboxes):
    - `gitCloneRepo()` — blobless clone with branch creation (`fennec/<slug>`)
    - Configure git user identity
@@ -150,7 +153,6 @@ sequenceDiagram
 ### 5. Context Compilation
 
 **Entry:** `apps/api/src/services/context-compiler.ts` — `compileContext()`
-**Flow:**
 
 1. Build system prompt within token budget (default 8000 tokens, ~4 chars/token)
 2. Priority-ordered sections:
@@ -166,7 +168,6 @@ sequenceDiagram
 ### 6. Daemon Execution
 
 **Entry:** `packages/daemon/src/daemon.ts` — `FennecDaemon`
-**Flow:**
 
 1. Daemon receives `DaemonMessageClaude` on Unix socket
 2. `runCommand()` — kills any existing process for same `threadChatId`
@@ -182,7 +183,6 @@ sequenceDiagram
 ### 7. Daemon Event Processing
 
 **Entry:** `apps/api/src/services/daemon-event.ts` — `handleDaemonEvent()`
-**Flow:**
 
 1. Authenticate via `X-Daemon-Token` header (matched against `thread.daemonToken`)
 2. For each message in batch:
@@ -199,7 +199,6 @@ sequenceDiagram
 ### 8. Turn Completion
 
 **Entry:** `apps/api/src/services/thread-status.ts` — `onAgentTurnComplete()`
-**Flow:**
 
 1. Query for queued messages (`metadata.queued = true`, `metadata.dispatched != true`)
 2. If queued message found:
@@ -207,7 +206,7 @@ sequenceDiagram
    - Create new `threadTurn` (status: `pending`)
    - `turnProcessor.triggerImmediate()` — dispatches immediately
 3. If no queued messages:
-   - Transition thread status → `awaiting_input`
+   - Transition thread status --> `awaiting_input`
    - Broadcast `turnComplete` via WebSocket
 
 ---
@@ -268,6 +267,42 @@ sequenceDiagram
 
 ---
 
+## Agent Message Protocol
+
+All agent output is normalized into `ClaudeMessage` format (defined in `packages/daemon/src/shared.ts`):
+
+```typescript
+type ClaudeMessage =
+  | { type: "system"; subtype: "init"; session_id: string; tools: string[] }
+  | { type: "assistant"; message: MessageParam; session_id: string }
+  | { type: "user"; message: MessageParam; session_id: string }
+  | {
+      type: "result";
+      subtype: "success";
+      is_error: boolean;
+      result: string;
+      total_cost_usd?: number;
+    }
+  | { type: "result"; subtype: "error_max_turns" }
+  | { type: "result"; subtype: "error_during_execution"; error: string }
+  | { type: "custom-stop"; duration_ms: number }
+  | { type: "custom-error"; duration_ms: number; error_info?: string };
+```
+
+Messages are batched into `DaemonEventAPIBody`:
+
+```typescript
+interface DaemonEventAPIBody {
+  threadId: string;
+  threadChatId: string; // turn ID (UUID) or task ID
+  messages: ClaudeMessage[];
+  timezone: string;
+  messageId?: string;
+}
+```
+
+---
+
 ## Real-Time Updates
 
 **Entry:** `packages/realtime/src/channel-manager.ts` — `ChannelManager`
@@ -307,7 +342,7 @@ From `packages/realtime/src/channels/sandbox-channel.ts`:
 `apps/web/src/lib/websocket.ts` — `RealtimeConnectionImpl`:
 
 - Factory: `createThreadConnection(threadId, token)`, `createUserConnection(token)`, `createSandboxConnection(sandboxId, provider, token)`
-- Auto-reconnect with exponential backoff (1s–30s, max 10 attempts)
+- Auto-reconnect with exponential backoff (1s-30s, max 10 attempts)
 - Event subscription by type + wildcard (`*`)
 - Ping/pong handling for keepalive
 
@@ -329,7 +364,7 @@ From `packages/realtime/src/channels/sandbox-channel.ts`:
 
 ### GitHub Webhooks
 
-`POST /api/webhooks/github` → validates signature → processes push, PR, issue events → can create threads with `source_type: "github-webhook"`
+`POST /api/webhooks/github` --> validates signature --> processes push, PR, issue events --> can create threads with `source_type: "github-webhook"`
 
 ### MCP Tools (Agent-Side)
 
@@ -344,11 +379,11 @@ Agents inside sandboxes can call Fennec via MCP tools (`@fennec/mcp-server`):
 
 ### CLI
 
-`apps/cli` → REST calls to API server → creates threads, tasks, manages sessions
+`apps/cli` --> REST calls to API server --> creates threads, tasks, manages sessions
 
 ---
 
-## v3: Event-Driven Data Flow
+## Phase 12 Evolution (v3): Event-Driven Data Flow
 
 > Status: **Partially Implemented** (Phase 12 / E39 — Event-Driven Architecture)
 > The pg LISTEN/NOTIFY event bus is implemented in `packages/realtime/src/pg-notify.ts` with
@@ -367,10 +402,10 @@ v3 eliminates all polling loops. Services communicate through PostgreSQL notific
 | `turn_created`       | API Server       | Execution Engine          | New `thread_turn` inserted with status=pending |
 | `turn_retry`         | Execution Engine | Execution Engine          | Turn fails and is eligible for retry           |
 | `task_queued`        | API Server       | Worker Process            | New task inserted with status=queued           |
-| `task_unblocked`     | Worker Process   | Worker Process            | Task dependency resolved → eligible to run     |
+| `task_unblocked`     | Worker Process   | Worker Process            | Task dependency resolved --> eligible to run   |
 | `execution_complete` | Execution Engine | API Server, Worker        | ExecutionContext reaches terminal state        |
 | `execution_event`    | Execution Engine | API Server (WebSocket)    | Streaming agent output events                  |
-| `sandbox_lifecycle`  | Sandbox Manager  | Execution Engine          | Sandbox status transitions (booting→running)   |
+| `sandbox_lifecycle`  | Sandbox Manager  | Execution Engine          | Sandbox status transitions (booting-->running) |
 | `cost_recorded`      | Worker Process   | API Server (budget check) | New cost_event inserted                        |
 | `budget_exceeded`    | API Server       | Execution Engine          | Workspace spend limit hit                      |
 
@@ -382,21 +417,21 @@ v3 eliminates all polling loops. Services communicate through PostgreSQL notific
 
 ```
 User sends message
-    │
-    ▼
+    |
+    v
 POST /api/conversations/:id/dispatch
 API Server:
   1. INSERT conversation_message (role=user)
   2. INSERT thread_turn (status=pending)
-  3. UPDATE conversation status → working
+  3. UPDATE conversation status -> working
   4. SELECT pg_notify('turn_created', json_build_object(
        'turnId', turn.id,
        'conversationId', conversation.id,
        'workspaceId', workspace.id
      ))
-    │
-    ▼ (no polling — immediate push via pg notify)
-    │
+    |
+    v (no polling -- immediate push via pg notify)
+    |
 Execution Engine (LISTEN turn_created):
   1. Receive notification
   2. Check workspace concurrency (< 2 turns)
@@ -404,24 +439,24 @@ Execution Engine (LISTEN turn_created):
   4. Provision/resume sandbox
   5. Compile context (context pipeline)
   6. POST /execute to daemon gateway
-  7. Stream ExecutionEvents → INSERT event_log rows
+  7. Stream ExecutionEvents -> INSERT event_log rows
   8. Each event_log INSERT fires SELECT pg_notify('execution_event', ...)
-    │
-    ▼
+    |
+    v
 API Server (LISTEN execution_event):
-  1. broadcastAgentOutput() → WebSocket → Browser
-    │
-    ▼ (turn complete)
-    │
+  1. broadcastAgentOutput() -> WebSocket -> Browser
+    |
+    v (turn complete)
+    |
 Execution Engine (on turn_complete event):
   1. UPDATE thread_turn SET status=completed
   2. pg_notify('execution_complete', ...)
-    │
-    ▼
+    |
+    v
 Worker Process (LISTEN execution_complete):
   1. Record cost attribution
-  2. Check for queued messages → pg_notify('turn_created') if found
-  3. Transition conversation status → awaiting_input if no queue
+  2. Check for queued messages -> pg_notify('turn_created') if found
+  3. Transition conversation status -> awaiting_input if no queue
 ```
 
 ### Event-Driven Queue Processing
@@ -432,25 +467,25 @@ Worker Process (LISTEN execution_complete):
 
 ```
 Task created or dependency resolved
-    │
-    ▼
+    |
+    v
 API Server / Worker:
   INSERT task (status=queued)  OR  UPDATE dependent_task.status = queued
   SELECT pg_notify('task_queued', json_build_object('taskId', id, ...))
-    │
-    ▼ (immediate)
-    │
+    |
+    v (immediate)
+    |
 Worker Process (LISTEN task_queued):
   1. Check workspace task concurrency and rate limits
   2. Claim task: UPDATE task SET status=running FOR UPDATE SKIP LOCKED
   3. Build task execution request
   4. POST to Execution Engine: POST /api/internal/execute-task
-    │
-    ▼
+    |
+    v
 Execution Engine handles task the same as a conversation turn
 (same sandbox provisioning, daemon gateway, event streaming)
-    │
-    ▼
+    |
+    v
 On completion: Worker cascades to dependent tasks via pg_notify('task_unblocked')
 ```
 
@@ -461,7 +496,7 @@ On completion: Worker cascades to dependent tasks via pg_notify('task_unblocked'
 **v3 (target):** WebSocket sends typed invalidation hints. Frontend invalidates only the affected cache keys.
 
 ```typescript
-// v3 WebSocket event — instead of full thread data, just invalidation signal
+// v3 WebSocket event -- instead of full thread data, just invalidation signal
 interface CacheInvalidationEvent {
   type: "cache_invalidation";
   targets: CacheInvalidationTarget[];
@@ -489,73 +524,41 @@ interface CacheInvalidationTarget {
 
 ```
 User message
-    │
-    ▼
+    |
+    v
 API Server: write conversation_message, fire turn_created notify
-    │
-    ▼ pg LISTEN/NOTIFY (no polling)
-    │
+    |
+    v pg LISTEN/NOTIFY (no polling)
+    |
 Execution Engine: claim turn, provision sandbox
-    │
-    ▼
+    |
+    v
 Context Pipeline (new package @fennec/context):
-  Stage 1: Gather  — collect raw context from all sources
-  Stage 2: Rank    — score and prioritize by relevance
-  Stage 3: Compress— summarize low-priority content
-  Stage 4: Format  — assemble into structured systemPrompt
-  Stage 5: Budget  — enforce token limits, truncate if needed
-    │
-    ▼
+  Stage 1: Gather   -- collect raw context from all sources
+  Stage 2: Rank     -- score and prioritize by relevance
+  Stage 3: Compress -- summarize low-priority content
+  Stage 4: Format   -- assemble into structured systemPrompt
+  Stage 5: Budget   -- enforce token limits, truncate if needed
+    |
+    v
 Daemon Gateway Service: POST /execute {ExecutionRequest}
-    │
-    ▼
+    |
+    v
 Sandbox: agent CLI process (claude / gemini / openai-agents / custom)
-    │
-    ▼ stream stdout
-    │
-Daemon Gateway: adapter.parseOutput() → ExecutionEvent
-    │
-    ▼ SSE stream back to Execution Engine
-    │
+    |
+    v stream stdout
+    |
+Daemon Gateway: adapter.parseOutput() -> ExecutionEvent
+    |
+    v SSE stream back to Execution Engine
+    |
 Execution Engine: INSERT event_log + pg_notify('execution_event')
-    │
-    ▼
-API Server: LISTEN execution_event → broadcastAgentOutput → WebSocket
-    │
-    ▼
+    |
+    v
+API Server: LISTEN execution_event -> broadcastAgentOutput -> WebSocket
+    |
+    v
 Browser: receives agent_output WebSocket event
-  → No polling — pure push
-  → cache_invalidation event triggers targeted React Query invalidation
-```
-
-All agent output is normalized into `ClaudeMessage` format (defined in `packages/daemon/src/shared.ts`):
-
-```typescript
-type ClaudeMessage =
-  | { type: "system"; subtype: "init"; session_id: string; tools: string[] }
-  | { type: "assistant"; message: MessageParam; session_id: string }
-  | { type: "user"; message: MessageParam; session_id: string }
-  | {
-      type: "result";
-      subtype: "success";
-      is_error: boolean;
-      result: string;
-      total_cost_usd?: number;
-    }
-  | { type: "result"; subtype: "error_max_turns" }
-  | { type: "result"; subtype: "error_during_execution"; error: string }
-  | { type: "custom-stop"; duration_ms: number }
-  | { type: "custom-error"; duration_ms: number; error_info?: string };
-```
-
-Messages are batched into `DaemonEventAPIBody`:
-
-```typescript
-interface DaemonEventAPIBody {
-  threadId: string;
-  threadChatId: string; // turn ID (UUID) or task ID
-  messages: ClaudeMessage[];
-  timezone: string;
-  messageId?: string;
-}
+  -> No polling -- pure push
+  -> cache_invalidation event triggers targeted React Query invalidation
 ```

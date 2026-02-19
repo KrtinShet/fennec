@@ -1,94 +1,93 @@
-# Context Compilation Pipeline
+# 08 — Context Compilation Pipeline
 
-> Phase 12 / E42 — Context Compilation Pipeline
 > How agent context is assembled, ranked, compressed, formatted, and budget-capped before each agent turn.
-> Status: **Partially Implemented** (SPR-22)
-> The worker process (`apps/worker/src/jobs/context-compiler.ts`) handles context compilation
-> via pg NOTIFY dispatch. The full 5-stage pipeline with ranking and compression is planned;
-> currently uses the v2 `compileContext()` approach within the worker process.
+>
+> Package: `@fennec/context` (planned). Worker: `apps/worker/src/jobs/context-compiler.ts`.
 
 ---
 
-## Overview and Motivation
+## Current Implementation (v2)
 
-Every agent turn begins with a system prompt that tells the agent who it is, what it knows, and what it's supposed to do. In v2, this is assembled by a single `compileContext()` function that naively concatenates sections in priority order until the token budget runs out.
+In v2, context is assembled by a single `compileContext()` function that naively concatenates sections in priority order until the token budget runs out. The worker process handles context compilation via pg NOTIFY dispatch, using this `compileContext()` approach.
 
-This approach has several problems:
+### Known Limitations
 
 - **No relevance ranking** — all knowledge documents are treated equally regardless of relevance to the current task
 - **No compression** — low-priority content is simply dropped rather than summarized
 - **No caching** — the full pipeline re-runs every turn, even when context hasn't changed
-- **No observability** — there's no way to know why an agent received (or didn't receive) certain context
-- **Hard-coded budget** — 8000 token budget doesn't account for model context window size or task complexity
-
-The Context Compilation Pipeline (Phase 12 / E42) is a standalone `@fennec/context` package that replaces `compileContext()` with a 5-stage pipeline: **Gather → Rank → Compress → Format → Budget**.
+- **No observability** — there is no way to know why an agent received (or did not receive) certain context
+- **Hard-coded budget** — 8000 token budget does not account for model context window size or task complexity
 
 ---
 
-## 5-Stage Pipeline
+## Phase 12 Evolution (v3): 5-Stage Pipeline
+
+> Status: **Partially Implemented** (Phase 12 / E42 — Context Compilation Pipeline, SPR-22)
+
+The Context Compilation Pipeline replaces `compileContext()` with a standalone `@fennec/context` package implementing five stages: **Gather, Rank, Compress, Format, Budget**.
 
 ```
 ExecutionRequest
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Stage 1: GATHER                                                         │
-│  Collect raw context items from all sources:                             │
-│  - Conversation history (thread messages)                                │
-│  - Task details (title, description, acceptance criteria)                │
-│  - Workspace settings (persona, skills, knowledge docs)                  │
-│  - Project context (name, description, repositories)                     │
-│  - Sprint context (active sprint, goal)                                  │
-│  - Codebase snippets (from semantic search, optional)                    │
-│  - MCP tool manifests                                                    │
-│  Output: GatheredContext (raw, unranked items)                           │
-└─────────────────────────────────────────────────────────────────────────┘
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Stage 2: RANK                                                           │
-│  Score each context item by relevance to the current turn:              │
-│  - Recency score (recent messages > old messages)                        │
-│  - Semantic similarity to user prompt (TF-IDF or embedding-based)       │
-│  - Priority weight (task AC > project context > workspace knowledge)     │
-│  - User preference signals (explicitly requested context)                │
-│  Output: RankedContext (items with scores, sorted desc)                  │
-└─────────────────────────────────────────────────────────────────────────┘
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Stage 3: COMPRESS                                                       │
-│  Reduce token count while preserving information density:               │
-│  - Summarize low-scoring conversation history (keep full recent N turns) │
-│  - Truncate knowledge documents to relevant excerpts                     │
-│  - Condense project/sprint context to key fields only                   │
-│  - Remove duplicate information across sources                          │
-│  Output: CompressedContext (items with reduced token estimates)          │
-└─────────────────────────────────────────────────────────────────────────┘
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Stage 4: FORMAT                                                         │
-│  Assemble into the final system prompt structure:                        │
-│  - Apply section templates (identity, task, context, instructions)       │
-│  - Inject XML tags or markdown headers per agent requirements            │
-│  - Interleave conversation history in correct message roles              │
-│  - Write MCP config and tool manifests                                   │
-│  Output: FormattedContext (structured prompt ready for token check)      │
-└─────────────────────────────────────────────────────────────────────────┘
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Stage 5: BUDGET                                                         │
-│  Enforce token limits and produce the final context object:             │
-│  - Count tokens (tiktoken or model-specific tokenizer)                   │
-│  - If over budget: iteratively drop lowest-scoring items and reformat    │
-│  - Record what was included vs excluded (for observability)              │
-│  - Validate minimum required context is present (error if not)           │
-│  Output: CompiledContext (final system prompt + metadata)                │
-└─────────────────────────────────────────────────────────────────────────┘
-    │
-    ▼
+    |
+    v
++-----------------------------------------------------------------------+
+|  Stage 1: GATHER                                                      |
+|  Collect raw context items from all sources:                          |
+|  - Conversation history (thread messages)                             |
+|  - Task details (title, description, acceptance criteria)             |
+|  - Workspace settings (persona, skills, knowledge docs)               |
+|  - Project context (name, description, repositories)                  |
+|  - Sprint context (active sprint, goal)                               |
+|  - Codebase snippets (from semantic search, optional)                 |
+|  - MCP tool manifests                                                 |
+|  Output: GatheredContext (raw, unranked items)                        |
++-----------------------------------------------------------------------+
+    |
+    v
++-----------------------------------------------------------------------+
+|  Stage 2: RANK                                                        |
+|  Score each context item by relevance to the current turn:            |
+|  - Recency score (recent messages > old messages)                     |
+|  - Semantic similarity to user prompt (TF-IDF or embedding-based)     |
+|  - Priority weight (task AC > project context > workspace knowledge)  |
+|  - User preference signals (explicitly requested context)             |
+|  Output: RankedContext (items with scores, sorted desc)               |
++-----------------------------------------------------------------------+
+    |
+    v
++-----------------------------------------------------------------------+
+|  Stage 3: COMPRESS                                                    |
+|  Reduce token count while preserving information density:             |
+|  - Summarize low-scoring conversation history (keep full recent N)    |
+|  - Truncate knowledge documents to relevant excerpts                  |
+|  - Condense project/sprint context to key fields only                 |
+|  - Remove duplicate information across sources                        |
+|  Output: CompressedContext (items with reduced token estimates)        |
++-----------------------------------------------------------------------+
+    |
+    v
++-----------------------------------------------------------------------+
+|  Stage 4: FORMAT                                                      |
+|  Assemble into the final system prompt structure:                     |
+|  - Apply section templates (identity, task, context, instructions)    |
+|  - Inject XML tags or markdown headers per agent requirements         |
+|  - Interleave conversation history in correct message roles           |
+|  - Write MCP config and tool manifests                                |
+|  Output: FormattedContext (structured prompt ready for token check)   |
++-----------------------------------------------------------------------+
+    |
+    v
++-----------------------------------------------------------------------+
+|  Stage 5: BUDGET                                                      |
+|  Enforce token limits and produce the final context object:           |
+|  - Count tokens (tiktoken or model-specific tokenizer)                |
+|  - If over budget: iteratively drop lowest-scoring items and reformat |
+|  - Record what was included vs excluded (for observability)           |
+|  - Validate minimum required context is present (error if not)        |
+|  Output: CompiledContext (final system prompt + metadata)             |
++-----------------------------------------------------------------------+
+    |
+    v
 ExecutionRequest.systemPrompt + ExecutionRequest.contextMetadata
 ```
 
@@ -155,7 +154,7 @@ interface RankedContext extends GatheredContext {
 }
 
 interface RankedContextItem extends ContextItem {
-  score: number; // 0.0 – 1.0 (higher = more relevant)
+  score: number; // 0.0 - 1.0 (higher = more relevant)
   scoreBreakdown: {
     recency: number;
     semantic: number;
@@ -331,19 +330,10 @@ Pipeline behavior is configurable at three levels (most specific wins):
 
 ```typescript
 interface PipelineConfig {
-  // Token budgets
   budgets: TokenBudgetConfig;
-
-  // Stage weights and thresholds
   ranking: RankingConfig;
-
-  // Compression thresholds
   compression: CompressionConfig;
-
-  // Format templates
   format: FormatConfig;
-
-  // Caching
   cache: CacheConfig;
 }
 
@@ -379,56 +369,12 @@ interface ProjectPipelineOverrides {
 
 ```typescript
 interface AgentPipelineOverrides {
-  // Override for specific agent type, e.g. Gemini has different context window
-  budgets?: Partial<TokenBudgetConfig>;
+  budgets?: Partial<TokenBudgetConfig>; // e.g. Gemini has different context window
   format?: Partial<FormatConfig>; // Override format template
 }
 ```
 
-**Resolution order:** Agent override → Project override → Workspace default → Global default
-
----
-
-## Metrics and Quality Measurement
-
-Each pipeline run produces metrics stored in `event_log`:
-
-```typescript
-interface PipelineMetrics {
-  // Timing
-  totalDurationMs: number;
-  stageDurations: {
-    gather: number;
-    rank: number;
-    compress: number;
-    format: number;
-    budget: number;
-  };
-
-  // Throughput
-  itemsGathered: number;
-  itemsIncluded: number;
-  itemsExcluded: number;
-  itemsCompressed: number;
-
-  // Quality
-  tokenCount: number;
-  budgetUtilizationPercent: number;
-  compressionRatio: number;
-  averageItemScore: number;
-
-  // Cache
-  cacheHit: boolean;
-  cacheKey?: string;
-}
-```
-
-These metrics can be aggregated to answer:
-
-- "How often is the context budget fully utilized?"
-- "Which sources are most frequently excluded?"
-- "How much time is spent in each stage per workspace?"
-- "Does higher average item score correlate with better agent output quality?"
+**Resolution order:** Agent override > Project override > Workspace default > Global default
 
 ---
 
@@ -491,6 +437,49 @@ Cache backend: Redis (falls back to in-memory Map for local dev).
 
 ---
 
+## Metrics and Quality Measurement
+
+Each pipeline run produces metrics stored in `event_log`:
+
+```typescript
+interface PipelineMetrics {
+  // Timing
+  totalDurationMs: number;
+  stageDurations: {
+    gather: number;
+    rank: number;
+    compress: number;
+    format: number;
+    budget: number;
+  };
+
+  // Throughput
+  itemsGathered: number;
+  itemsIncluded: number;
+  itemsExcluded: number;
+  itemsCompressed: number;
+
+  // Quality
+  tokenCount: number;
+  budgetUtilizationPercent: number;
+  compressionRatio: number;
+  averageItemScore: number;
+
+  // Cache
+  cacheHit: boolean;
+  cacheKey?: string;
+}
+```
+
+These metrics can be aggregated to answer:
+
+- "How often is the context budget fully utilized?"
+- "Which sources are most frequently excluded?"
+- "How much time is spent in each stage per workspace?"
+- "Does higher average item score correlate with better agent output quality?"
+
+---
+
 ## A/B Testing Hooks
 
 The pipeline supports A/B testing of ranking weights and compression strategies:
@@ -498,7 +487,7 @@ The pipeline supports A/B testing of ranking weights and compression strategies:
 ```typescript
 interface PipelineExperiment {
   experimentId: string;
-  allocation: number; // 0.0 – 1.0 (fraction of traffic)
+  allocation: number; // 0.0 - 1.0 (fraction of traffic)
   overrides: Partial<PipelineConfig>;
 }
 

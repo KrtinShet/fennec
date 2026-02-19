@@ -1,17 +1,19 @@
-# Observability
+# 10. Observability
 
-> Phase 12 / E45 — First-Class Observability
-> How Fennec instruments, traces, and monitors the entire execution pipeline.
-> Status: **Partially Implemented** (SPR-23)
+> Full observability stack: tracing, metrics, dashboards, alerting, and logging.
+> Status: **Partially Implemented** (SPR-23 / E45)
 > E45-S01 (OpenTelemetry Setup) is complete. Grafana dashboards and alerting rules
-> are provisioned at `containers/grafana/`. The telemetry SDK setup and dashboard
-> definitions are in place; full trace propagation across all 3 processes is in progress.
+> are provisioned at `containers/grafana/`. Full trace propagation across all 3 processes is in progress.
 
 ---
 
 ## Overview
 
-In v2, diagnosing a slow or failing agent turn requires reading raw database records and log files. There is no unified view of where time is spent, which tools are called, or what a turn costs.
+### Current Implementation (v2)
+
+Diagnosing a slow or failing agent turn requires reading raw database records and log files. There is no unified view of where time is spent, which tools are called, or what a turn costs.
+
+### Phase 12 Evolution (v3)
 
 v3 adds first-class observability through OpenTelemetry: every agent turn produces a structured trace with spans covering sandbox provisioning, context compilation, daemon communication, and tool execution. Metrics are exported to Prometheus. Dashboards in Grafana give operators a live view of system health and cost attribution.
 
@@ -397,6 +399,39 @@ Full tracing of every request is expensive at scale. v3 uses a tiered sampling s
 | Internal process-to-process calls | 1%          | Reduce noise from internal traffic |
 
 Sampling decisions are made at the root span in the API Server and propagated through all downstream processes via the `tracestate` header.
+
+---
+
+## Logging Strategy
+
+All three processes use the same structured JSON log format for aggregation:
+
+```json
+{
+  "level": "info",
+  "process": "api-server|execution-engine|worker",
+  "traceId": "uuid",
+  "timestamp": "2026-02-19T12:00:00.000Z",
+  "message": "Task queued",
+  "data": { "taskId": "uuid", "workspaceId": "uuid" }
+}
+```
+
+The `process` field identifies the source. The `traceId` propagates across process boundaries via pg NOTIFY payloads, enabling end-to-end request tracing.
+
+### Trace ID Propagation in Logs
+
+1. API Server generates a `traceId` on incoming user requests.
+2. When the API Server sends a pg NOTIFY, it includes the `traceId` in the payload.
+3. The Execution Engine and Worker extract the `traceId` and include it in all subsequent log entries and downstream NOTIFY payloads.
+
+All inter-service calls include a trace ID for correlation:
+
+- **HTTP**: `X-Trace-Id` header
+- **pg NOTIFY**: `traceId` field in the JSON payload
+- **Structured logs**: `traceId` field in all JSON log lines
+
+The trace ID is generated at the API server ingress (if not already present in the incoming request) and propagated through all downstream calls.
 
 ---
 

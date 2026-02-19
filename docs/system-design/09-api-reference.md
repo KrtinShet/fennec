@@ -1,13 +1,18 @@
-# API Contracts
+# 09 — API Reference
 
-> REST API surface, daemon message protocol, MCP server tools, and CLI API.
+> All API surface area: REST routes, daemon message protocol, MCP tools, WebSocket protocol, and response formats.
+>
 > Primary sources: `apps/api/src/routes/`, `packages/mcp-server/src/`, `packages/daemon/`
+
+---
 
 ## API Architecture
 
-Fennec v2 uses a **Hono.js REST API** server running on port 3001. The Next.js frontend on port 3000 proxies `/api/*` requests to the API server.
+Fennec v2 uses a **Hono.js REST API** server running on port 8889. The Next.js frontend on port 3000 proxies `/api/*` requests to the API server.
 
 Route files live in `apps/api/src/routes/`. Each route delegates to a service in `apps/api/src/services/` for business logic.
+
+---
 
 ## Authentication Patterns
 
@@ -18,11 +23,32 @@ Route files live in `apps/api/src/routes/`. Each route delegates to a service in
 | Webhook        | HMAC-SHA256 signature                            | `POST /webhooks/github`                               |
 | Session cookie | `better-auth.session_token` via `authMiddleware` | All other routes                                      |
 
-See [auth-flow.md](./auth-flow.md) for details.
+See [07-authentication.md](./07-authentication.md) for full details.
+
+---
+
+## Response Format
+
+All API responses follow a consistent envelope:
+
+```typescript
+// Success
+{ data: T }
+{ data: T, message: string }
+
+// Error
+{ error: { code: string, message: string } }
+```
+
+Common error codes: `UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION_ERROR`, `FORBIDDEN`, `SERVER_ERROR`.
+
+---
 
 ## REST API Routes
 
-### Health & Monitoring
+### Public Routes (No Auth)
+
+#### Health & Monitoring
 
 | Method | Path           | Description      |
 | ------ | -------------- | ---------------- |
@@ -30,7 +56,35 @@ See [auth-flow.md](./auth-flow.md) for details.
 | GET    | `/api/ready`   | Readiness check  |
 | GET    | `/api/metrics` | Metrics endpoint |
 
-### Workspaces
+#### CLI Auth
+
+| Method | Path            | Auth   | Description             |
+| ------ | --------------- | ------ | ----------------------- |
+| GET    | `/api/auth/cli` | Cookie | Browser-based CLI login |
+
+### Daemon Token Routes
+
+#### Daemon Event
+
+| Method | Path                | Auth             | Description            |
+| ------ | ------------------- | ---------------- | ---------------------- |
+| POST   | `/api/daemon-event` | `X-Daemon-Token` | Receive agent messages |
+
+### Webhook Routes
+
+#### GitHub Webhooks
+
+| Method | Path                   | Auth           | Description                 |
+| ------ | ---------------------- | -------------- | --------------------------- |
+| POST   | `/api/webhooks/github` | HMAC signature | GitHub App webhook receiver |
+
+Handles: PR events, comment events (mentions), check run events. Creates threads from `@fennec` mentions and triggers workflow automations.
+
+### Session-Authenticated Routes
+
+All routes below require a valid `better-auth.session_token` cookie.
+
+#### Workspaces
 
 | Method | Path                               | Description            |
 | ------ | ---------------------------------- | ---------------------- |
@@ -44,7 +98,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | PUT    | `/api/workspaces/:id/members/:mid` | Update member role     |
 | DELETE | `/api/workspaces/:id/members/:mid` | Remove member          |
 
-### Projects
+#### Projects
 
 | Method | Path                            | Description       |
 | ------ | ------------------------------- | ----------------- |
@@ -55,7 +109,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | DELETE | `/api/projects/:id`             | Delete project    |
 | POST   | `/api/projects/:id/archive`     | Archive project   |
 
-### Threads
+#### Threads
 
 | Method | Path                                           | Description                             |
 | ------ | ---------------------------------------------- | --------------------------------------- |
@@ -70,7 +124,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | GET    | `/api/threads/:id/messages`                    | Get thread messages                     |
 | POST   | `/api/threads/:id/messages`                    | Create message                          |
 | GET    | `/api/threads/:id/turns`                       | Get thread turns                        |
-| POST   | `/api/threads/:id/dispatch`                    | Send message & dispatch to agent        |
+| POST   | `/api/threads/:id/dispatch`                    | Send message and dispatch to agent      |
 | POST   | `/api/threads/:id/stop`                        | Stop running agent                      |
 | POST   | `/api/threads/:id/complete`                    | Mark thread complete                    |
 | POST   | `/api/threads/:id/reopen`                      | Reopen completed thread                 |
@@ -78,7 +132,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | POST   | `/api/projects/:pid/threads/:id/messages/sync` | Sync messages (project-scoped)          |
 | GET    | `/api/projects/:pid/threads/:id/session`       | Get session data                        |
 
-### Thread Locking
+#### Thread Locking
 
 | Method | Path                                  | Description                      |
 | ------ | ------------------------------------- | -------------------------------- |
@@ -87,7 +141,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | GET    | `/api/threads/:id/lock`               | Get lock status                  |
 | GET    | `/api/projects/:pid/threads/:id/lock` | Get lock status (project-scoped) |
 
-### Thread GitHub Integration
+#### Thread GitHub Integration
 
 | Method | Path                          | Description     |
 | ------ | ----------------------------- | --------------- |
@@ -95,7 +149,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | GET    | `/api/threads/:id/prs`        | List PRs        |
 | GET    | `/api/threads/:id/check-runs` | List check runs |
 
-### Tasks
+#### Tasks
 
 | Method | Path                                  | Description                                 |
 | ------ | ------------------------------------- | ------------------------------------------- |
@@ -107,7 +161,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | POST   | `/api/projects/:pid/tasks/:id/assign` | Assign task                                 |
 | POST   | `/api/projects/:pid/tasks/:id/retry`  | Retry failed task                           |
 
-### Sprints
+#### Sprints
 
 | Method | Path                                      | Description         |
 | ------ | ----------------------------------------- | ------------------- |
@@ -120,7 +174,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | POST   | `/api/projects/:pid/sprints/:id/start`    | Start sprint        |
 | POST   | `/api/projects/:pid/sprints/:id/complete` | Complete sprint     |
 
-### Credentials
+#### Credentials
 
 | Method | Path                               | Description       |
 | ------ | ---------------------------------- | ----------------- |
@@ -129,7 +183,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | PUT    | `/api/credentials/:id`             | Update credential |
 | DELETE | `/api/credentials/:id`             | Delete credential |
 
-### Settings
+#### Settings
 
 | Method | Path                                 | Description           |
 | ------ | ------------------------------------ | --------------------- |
@@ -139,7 +193,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | PUT    | `/api/workspaces/:wid/settings/:key` | Update single setting |
 | DELETE | `/api/workspaces/:wid/settings/:key` | Delete setting        |
 
-### Knowledge Base
+#### Knowledge Base
 
 | Method | Path                                          | Description      |
 | ------ | --------------------------------------------- | ---------------- |
@@ -150,7 +204,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | PUT    | `/api/workspaces/:wid/knowledge/:id`          | Update document  |
 | DELETE | `/api/workspaces/:wid/knowledge/:id`          | Delete document  |
 
-### Environment Variables
+#### Environment Variables
 
 | Method | Path                         | Description    |
 | ------ | ---------------------------- | -------------- |
@@ -159,7 +213,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | PUT    | `/api/env/:id`               | Update env var |
 | DELETE | `/api/env/:id`               | Delete env var |
 
-### Sandbox Management
+#### Sandbox Management
 
 | Method | Path                                  | Description          |
 | ------ | ------------------------------------- | -------------------- |
@@ -169,7 +223,7 @@ See [auth-flow.md](./auth-flow.md) for details.
 | GET    | `/api/threads/:tid/sandbox/env`       | Get sandbox env vars |
 | POST   | `/api/threads/:tid/sandbox/keepalive` | Keepalive heartbeat  |
 
-### Other Routes
+#### Other Routes
 
 | File              | Path prefix | Description                  |
 | ----------------- | ----------- | ---------------------------- |
@@ -194,21 +248,9 @@ See [auth-flow.md](./auth-flow.md) for details.
 | `thread-queue.ts` | `/api/...`  | Thread queue management      |
 | `webhook-flow.ts` | `/api/...`  | Webhook-triggered flows      |
 
-### GitHub Webhooks
+---
 
-| Method | Path                   | Auth           | Description                 |
-| ------ | ---------------------- | -------------- | --------------------------- |
-| POST   | `/api/webhooks/github` | HMAC signature | GitHub App webhook receiver |
-
-Handles: PR events, comment events (mentions), check run events. Creates threads from `@fennec` mentions and triggers workflow automations.
-
-### CLI Auth
-
-| Method | Path            | Auth   | Description             |
-| ------ | --------------- | ------ | ----------------------- |
-| GET    | `/api/auth/cli` | Cookie | Browser-based CLI login |
-
-### CLI API (ORPC)
+## CLI API (ORPC)
 
 File: `apps/api/src/routes/cli.ts`
 
@@ -221,6 +263,8 @@ The ORPC router defines handlers for:
 - `tasks.{list, show}` — task queries
 - `session.{lock, unlock, status, pull, push, sync}` — session management
 - `dashboard.overview` — project overview
+
+---
 
 ## Daemon Event API
 
@@ -242,11 +286,13 @@ Features:
 
 - **Idempotency**: If `messageId` is provided, checks for duplicate delivery within 5 minutes
 - **Realtime broadcast**: After DB insert, broadcasts agent output, status changes, and turn completions via WebSocket
-- **Fire-and-forget**: Broadcast errors are logged but don't fail the request
+- **Fire-and-forget**: Broadcast errors are logged but do not fail the request
+
+---
 
 ## Daemon Message Protocol
 
-### Unix Socket Messages (Server → Daemon)
+### Unix Socket Messages (Server to Daemon)
 
 ```typescript
 // Start agent
@@ -266,7 +312,7 @@ Features:
 { type: "ping" }
 ```
 
-### Agent Output Messages (Daemon → Server)
+### Agent Output Messages (Daemon to Server)
 
 ```typescript
 // System init
@@ -295,6 +341,8 @@ Features:
 { type: "custom-error"; session_id: null; duration_ms: number; error_info?: string }
 ```
 
+---
+
 ## MCP Server Tools
 
 Package: `packages/mcp-server/`
@@ -311,20 +359,7 @@ Transport: stdio (runs inside sandbox, agent connects via MCP config)
 
 The MCP server authenticates using context injected at sandbox startup (daemon token, thread/project/workspace IDs).
 
-## Response Format
-
-All API responses follow a consistent envelope:
-
-```typescript
-// Success
-{ data: T }
-{ data: T, message: string }
-
-// Error
-{ error: { code: string, message: string } }
-```
-
-Common error codes: `UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION_ERROR`, `FORBIDDEN`, `SERVER_ERROR`.
+---
 
 ## WebSocket API
 
@@ -336,4 +371,4 @@ WebSocket endpoints for real-time communication:
 | `/api/ws/user`                         | User         | Thread/task/sprint updates |
 | `/api/ws/sandbox/:sandboxId/:provider` | Sandbox      | PTY terminal I/O           |
 
-Auth: `?token=<session_token>` query parameter. See [realtime-communication.md](./realtime-communication.md) for details.
+Auth: `?token=<session_token>` query parameter. See [05-realtime-communication.md](./05-realtime-communication.md) for details.

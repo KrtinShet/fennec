@@ -1,11 +1,11 @@
-# Architecture Overview
+# 01 — Architecture Overview
 
 > Fennec v2 — AI-native development operating system.
 > Last updated: 2026-02-20
 
 ---
 
-## System Architecture
+## System Topology
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -119,6 +119,24 @@ CLI (apps/cli):
 
 ---
 
+## Tech Stack Summary
+
+| Layer            | Technology                                               |
+| ---------------- | -------------------------------------------------------- |
+| Frontend         | Next.js 16, React 19, Tailwind CSS v4, Radix UI / shadcn |
+| State Management | TanStack React Query                                     |
+| Auth             | Better Auth (email/password + GitHub OAuth)              |
+| Backend          | Hono.js (all five services)                              |
+| Database         | PostgreSQL + Drizzle ORM                                 |
+| Realtime         | WebSocket (Hono WS adapter) + pg LISTEN/NOTIFY           |
+| Agent Execution  | Sandboxed (E2B / Docker / Daytona)                       |
+| CLI              | Commander + Ink                                          |
+| Testing          | Vitest (unit) + Playwright (E2E)                         |
+| Language         | TypeScript throughout                                    |
+| Monorepo         | pnpm workspaces + Turborepo                              |
+
+---
+
 ## Key Design Decisions
 
 ### 1. Separate API Server (Hono) instead of Next.js API Routes
@@ -151,7 +169,7 @@ Agents run inside isolated cloud sandboxes, not on the server:
 
 The daemon inside each sandbox (`@fennec/daemon`) acts as a bridge between the API and agent CLIs:
 
-- API sends commands via Unix socket (`/tmp/fennec-daemon.sock`) → Daemon spawns CLI → CLI output is buffered (1s debounce) and batched by `threadChatId` → POSTed to `/api/daemon-event`
+- API sends commands via Unix socket (`/tmp/fennec-daemon.sock`) --> Daemon spawns CLI --> CLI output is buffered (1s debounce) and batched by `threadChatId` --> POSTed to `/api/daemon-event`
 - Decouples agent execution from web server
 - Reliable message delivery with exponential backoff retry
 - 15-min idle watchdog per process
@@ -161,7 +179,7 @@ The daemon inside each sandbox (`@fennec/daemon`) acts as a bridge between the A
 
 Threads are where conversations become structured work:
 
-- Thread creation → sandbox boot → daemon start → agent spawn → message streaming → completion
+- Thread creation --> sandbox boot --> daemon start --> agent spawn --> message streaming --> completion
 - Multiple messages within a thread share the same sandbox and git branch
 - Thread status machine:
 
@@ -192,15 +210,15 @@ A thread can be worked on from the cloud (web app) or locally (CLI pull), but ne
 
 - `local` lock: acquired by `fennec session pull`, released by `fennec session push`
 - `cloud` lock: acquired by queue processor when dispatching to daemon, released on turn complete
-- Stale lock timeout: 24 hours with no activity → auto-expires
+- Stale lock timeout: 24 hours with no activity --> auto-expires
 - Prevents conflicts between local git changes and sandbox git state
 
 ### 8. Two Execution Paths
 
 Fennec supports two modes of agent execution:
 
-- **Turn-based (conversational)**: User sends a message in a thread → `TurnProcessor` claims the turn → sandbox boots → agent executes → output streams back → agent finishes → user can send follow-up. Polls every 2s, max 2 concurrent turns per workspace.
-- **Task-based (queue)**: Tasks created from thread proposals or manually → `ThreadQueueProcessor` claims tasks respecting priority and dependencies → provisions sandbox → builds prompt from task title/description/AC → agent executes → on completion, cascades to dependent tasks. Polls every 2s, max 3 concurrent tasks per workspace, rate-limited via token bucket (5 tokens/60s).
+- **Turn-based (conversational)**: User sends a message in a thread --> `TurnProcessor` claims the turn --> sandbox boots --> agent executes --> output streams back --> agent finishes --> user can send follow-up. Polls every 2s, max 2 concurrent turns per workspace.
+- **Task-based (queue)**: Tasks created from thread proposals or manually --> `ThreadQueueProcessor` claims tasks respecting priority and dependencies --> provisions sandbox --> builds prompt from task title/description/AC --> agent executes --> on completion, cascades to dependent tasks. Polls every 2s, max 3 concurrent tasks per workspace, rate-limited via token bucket (5 tokens/60s).
 
 Both paths use the same sandbox, daemon, and daemon-event infrastructure.
 
@@ -216,7 +234,7 @@ Route mounting order in `apps/api/src/index.ts` matters for auth:
 
 ---
 
-## Deployment Topology
+## Current Implementation (v2): Deployment Topology
 
 ```
 Host / VPS
@@ -270,7 +288,7 @@ For local development: `docker compose up -d` gives PostgreSQL + Redis. All five
 
 ---
 
-## Phase 12: v3 Architecture (In Progress)
+## Phase 12 Evolution (v3)
 
 > Status: **In Progress** (Phase 12, SPR-20 through SPR-24)
 > The 3-process split, event bus, agent protocol, and gateway are implemented. Context pipeline and full JWT migration are planned.

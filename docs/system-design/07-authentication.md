@@ -1,7 +1,10 @@
-# Authentication Flow
+# 07 — Authentication
 
-> How authentication works in Fennec v2.
+> How authentication works across the Fennec stack: web sessions, daemon tokens, WebSocket connections, CLI login, and the v3 JWT evolution.
+>
 > Primary sources: `packages/auth/src/index.ts`, `packages/auth/src/client.ts`, `apps/api/src/middleware/auth.ts`
+
+---
 
 ## Authentication Stack
 
@@ -20,8 +23,7 @@ emailAndPassword: {
 }
 ```
 
-- Standard email/password sign-up and sign-in
-- No magic link, no email verification flow (yet)
+Standard email/password sign-up and sign-in. No magic link or email verification flow (yet).
 
 ### 2. GitHub OAuth
 
@@ -35,8 +37,7 @@ socialProviders: {
 }
 ```
 
-- OAuth sign-in via GitHub
-- Scoped to email and basic user profile
+OAuth sign-in via GitHub, scoped to email and basic user profile.
 
 ## Auth Plugins
 
@@ -45,6 +46,8 @@ socialProviders: {
 | `bearer()` | Bearer token auth for API and WebSocket connections |
 
 No other plugins are configured — no `admin()`, `apiKey()`, `magicLink()`, or `stripe()`.
+
+---
 
 ## Session Management
 
@@ -55,15 +58,15 @@ session: {
 }
 ```
 
-Sessions stored in the `session` table with `token`, `expires_at`, `user_id`.
-
-The session cookie is named `better-auth.session_token`.
+Sessions are stored in the `session` table with `token`, `expires_at`, `user_id`. The session cookie is named `better-auth.session_token`.
 
 ## Trusted Origins
 
 ```typescript
 trustedOrigins: [process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"];
 ```
+
+---
 
 ## Server Configuration
 
@@ -95,9 +98,9 @@ export function createFennecAuthClient(baseURL?: string) {
 
 Used by the Next.js frontend via `better-auth/react` — provides `useSession()`, sign-in/sign-up functions, etc.
 
-## API Authentication Patterns
+---
 
-### Route Auth Matrix
+## Route Auth Matrix
 
 | Route Pattern               | Auth Mechanism    | Notes                                       |
 | --------------------------- | ----------------- | ------------------------------------------- |
@@ -110,7 +113,9 @@ Used by the Next.js frontend via `better-auth/react` — provides `useSession()`
 | `POST /api/webhooks/github` | Webhook signature | HMAC-SHA256 verification                    |
 | All other `/api/*` routes   | Session cookie    | Protected by `authMiddleware`               |
 
-### API Server Middleware (`authMiddleware`)
+---
+
+## API Server Middleware (`authMiddleware`)
 
 File: `apps/api/src/middleware/auth.ts`
 
@@ -145,9 +150,11 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
 });
 ```
 
-Key: the middleware extracts `userId` from the session and makes it available via `c.get("userId")` for all downstream route handlers.
+The middleware extracts `userId` from the session and makes it available via `c.get("userId")` for all downstream route handlers.
 
-### Daemon Token Auth
+---
+
+## Daemon Token Auth
 
 File: `apps/api/src/routes/daemon-event.ts`
 
@@ -165,14 +172,14 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 ```
 
-### GitHub Webhook Auth
+## GitHub Webhook Auth
 
 File: `apps/api/src/routes/github-webhook.ts`
 
 - Verifies `x-hub-signature-256` header using HMAC-SHA256 with `GITHUB_APP_WEBHOOK_SECRET`
 - Mounted before `authMiddleware` (no session required)
 
-### WebSocket Auth
+## WebSocket Auth
 
 File: `apps/api/src/lib/realtime.ts`
 
@@ -196,7 +203,7 @@ authValidator: async (token) => {
 
 Channel-level authorization checks workspace membership for thread and sandbox channels.
 
-### CLI Auth
+## CLI Auth
 
 File: `apps/api/src/routes/cli-auth.ts`
 
@@ -204,11 +211,13 @@ Browser-based CLI login flow:
 
 1. CLI starts a local HTTP server
 2. Opens browser to `GET /api/auth/cli?callback=<localhost_url>`
-3. If user has a valid session cookie → redirects to callback with token + userId
-4. If not → renders a Fennec-branded login page (email/password + GitHub OAuth)
-5. After login → redirects to callback URL with session token
+3. If user has a valid session cookie, redirects to callback with token + userId
+4. If not, renders a Fennec-branded login page (email/password + GitHub OAuth)
+5. After login, redirects to callback URL with session token
 
 The callback URL is validated to be a `localhost` or `127.0.0.1` address to prevent open redirect attacks.
+
+---
 
 ## Next.js Frontend Middleware
 
@@ -228,6 +237,8 @@ export function middleware(request: NextRequest) {
 }
 ```
 
+---
+
 ## Agent Credentials
 
 Stored in the `credential` table (workspace-scoped). These are API keys for AI providers used by agents in sandboxes:
@@ -239,21 +250,11 @@ Stored in the `credential` table (workspace-scoped). These are API keys for AI p
 
 Managed via `GET/POST /api/workspaces/:workspaceId/credentials`, `PUT/DELETE /api/credentials/:id`.
 
-These are separate from user authentication — they're workspace-level secrets injected into sandbox environments.
+These are separate from user authentication — they are workspace-level secrets injected into sandbox environments.
 
-## Environment Variables Required
+---
 
-| Variable                    | Purpose                           |
-| --------------------------- | --------------------------------- |
-| `DATABASE_URL`              | PostgreSQL connection string      |
-| `BETTER_AUTH_SECRET`        | Session encryption secret         |
-| `BETTER_AUTH_URL`           | Auth base URL (e.g. API server)   |
-| `GITHUB_CLIENT_ID`          | GitHub OAuth app client ID        |
-| `GITHUB_CLIENT_SECRET`      | GitHub OAuth app client secret    |
-| `DAEMON_SECRET`             | Shared secret for daemon → server |
-| `GITHUB_APP_WEBHOOK_SECRET` | GitHub webhook HMAC secret        |
-
-## Auth Mechanism Inventory (E44-S01 Audit)
+## Auth Mechanism Inventory
 
 | Mechanism       | Files                                                           | Token Format                                       | Validation Method                          | Revocation          | Scope Support |
 | --------------- | --------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ | ------------------- | ------------- |
@@ -263,7 +264,40 @@ These are separate from user authentication — they're workspace-level secrets 
 | CLI auth        | `apps/api/src/routes/cli-auth.ts`                               | Session token via browser redirect                 | Same as session cookie                     | Yes                 | No            |
 | GitHub webhook  | `apps/api/src/routes/github-webhook.ts`                         | `x-hub-signature-256` header                       | HMAC-SHA256 verification                   | N/A                 | N/A           |
 
-## Unified Token Schema (E44-S01)
+---
+
+## Environment Variables Required
+
+| Variable                    | Purpose                            |
+| --------------------------- | ---------------------------------- |
+| `DATABASE_URL`              | PostgreSQL connection string       |
+| `BETTER_AUTH_SECRET`        | Session encryption secret          |
+| `BETTER_AUTH_URL`           | Auth base URL (e.g. API server)    |
+| `GITHUB_CLIENT_ID`          | GitHub OAuth app client ID         |
+| `GITHUB_CLIENT_SECRET`      | GitHub OAuth app client secret     |
+| `DAEMON_SECRET`             | Shared secret for daemon to server |
+| `GITHUB_APP_WEBHOOK_SECRET` | GitHub webhook HMAC secret         |
+
+---
+
+## Phase 12 Evolution (v3): Unified JWT Auth
+
+> Status: **Partially Implemented** (Phase 12 / E44 — Unified Token-Based Auth)
+> E44-S01 is complete: token schema, issuance, and validation are implemented in `packages/auth/src/token.ts`
+> and `packages/db/src/schema/tokens.ts`. The JWT payload, scopes, and `tokens` table are live.
+> Full migration (Phases B and C below) is planned.
+
+### Current Problems
+
+v2 has three separate auth mechanisms with inconsistent semantics:
+
+1. **Session cookie** (`better-auth.session_token`) — for web browser sessions
+2. **X-Daemon-Token header** — static shared secret for daemon-to-server communication
+3. **WebSocket query param** — session token passed as `?token=` query string
+
+These mechanisms have different lifetimes, validation paths, and workspace scoping rules. Adding a new service type (CLI, MCP server, integration webhook) requires a new auth mechanism.
+
+### Unified Token Schema (E44-S01)
 
 JWT payload: `{ sub, iss: 'fennec', aud, iat, exp, jti, scope[], wid, typ }`
 
@@ -282,25 +316,6 @@ TTL per token type:
 - **webhook**: 90 days
 
 Token storage: `tokens` table (see `packages/db/src/schema/tokens.ts`). Raw tokens are SHA-256 hashed before storage; lookup is by hash.
-
----
-
-## v3: Unified JWT Auth
-
-> Status: **Partially Implemented** (Phase 12 / E44 — Unified Token-Based Auth)
-> E44-S01 is complete: token schema, issuance, and validation are implemented in `packages/auth/src/token.ts`
-> and `packages/db/src/schema/tokens.ts`. The JWT payload, scopes, and `tokens` table are live.
-> Full migration (Phases B and C below) is planned.
-
-### Current Problems
-
-v2 has three separate auth mechanisms with inconsistent semantics:
-
-1. **Session cookie** (`better-auth.session_token`) — for web browser sessions
-2. **X-Daemon-Token header** — static shared secret for daemon → server communication
-3. **WebSocket query param** — session token passed as `?token=` query string
-
-These mechanisms have different lifetimes, validation paths, and workspace scoping rules. Adding a new service type (CLI, MCP server, integration webhook) requires a new auth mechanism.
 
 ### Scoped JWT Design
 
@@ -324,11 +339,11 @@ interface FennecJWT {
 type FennecTokenScope =
   | "user:*" // Full user session (web browser)
   | "user:read" // Read-only user session
-  | "daemon:*" // Daemon gateway → API server communication
+  | "daemon:*" // Daemon gateway to API server communication
   | "cli:*" // CLI tool session
   | "cli:read" // CLI read-only
   | "webhook:github" // GitHub webhook delivery
-  | "mcp:*" // MCP server → Fennec API
+  | "mcp:*" // MCP server to Fennec API
   | "admin:*"; // Admin operations (internal only)
 ```
 
@@ -401,17 +416,17 @@ interface TokenResponse {
 }
 ```
 
-**Verify:** All middleware calls `verifyJwt(token)` inline — no round-trip to auth server
+**Verify:** All middleware calls `verifyJwt(token)` inline — no round-trip to auth server.
 
-**Refresh:** `POST /api/auth/token/refresh` — accepts refresh token, returns new access token
+**Refresh:** `POST /api/auth/token/refresh` — accepts refresh token, returns new access token.
 
-**Revoke:** `POST /api/auth/token/revoke` — adds JTI to Redis revocation set, TTL = token remaining lifetime
+**Revoke:** `POST /api/auth/token/revoke` — adds JTI to Redis revocation set, TTL = token remaining lifetime.
 
-**Introspect:** `GET /api/auth/token/introspect` — returns token claims (scope, expiry, subject) without revealing the secret
+**Introspect:** `GET /api/auth/token/introspect` — returns token claims (scope, expiry, subject) without revealing the secret.
 
-### Migration Path from Current Auth
+### Migration Path
 
-v3 auth is introduced alongside existing auth, then old mechanisms deprecated:
+v3 auth is introduced alongside existing auth, then old mechanisms are deprecated:
 
 **Phase A (SPR-23 E44-S01 to E44-S04):**
 

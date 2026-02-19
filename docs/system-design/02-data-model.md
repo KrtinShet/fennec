@@ -1,7 +1,7 @@
-# Database Schema
+# 02 — Data Model
 
 > Source of truth: `packages/db/src/schema/` (Drizzle ORM, PostgreSQL).
-> Last updated: 2026-02-17
+> Last updated: 2026-02-20
 
 All timestamps use `withTimezone: true`. All domain tables use UUIDs via `gen_random_uuid()`. Auth tables use text PKs (Better Auth convention).
 
@@ -207,7 +207,7 @@ The universal entry point. Conversations become structured work executed by agen
 | `sandbox_status`       | enum      | nullable                     | `provisioning` / `booting` / `running` / `paused` / `hibernated` / `stopped` / `error` |
 | `booting_substatus`    | text      | nullable                     | Detailed boot progress (e.g. "cloning repo")                                           |
 | `session_id`           | text      | nullable                     | Claude CLI session ID for `--resume`                                                   |
-| `daemon_token`         | text      | nullable                     | Auth token for daemon → API communication                                              |
+| `daemon_token`         | text      | nullable                     | Auth token for daemon -> API communication                                             |
 | `locked_by`            | text      | FK -> user (SET NULL)        | Lock owner (user ID or task ID)                                                        |
 | `lock_type`            | enum      | nullable                     | `local` / `cloud`                                                                      |
 | `locked_at`            | timestamp | nullable                     |                                                                                        |
@@ -454,9 +454,7 @@ These tables support supplementary features and follow the same design patterns 
 
 ---
 
-## Future Tables
-
-The following schema additions are planned but not yet built:
+## Future Tables (Planned)
 
 ### GitHub Integration
 
@@ -478,10 +476,13 @@ The following schema additions are planned but not yet built:
 
 ---
 
-## v3: Schema Evolution
+## Phase 12 Evolution (v3): Schema Changes
 
 > Status: Planned (Phase 12 / E38 — Thread & Execution Context Separation)
-> This section describes new tables and migrations planned for Phase 12.
+
+### Motivation
+
+The v2 `thread` table conflates conversation state (title, messages, status) with execution state (sandbox, session, daemon token, lock). v3 separates these concerns into distinct tables for cleaner queries, independent lifecycle management, and better scalability.
 
 ### New Tables
 
@@ -506,7 +507,7 @@ Replaces the conversation-state portion of `thread`. Owns the user-visible chat 
 
 **Indexes:** `workspace_id`, `project_id`, `status`
 
-Note: `thread` table is not dropped — it's migrated. v3 introduces `conversation` as the new name, and `thread` becomes a view or alias during the transition period.
+Note: `thread` table is not dropped — it is migrated. v3 introduces `conversation` as the new name, and `thread` becomes a view or alias during the transition period.
 
 #### `execution_context`
 
@@ -577,17 +578,15 @@ Append-only audit log of all system events (pg LISTEN/NOTIFY audit trail). Enabl
 
 Note: `event_log` is write-only from the application's perspective. The pg LISTEN/NOTIFY system delivers events in real-time; `event_log` is a durability layer for debugging and replay.
 
-### Migration Strategy: thread → conversation + execution_context
-
-The `thread` table currently conflates conversation and execution state. Migration plan:
+### Migration Strategy: thread --> conversation + execution_context
 
 **Step 1 (backwards-compatible):** Create `conversation`, `execution_context`, `conversation_execution` tables. New records write to both old and new tables.
 
 **Step 2 (backfill):** Migrate existing `thread` records:
 
 - For each `thread`: INSERT INTO `conversation` (conversation columns), INSERT INTO `execution_context` (execution columns), INSERT INTO `conversation_execution` (junction)
-- Link existing `thread_message` → `conversation_message` (rename + FK update)
-- Link existing `thread_turn` → updated with `execution_context_id`
+- Link existing `thread_message` --> `conversation_message` (rename + FK update)
+- Link existing `thread_turn` --> updated with `execution_context_id`
 
 **Step 3 (cut-over):** Routes, services, and the frontend switch to reading from `conversation` + `execution_context`. Old `thread` table becomes a view: `CREATE VIEW thread AS SELECT ...` (compatibility shim).
 
