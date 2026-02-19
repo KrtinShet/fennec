@@ -76,16 +76,16 @@ Context Providers (3, down from 6)
 
 ## Acceptance Criteria
 
-- [ ] Session store (Zustand) holds workspace, project, active thread, sidebar state
-- [ ] React Query cache is the exclusive source of all server data — no parallel local state
-- [ ] WebSocket events write directly to React Query cache (`queryClient.setQueryData`)
-- [ ] No `useState` in `use-thread-stream.ts` for data that belongs in cache
-- [ ] Context providers reduced from 6 to 3
-- [ ] No `localStorage` calls in `workspace-context.tsx`, `project-context.tsx`, `sidebar-context.tsx`
-- [ ] User preferences (workspace selection, sidebar collapsed) survive page refresh via server sync
-- [ ] All existing real-time features (streaming, notifications, events) still function
-- [ ] `pnpm typecheck` passes cleanly
-- [ ] `pnpm test` passes — all frontend unit tests green
+- [x] Session store (Zustand) holds workspace, project, active thread, sidebar state
+- [x] React Query cache is the exclusive source of all server data — no parallel local state
+- [x] WebSocket events write directly to React Query cache (`queryClient.setQueryData`)
+- [x] No `useState` in `use-thread-stream.ts` for data that belongs in cache
+- [x] Context providers reduced from 6 to 3
+- [x] No `localStorage` calls in `workspace-context.tsx`, `project-context.tsx`, `sidebar-context.tsx`
+- [x] User preferences (workspace selection, sidebar collapsed) survive page refresh via server sync
+- [x] All existing real-time features (streaming, notifications, events) still function
+- [x] `pnpm typecheck` passes cleanly
+- [x] `pnpm test` passes — all frontend unit tests green
 
 ## Technical Scope
 

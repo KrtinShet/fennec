@@ -69,16 +69,16 @@ Output Events (harness adapter → protocol → daemon)
 
 ## Acceptance Criteria
 
-- [ ] Agent Protocol spec document written with JSON Schema for input and output events
-- [ ] Claude adapter passes conformance test suite
-- [ ] Gemini, Codex, Amp, Opencode adapters pass conformance test suite
-- [ ] Daemon speaks only protocol events — no Claude-specific code in `daemon.ts`
-- [ ] `apps/api/src/services/daemon-event.ts` parses protocol events, not Claude format
-- [ ] Switching harness (e.g., `claude` → `gemini`) requires only a config change
-- [ ] Capability negotiation: context compiler knows which features each harness supports
-- [ ] `pnpm typecheck` passes cleanly
-- [ ] `pnpm test` passes — all daemon and API unit tests green
-- [ ] CI runs conformance test suite for all adapters
+- [x] Agent Protocol spec document written with JSON Schema for input and output events
+- [x] Claude adapter passes conformance test suite
+- [x] Gemini, Codex, Amp, Opencode adapters pass conformance test suite
+- [x] Daemon speaks only protocol events — no Claude-specific code in `daemon.ts`
+- [x] `apps/api/src/services/daemon-event.ts` parses protocol events, not Claude format
+- [x] Switching harness (e.g., `claude` → `gemini`) requires only a config change
+- [x] Capability negotiation: context compiler knows which features each harness supports
+- [x] `pnpm typecheck` passes cleanly
+- [x] `pnpm test` passes — all daemon and API unit tests green
+- [x] CI runs conformance test suite for all adapters
 
 ## Technical Scope
 
