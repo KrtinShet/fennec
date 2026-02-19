@@ -75,7 +75,7 @@ Tracks C, D, E run in parallel. Track D depends on E39-S02 (PgNotify) from SPR-2
 
 ### Track E (continued)
 
-- [ ] E41-S02 (complete) — Own entry point, health checks, event-driven triggers
+- [x] E41-S02 (complete) — Own entry point, health checks, event-driven triggers
 
 ## Sprint Cadence
 

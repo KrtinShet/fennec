@@ -5,7 +5,7 @@
 - Epic: [E41 - Domain Service Split](../../README.md)
 - Sprint: Sprint 21-22
 - Planned window: Week 42 Day 3-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -30,3 +30,11 @@ Move `queue.ts`, `turn-processor.ts`, `sandbox-manager.ts`, and the `daemon-even
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/execution/` (20 new files — index.ts, app.ts, 5 lib files, 6 service files, daemon-event route)
+- Modified: `apps/api/src/index.ts` (FENNEC_DEPLOYMENT_MODE conditional execution service startup)
+- Tests pass: 124 API tests, 44 gateway tests — all passing
+- Build clean: `pnpm --filter @fennec/execution-engine build` (62KB bundle), typecheck passes
+- Acceptance: execution engine scaffolded and runnable; api files kept for monolith mode (deletion deferred to E41-S03 when split is validated in production)

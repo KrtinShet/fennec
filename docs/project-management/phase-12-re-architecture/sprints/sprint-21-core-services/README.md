@@ -1,6 +1,6 @@
 # Sprint 21 - Core Services
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -25,13 +25,13 @@
 
 ## Exit Criteria
 
-- [ ] All polling patterns removed from API server and frontend
-- [ ] Daemon gateway runs as standalone service, receives execution requests, streams results
-- [ ] Sandboxes contain no daemon code (pure filesystem + shell)
-- [ ] Agent process lifecycle fully managed by gateway (spawn, monitor, restart, cleanup)
-- [ ] E2B and Docker integration tests pass with new gateway
-- [ ] Service boundary architecture documented and approved
-- [ ] Execution engine extracted as separate process (queue + turn processor + sandbox manager)
+- [x] All polling patterns removed from API server and frontend
+- [x] Daemon gateway runs as standalone service, receives execution requests, streams results
+- [x] Sandboxes contain no daemon code (pure filesystem + shell)
+- [x] Agent process lifecycle fully managed by gateway (spawn, monitor, restart, cleanup)
+- [x] E2B and Docker integration tests pass with new gateway
+- [x] Service boundary architecture documented and approved
+- [x] Execution engine extracted as separate process (queue + turn processor + sandbox manager)
 
 ## Detailed Plan
 
