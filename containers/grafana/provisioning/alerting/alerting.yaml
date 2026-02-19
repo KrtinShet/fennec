@@ -1,0 +1,115 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: fennec-default
+    receivers:
+      - uid: fennec-slack
+        type: slack
+        settings:
+          url: "${GRAFANA_SLACK_WEBHOOK_URL}"
+          title: "Fennec Alert: {{ .CommonLabels.alertname }}"
+          text: "{{ .CommonAnnotations.summary }}"
+        disableResolveMessage: false
+      - uid: fennec-email
+        type: email
+        settings:
+          addresses: "${GRAFANA_ALERT_EMAIL}"
+          singleEmail: true
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: fennec-default
+    group_by: ["alertname"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: fennec-alerts
+    folder: Fennec
+    interval: 1m
+    rules:
+      - uid: fennec-latency-p95
+        title: Turn Latency P95 > 60s
+        condition: A
+        for: 5m
+        annotations:
+          summary: "Turn processing P95 latency exceeds 60 seconds"
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            datasourceUid: postgres
+            model:
+              rawSql: |
+                SELECT
+                  date_trunc('minute', created_at) AS time,
+                  percentile_cont(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (completed_at - created_at))) AS p95_seconds
+                FROM thread_turn
+                WHERE status = 'completed'
+                  AND created_at >= now() - interval '10 minutes'
+                GROUP BY 1
+                HAVING percentile_cont(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (completed_at - created_at))) > 60
+              format: time_series
+
+      - uid: fennec-failure-rate
+        title: Turn Failure Rate > 5%
+        condition: A
+        for: 5m
+        annotations:
+          summary: "Turn failure rate exceeds 5% over the last 10 minutes"
+        labels:
+          severity: critical
+        data:
+          - refId: A
+            datasourceUid: postgres
+            model:
+              rawSql: |
+                SELECT
+                  now() AS time,
+                  CASE WHEN count(*) > 0
+                    THEN (count(*) FILTER (WHERE status = 'failed'))::float / count(*)
+                    ELSE 0
+                  END AS failure_rate
+                FROM thread_turn
+                WHERE created_at >= now() - interval '10 minutes'
+                HAVING CASE WHEN count(*) > 0
+                  THEN (count(*) FILTER (WHERE status = 'failed'))::float / count(*)
+                  ELSE 0
+                END > 0.05
+              format: time_series
+
+      - uid: fennec-cost-spike
+        title: Daily Cost Spike > 2x Average
+        condition: A
+        for: 10m
+        annotations:
+          summary: "Today's cost is more than 2x the 7-day daily average"
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            datasourceUid: postgres
+            model:
+              rawSql: |
+                WITH daily_avg AS (
+                  SELECT coalesce(sum(amount_usd), 0) / 7.0 AS avg_daily
+                  FROM cost_event
+                  WHERE created_at >= now() - interval '7 days'
+                    AND created_at < date_trunc('day', now())
+                ),
+                today AS (
+                  SELECT coalesce(sum(amount_usd), 0) AS today_cost
+                  FROM cost_event
+                  WHERE created_at >= date_trunc('day', now())
+                )
+                SELECT
+                  now() AS time,
+                  today.today_cost AS cost
+                FROM today, daily_avg
+                WHERE daily_avg.avg_daily > 0
+                  AND today.today_cost > daily_avg.avg_daily * 2
+              format: time_series

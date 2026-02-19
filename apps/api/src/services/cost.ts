@@ -249,6 +249,80 @@ export async function getCostByModel({
   }));
 }
 
+// ─── Usage Summary (cost + tokens + budget context) ────────────────────────
+
+export async function getWorkspaceUsageSummary({
+  db,
+  workspaceId,
+  from,
+  to,
+  groupBy = "day",
+}: {
+  db: DB;
+  workspaceId: string;
+  from?: Date;
+  to?: Date;
+  groupBy?: "day" | "week" | "month";
+}) {
+  const timeRange = { from, to };
+
+  const [totals, byModel, timeSeries] = await Promise.all([
+    getCostByWorkspace({ db, workspaceId, timeRange }),
+    getCostByModel({ db, workspaceId, timeRange }),
+    getCostByTimePeriod({ db, workspaceId, groupBy, timeRange }),
+  ]);
+
+  return { totals, byModel, timeSeries };
+}
+
+// ─── Per-Thread Breakdown (top consumers) ──────────────────────────────────
+
+export async function getWorkspaceUsageBreakdown({
+  db,
+  workspaceId,
+  from,
+  to,
+  limit = 20,
+}: {
+  db: DB;
+  workspaceId: string;
+  from?: Date;
+  to?: Date;
+  limit?: number;
+}) {
+  const conditions = [
+    eq(costEvent.workspaceId, workspaceId),
+    ...timeRangeConditions({ from, to }),
+  ];
+
+  const rows = await db
+    .select({
+      threadId: costEvent.threadId,
+      threadTitle: thread.title,
+      projectId: costEvent.projectId,
+      totalUsd: sql<number>`coalesce(sum(${costEvent.amountUsd}), 0)`,
+      inputTokens: sql<number>`coalesce(sum(${costEvent.inputTokens}), 0)`,
+      outputTokens: sql<number>`coalesce(sum(${costEvent.outputTokens}), 0)`,
+      eventCount: sql<number>`count(*)`,
+    })
+    .from(costEvent)
+    .leftJoin(thread, eq(costEvent.threadId, thread.id))
+    .where(and(...conditions))
+    .groupBy(costEvent.threadId, thread.title, costEvent.projectId)
+    .orderBy(sql`sum(${costEvent.amountUsd}) desc`)
+    .limit(limit);
+
+  return rows.map((r) => ({
+    thread_id: r.threadId,
+    thread_title: r.threadTitle ?? "Untitled",
+    project_id: r.projectId,
+    total_usd: Number(r.totalUsd),
+    input_tokens: Number(r.inputTokens),
+    output_tokens: Number(r.outputTokens),
+    event_count: Number(r.eventCount),
+  }));
+}
+
 // ─── Insert Cost Event ──────────────────────────────────────────────────────
 
 export async function insertCostEvent({
