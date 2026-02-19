@@ -18,7 +18,7 @@
 | E46-S07  | [Real-time Cache Invalidation](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s07-realtime-cache-invalidation/tasks.md) | E46  | Week 47 Day 4-5 |
 | E43-S01  | [Audit & Removal Plan](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s01-audit-removal-plan/tasks.md)                           | E43  | Week 47 Day 1-2 |
 | E43-S02  | [Thread Workflow Generation](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s02-thread-workflow-generation/tasks.md)             | E43  | Week 47 Day 3-4 |
-| E43-S03  | [Remove Flow Editor](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s03-remove-flow-editor/tasks.md)                             | E43  | Week 48 Day 1-2 |
+| E43-S03  | [Preserve API Stubs](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s03-preserve-api-stubs/tasks.md)                             | E43  | Done            |
 | E43-S04  | [Update Navigation](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s04-update-navigation/tasks.md)                               | E43  | Week 48 Day 2-3 |
 
 ## Integration Verification (Week 48 Day 3-5)

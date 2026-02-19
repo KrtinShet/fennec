@@ -20,7 +20,7 @@ LOW — The Flow Editor is a future capability that competes with threads for th
 | -------- | ------------------------------------------------------------------------------------ | ------ | ------- |
 | E43-S01  | [Rationale Documentation](./stories/story-e43-s01-rationale-documentation/README.md) | SPR-24 | Done    |
 | E43-S02  | [Remove UI Entry Points](./stories/story-e43-s02-remove-ui-entry-points/README.md)   | SPR-24 | Planned |
-| E43-S03  | [Preserve API Stubs](./stories/story-e43-s03-preserve-api-stubs/README.md)           | SPR-24 | Planned |
+| E43-S03  | [Preserve API Stubs](./stories/story-e43-s03-preserve-api-stubs/README.md)           | SPR-24 | Done    |
 | E43-S04  | [Future Spec Document](./stories/story-e43-s04-future-spec-document/README.md)       | SPR-24 | Planned |
 | E43-S05  | [Cleanup Unused Code](./stories/story-e43-s05-cleanup-unused-code/README.md)         | SPR-24 | Planned |
 
@@ -28,7 +28,7 @@ LOW — The Flow Editor is a future capability that competes with threads for th
 
 - [x] E43-S01 Rationale Documentation
 - [ ] E43-S02 Remove UI Entry Points
-- [ ] E43-S03 Preserve API Stubs
+- [x] E43-S03 Preserve API Stubs
 - [ ] E43-S04 Future Spec Document
 - [ ] E43-S05 Cleanup Unused Code
 

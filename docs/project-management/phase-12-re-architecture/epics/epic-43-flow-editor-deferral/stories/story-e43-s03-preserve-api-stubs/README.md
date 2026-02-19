@@ -4,7 +4,7 @@
 
 - Epic: [E43 - Flow Editor Strategic Deferral](../../README.md)
 - Sprint: SPR-24
-- Status: Planned
+- Status: Done
 
 ## Goal
 
