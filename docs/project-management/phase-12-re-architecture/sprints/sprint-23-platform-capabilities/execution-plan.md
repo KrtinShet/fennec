@@ -33,7 +33,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track H
 
-- [ ] [E44-S02 - JWT Session Migration](../../epics/epic-44-unified-auth/stories/story-e44-s02-jwt-session-migration/README.md)
+- [x] [E44-S02 - JWT Session Migration](../../epics/epic-44-unified-auth/stories/story-e44-s02-jwt-session-migration/README.md)
   - Replace Better Auth cookies with signed JWTs
 
 ### Track I
