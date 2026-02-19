@@ -5,7 +5,7 @@
 - Epic: [E45 - First-Class Observability](../../README.md)
 - Sprint: Sprint 23
 - Planned window: Week 47 Day 4-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 

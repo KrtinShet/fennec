@@ -48,7 +48,7 @@ Tracks K and L run in parallel. Integration verification follows.
 
 ### Track K
 
-- [ ] [E46-S07 - Real-time Cache Invalidation](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s07-realtime-cache-invalidation/tasks.md)
+- [x] [E46-S07 - Real-time Cache Invalidation](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s07-realtime-cache-invalidation/tasks.md)
   - WebSocket events → targeted setQueryData/invalidateQueries
   - Zero polling verification
 
