@@ -1,0 +1,109 @@
+{
+  "uid": "fennec-execution-pipeline",
+  "title": "Execution Pipeline",
+  "tags": ["fennec", "execution"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Turn Latency (P50 / P95 / P99)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && name = \"turn.process\" } | quantile_over_time(duration, 0.5, 0.95, 0.99) by ()"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Turn Throughput (turns/min)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && name = \"turn.process\" } | rate() by ()"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Turn Error Rate",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && name = \"turn.process\" && status = error } | rate() by ()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.01 },
+              { "color": "red", "value": 0.05 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Tool Call Duration by Tool",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && name = \"tool.execute\" } | quantile_over_time(duration, 0.95) by (span.tool.name)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Sandbox Provisioning Latency",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && name = \"sandbox.provision\" } | quantile_over_time(duration, 0.5, 0.95) by ()"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Queue Depth Over Time",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT date_trunc('minute', created_at) AS time, count(*) AS pending FROM thread_turn WHERE status = 'pending' GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ]
+    }
+  ]
+}

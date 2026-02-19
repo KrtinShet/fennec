@@ -1,0 +1,129 @@
+{
+  "uid": "fennec-service-health",
+  "title": "Service Health",
+  "tags": ["fennec", "health"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "API Request Latency (P95)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && span.kind = server } | quantile_over_time(duration, 0.5, 0.95) by (name)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "API Error Rate by Route",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && span.kind = server && status = error } | rate() by (name)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Queue Worker Processing Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-api\" && name = \"queue.process\" } | rate() by ()"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Daemon Gateway Sessions",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceqlMetrics",
+          "query": "{ resource.service.name = \"fennec-gateway\" && name = \"daemon.session\" } | rate() by ()"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Active Threads",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 16 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(*) AS active_threads FROM thread WHERE status = 'active'",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Pending Turns",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 16 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(*) AS pending FROM thread_turn WHERE status = 'pending'",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Failed Turns (Last 24h)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 16 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(*) AS failed FROM thread_turn WHERE status = 'failed' AND created_at >= now() - interval '24 hours'",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

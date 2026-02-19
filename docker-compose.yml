@@ -155,5 +155,23 @@ services:
     volumes:
       - ./containers/tempo/tempo.yaml:/etc/tempo.yaml
 
+  grafana:
+    image: grafana/grafana:11-oss
+    ports:
+      - "3300:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: fennec
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./containers/grafana/provisioning:/etc/grafana/provisioning
+      - ./containers/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - tempo
+      - postgres
+
 volumes:
+  grafana-data:
   pgdata:
