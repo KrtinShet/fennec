@@ -4,7 +4,7 @@
 
 - Epic: [E42 - Context Compilation Pipeline](../../README.md)
 - Sprint: SPR-22
-- Status: Planned
+- Status: Done
 
 ## Goal
 
@@ -27,3 +27,10 @@ Build a Redis-backed cache layer for compiled context packets, keyed on a determ
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/api/src/services/context-pipeline/context-cache.ts`
+- Tests: `apps/api/src/__tests__/context-pipeline/context-cache.test.ts` — 34 tests passing
+- Commit: `c3e4191` (feat(context-pipeline): add Redis-backed context cache with TTL and invalidation)
+- Acceptance: all criteria verified
