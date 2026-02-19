@@ -21,7 +21,7 @@ MEDIUM — Essential for production operation and cost management. Without obser
 | Story ID | Story                                                                            | Sprint    | Planned Window  | Status      |
 | -------- | -------------------------------------------------------------------------------- | --------- | --------------- | ----------- |
 | E45-S01  | [OpenTelemetry Setup](./stories/story-e45-s01-opentelemetry-setup/README.md)     | Sprint 23 | Week 46 Day 1-2 | Done        |
-| E45-S02  | [Execution Trace Model](./stories/story-e45-s02-execution-trace-model/README.md) | Sprint 23 | Week 46 Day 2-3 | Not Started |
+| E45-S02  | [Execution Trace Model](./stories/story-e45-s02-execution-trace-model/README.md) | Sprint 23 | Week 46 Day 2-3 | Done        |
 | E45-S03  | [Agent Turn Tracing](./stories/story-e45-s03-agent-turn-tracing/README.md)       | Sprint 23 | Week 46 Day 3-4 | Not Started |
 | E45-S04  | [Tool Call Spans](./stories/story-e45-s04-tool-call-spans/README.md)             | Sprint 23 | Week 47 Day 1-2 | Not Started |
 | E45-S05  | [Cost Attribution](./stories/story-e45-s05-cost-attribution/README.md)           | Sprint 23 | Week 47 Day 2-3 | Not Started |
@@ -31,7 +31,7 @@ MEDIUM — Essential for production operation and cost management. Without obser
 ## Progress Snapshot
 
 - [x] E45-S01 OpenTelemetry Setup
-- [ ] E45-S02 Execution Trace Model
+- [x] E45-S02 Execution Trace Model
 - [ ] E45-S03 Agent Turn Tracing
 - [ ] E45-S04 Tool Call Spans
 - [ ] E45-S05 Cost Attribution

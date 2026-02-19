@@ -38,7 +38,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track I
 
-- [ ] [E45-S02 - Execution Trace Model](../../epics/epic-45-observability/stories/story-e45-s02-execution-trace-model/README.md)
+- [x] [E45-S02 - Execution Trace Model](../../epics/epic-45-observability/stories/story-e45-s02-execution-trace-model/README.md)
   - Span hierarchy for full pipeline, withSpan helper
 
 ## Week 45 Day 3-5
