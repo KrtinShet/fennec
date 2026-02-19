@@ -19,7 +19,7 @@
 | E43-S01  | [Audit & Removal Plan](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s01-audit-removal-plan/tasks.md)                           | E43  | Week 47 Day 1-2 |
 | E43-S02  | [Thread Workflow Generation](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s02-thread-workflow-generation/tasks.md)             | E43  | Week 47 Day 3-4 |
 | E43-S03  | [Preserve API Stubs](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s03-preserve-api-stubs/tasks.md)                             | E43  | Done            |
-| E43-S04  | [Update Navigation](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s04-update-navigation/tasks.md)                               | E43  | Week 48 Day 2-3 |
+| E43-S04  | [Future Spec Document](../../epics/epic-43-flow-editor-deferral/stories/story-e43-s04-future-spec-document/tasks.md)                         | E43  | Done            |
 
 ## Integration Verification (Week 48 Day 3-5)
 
