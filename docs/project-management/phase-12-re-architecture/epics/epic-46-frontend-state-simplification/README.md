@@ -70,8 +70,8 @@ Context Providers (3, down from 6)
 | [E46-S04](./stories/e46-s04-consolidate-context-providers/README.md)         | Consolidate Context Providers         | SPR-24 D2-3           | Not Started |
 | [E46-S04b](./stories/story-e46-s04-task-state-consolidation/README.md)       | Task State Consolidation              | SPR-24 D1-2           | Done        |
 | [E46-S05](./stories/e46-s05-remove-localstorage-persistence/README.md)       | Remove localStorage Persistence       | SPR-24 D4-5           | Not Started |
-| [E46-S05b](./stories/story-e46-s05-optimistic-update-patterns/README.md)     | Optimistic Update Patterns            | SPR-24                | Not Started |
-| [E46-S06](./stories/story-e46-s06-suspense-error-boundaries/README.md)       | Suspense & Error Boundaries           | SPR-24                | Not Started |
+| [E46-S05b](./stories/story-e46-s05-optimistic-update-patterns/README.md)     | Optimistic Update Patterns            | SPR-24                | Done        |
+| [E46-S06](./stories/story-e46-s06-suspense-error-boundaries/README.md)       | Suspense & Error Boundaries           | SPR-24                | Done        |
 | [E46-S07](./stories/story-e46-s07-realtime-cache-invalidation/README.md)     | Realtime Cache Invalidation           | SPR-24                | Done        |
 
 ## Acceptance Criteria
