@@ -57,7 +57,7 @@ All 3 tracks run fully in parallel. This is the widest sprint.
 
 ### Track J
 
-- [ ] [E46-S02 - Query Key Normalization](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s02-query-key-normalization/tasks.md)
+- [x] [E46-S02 - Query Key Normalization](../../epics/epic-46-frontend-state-simplification/stories/story-e46-s02-query-key-normalization/tasks.md)
   - Factory functions replacing ad-hoc string keys
 - [x] [E47-S04 - Protocol Message Normalization](../../epics/epic-47-agent-agnostic-protocol/stories/story-e47-s04-protocol-message-normalization/tasks.md)
   - Normalize Claude/OpenAI/Gemini formats, refactor daemon-event.ts
