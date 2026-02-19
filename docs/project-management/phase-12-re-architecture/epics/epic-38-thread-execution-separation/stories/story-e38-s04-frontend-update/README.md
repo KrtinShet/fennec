@@ -5,7 +5,7 @@
 - Epic: [E38 - Thread & Execution Context Separation](../../README.md)
 - Sprint: Sprint 20
 - Planned window: Week 40 Day 4-5
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,10 @@ Update the Next.js frontend to consume the new Conversation and ExecutionContext
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `apps/web/src/api/conversation.ts`, `apps/web/src/api/execution-context.ts`, `apps/web/src/components/conversation/ExecutionContextPanel.tsx`, `apps/web/src/types/chat.ts`, `apps/web/src/types/index.ts`
+- Tests pass: `pnpm test` (49/51 — 2 pre-existing middleware failures)
+- Build clean: `pnpm typecheck` (no new errors)
+- Acceptance: 10/11 criteria verified (WebSocket channel rename deferred to migration window)

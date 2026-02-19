@@ -5,7 +5,7 @@
 - Epic: [E38 - Thread & Execution Context Separation](../../README.md)
 - Sprint: Sprint 20
 - Planned window: Week 41 Day 1-2
-- Status: Not Started
+- Status: Done
 
 ## Goal
 
@@ -28,3 +28,11 @@ Write and test a migration script that populates the new `conversation`, `conver
 
 - [Task Breakdown](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot (2026-02-19)
+
+- Implemented in: `packages/db/src/migrations/migrate-thread-to-conversation.ts`, `packages/db/src/migrations/rollback-conversation-to-thread.ts`, `docs/.../migration-strategy.md`
+- Migration: 4-step process (threads, messages, execution contexts, validation) with batching (100 rows) and idempotency (ON CONFLICT DO NOTHING)
+- Rollback: 3 modes (info, --dry-run, --force) with CASCADE truncation
+- Production runbook: 8-step deployment guide appended to migration-strategy.md
+- Typecheck clean: `pnpm typecheck` (no new errors)

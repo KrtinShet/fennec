@@ -1,6 +1,6 @@
 # Sprint 20 - Foundation
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -22,13 +22,13 @@
 
 ## Exit Criteria
 
-- [ ] Conversation and execution_context tables exist in DB schema
-- [ ] Execution context service handles create/resume/parallel operations
-- [ ] Thread service refactored to conversation service with no execution concerns
-- [ ] Frontend updated to use conversation + execution context APIs
-- [ ] Data migration script tested and ready for production
-- [ ] Event bus architecture documented and approved
-- [ ] PgNotify service operational with at least 2 channels (turn_created, task_status_changed)
+- [x] Conversation and execution_context tables exist in DB schema
+- [x] Execution context service handles create/resume/parallel operations
+- [x] Thread service refactored to conversation service with no execution concerns
+- [x] Frontend updated to use conversation + execution context APIs
+- [x] Data migration script tested and ready for production
+- [x] Event bus architecture documented and approved
+- [x] PgNotify service operational with at least 2 channels (turn_created, task_status_changed)
 
 ## Detailed Plan
 

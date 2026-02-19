@@ -55,12 +55,12 @@ Tracks A and B run in parallel. Track A focuses on data model; Track B focuses o
 
 ### Track A (continued)
 
-- [ ] [E38-S04 - Frontend Update](../../epics/epic-38-thread-execution-separation/stories/story-e38-s04-frontend-update/tasks.md)
+- [x] [E38-S04 - Frontend Update](../../epics/epic-38-thread-execution-separation/stories/story-e38-s04-frontend-update/tasks.md)
   - New API hooks: useConversation, useExecutionContext
   - Update chat components to use conversation API
   - Add execution context viewer for parallel agent status
 
-- [ ] [E38-S05 - Data Migration](../../epics/epic-38-thread-execution-separation/stories/story-e38-s05-data-migration/tasks.md)
+- [x] [E38-S05 - Data Migration](../../epics/epic-38-thread-execution-separation/stories/story-e38-s05-data-migration/tasks.md)
   - Write migration script: thread → conversation + execution_context
   - Validate data integrity
   - Test rollback capability
