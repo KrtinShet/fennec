@@ -8,6 +8,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 
+import { Bot } from "lucide-react";
 import Image from "next/image";
 
 // Agent logo components using actual brand logos
@@ -77,6 +78,12 @@ const OpenCodeIcon = () => (
   </svg>
 );
 
+const GlmIcon = () => <Bot className="h-3.5 w-3.5 text-blue-400 shrink-0" />;
+
+const MinimaxIcon = () => (
+  <Bot className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+);
+
 export const AGENT_OPTIONS: {
   value: AgentType;
   label: string;
@@ -118,6 +125,20 @@ export const AGENT_OPTIONS: {
     description: "Open-source coding agent",
     icon: OpenCodeIcon,
     color: "text-cyan-400",
+  },
+  {
+    value: "glm",
+    label: "GLM",
+    description: "Z.AI's coding agent (GLM-4.7)",
+    icon: GlmIcon,
+    color: "text-blue-400",
+  },
+  {
+    value: "minimax",
+    label: "Minimax",
+    description: "Minimax coding agent",
+    icon: MinimaxIcon,
+    color: "text-violet-400",
   },
 ];
 

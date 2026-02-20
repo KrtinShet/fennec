@@ -182,7 +182,14 @@ export type ConversationStatus =
   | "complete"
   | "archived";
 
-export type AgentType = "claude" | "gemini" | "codex" | "amp" | "opencode";
+export type AgentType =
+  | "claude"
+  | "gemini"
+  | "codex"
+  | "amp"
+  | "opencode"
+  | "glm"
+  | "minimax";
 
 export interface Conversation {
   id: string;

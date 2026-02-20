@@ -98,9 +98,9 @@ export function useCreateThread(workspaceId: string, projectId: string) {
       );
       const thread = res.data;
       if (initialMessage) {
-        await apiClient(`/api/threads/${thread.id}/messages`, {
+        await apiClient(`/api/threads/${thread.id}/dispatch`, {
           method: "POST",
-          body: JSON.stringify({ content: initialMessage, role: "user" }),
+          body: JSON.stringify({ content: initialMessage }),
         });
       }
       return thread.id;
@@ -187,51 +187,6 @@ export function useThreadMessages(threadId: string) {
   );
 
   return memoizedValue;
-}
-
-// ----------------------------------------------------------------------
-
-export function useSendMessage(threadId: string) {
-  const queryClient = useQueryClient();
-
-  type SendVars = {
-    content: string;
-    attachments?: MessageAttachment[];
-    threadType?: ThreadType;
-  };
-
-  const optimistic = createOptimisticListMutation<Message, SendVars>({
-    queryClient,
-    queryKey: queryKeys.messages.list(threadId),
-    updater: (messages, { content, attachments }) => [
-      ...messages,
-      {
-        id: `optimistic-${crypto.randomUUID()}`,
-        threadId,
-        role: "user" as const,
-        content,
-        createdAt: new Date().toISOString(),
-        messageType: "text" as const,
-        attachments,
-      },
-    ],
-  });
-
-  return useMutation({
-    mutationFn: async ({ content, attachments }: SendVars) => {
-      await apiClient<{ data: Message }>(`/api/threads/${threadId}/messages`, {
-        method: "POST",
-        body: JSON.stringify({
-          content,
-          role: "user",
-          attachments,
-        }),
-      });
-    },
-    onMutate: optimistic.onMutate,
-    onError: optimistic.onError,
-    onSettled: optimistic.onSettled,
-  });
 }
 
 // ----------------------------------------------------------------------

@@ -125,23 +125,40 @@ export class ProcessManager {
     // Build CLI arguments
     const args = this.buildCliArgs(request);
 
-    // Build environment
+    // Build environment — inherit parent env (which includes Claude CLI's own auth)
+    // Do NOT explicitly set ANTHROPIC_API_KEY; let Claude CLI use its own auth.
     const env: Record<string, string> = {
       ...this.filterEnv(process.env),
       ...request.envVars,
-      ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "",
     };
 
     if (request.sandboxId) {
       env.SANDBOX_EXEC_ENDPOINT = request.sandboxId;
     }
 
+    const cwd = process.env.GATEWAY_WORKSPACE_DIR ?? process.cwd();
+    console.log(`[gateway:${sessionId}] Spawning: claude ${args.join(" ")}`);
+    console.log(`[gateway:${sessionId}] CWD: ${cwd}`);
+    console.log(
+      `[gateway:${sessionId}] ANTHROPIC_API_KEY in env: ${!!env.ANTHROPIC_API_KEY}`,
+    );
+    console.log(
+      `[gateway:${sessionId}] CLAUDECODE in env: ${!!env.CLAUDECODE}`,
+    );
+    if (env.ANTHROPIC_BASE_URL) {
+      console.log(
+        `[gateway:${sessionId}] Provider proxy: ${env.ANTHROPIC_BASE_URL}`,
+      );
+    }
+
     // Spawn the Claude CLI process
     const child = cpSpawn("claude", args, {
       stdio: ["pipe", "pipe", "pipe"],
-      cwd: process.env.GATEWAY_WORKSPACE_DIR ?? process.cwd(),
+      cwd,
       env,
     });
+
+    console.log(`[gateway:${sessionId}] Spawned PID: ${child.pid}`);
 
     // Handle spawn error (process failed to start)
     child.on("error", async (err) => {
@@ -363,7 +380,11 @@ export class ProcessManager {
 
   private filterEnv(env: NodeJS.ProcessEnv): Record<string, string> {
     // Strip env vars that cause Claude CLI to detect a parent session and refuse to start
-    const BLOCKED_PREFIXES = ["CLAUDECODE", "CLAUDE_CODE_"];
+    const BLOCKED_PREFIXES = [
+      "CLAUDECODE",
+      "CLAUDE_CODE_",
+      "ANTHROPIC_API_KEY",
+    ];
     const result: Record<string, string> = {};
     for (const [key, value] of Object.entries(env)) {
       if (
@@ -385,7 +406,11 @@ export class ProcessManager {
     let buffer = "";
 
     child.stdout.on("data", (chunk: Buffer) => {
-      buffer += chunk.toString();
+      const raw = chunk.toString();
+      console.log(
+        `[gateway:${session.sessionId}] stdout chunk (${raw.length} bytes): ${raw.slice(0, 200)}`,
+      );
+      buffer += raw;
 
       // Process complete lines
       let newlineIdx: number;
@@ -446,6 +471,9 @@ export class ProcessManager {
   ): void {
     child.on("close", (code) => {
       const exitCode = code ?? 1;
+      console.log(
+        `[gateway:${session.sessionId}] Process exited with code ${exitCode}`,
+      );
 
       if (exitCode === 0) {
         session.status = "complete";
@@ -518,11 +546,22 @@ export class ProcessManager {
     // Map them to our ExecutionEvent discriminated union
     const type = parsed.type as string | undefined;
 
-    if (type === "assistant" || type === "text") {
+    if (type === "assistant") {
+      // Claude stream-json: {type:"assistant", message:{content:[{type:"text",text:"..."}]}}
+      const message = parsed.message as Record<string, unknown> | undefined;
+      const contentBlocks = message?.content as
+        | Array<Record<string, unknown>>
+        | undefined;
+      const text =
+        contentBlocks
+          ?.filter((b) => b.type === "text")
+          .map((b) => b.text as string)
+          .join("") ?? "";
+      if (!text) return null;
       return {
         type: "text_delta",
         requestId: session.requestId,
-        content: String(parsed.content ?? parsed.text ?? ""),
+        content: text,
         role: "assistant",
         parentToolUseId: null,
         timestamp,
@@ -540,7 +579,7 @@ export class ProcessManager {
       };
     }
 
-    if (type === "tool_result" || type === "result") {
+    if (type === "tool_result") {
       return {
         type: "text_delta",
         requestId: session.requestId,
@@ -551,8 +590,33 @@ export class ProcessManager {
       };
     }
 
-    // Other event types from Claude CLI can be passed through
-    // or ignored — we only forward recognized event types
+    if (type === "result") {
+      // Final turn result: {type:"result", subtype:"success", result:"...", session_id:"..."}
+      const subtype = parsed.subtype as string;
+      if (subtype === "success" && parsed.result) {
+        return {
+          type: "text_delta",
+          requestId: session.requestId,
+          content: String(parsed.result),
+          role: "assistant",
+          parentToolUseId: null,
+          timestamp,
+        };
+      }
+      // Error results — deliver as error event
+      if (parsed.is_error) {
+        return {
+          type: "error",
+          requestId: session.requestId,
+          errorCode: subtype ?? "unknown_error",
+          errorMessage: String(parsed.result ?? parsed.error ?? "Agent error"),
+          timestamp,
+        } as ExecutionEventError;
+      }
+      return null;
+    }
+
+    // system, rate_limit_event, etc. — not forwarded
     return null;
   }
 }

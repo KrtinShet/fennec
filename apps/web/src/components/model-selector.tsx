@@ -16,9 +16,10 @@ export interface AIModel {
   id: string;
   name: string;
   shortName: string;
-  provider: "Anthropic" | "OpenAI" | "Google";
+  provider: string;
   speed: "fast" | "medium" | "slow";
   cost: "$" | "$$" | "$$$" | "$$$$";
+  modelSlug?: string;
 }
 
 export const AI_MODELS: AIModel[] = [
@@ -85,19 +86,23 @@ const COST_COLOR: Record<string, string> = {
 
 // ─── Helper to find model by ID ────────────────────────────────────────────
 
-export function getModelById(id: string): AIModel | undefined {
-  return AI_MODELS.find((m) => m.id === id);
+export function getModelById(
+  id: string,
+  models?: AIModel[],
+): AIModel | undefined {
+  return (models ?? AI_MODELS).find((m) => m.id === id);
 }
 
 // ─── Compact variant (badge only) ──────────────────────────────────────────
 
 interface ModelBadgeProps {
   modelId?: string;
+  models?: AIModel[];
   className?: string;
 }
 
-export function ModelBadge({ modelId, className }: ModelBadgeProps) {
-  const model = modelId ? getModelById(modelId) : undefined;
+export function ModelBadge({ modelId, models, className }: ModelBadgeProps) {
+  const model = modelId ? getModelById(modelId, models) : undefined;
   if (!model) return null;
   return (
     <Badge
@@ -118,6 +123,7 @@ export function ModelBadge({ modelId, className }: ModelBadgeProps) {
 interface ModelSelectorProps {
   value?: string;
   onChange: (modelId: string) => void;
+  models?: AIModel[];
   variant?: "full" | "compact";
   className?: string;
 }
@@ -125,11 +131,13 @@ interface ModelSelectorProps {
 export function ModelSelector({
   value,
   onChange,
+  models,
   variant = "full",
   className,
 }: ModelSelectorProps) {
   const [open, setOpen] = useState(false);
-  const selected = value ? getModelById(value) : undefined;
+  const modelList = models ?? AI_MODELS;
+  const selected = value ? getModelById(value, modelList) : undefined;
 
   if (variant === "compact") {
     return (
@@ -149,7 +157,7 @@ export function ModelSelector({
         </PopoverTrigger>
         <PopoverContent className="w-64 p-1" align="start">
           <ModelList
-            models={AI_MODELS}
+            models={modelList}
             selected={value}
             onSelect={(id) => {
               onChange(id);
@@ -186,7 +194,7 @@ export function ModelSelector({
       </PopoverTrigger>
       <PopoverContent className="w-80 p-1" align="start">
         <ModelList
-          models={AI_MODELS}
+          models={modelList}
           selected={value}
           onSelect={(id) => {
             onChange(id);

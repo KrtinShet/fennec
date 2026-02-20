@@ -1,12 +1,13 @@
 import { eq, and, sql } from "drizzle-orm";
-import { thread, threadTurn, threadMessage } from "@fennec/db";
+import { thread, threadTurn, threadMessage, credential } from "@fennec/db";
 import type { DB } from "../lib/db";
 import { getOrCreateSandboxForThread } from "./sandbox-manager";
 import { compileContext } from "./context-compiler";
 import { resolveRepoCredentials } from "../lib/resolve-repo-credentials";
 import { sendExecutionRequest } from "../lib/gateway-client";
 import type { ExecutionRequest } from "@fennec/types";
-import { SpanName, SpanAttr } from "@fennec/types";
+import { SpanName, SpanAttr, AGENT_PROVIDER_CONFIGS } from "@fennec/types";
+import type { AgentProvider } from "@fennec/types";
 import * as executionContextService from "./execution-context";
 import type { TurnProcessorConfig } from "./types";
 import { getEventBus } from "../lib/event-bus";
@@ -14,6 +15,8 @@ import { channelFor } from "@fennec/realtime";
 import type { TurnCreatedEvent } from "@fennec/realtime";
 import type { Unsubscribe } from "@fennec/realtime";
 import { tracer, withSpan } from "../lib/telemetry";
+import { getSetting } from "./settings";
+import { getDecryptedCredential } from "./credentials";
 
 // ─── Constants ───────────────────────────────────────────────────────────
 
@@ -343,6 +346,31 @@ export class TurnProcessor {
       // Prefer sessionId from execution_context, fall back to thread
       const sessionId = execCtx?.sessionId ?? threadRow.sessionId;
 
+      // Resolve provider-specific env vars (base URL + auth token)
+      const agentProvider =
+        ((await getSetting({
+          db: this.db,
+          workspaceId: threadRow.workspaceId,
+          key: "agent.provider",
+        })) as AgentProvider | null) ?? "claude";
+      const providerConfig = AGENT_PROVIDER_CONFIGS[agentProvider];
+
+      let providerEnvVars: Record<string, string> = {};
+      if (providerConfig.baseUrl && providerConfig.envTokenKey) {
+        const decryptedKey = await getDecryptedCredential({
+          db: this.db,
+          workspaceId: threadRow.workspaceId,
+          provider: agentProvider,
+        });
+
+        if (decryptedKey) {
+          providerEnvVars = {
+            ANTHROPIC_BASE_URL: providerConfig.baseUrl,
+            [providerConfig.envTokenKey]: decryptedKey,
+          } as Record<string, string>;
+        }
+      }
+
       // Send to gateway via HTTP
       const execRequest: ExecutionRequest = {
         requestId: turnRecord.id,
@@ -358,7 +386,7 @@ export class TurnProcessor {
         userMessage: promptMessage.content,
         permissionMode: gatewayPermissionMode,
         mcpConfig: null,
-        envVars: {},
+        envVars: providerEnvVars,
         resumeSession: !!sessionId,
       };
 

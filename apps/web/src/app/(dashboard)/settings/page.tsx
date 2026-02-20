@@ -27,6 +27,7 @@ import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { ModelSelector } from "@/components/model-selector";
 import { AgentHarnessSelector } from "@/components/agent-harness-selector";
+import { AgentSettings } from "@/components/settings/agent-settings";
 import type { AgentHarness as AgentHarnessType } from "@/types/task";
 import {
   useGetCredentials,
@@ -747,6 +748,9 @@ export default function SettingsPage() {
                 can override the model on individual tasks or threads.
               </p>
             </div>
+
+            {/* Agent Provider & Models */}
+            {workspaceId && <AgentSettings workspaceId={workspaceId} />}
 
             {/* Default Agent Harness */}
             <div className="rounded-lg border border-border/50 bg-card p-5 space-y-4">

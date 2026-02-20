@@ -128,9 +128,9 @@ export function useCreateConversation(workspaceId: string, projectId: string) {
       );
       const conversation = res.data;
       if (initialMessage) {
-        await apiClient(`/api/conversations/${conversation.id}/messages`, {
+        await apiClient(`/api/conversations/${conversation.id}/dispatch`, {
           method: "POST",
-          body: JSON.stringify({ content: initialMessage, role: "user" }),
+          body: JSON.stringify({ content: initialMessage }),
         });
       }
       return conversation.id;
