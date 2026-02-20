@@ -209,9 +209,9 @@ export class ProcessManager {
     // Handle process exit
     this.attachExitHandler(child, session);
 
-    // Write user message to stdin and close it
+    // With --print, user message is passed as positional arg.
+    // Close stdin so the process doesn't hang waiting for input.
     if (child.stdin) {
-      child.stdin.write(request.userMessage);
       child.stdin.end();
     }
 
@@ -339,17 +339,24 @@ export class ProcessManager {
 
   private buildCliArgs(request: ExecutionRequest): string[] {
     const args = [
+      "--print",
       "--output-format",
       "stream-json",
       "--model",
       request.model,
-      "--system-prompt",
-      request.systemPrompt,
+      "--dangerously-skip-permissions",
     ];
+
+    if (request.systemPrompt) {
+      args.push("--append-system-prompt", request.systemPrompt);
+    }
 
     if (request.resumeSession && request.sessionId) {
       args.push("--resume", request.sessionId);
     }
+
+    // User message as positional argument (required for --print mode)
+    args.push(request.userMessage);
 
     return args;
   }

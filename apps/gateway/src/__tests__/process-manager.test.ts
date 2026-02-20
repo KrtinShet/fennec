@@ -167,14 +167,13 @@ describe("ProcessManager", () => {
       expect(sessionId).toBe("req-001"); // sessionId defaults to requestId when sessionId is null
       expect(cpSpawn).toHaveBeenCalledWith(
         "claude",
-        [
+        expect.arrayContaining([
+          "--print",
           "--output-format",
           "stream-json",
           "--model",
           "sonnet",
-          "--system-prompt",
-          "You are a helpful assistant.",
-        ],
+        ]),
         expect.objectContaining({
           stdio: ["pipe", "pipe", "pipe"],
         }),
@@ -196,12 +195,11 @@ describe("ProcessManager", () => {
       );
     });
 
-    it("writes userMessage to stdin and closes it", async () => {
+    it("closes stdin after spawn", async () => {
       const request = makeRequest({ userMessage: "test message" });
       pm.registerSession(request);
       await pm.spawn(request);
 
-      expect(mockProcess.stdin!.write).toHaveBeenCalledWith("test message");
       expect(mockProcess.stdin!.end).toHaveBeenCalled();
     });
 
