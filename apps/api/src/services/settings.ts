@@ -53,6 +53,8 @@ const SETTING_DEFAULTS: Record<string, unknown> = {
   "agent.maxConcurrentTasks": 3,
   "agent.maxTokenBudget": 8000,
   "agent.permissionMode": "full",
+  "agent.provider": "claude",
+  "agent.models": [],
   "workspace.theme": "dark",
   "workspace.notifications": true,
 };

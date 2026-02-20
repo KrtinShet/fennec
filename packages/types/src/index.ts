@@ -33,3 +33,4 @@ export * from "./context-pipeline.types";
 export * from "./agent-protocol";
 export * from "./token.types";
 export * from "./telemetry.types";
+export * from "./agent-provider.types";

@@ -10,6 +10,9 @@ const VALID_PROVIDERS = [
   "codex",
   "amp",
   "opencode",
+  "glm",
+  "minimax",
+  "openai",
 ] as const;
 const VALID_TYPES = ["api_key", "oauth", "platform"] as const;
 

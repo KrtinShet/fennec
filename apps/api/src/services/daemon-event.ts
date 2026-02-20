@@ -84,7 +84,13 @@ export async function handleDaemonEvent({
       const legacy = toThreadMessageInsert(threadId, msg as any);
       if (legacy) return legacy;
       // Gateway sends ExecutionEvent objects with type: "text_delta", "tool_use", etc.
-      return protocolEventToThreadMessageInsert(threadId, msg as any);
+      const protocol = protocolEventToThreadMessageInsert(threadId, msg as any);
+      if (!legacy && !protocol) {
+        console.log(
+          `[daemon-event] No insert for message type="${(msg as any).type}" subtype="${(msg as any).subtype}"`,
+        );
+      }
+      return protocol;
     })
     .filter(
       (
@@ -110,6 +116,10 @@ export async function handleDaemonEvent({
       },
     }));
 
+  console.log(
+    `[daemon-event] ${messages.length} messages -> ${inserts.length} inserts for thread ${threadId}`,
+  );
+
   const UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -119,19 +129,20 @@ export async function handleDaemonEvent({
   let isError = false;
   let errorMessage: string | null = null;
 
-  for (const message of messages) {
+  // Messages may be legacy ClaudeMessage or gateway ExecutionEvent — use broad type
+  for (const message of messages as Array<Record<string, unknown>>) {
     // Capture session_id from assistant/user messages (these are persisted by Claude)
     if (
       !sessionId &&
       (message.type === "assistant" || message.type === "user")
     ) {
       if (message.session_id) {
-        sessionId = message.session_id;
+        sessionId = message.session_id as string;
       }
     }
-    // Gateway ExecutionEvents carry sessionId on turn_started/turn_complete
-    if (!sessionId && message.sessionId) {
-      sessionId = message.sessionId as string;
+    // Gateway result events carry session_id from Claude CLI
+    if (!sessionId && message.type === "result" && message.session_id) {
+      sessionId = message.session_id as string;
     }
 
     // Detect terminal events — legacy format
@@ -153,7 +164,8 @@ export async function handleDaemonEvent({
     }
     if (message.type === "custom-error") {
       isError = true;
-      errorMessage = message.error_info ?? "Agent encountered an error";
+      errorMessage =
+        (message.error_info as string) ?? "Agent encountered an error";
     }
     // Gateway error events (spawn failures, etc.)
     if (message.type === "error" && message.errorCode) {
@@ -253,7 +265,9 @@ export async function handleDaemonEvent({
     }
 
     // Persist sessionId for --resume on subsequent messages
-    if (sessionId) {
+    // Only persist on successful terminal events — stale session IDs from
+    // failed runs cause claude --resume to error immediately.
+    if (sessionId && isTerminal && !isError) {
       // Persist to both execution_context and thread for backward compat
       threadUpdates.sessionId = sessionId;
       if (execCtx) {

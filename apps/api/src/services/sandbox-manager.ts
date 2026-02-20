@@ -133,7 +133,6 @@ async function _getOrCreateSandboxForThread(
         sandboxId: _session.sandboxId,
         sandboxProvider: provider,
         sandboxStatus: "running",
-        sessionId: _session.sandboxId,
       })
       .where(eq(thread.id, threadId));
 
@@ -415,7 +414,6 @@ async function _getOrCreateSandboxForExecutionContext(
           sandboxId: _session.sandboxId,
           sandboxProvider: provider,
           sandboxStatus: "running",
-          sessionId: _session.sandboxId,
         })
         .where(eq(executionContext.id, ecRow.id));
 
