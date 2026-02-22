@@ -46,7 +46,7 @@ export async function getCostsByProject({
   >();
 
   for (const e of events) {
-    const amt = e.amountUsd;
+    const amt = Number(e.amountUsd);
     totalUsd += amt;
     totalInputTokens += e.inputTokens ?? 0;
     totalOutputTokens += e.outputTokens ?? 0;
@@ -354,7 +354,7 @@ export async function insertCostEvent({
       model: data.model ?? null,
       inputTokens: data.inputTokens ?? 0,
       outputTokens: data.outputTokens ?? 0,
-      amountUsd: data.amountUsd,
+      amountUsd: String(data.amountUsd),
       metadata: data.metadata ?? null,
     })
     .returning();

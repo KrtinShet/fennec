@@ -117,20 +117,26 @@ export async function checkBudgetUtilization({
     getSpentSince(db, workspaceId, startOfMonth()),
   ]);
 
+  const dailyLimit = ws.budgetDailyUsd ? Number(ws.budgetDailyUsd) : null;
+  const weeklyLimit = ws.budgetWeeklyUsd ? Number(ws.budgetWeeklyUsd) : null;
+  const monthlyLimit = ws.budgetMonthlyUsd
+    ? Number(ws.budgetMonthlyUsd)
+    : null;
+
   const daily = {
     spent: dailySpent,
-    limit: ws.budgetDailyUsd,
-    percent: calcPercent(dailySpent, ws.budgetDailyUsd),
+    limit: dailyLimit,
+    percent: calcPercent(dailySpent, dailyLimit),
   };
   const weekly = {
     spent: weeklySpent,
-    limit: ws.budgetWeeklyUsd,
-    percent: calcPercent(weeklySpent, ws.budgetWeeklyUsd),
+    limit: weeklyLimit,
+    percent: calcPercent(weeklySpent, weeklyLimit),
   };
   const monthly = {
     spent: monthlySpent,
-    limit: ws.budgetMonthlyUsd,
-    percent: calcPercent(monthlySpent, ws.budgetMonthlyUsd),
+    limit: monthlyLimit,
+    percent: calcPercent(monthlySpent, monthlyLimit),
   };
 
   const isExceeded =
@@ -239,7 +245,32 @@ export async function updateBudgetSettings({
 }) {
   const [updated] = await db
     .update(workspace)
-    .set(settings)
+    .set({
+      ...(settings.budgetDailyUsd !== undefined && {
+        budgetDailyUsd:
+          settings.budgetDailyUsd != null
+            ? String(settings.budgetDailyUsd)
+            : null,
+      }),
+      ...(settings.budgetWeeklyUsd !== undefined && {
+        budgetWeeklyUsd:
+          settings.budgetWeeklyUsd != null
+            ? String(settings.budgetWeeklyUsd)
+            : null,
+      }),
+      ...(settings.budgetMonthlyUsd !== undefined && {
+        budgetMonthlyUsd:
+          settings.budgetMonthlyUsd != null
+            ? String(settings.budgetMonthlyUsd)
+            : null,
+      }),
+      ...(settings.budgetHardStop !== undefined && {
+        budgetHardStop: settings.budgetHardStop,
+      }),
+      ...(settings.budgetAutoDowngrade !== undefined && {
+        budgetAutoDowngrade: settings.budgetAutoDowngrade,
+      }),
+    })
     .where(eq(workspace.id, workspaceId))
     .returning();
 

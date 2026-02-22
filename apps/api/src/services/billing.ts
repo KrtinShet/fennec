@@ -144,9 +144,9 @@ export async function getCreditBalance({
   return (
     balance ?? {
       userId,
-      balance: 0,
+      balance: "0",
       autoReloadEnabled: false,
-      autoReloadThreshold: 10,
+      autoReloadThreshold: "10",
       autoReloadAmount: 100,
     }
   );
@@ -187,7 +187,7 @@ export async function grantCredits({
   // Insert credit record
   await db.insert(userCredit).values({
     userId,
-    amount,
+    amount: String(amount),
     type,
     description: description ?? null,
     taskId: taskId ?? null,
@@ -196,7 +196,7 @@ export async function grantCredits({
   // Upsert balance
   await db
     .insert(userCreditBalance)
-    .values({ userId, balance: amount })
+    .values({ userId, balance: String(amount) })
     .onConflictDoUpdate({
       target: userCreditBalance.userId,
       set: {
@@ -222,16 +222,17 @@ export async function deductCredits({
 
   // Check balance
   const current = await getCreditBalance({ db, userId });
-  if (current.balance < creditsToDeduct) {
+  const currentBalance = Number(current.balance);
+  if (currentBalance < creditsToDeduct) {
     throw new Error(
-      `Insufficient credits. Need ${creditsToDeduct}, have ${current.balance}`,
+      `Insufficient credits. Need ${creditsToDeduct}, have ${currentBalance}`,
     );
   }
 
   // Insert deduction record (negative amount)
   await db.insert(userCredit).values({
     userId,
-    amount: -creditsToDeduct,
+    amount: String(-creditsToDeduct),
     type: "deduction",
     description: description ?? `Token usage: ${tokenCount} tokens`,
     taskId: taskId ?? null,
@@ -247,7 +248,7 @@ export async function deductCredits({
 
   return {
     deducted: creditsToDeduct,
-    remaining: current.balance - creditsToDeduct,
+    remaining: currentBalance - creditsToDeduct,
   };
 }
 
@@ -268,16 +269,18 @@ export async function updateAutoReloadSettings({
     .insert(userCreditBalance)
     .values({
       userId,
-      balance: 0,
+      balance: "0",
       autoReloadEnabled: enabled ?? false,
-      autoReloadThreshold: threshold ?? 10,
+      autoReloadThreshold: String(threshold ?? 10),
       autoReloadAmount: amount ?? 100,
     })
     .onConflictDoUpdate({
       target: userCreditBalance.userId,
       set: {
         ...(enabled !== undefined && { autoReloadEnabled: enabled }),
-        ...(threshold !== undefined && { autoReloadThreshold: threshold }),
+        ...(threshold !== undefined && {
+          autoReloadThreshold: String(threshold),
+        }),
         ...(amount !== undefined && { autoReloadAmount: amount }),
       },
     });
@@ -387,7 +390,7 @@ export async function recordUsage({
       periodStart,
       periodEnd,
       totalTokens,
-      totalCostUsd,
+      totalCostUsd: String(totalCostUsd),
       taskCount,
     })
     .returning();
