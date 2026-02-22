@@ -1,11 +1,9 @@
 import { performance } from "node:perf_hooks";
 import type { IDaemonRuntime } from "./runtime.js";
-import { writeToUnixSocket } from "./runtime.js";
 import {
   DaemonMessageSchema,
   type DaemonMessageClaude,
   type DaemonMessage,
-  type ClaudeMessage,
   DAEMON_VERSION,
 } from "./shared.js";
 import {

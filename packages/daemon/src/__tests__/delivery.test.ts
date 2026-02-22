@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MessageDelivery } from "../delivery.js";
+import type { MessageDeliveryEntry } from "../delivery.types.js";
 import type { IDaemonRuntime } from "../runtime.js";
 import type { ClaudeMessage } from "../shared.js";
 
@@ -15,7 +16,7 @@ function createMockRuntime(
       error: vi.fn(),
       warn: vi.fn(),
       debug: vi.fn(),
-    } as any,
+    } as unknown as IDaemonRuntime["logger"],
     teardown: vi.fn(),
     onTeardown: vi.fn(),
     serverPost: vi.fn().mockResolvedValue(undefined),
@@ -33,7 +34,7 @@ function createMockRuntime(
 function createTestMessage(
   threadChatId: string = "tc-1",
   threadId: string = "t-1",
-): { entry: any; message: ClaudeMessage } {
+): { entry: MessageDeliveryEntry; message: ClaudeMessage } {
   const message: ClaudeMessage = {
     type: "assistant",
     message: { role: "assistant", content: [{ type: "text", text: "hello" }] },

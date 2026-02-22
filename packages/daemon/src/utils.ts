@@ -1,6 +1,6 @@
 import type { IDaemonRuntime } from "./runtime.js";
 import type { Logger } from "./logger.js";
-import type { MessageBufferEntry, IdleWatchdog } from "./utils.types.js";
+import type { IdleWatchdog } from "./utils.types.js";
 
 // Re-export types for convenience
 export type { MessageBufferEntry, IdleWatchdog } from "./utils.types.js";

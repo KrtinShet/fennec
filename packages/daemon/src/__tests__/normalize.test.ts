@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { AGENT_PROTOCOL_VERSION } from "@fennec/types";
-import type { ProtocolEvent } from "@fennec/types";
 import {
   normalizeClaudeOutput,
   normalizeOpenAISSE,

@@ -227,7 +227,7 @@ export class DaemonRuntime implements IDaemonRuntime {
     let closeHandled = false;
     let pollInterval: NodeJS.Timeout | undefined;
     let rl: readline.Interface | undefined;
-    let errorToReport: Error | null = null;
+    const errorToReport: Error | null = null;
 
     const handleClose = (
       code: number | null,
