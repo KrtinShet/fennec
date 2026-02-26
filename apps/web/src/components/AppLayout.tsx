@@ -8,6 +8,7 @@ import { AgentView } from "./AgentView.js";
 import { PlaceholderView } from "./PlaceholderView.js";
 import { DiagramsView } from "../views/mermaid/DiagramsView.js";
 import { ProjectsView } from "../views/projects/ProjectsView.js";
+import { CommandBar } from "./CommandBar.js";
 
 export function AppLayout() {
   const [view, setView] = useState<View>("projects");
@@ -15,6 +16,7 @@ export function AppLayout() {
 
   return (
     <div className="flex h-screen flex-col">
+      <CommandBar onNavigate={setView} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar activeView={view} onNavigate={setView} />
 
