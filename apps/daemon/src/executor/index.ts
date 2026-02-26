@@ -15,6 +15,7 @@ export {
 
 export {
   createTaskExecutor,
+  AgentStuckError,
   type TaskExecutor,
   type TaskExecutorDeps,
   type ExecutionResult,

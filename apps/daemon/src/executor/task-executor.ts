@@ -59,6 +59,7 @@ export interface ExecutionStatus {
   taskId: string;
   stage: ExecutionStage;
   startedAt: number;
+  attempt: number;
   handle?: AgentHandle;
   workspace?: WorkspaceHandle;
   /** @internal */
@@ -105,6 +106,15 @@ export interface TaskExecutorDeps {
 
 const MAX_CONCURRENCY = 6;
 const POLL_INTERVAL_MS = 5000;
+const MAX_ATTEMPTS = 2;
+
+/** Thrown when the agent is detected as stuck (no output for extended period). */
+export class AgentStuckError extends Error {
+  constructor(taskId: string) {
+    super(`Agent stuck for task ${taskId} (no output for extended period)`);
+    this.name = "AgentStuckError";
+  }
+}
 
 export interface TaskExecutor {
   execute(taskId: string): Promise<ExecutionResult>;
@@ -197,11 +207,13 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             clearInterval(timer);
             resolve();
           } else if (activity === "stuck") {
+            clearInterval(timer);
             void eventBus.emit("agent.stuck", {
               handle,
               taskId,
               reason: "Agent appears stuck (no output for extended period)",
             });
+            reject(new AgentStuckError(taskId));
           }
         } catch {
           clearInterval(timer);
@@ -300,6 +312,46 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     });
   }
 
+  /** Run agent in worktree: spawn, monitor, collect output. Returns parsed output on success. */
+  async function runAgent(
+    taskId: string,
+    worktreePath: string,
+    contextPrompt: string,
+    rules: string[] | undefined,
+    execStatus: ExecutionStatus,
+    signal: AbortSignal,
+  ): Promise<ParsedOutput> {
+    setStage(taskId, "spawning_agent");
+    const sessionId = execStatus.attempt === 1
+      ? taskId
+      : `${taskId}-retry-${execStatus.attempt}`;
+    const handle = await agentPlugin.spawn({
+      sessionId,
+      taskId,
+      workspacePath: worktreePath,
+      context: contextPrompt,
+      rules: rules?.join("\n"),
+    });
+    execStatus.handle = handle;
+
+    void eventBus.emit("agent.spawned", {
+      session: {
+        sessionId,
+        taskId,
+        workspacePath: worktreePath,
+        context: contextPrompt,
+        rules: rules?.join("\n"),
+      },
+      handle,
+    });
+
+    setStage(taskId, "running");
+    await waitForAgent(handle, taskId, signal);
+
+    const rawOutput = await collectAgentOutput(handle);
+    return parseAgentOutput(rawOutput);
+  }
+
   const executor: TaskExecutor = {
     async execute(taskId: string): Promise<ExecutionResult> {
       // Check concurrency limit
@@ -320,6 +372,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         taskId,
         stage: "queued",
         startedAt,
+        attempt: 1,
         abort: abortController,
       };
       executions.set(taskId, status);
@@ -355,38 +408,105 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         const contextProject = { ...project, config: project.config ?? {} };
         const agentContext = await contextBuilder.build(task, contextProject);
 
-        // 5. Spawn agent
-        setStage(taskId, "spawning_agent");
-        const handle = await agentPlugin.spawn({
-          sessionId: taskId,
-          taskId,
-          workspacePath: worktreePath,
-          context: agentContext.taskPrompt,
-          rules: agentContext.rules?.join("\n"),
-        });
-        status.handle = handle;
-
-        void eventBus.emit("agent.spawned", {
-          session: {
-            sessionId: taskId,
-            taskId,
-            workspacePath: worktreePath,
-            context: agentContext.taskPrompt,
-            rules: agentContext.rules?.join("\n"),
-          },
-          handle,
-        });
-
         // Update task status to in_progress
         await taskStore.updateTask(taskId, { status: "in_progress" });
 
-        // 6. Monitor agent until exit
-        setStage(taskId, "running");
-        await waitForAgent(handle, taskId, abortController.signal);
+        // 5. Run agent with retry loop
+        let parsed: ParsedOutput | undefined;
+        let lastError: string | undefined;
 
-        // Collect agent output and parse
-        const rawOutput = await collectAgentOutput(handle);
-        const parsed = parseAgentOutput(rawOutput);
+        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+          status.attempt = attempt;
+
+          try {
+            // On retry, prepend error context to the prompt
+            let prompt = agentContext.taskPrompt;
+            if (attempt > 1 && lastError) {
+              prompt =
+                `PREVIOUS ATTEMPT FAILED: ${lastError}. Please try a different approach.\n\n` +
+                prompt;
+              void eventBus.emit("task.retrying", {
+                taskId,
+                attempt,
+                previousError: lastError,
+              });
+            }
+
+            parsed = await runAgent(
+              taskId,
+              worktreePath,
+              prompt,
+              agentContext.rules,
+              status,
+              abortController.signal,
+            );
+
+            // Agent exited normally — break out of retry loop
+            break;
+          } catch (agentErr) {
+            const agentError =
+              agentErr instanceof Error ? agentErr.message : String(agentErr);
+
+            // If cancelled, propagate immediately — no retry
+            if (abortController.signal.aborted) {
+              throw agentErr;
+            }
+
+            // Kill the stuck/failed agent before retrying or failing
+            if (status.handle) {
+              try {
+                await agentPlugin.kill(status.handle);
+              } catch {
+                // Best-effort kill
+              }
+              status.handle = undefined;
+            }
+
+            if (attempt < MAX_ATTEMPTS) {
+              // Store error for retry context
+              lastError = agentError;
+              continue;
+            }
+
+            // Final attempt failed — mark as permanently failed
+            lastError = agentError;
+          }
+        }
+
+        // If we exhausted all attempts without success
+        if (!parsed) {
+          const duration = Date.now() - startedAt;
+          const error = lastError ?? "Agent failed after all retry attempts";
+
+          setStage(taskId, "failed");
+
+          const result: ExecutionResult = {
+            taskId,
+            status: "failed",
+            filesChanged: [],
+            cost: { inputTokens: 0, outputTokens: 0, totalUsd: 0 },
+            duration,
+            error,
+          };
+
+          await taskStore.updateTask(taskId, {
+            status: "failed",
+            errorDetails: error,
+          }).catch(() => {});
+
+          void eventBus.emit("task.failed", result);
+
+          // Cleanup workspace on final failure
+          if (workspace) {
+            try {
+              await workspacePlugin.cleanup(workspace);
+            } catch {
+              // Best-effort cleanup
+            }
+          }
+
+          return result;
+        }
 
         // 7. Commit changes in worktree
         setStage(taskId, "committing");
@@ -422,7 +542,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         setStage(taskId, "completed");
 
         void eventBus.emit("task.completed", result);
-        void eventBus.emit("agent.completed", { handle, taskId });
+        void eventBus.emit("agent.completed", { handle: status.handle!, taskId });
 
         return result;
       } catch (err) {
@@ -444,7 +564,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
         // Try to update task status
         try {
-          await taskStore.updateTask(taskId, { status: "open" });
+          await taskStore.updateTask(taskId, { status: "failed", errorDetails: error });
         } catch {
           // Best-effort status update
         }
@@ -459,8 +579,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         }
 
         // Kill agent if running
-        const status = executions.get(taskId);
-        if (status?.handle) {
+        if (status.handle) {
           try {
             await agentPlugin.kill(status.handle);
           } catch {

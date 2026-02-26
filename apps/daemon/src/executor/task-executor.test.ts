@@ -8,6 +8,7 @@ import type {
 } from "@fennec/core";
 import {
   createTaskExecutor,
+  AgentStuckError,
   type ExecutorProjectStore,
   type ExecutorTaskStore,
   type ExecutorCostStore,
@@ -454,6 +455,347 @@ describe("TaskExecutor", () => {
 
       // Cost event may or may not be written depending on where the execution failed
       // The important thing is that createCostEvent is accessible and called when appropriate
+    });
+  });
+
+  describe("retry logic", () => {
+    it("retries once when agent is stuck, then fails on second stuck", async () => {
+      // Agent reports stuck on every poll (triggers AgentStuckError)
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockResolvedValue("stuck"),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      const result = await executor.execute("task-001");
+
+      // Should have failed after 2 attempts
+      expect(result.status).toBe("failed");
+      expect(result.error).toContain("stuck");
+
+      // Agent should have been spawned twice (attempt 1 + retry)
+      expect(agentPlugin.spawn).toHaveBeenCalledTimes(2);
+
+      // Agent should have been killed after each stuck detection
+      expect(agentPlugin.kill).toHaveBeenCalled();
+    });
+
+    it("retries once when agent errors, then fails on second error", async () => {
+      // Agent spawns but getActivity throws an error
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockRejectedValue(new Error("poll failed")),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      const result = await executor.execute("task-001");
+
+      expect(result.status).toBe("failed");
+      expect(result.error).toContain("poll");
+
+      // Should have spawned twice
+      expect(agentPlugin.spawn).toHaveBeenCalledTimes(2);
+    });
+
+    it("succeeds on retry after first attempt fails", async () => {
+      let spawnCount = 0;
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => {
+          spawnCount++;
+          return makeHandle(session.sessionId);
+        }),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockImplementation(async () => {
+          // First spawn: report stuck on first poll
+          // Second spawn: report exited (success)
+          if (spawnCount === 1) return "stuck";
+          return "exited";
+        }),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      // Will fail at git commit stage (no real worktree), but we can confirm
+      // it got past the retry loop
+      try {
+        await executor.execute("task-001");
+      } catch {
+        // Expected — fails at git operations
+      }
+
+      // Should have spawned twice (first stuck, second succeeded)
+      expect(agentPlugin.spawn).toHaveBeenCalledTimes(2);
+
+      // Second spawn should have error context in the prompt
+      const secondCall = (agentPlugin.spawn as ReturnType<typeof vi.fn>).mock.calls[1]!;
+      const secondSession = secondCall[0] as { context: string };
+      expect(secondSession.context).toContain("PREVIOUS ATTEMPT FAILED");
+    });
+
+    it("includes previous error in retry context", async () => {
+      let spawnCount = 0;
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => {
+          spawnCount++;
+          return makeHandle(session.sessionId);
+        }),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockImplementation(async () => {
+          if (spawnCount === 1) return "stuck";
+          return "exited";
+        }),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      try {
+        await executor.execute("task-001");
+      } catch {
+        // Expected
+      }
+
+      const secondCall = (agentPlugin.spawn as ReturnType<typeof vi.fn>).mock.calls[1]!;
+      const secondSession = secondCall[0] as { context: string };
+      expect(secondSession.context).toContain("PREVIOUS ATTEMPT FAILED");
+      expect(secondSession.context).toContain("stuck");
+      expect(secondSession.context).toContain("try a different approach");
+    });
+
+    it("emits task.retrying event on retry", async () => {
+      let spawnCount = 0;
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => {
+          spawnCount++;
+          return makeHandle(session.sessionId);
+        }),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockImplementation(async () => {
+          if (spawnCount === 1) return "stuck";
+          return "exited";
+        }),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      let retryEvent: { taskId: string; attempt: number; previousError: string } | null = null;
+      deps.eventBus.on("task.retrying", (data) => {
+        retryEvent = data;
+      });
+
+      try {
+        await executor.execute("task-001");
+      } catch {
+        // Expected
+      }
+
+      expect(retryEvent).not.toBeNull();
+      expect(retryEvent!.taskId).toBe("task-001");
+      expect(retryEvent!.attempt).toBe(2);
+      expect(retryEvent!.previousError).toContain("stuck");
+    });
+
+    it("marks task as failed after exhausting retries", async () => {
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockResolvedValue("stuck"),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      const result = await executor.execute("task-001");
+
+      expect(result.status).toBe("failed");
+
+      // Task should be updated to failed status with error details
+      expect(deps.taskStore.updateTask).toHaveBeenCalledWith("task-001", {
+        status: "failed",
+        errorDetails: expect.stringContaining("stuck"),
+      });
+    });
+
+    it("emits task.failed event after exhausting retries", async () => {
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockResolvedValue("stuck"),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      let failedEvent: { taskId: string; error?: string } | null = null;
+      deps.eventBus.on("task.failed", (data) => {
+        failedEvent = data;
+      });
+
+      await executor.execute("task-001");
+
+      expect(failedEvent).not.toBeNull();
+      expect(failedEvent!.taskId).toBe("task-001");
+      expect(failedEvent!.error).toContain("stuck");
+    });
+
+    it("cleans up worktree after final failure", async () => {
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockResolvedValue("stuck"),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      await executor.execute("task-001");
+
+      expect(deps.workspacePlugin.cleanup).toHaveBeenCalled();
+    });
+
+    it("does not recreate worktree on retry (reuses same one)", async () => {
+      let spawnCount = 0;
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => {
+          spawnCount++;
+          return makeHandle(session.sessionId);
+        }),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockImplementation(async () => {
+          if (spawnCount === 1) return "stuck";
+          return "exited";
+        }),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      try {
+        await executor.execute("task-001");
+      } catch {
+        // Expected
+      }
+
+      // Worktree should only be created once, not twice
+      expect(deps.workspacePlugin.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses different sessionId for retry spawn", async () => {
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockResolvedValue("stuck"),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      await executor.execute("task-001");
+
+      const calls = (agentPlugin.spawn as ReturnType<typeof vi.fn>).mock.calls;
+      expect(calls).toHaveLength(2);
+
+      const firstSession = calls[0]![0] as { sessionId: string };
+      const secondSession = calls[1]![0] as { sessionId: string };
+
+      // First attempt uses taskId, retry uses taskId-retry-N
+      expect(firstSession.sessionId).toBe("task-001");
+      expect(secondSession.sessionId).toBe("task-001-retry-2");
+    });
+
+    it("tracks attempt number in execution status", async () => {
+      let spawnCount = 0;
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => {
+          spawnCount++;
+          return makeHandle(session.sessionId);
+        }),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockImplementation(async () => {
+          // Keep active forever so we can inspect status
+          return "active";
+        }),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      const p = executor.execute("task-001").catch(() => {});
+      await new Promise((r) => setTimeout(r, 30));
+
+      const status = executor.getStatus("task-001");
+      expect(status).toBeDefined();
+      expect(status!.attempt).toBe(1);
+
+      await executor.cancel("task-001").catch(() => {});
+      await p;
+    });
+
+    it("failed tasks can be re-triggered after completion", async () => {
+      // First run: agent stuck, both attempts fail
+      const agentPlugin: AgentPlugin = {
+        spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
+        send: vi.fn().mockResolvedValue(undefined),
+        getActivity: vi.fn().mockResolvedValue("stuck"),
+        kill: vi.fn().mockResolvedValue(undefined),
+      };
+
+      deps = createDeps({ agentPlugin });
+      const executor = createTaskExecutor(deps);
+
+      const result1 = await executor.execute("task-001");
+      expect(result1.status).toBe("failed");
+
+      // After failure, the task should no longer be in executions map
+      expect(executor.getStatus("task-001")).toBeUndefined();
+      expect(executor.activeCount()).toBe(0);
+
+      // Should be able to re-trigger the same task
+      // (reset mock to let it succeed this time)
+      let retryCallCount = 0;
+      (agentPlugin.getActivity as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+        retryCallCount++;
+        return retryCallCount >= 2 ? "exited" : "active";
+      });
+
+      // This will fail at git stage, but proves we can re-trigger
+      try {
+        await executor.execute("task-001");
+      } catch {
+        // Expected — git operations
+      }
+
+      // Agent was spawned again for the re-trigger
+      // (2 from first run + at least 1 from second run)
+      expect((agentPlugin.spawn as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(2);
+    });
+  });
+
+  describe("AgentStuckError", () => {
+    it("has correct name and message", () => {
+      const err = new AgentStuckError("task-123");
+      expect(err.name).toBe("AgentStuckError");
+      expect(err.message).toContain("task-123");
+      expect(err.message).toContain("stuck");
     });
   });
 });

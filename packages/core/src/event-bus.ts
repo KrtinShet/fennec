@@ -26,6 +26,7 @@ export interface EventMap {
   "task.executing": { taskId: string; stage: string };
   "task.completed": ExecutionResultPayload;
   "task.failed": ExecutionResultPayload;
+  "task.retrying": { taskId: string; attempt: number; previousError: string };
   "agent.spawned": { session: AgentSession; handle: AgentHandle };
   "agent.completed": { handle: AgentHandle; taskId: string };
   "agent.stuck": { handle: AgentHandle; taskId: string; reason: string };
