@@ -26,6 +26,7 @@ const RECENT_KEY = "fennec:command-bar:recent";
 const MAX_RECENT = 8;
 
 const NAV_VIEWS: { id: View; label: string }[] = [
+  { id: "dashboard", label: "Dashboard" },
   { id: "projects", label: "Projects" },
   { id: "kanban", label: "Kanban" },
   { id: "activity", label: "Activity" },

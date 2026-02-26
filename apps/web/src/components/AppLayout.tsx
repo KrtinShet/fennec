@@ -9,10 +9,11 @@ import { DiagramsView } from "../views/mermaid/DiagramsView.js";
 import { ProjectsView } from "../views/projects/ProjectsView.js";
 import { SettingsView } from "../views/settings/SettingsView.js";
 import { CostView } from "../views/costs/CostView.js";
+import { DashboardView } from "../views/dashboard/DashboardView.js";
 import { CommandBar } from "./CommandBar.js";
 
 export function AppLayout() {
-  const [view, setView] = useState<View>("projects");
+  const [view, setView] = useState<View>("dashboard");
   const { connected } = useDaemonEvents();
 
   return (
@@ -28,6 +29,7 @@ export function AppLayout() {
             </h1>
           </header>
 
+          {view === "dashboard" && <DashboardView />}
           {view === "projects" && <ProjectsView />}
           {view === "kanban" && <KanbanBoard />}
           {view === "activity" && <ActivityFeed />}
