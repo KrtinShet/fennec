@@ -15,13 +15,13 @@ packages/
   knowledge/  — Vector store, OpenAI embeddings, semantic search, context compiler
   sdlc/       — Adaptive workflow engine (full AI-DLC vs light)
   shared/     — Shared utilities
-  mcp/        — MCP server for Claude Code integration (planned)
+  mcp/        — MCP server for Claude Code integration (26 tools, stdio transport)
   plugins/
     agent-claude-code/    — Claude Code CLI agent (slot: agent)
     workspace-worktree/   — Git worktree isolation (slot: workspace)
     scm-github/           — GitHub PR/CI via `gh` CLI (slot: scm)
     runtime-process/      — Process runtime (slot: runtime) [stub]
-    notifier-desktop/     — Desktop notifications (slot: notifier) [stub]
+    notifier-desktop/     — Desktop notifications via node-notifier (slot: notifier)
 ```
 
 ## Critical Rules
@@ -105,6 +105,37 @@ GET    /api/diagrams/:id        — Get diagram
 POST   /api/diagrams            — Create diagram { projectId, title, type, content }
 PATCH  /api/diagrams/:id        — Update diagram (partial)
 DELETE /api/diagrams/:id        — Delete diagram
+GET    /api/costs               — List cost events (?projectId=X)
+GET    /api/costs/summary       — Aggregate cost summary
+GET    /api/costs/breakdown     — Per-task cost breakdown
+GET    /api/decisions           — List decisions (?projectId=X)
+POST   /api/decisions           — Log decision { projectId, title, rationale, alternatives? }
+GET    /api/knowledge/search    — Semantic search (?q=X&projectId=Y&limit=Z)
+GET    /api/events              — List events (?projectId=X&type=Y&limit=Z)
+POST   /api/events              — Create event { type, payload }
+POST   /api/tasks/:id/execute   — Execute task via agent pipeline
+DELETE /api/tasks/:id/execute   — Cancel running execution
+GET    /api/tasks/:id/execute/status — Get execution status
+POST   /api/projects/:id/scan   — Deep-scan project for tech stack
+POST   /api/tasks/import        — Import tasks from markdown/YAML { projectId, format, content }
+GET    /api/ideas               — List ideas (?projectId=X&status=Y)
+POST   /api/ideas               — Create idea { projectId, title, description }
+PATCH  /api/ideas/:id           — Update idea (partial)
+DELETE /api/ideas/:id           — Delete idea
+POST   /api/ideas/:id/elaborate — Start elaboration round { questions }
+GET    /api/ideas/:id/elaboration — Get elaboration rounds
+POST   /api/ideas/:id/elaboration/:roundId/answer — Answer elaboration question
+GET    /api/proposals           — List proposals (?ideaId=X&status=Y)
+POST   /api/proposals           — Create proposal { ideaId, title, content }
+PATCH  /api/proposals/:id       — Update proposal (partial)
+POST   /api/proposals/:id/submit  — Submit proposal for review
+POST   /api/proposals/:id/approve — Approve proposal
+POST   /api/proposals/:id/reject  — Reject proposal { reason }
+GET    /api/workflows           — List workflow instances
+GET    /api/workflows/:id       — Get workflow instance
+GET    /api/workflows/task/:taskId — Get workflow by task ID
+POST   /api/workflows/:id/step/:step/complete — Complete workflow step
+POST   /api/workflows/:id/step/:step/skip     — Skip workflow step
 WS     /ws/events               — Real-time event stream
 ```
 
@@ -127,19 +158,20 @@ RemediationEngine listens for `ci.failed` and `review.commented`, auto-spawns ag
 `WorkflowEngine` classifies tasks as "full" (idea→elaboration→proposal→task→execute→verify) or "light" (task→execute→verify) based on tags, complexity, and description.
 
 ### Daemon server
-`createDaemon(overrides?, deps?)` returns the Hono app + lifecycle + scheduler. Stores are injectable (DrizzleProjectStore, DrizzleTaskStore, PluginAgentManager). WebSocket at `/ws/events` streams all EventBus events with subscription filtering. Routes mount conditionally — only when real stores are available.
+`createDaemon(overrides?, deps?)` returns the Hono app + lifecycle + scheduler. Stores are injectable (DrizzleProjectStore, DrizzleTaskStore, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, PluginAgentManager, etc.). WebSocket at `/ws/events` streams all EventBus events with subscription filtering. Routes mount conditionally — only when real stores are available.
 
 ### Store pattern
 All stores wrap Drizzle ORM queries. Located in `apps/daemon/src/stores/`. Each implements the interface expected by its route module. Never use in-memory fallbacks — routes simply don't mount without real stores.
 
 ## Database
 
-Schema in `packages/db/src/schema.ts`. 12 tables:
+Schema in `packages/db/src/schema.ts`. 18 tables:
 - `projects`, `tasks`, `task_dependencies`
 - `agent_sessions`, `agent_messages`
 - `knowledge_entries`, `knowledge_embeddings` (pgvector)
 - `decisions`, `diagrams`, `workflows`
 - `events`, `cost_events`
+- `ideas`, `proposals`, `elaboration_rounds`, `elaboration_questions`, `elaboration_answers`, `workflow_instances`
 
 Diagram types: `mermaid`, `flow`, `architecture`, `flowchart`, `sequence`, `classDiagram`, `erDiagram`, `stateDiagram`, `c4`.
 
@@ -200,30 +232,30 @@ Project managed via Chorus AI-DLC at localhost:3000:
 - Agent: `test-key` (dev@chorus.local / chorus123 for web UI)
 - Use `/review` skill to update Chorus task status after completing work
 
-## MVP Task Map (T19-T35)
+## MVP Task Map (T19-T38) — All Complete
 
-### Tier 1: Execution Pipeline (high priority)
-- **T19**: Agent Context Builder — compile task+project into agent prompt
-- **T21**: Agent Output Parser + Cost Tracking — parse JSONL, extract costs
-- **T20**: Task Executor (depends: T19, T21) — worktree→agent→commit→PR pipeline
-- **T22**: Retry & Failure Handling (depends: T20) — retry once, then fail
+All MVP tasks are implemented and tested. 333+ tests passing across daemon, MCP, and notifier packages.
 
-### Tier 1: MCP Server (high priority, parallel with execution)
-- **T23**: MCP Server Scaffolding — @fennec/mcp with stdio transport
-- **T24**: MCP Project Context tools (depends: T23)
-- **T25**: MCP Task Management tools (depends: T23)
-- **T26**: MCP Agent Orchestration tools (depends: T23, T20)
-- **T27**: MCP Knowledge & Decisions tools (depends: T23)
-- **T28**: MCP Status Reporting tools (depends: T23)
+### Execution Pipeline
+- **T19**: Agent Context Builder (done)
+- **T20**: Task Executor pipeline (done)
+- **T21**: Agent Output Parser + Cost Tracking (done)
+- **T22**: Retry & Failure Handling (done)
 
-### Tier 2: Scanner + Import (medium priority)
-- **T29**: Deep Project Scanner — tech stack, config, CLAUDE.md detection
-- **T30**: Task Import — markdown + YAML to DB tasks
+### MCP Server (26 tools)
+- **T23-T28**: MCP scaffolding, project/task/agent/knowledge/status tools (done)
 
-### Tier 3: Web UI Polish (low priority)
-- **T31**: Command Bar (Cmd+K) — global command palette
-- **T32**: Settings View — full UI config
-- **T33**: Cost Tracking Dashboard (depends: T21)
-- **T34**: Dashboard Polish (depends: T31, T33)
+### Scanner + Import
+- **T29**: Deep Project Scanner (done)
+- **T30**: Task Import — markdown + YAML (done)
 
-### T35: CLAUDE.md Update — this file (done)
+### Web UI
+- **T31**: Command Bar (done)
+- **T32**: Settings View (done)
+- **T33**: Cost Tracking Dashboard (done)
+- **T34**: Dashboard Polish (done)
+
+### SDLC + Notifications (Chorus Replacement)
+- **T36**: SDLC wiring — ideas/proposals/elaboration/workflows schema, stores, routes (done)
+- **T37**: MCP SDLC tools — 10 tools for full workflow via Claude Code (done)
+- **T38**: Desktop notifier plugin via node-notifier (done)
