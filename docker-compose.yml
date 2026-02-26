@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: fennec-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: fennec
+      POSTGRES_PASSWORD: fennec
+      POSTGRES_DB: fennec
+    volumes:
+      - fennec_pgdata:/var/lib/postgresql/data
+
+volumes:
+  fennec_pgdata:

@@ -22,7 +22,7 @@ import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
 import type { AgentManager } from "./routes/agents.js";
 import type { DiagramStore } from "./routes/diagrams.js";
-import { DrizzleProjectStore, DrizzleTaskStore, PluginAgentManager } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, PluginAgentManager } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -50,6 +50,7 @@ export async function createDaemon(
   const db = deps?.db;
   const projectStore = deps?.projectStore ?? (db ? new DrizzleProjectStore(db) : undefined);
   const taskStore = deps?.taskStore ?? (db ? new DrizzleTaskStore(db) : undefined);
+  const diagramStore = deps?.diagramStore ?? (db ? new DrizzleDiagramStore(db) : undefined);
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // Wire scheduler to task store if available
@@ -78,19 +79,11 @@ export async function createDaemon(
     }),
   );
 
-  // Data routes — mount when stores are available
-  if (projectStore) {
-    app.route("", projectRoutes(projectStore));
-  }
-  if (taskStore) {
-    app.route("", taskRoutes(taskStore));
-  }
-  if (agentManager) {
-    app.route("", agentRoutes(agentManager));
-  }
-  if (deps?.diagramStore) {
-    app.route("", diagramRoutes(deps.diagramStore));
-  }
+  // Data routes — mounted only when stores are available
+  if (projectStore) app.route("", projectRoutes(projectStore));
+  if (taskStore) app.route("", taskRoutes(taskStore));
+  if (agentManager) app.route("", agentRoutes(agentManager));
+  if (diagramStore) app.route("", diagramRoutes(diagramStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediation = deps?.pluginLoader
@@ -155,6 +148,44 @@ const isMain =
   process.argv[1]?.endsWith("/daemon/dist/server.js");
 
 if (isMain) {
-  const daemon = await createDaemon();
+  const config = loadConfig();
+  const deps: DaemonDeps = {};
+
+  // Wire database if configured
+  if (config.databaseUrl) {
+    const { createDatabase } = await import("@fennec/db");
+    deps.db = createDatabase({ connectionString: config.databaseUrl });
+  }
+
+  // Wire plugin loader + register available plugins
+  const pluginLoader = new PluginLoader();
+
+  try {
+    const agentPlugin = await import("@fennec/plugin-agent-claude-code");
+    pluginLoader.register(agentPlugin.manifest, agentPlugin);
+    deps.agentPlugin = pluginLoader.get("agent");
+  } catch {
+    // Agent plugin not available
+  }
+
+  try {
+    const workspacePlugin = await import("@fennec/plugin-workspace-worktree");
+    pluginLoader.register(workspacePlugin.manifest, workspacePlugin);
+  } catch {
+    // Workspace plugin not available
+  }
+
+  try {
+    const scmPlugin = await import("@fennec/plugin-scm-github");
+    pluginLoader.register(scmPlugin.manifest, scmPlugin);
+  } catch {
+    // SCM plugin not available
+  }
+
+  if (pluginLoader.listPlugins().length > 0) {
+    deps.pluginLoader = pluginLoader;
+  }
+
+  const daemon = await createDaemon(config, deps);
   await daemon.start();
 }

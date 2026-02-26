@@ -13,7 +13,7 @@ const ConfigSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
   apiKey: z.string().optional(),
-  databaseUrl: z.string().optional(),
+  databaseUrl: z.string().default(process.env["DATABASE_URL"] ?? ""),
   scheduler: z
     .object({
       intervalMs: z.number().int().min(1000).default(10_000),
