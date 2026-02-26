@@ -5,6 +5,18 @@ import { createTask, listTasks, updateTask, getDependencies } from "./tasks.js";
 import { executeTask, getAgentStatus, sendToAgent, killAgent } from "./agents.js";
 import { searchKnowledge, logDecision, getDecisions } from "./knowledge.js";
 import { reportStatus, getActivity } from "./status.js";
+import {
+  createIdea,
+  listIdeas,
+  getIdea,
+  createProposal,
+  submitProposal,
+  approveProposal,
+  rejectProposal,
+  startElaboration,
+  answerElaboration,
+  getWorkflow,
+} from "./sdlc.js";
 
 /**
  * All registered tools.
@@ -28,4 +40,14 @@ export const allTools: ToolDefinition[] = [
   getDecisions,
   reportStatus,
   getActivity,
+  createIdea,
+  listIdeas,
+  getIdea,
+  createProposal,
+  submitProposal,
+  approveProposal,
+  rejectProposal,
+  startElaboration,
+  answerElaboration,
+  getWorkflow,
 ];

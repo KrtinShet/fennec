@@ -2,6 +2,7 @@ import {
   pgTable,
   uuid,
   text,
+  varchar,
   timestamp,
   jsonb,
   integer,
@@ -282,5 +283,151 @@ export const costEvents = pgTable(
   },
   (t) => [
     index("cost_events_session_id_idx").on(t.sessionId),
+  ],
+);
+
+// --- SDLC / AI-DLC Enums ---
+
+export const ideaStatusEnum = pgEnum("idea_status", [
+  "open",
+  "elaborating",
+  "proposal_created",
+  "completed",
+  "closed",
+]);
+
+export const proposalStatusEnum = pgEnum("proposal_status", [
+  "draft",
+  "pending",
+  "approved",
+  "rejected",
+]);
+
+export const elaborationDepthEnum = pgEnum("elaboration_depth", [
+  "minimal",
+  "standard",
+  "comprehensive",
+]);
+
+export const elaborationStatusEnum = pgEnum("elaboration_status", [
+  "active",
+  "answered",
+  "validated",
+  "resolved",
+]);
+
+// --- SDLC Tables ---
+
+export const ideas = pgTable(
+  "ideas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 500 }).notNull(),
+    content: text("content"),
+    status: ideaStatusEnum("status").notNull().default("open"),
+    assignedTo: varchar("assigned_to", { length: 255 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("ideas_project_id_idx").on(t.projectId),
+    index("ideas_status_idx").on(t.status),
+  ],
+);
+
+export const proposals = pgTable(
+  "proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    ideaId: uuid("idea_id").references(() => ideas.id),
+    title: varchar("title", { length: 500 }).notNull(),
+    description: text("description"),
+    status: proposalStatusEnum("status").notNull().default("draft"),
+    reviewNote: text("review_note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("proposals_project_id_idx").on(t.projectId),
+    index("proposals_status_idx").on(t.status),
+  ],
+);
+
+export const elaborationRounds = pgTable(
+  "elaboration_rounds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ideaId: uuid("idea_id")
+      .notNull()
+      .references(() => ideas.id, { onDelete: "cascade" }),
+    depth: elaborationDepthEnum("depth").notNull(),
+    status: elaborationStatusEnum("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("elaboration_rounds_idea_id_idx").on(t.ideaId),
+  ],
+);
+
+export const elaborationQuestions = pgTable(
+  "elaboration_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => elaborationRounds.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    category: varchar("category", { length: 100 }).notNull(),
+    required: boolean("required").notNull().default(true),
+    options: jsonb("options").$type<Array<{ id: string; label: string; description?: string }>>(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [
+    index("elaboration_questions_round_id_idx").on(t.roundId),
+  ],
+);
+
+export const elaborationAnswers = pgTable(
+  "elaboration_answers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => elaborationQuestions.id, { onDelete: "cascade" }),
+    selectedOption: varchar("selected_option", { length: 255 }),
+    customText: text("custom_text"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("elaboration_answers_question_id_idx").on(t.questionId),
+  ],
+);
+
+export const workflowInstances = pgTable(
+  "workflow_instances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    type: workflowTypeEnum("type").notNull(),
+    status: text("status").notNull().default("pending"),
+    currentStep: text("current_step"),
+    steps: jsonb("steps").$type<Array<{ name: string; status: string; enteredAt?: string; completedAt?: string; metadata?: Record<string, unknown> }>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("workflow_instances_task_id_idx").on(t.taskId),
+    index("workflow_instances_status_idx").on(t.status),
   ],
 );

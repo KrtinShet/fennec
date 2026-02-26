@@ -6,3 +6,7 @@ export { DrizzleDecisionStore } from "./decision-store.js";
 export { DrizzleKnowledgeSearchStore } from "./knowledge-store.js";
 export { PluginAgentManager } from "./agent-manager.js";
 export { DrizzleEventStore } from "./event-store.js";
+export { DrizzleIdeaStore } from "./idea-store.js";
+export { DrizzleProposalStore } from "./proposal-store.js";
+export { DrizzleElaborationStore } from "./elaboration-store.js";
+export { DrizzleWorkflowStore } from "./workflow-store.js";

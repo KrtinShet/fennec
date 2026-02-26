@@ -8,3 +8,6 @@ export { decisionRoutes, type DecisionStore, type DecisionRecord } from "./decis
 export { knowledgeRoutes, type KnowledgeSearchStore, type KnowledgeSearchResult } from "./knowledge.js";
 export { setupEventStreaming, createClientTracker, type EventStreamState } from "./events.js";
 export { eventApiRoutes, type EventStoreRoutes, type EventRecord } from "./event-api.js";
+export { ideaRoutes, type IdeaStore, type ElaborationStore, type ElaborationRound, type ElaborationQuestion } from "./ideas.js";
+export { proposalRoutes, type ProposalStore } from "./proposals.js";
+export { workflowRoutes, type WorkflowStore, type WorkflowInstanceRecord } from "./workflows.js";

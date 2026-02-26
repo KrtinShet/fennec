@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
 import { EventBus, PluginLoader, createRemediationEngine } from "@fennec/core";
 import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RemediationConfig } from "@fennec/core";
+import { WorkflowEngine } from "@fennec/sdlc";
 import { createTaskExecutor, createContextBuilder, type TaskExecutor } from "./executor/index.js";
 import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
@@ -20,6 +21,9 @@ import {
   decisionRoutes,
   knowledgeRoutes,
   eventApiRoutes,
+  ideaRoutes,
+  proposalRoutes,
+  workflowRoutes,
   setupEventStreaming,
   createClientTracker,
 } from "./routes/index.js";
@@ -31,7 +35,10 @@ import type { CostStoreRoutes } from "./routes/costs.js";
 import type { DecisionStore } from "./routes/decisions.js";
 import type { KnowledgeSearchStore } from "./routes/knowledge.js";
 import type { EventStoreRoutes } from "./routes/event-api.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager } from "./stores/index.js";
+import type { IdeaStore } from "./routes/ideas.js";
+import type { ProposalStore } from "./routes/proposals.js";
+import type { WorkflowStore } from "./routes/workflows.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -43,6 +50,9 @@ export interface DaemonDeps {
   decisionStore?: DecisionStore;
   knowledgeSearchStore?: KnowledgeSearchStore;
   eventStore?: EventStoreRoutes;
+  ideaStore?: IdeaStore;
+  proposalStore?: ProposalStore;
+  workflowStore?: WorkflowStore;
   db?: DbType;
   agentPlugin?: AgentPlugin;
   pluginLoader?: PluginLoader;
@@ -68,7 +78,14 @@ export async function createDaemon(
   const decisionStore = deps?.decisionStore ?? (db ? new DrizzleDecisionStore(db) : undefined);
   const knowledgeSearchStore = deps?.knowledgeSearchStore ?? (db ? new DrizzleKnowledgeSearchStore(db) : undefined);
   const eventStore = deps?.eventStore ?? (db ? new DrizzleEventStore(db) : undefined);
+  const ideaStore = deps?.ideaStore ?? (db ? new DrizzleIdeaStore(db) : undefined);
+  const proposalStore = deps?.proposalStore ?? (db ? new DrizzleProposalStore(db) : undefined);
+  const elaborationStore = db ? new DrizzleElaborationStore(db) : undefined;
+  const workflowStore = deps?.workflowStore ?? (db ? new DrizzleWorkflowStore(db) : undefined);
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
+
+  // SDLC workflow engine
+  const workflowEngine = new WorkflowEngine(eventBus);
 
   // Wire scheduler to task store if available
   if (taskStore && "listPendingTasks" in taskStore) {
@@ -125,6 +142,9 @@ export async function createDaemon(
   if (decisionStore) app.route("", decisionRoutes(decisionStore));
   if (knowledgeSearchStore) app.route("", knowledgeRoutes(knowledgeSearchStore));
   if (eventStore) app.route("", eventApiRoutes(eventStore));
+  if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore));
+  if (proposalStore) app.route("", proposalRoutes(proposalStore));
+  if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediation = deps?.pluginLoader
@@ -152,6 +172,7 @@ export async function createDaemon(
     scheduler,
     remediation,
     taskExecutor,
+    workflowEngine,
     injectWebSocket,
 
     async start() {
@@ -222,6 +243,13 @@ if (isMain) {
     pluginLoader.register(scmPlugin.manifest, scmPlugin);
   } catch {
     // SCM plugin not available
+  }
+
+  try {
+    const notifierPlugin = await import("@fennec/plugin-notifier-desktop");
+    pluginLoader.register(notifierPlugin.manifest, notifierPlugin);
+  } catch {
+    // Notifier plugin not available
   }
 
   if (pluginLoader.listPlugins().length > 0) {
