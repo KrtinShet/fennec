@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
-import { EventBus } from "@fennec/core";
-import type { AgentPlugin } from "@fennec/core";
+import { EventBus, PluginLoader, createRemediationEngine } from "@fennec/core";
+import type { AgentPlugin, RemediationConfig } from "@fennec/core";
 import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { Lifecycle } from "./lifecycle.js";
@@ -14,12 +14,14 @@ import {
   projectRoutes,
   taskRoutes,
   agentRoutes,
+  diagramRoutes,
   setupEventStreaming,
   createClientTracker,
 } from "./routes/index.js";
 import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
 import type { AgentManager } from "./routes/agents.js";
+import type { DiagramStore } from "./routes/diagrams.js";
 import { DrizzleProjectStore, DrizzleTaskStore, PluginAgentManager } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
@@ -27,8 +29,11 @@ export interface DaemonDeps {
   projectStore?: ProjectStore;
   taskStore?: TaskStoreRoutes;
   agentManager?: AgentManager;
+  diagramStore?: DiagramStore;
   db?: DbType;
   agentPlugin?: AgentPlugin;
+  pluginLoader?: PluginLoader;
+  remediationConfig?: Partial<RemediationConfig>;
 }
 
 export async function createDaemon(
@@ -83,6 +88,14 @@ export async function createDaemon(
   if (agentManager) {
     app.route("", agentRoutes(agentManager));
   }
+  if (deps?.diagramStore) {
+    app.route("", diagramRoutes(deps.diagramStore));
+  }
+
+  // Auto-remediation engine — listens for ci.failed and review.commented
+  const remediation = deps?.pluginLoader
+    ? createRemediationEngine(eventBus, deps.pluginLoader, deps?.remediationConfig)
+    : undefined;
 
   // WebSocket upgrade handler with ping/pong and subscription support
   const tracker = createClientTracker(eventStream, log);
@@ -103,16 +116,19 @@ export async function createDaemon(
     eventBus,
     lifecycle,
     scheduler,
+    remediation,
     injectWebSocket,
 
     async start() {
       await lifecycle.start();
 
       lifecycle.onShutdown(async () => {
+        remediation?.stop();
         scheduler.stop();
         eventStream.shutdown();
       });
 
+      remediation?.start();
       scheduler.start();
 
       const server = serve(

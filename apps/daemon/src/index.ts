@@ -11,6 +11,7 @@ export {
 export type { ProjectStore } from "./routes/projects.js";
 export type { TaskStoreRoutes } from "./routes/tasks.js";
 export type { AgentManager } from "./routes/agents.js";
+export type { DiagramStore, DiagramRecord } from "./routes/diagrams.js";
 export { authMiddleware } from "./middleware/auth.js";
 export { errorHandler } from "./middleware/error-handler.js";
 export { DrizzleProjectStore, DrizzleTaskStore, PluginAgentManager } from "./stores/index.js";

@@ -1,28 +1,10 @@
-import { useCallback } from "react";
-import { usePolling } from "../hooks/use-polling.js";
-import { api } from "../lib/api.js";
-import type { DaemonEvent, Task, TaskStatus } from "../lib/types.js";
+import { useTasks } from "../hooks/useDaemon.js";
+import type { Task, TaskStatus } from "../lib/types.js";
 import { KANBAN_COLUMNS } from "../lib/types.js";
-import { useDaemonEvents } from "../hooks/use-daemon-events.js";
 import { TaskCard } from "./TaskCard.js";
 
 export function KanbanBoard() {
-  const { data: tasks, loading, error, refetch } = usePolling(() => api.tasks.list(), 5000);
-
-  // Refetch on task-related WebSocket events
-  const handleEvent = useCallback(
-    (event: DaemonEvent) => {
-      if (
-        event.event === "task:created" ||
-        event.event === "task:updated" ||
-        event.event === "task:status_changed"
-      ) {
-        void refetch();
-      }
-    },
-    [refetch],
-  );
-  useDaemonEvents(handleEvent);
+  const { tasks, loading, error } = useTasks();
 
   if (loading && !tasks) {
     return (

@@ -43,6 +43,18 @@ export interface DaemonEvent {
   ts: number;
 }
 
+export type DiagramType = "flowchart" | "sequence" | "classDiagram" | "erDiagram" | "architecture";
+
+export interface Diagram {
+  id: string;
+  projectId: string;
+  title: string;
+  type: DiagramType;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "open", label: "Open" },
   { id: "assigned", label: "Assigned" },

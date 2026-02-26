@@ -3,7 +3,10 @@ import { useDaemonEvents } from "../hooks/use-daemon-events.js";
 import { Sidebar, type View } from "./Sidebar.js";
 import { StatusBar } from "./StatusBar.js";
 import { KanbanBoard } from "./KanbanBoard.js";
+import { ActivityFeed } from "./ActivityFeed.js";
+import { AgentView } from "./AgentView.js";
 import { PlaceholderView } from "./PlaceholderView.js";
+import { DiagramsView } from "../views/mermaid/DiagramsView.js";
 
 export function AppLayout() {
   const [view, setView] = useState<View>("kanban");
@@ -22,8 +25,9 @@ export function AppLayout() {
           </header>
 
           {view === "kanban" && <KanbanBoard />}
-          {view === "activity" && <PlaceholderView name="Activity" />}
-          {view === "agents" && <PlaceholderView name="Agents" />}
+          {view === "activity" && <ActivityFeed />}
+          {view === "agents" && <AgentView />}
+          {view === "diagrams" && <DiagramsView />}
           {view === "settings" && <PlaceholderView name="Settings" />}
         </main>
       </div>

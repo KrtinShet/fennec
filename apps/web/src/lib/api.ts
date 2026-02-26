@@ -1,4 +1,4 @@
-import type { AgentHandle, HealthStatus, Project, Task } from "./types.js";
+import type { AgentHandle, Diagram, HealthStatus, Project, Task } from "./types.js";
 
 const BASE = "/api";
 
@@ -37,5 +37,26 @@ export const api = {
   },
   agents: {
     list: () => request<AgentHandle[]>("/agents"),
+    kill: (sessionId: string) =>
+      request<{ ok: boolean }>(`/agents/${sessionId}`, { method: "DELETE" }),
+  },
+  diagrams: {
+    list: (projectId?: string) => {
+      const qs = projectId ? `?projectId=${projectId}` : "";
+      return request<Diagram[]>(`/diagrams${qs}`);
+    },
+    get: (id: string) => request<Diagram>(`/diagrams/${id}`),
+    create: (data: Omit<Diagram, "id" | "createdAt" | "updatedAt">) =>
+      request<Diagram>("/diagrams", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    update: (id: string, data: Partial<Pick<Diagram, "title" | "content" | "type">>) =>
+      request<Diagram>(`/diagrams/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    delete: (id: string) =>
+      request<{ ok: boolean }>(`/diagrams/${id}`, { method: "DELETE" }),
   },
 };
