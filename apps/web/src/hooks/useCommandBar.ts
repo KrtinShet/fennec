@@ -31,6 +31,7 @@ const NAV_VIEWS: { id: View; label: string }[] = [
   { id: "activity", label: "Activity" },
   { id: "agents", label: "Agents" },
   { id: "diagrams", label: "Diagrams" },
+  { id: "costs", label: "Costs" },
   { id: "settings", label: "Settings" },
 ];
 

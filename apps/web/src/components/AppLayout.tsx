@@ -5,9 +5,10 @@ import { StatusBar } from "./StatusBar.js";
 import { KanbanBoard } from "./KanbanBoard.js";
 import { ActivityFeed } from "./ActivityFeed.js";
 import { AgentView } from "./AgentView.js";
-import { PlaceholderView } from "./PlaceholderView.js";
 import { DiagramsView } from "../views/mermaid/DiagramsView.js";
 import { ProjectsView } from "../views/projects/ProjectsView.js";
+import { SettingsView } from "../views/settings/SettingsView.js";
+import { CostView } from "../views/costs/CostView.js";
 import { CommandBar } from "./CommandBar.js";
 
 export function AppLayout() {
@@ -32,7 +33,8 @@ export function AppLayout() {
           {view === "activity" && <ActivityFeed />}
           {view === "agents" && <AgentView />}
           {view === "diagrams" && <DiagramsView />}
-          {view === "settings" && <PlaceholderView name="Settings" />}
+          {view === "costs" && <CostView />}
+          {view === "settings" && <SettingsView />}
         </main>
       </div>
 

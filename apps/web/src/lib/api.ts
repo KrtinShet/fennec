@@ -1,4 +1,4 @@
-import type { AgentHandle, Diagram, HealthStatus, Project, Task } from "./types.js";
+import type { AgentHandle, CostBreakdownItem, CostSummary, Diagram, HealthStatus, Project, Task } from "./types.js";
 
 const BASE = "/api";
 
@@ -68,5 +68,9 @@ export const api = {
       }),
     delete: (id: string) =>
       request<{ ok: boolean }>(`/diagrams/${id}`, { method: "DELETE" }),
+  },
+  costs: {
+    summary: () => request<CostSummary>("/costs/summary"),
+    breakdown: () => request<CostBreakdownItem[]>("/costs/breakdown"),
   },
 };

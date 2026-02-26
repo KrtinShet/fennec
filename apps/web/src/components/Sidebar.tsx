@@ -4,6 +4,7 @@ const NAV_ITEMS = [
   { id: "activity" as const, label: "Activity", icon: "list" },
   { id: "agents" as const, label: "Agents", icon: "cpu" },
   { id: "diagrams" as const, label: "Diagrams", icon: "diagram" },
+  { id: "costs" as const, label: "Costs", icon: "dollar" },
   { id: "settings" as const, label: "Settings", icon: "gear" },
 ] as const;
 
@@ -39,6 +40,12 @@ function NavIcon({ icon }: { icon: string }) {
       return (
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
+        </svg>
+      );
+    case "dollar":
+      return (
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
         </svg>
       );
     case "gear":

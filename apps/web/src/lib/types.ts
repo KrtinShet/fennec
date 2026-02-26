@@ -55,6 +55,28 @@ export interface Diagram {
   updatedAt: string;
 }
 
+export interface CostSummary {
+  totalCost: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  eventCount: number;
+  byProject?: {
+    projectId: string;
+    projectName?: string;
+    totalCost: number;
+  }[];
+}
+
+export interface CostBreakdownItem {
+  taskId: string;
+  taskTitle?: string;
+  projectId?: string;
+  projectName?: string;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+}
+
 export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "open", label: "Open" },
   { id: "assigned", label: "Assigned" },
