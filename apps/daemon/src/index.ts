@@ -15,3 +15,10 @@ export type { DiagramStore, DiagramRecord } from "./routes/diagrams.js";
 export { authMiddleware } from "./middleware/auth.js";
 export { errorHandler } from "./middleware/error-handler.js";
 export { DrizzleProjectStore, DrizzleTaskStore, PluginAgentManager } from "./stores/index.js";
+export {
+  createContextBuilder,
+  type AgentContext,
+  type ContextBuilder,
+  type TaskInput,
+  type ProjectRecord,
+} from "./executor/index.js";

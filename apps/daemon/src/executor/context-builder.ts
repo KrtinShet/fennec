@@ -1,0 +1,209 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+// --- Types matching DB schema (packages/db/src/schema.ts) ---
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  description: string | null;
+  repoPath: string;
+  config: Record<string, unknown>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface TaskInput {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  workflowType: string;
+  acceptanceCriteria: string | null;
+  assignedTo: string | null;
+}
+
+export interface AgentContext {
+  systemPrompt: string;
+  taskPrompt: string;
+  workspacePath: string;
+  rules?: string[];
+}
+
+export interface ContextBuilder {
+  build(task: TaskInput, project: ProjectRecord): Promise<AgentContext>;
+}
+
+// --- Implementation ---
+
+async function readClaudeMd(repoPath: string): Promise<string | null> {
+  try {
+    const content = await readFile(join(repoPath, "CLAUDE.md"), "utf-8");
+    return content;
+  } catch {
+    return null;
+  }
+}
+
+function buildSystemPrompt(
+  project: ProjectRecord,
+  claudeMd: string | null,
+): string {
+  const parts: string[] = [];
+
+  parts.push(
+    `You are an autonomous AI development agent working on the project "${project.name}".`,
+  );
+
+  if (project.description) {
+    parts.push(`Project description: ${project.description}`);
+  }
+
+  parts.push(`Workspace path: ${project.repoPath}`);
+
+  if (claudeMd) {
+    parts.push("");
+    parts.push("# Project Instructions (CLAUDE.md)");
+    parts.push("");
+    parts.push(claudeMd);
+  }
+
+  // Project conventions from config
+  const config = project.config;
+  if (config && Object.keys(config).length > 0) {
+    const conventions = extractConventions(config);
+    if (conventions.length > 0) {
+      parts.push("");
+      parts.push("# Project Conventions");
+      parts.push("");
+      for (const conv of conventions) {
+        parts.push(`- ${conv}`);
+      }
+    }
+  }
+
+  // Reference instructions for async context loading
+  parts.push("");
+  parts.push("# Async Context");
+  parts.push("");
+  parts.push(
+    "You may retrieve additional context during execution if needed:",
+  );
+  parts.push(
+    "- Git history: Use `git log` to understand recent changes in relevant files.",
+  );
+  parts.push(
+    "- File search: Use `find` or `grep` to locate relevant code patterns.",
+  );
+  parts.push(
+    "- Knowledge base: The project knowledge store may contain decisions and prior conversations relevant to your task.",
+  );
+
+  return parts.join("\n");
+}
+
+function extractConventions(config: Record<string, unknown>): string[] {
+  const conventions: string[] = [];
+
+  if (typeof config["testCommand"] === "string") {
+    conventions.push(`Test command: \`${config["testCommand"]}\``);
+  }
+
+  if (typeof config["buildCommand"] === "string") {
+    conventions.push(`Build command: \`${config["buildCommand"]}\``);
+  }
+
+  if (typeof config["lintCommand"] === "string") {
+    conventions.push(`Lint command: \`${config["lintCommand"]}\``);
+  }
+
+  if (typeof config["packageManager"] === "string") {
+    conventions.push(`Package manager: ${config["packageManager"]}`);
+  }
+
+  if (typeof config["language"] === "string") {
+    conventions.push(`Primary language: ${config["language"]}`);
+  }
+
+  return conventions;
+}
+
+function buildTaskPrompt(task: TaskInput): string {
+  const parts: string[] = [];
+
+  parts.push(`# Task: ${task.title}`);
+  parts.push("");
+  parts.push(`- ID: ${task.id}`);
+  parts.push(`- Priority: ${task.priority}`);
+  parts.push(`- Workflow: ${task.workflowType}`);
+
+  if (task.description) {
+    parts.push("");
+    parts.push("## Description");
+    parts.push("");
+    parts.push(task.description);
+  }
+
+  if (task.acceptanceCriteria) {
+    parts.push("");
+    parts.push("## Acceptance Criteria");
+    parts.push("");
+    parts.push(task.acceptanceCriteria);
+  }
+
+  parts.push("");
+  parts.push("## Instructions");
+  parts.push("");
+  parts.push(
+    "1. Read and understand the task description and acceptance criteria above.",
+  );
+  parts.push("2. Explore the relevant code in the workspace.");
+  parts.push("3. Implement the changes required.");
+  parts.push("4. Verify your changes build and pass tests.");
+  parts.push(
+    "5. Commit your work with a conventional commit message (feat:, fix:, refactor:, etc.).",
+  );
+
+  return parts.join("\n");
+}
+
+function extractRules(claudeMd: string | null): string[] | undefined {
+  if (!claudeMd) return undefined;
+
+  const rules: string[] = [];
+  const lines = claudeMd.split("\n");
+
+  let inCriticalSection = false;
+  for (const line of lines) {
+    if (/^##\s+Critical\s+Rules/i.test(line)) {
+      inCriticalSection = true;
+      continue;
+    }
+    if (inCriticalSection && /^##\s/.test(line) && !/^###/.test(line)) {
+      inCriticalSection = false;
+      continue;
+    }
+    if (inCriticalSection && /^###\s+/.test(line)) {
+      rules.push(line.replace(/^###\s+/, "").trim());
+    }
+  }
+
+  return rules.length > 0 ? rules : undefined;
+}
+
+export function createContextBuilder(): ContextBuilder {
+  return {
+    async build(task: TaskInput, project: ProjectRecord): Promise<AgentContext> {
+      const claudeMd = await readClaudeMd(project.repoPath);
+
+      return {
+        systemPrompt: buildSystemPrompt(project, claudeMd),
+        taskPrompt: buildTaskPrompt(task),
+        workspacePath: project.repoPath,
+        rules: extractRules(claudeMd),
+      };
+    },
+  };
+}
