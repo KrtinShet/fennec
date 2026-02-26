@@ -13,6 +13,7 @@ export function DiagramsView() {
   const [tab, setTab] = useState<Tab>("list");
   const [editingDiagram, setEditingDiagram] = useState<Diagram | null>(null);
   const [saving, setSaving] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
 
   const { data: diagrams, refetch: refetchDiagrams } = usePolling(
     () => api.diagrams.list(),
@@ -20,6 +21,8 @@ export function DiagramsView() {
   );
   const { data: projects } = usePolling(() => api.projects.list(), 15_000);
   const { tasks } = useTasks();
+
+  const projectList = (projects as Project[] | null) ?? [];
 
   const handleNew = useCallback(() => {
     setEditingDiagram(null);
@@ -33,15 +36,14 @@ export function DiagramsView() {
 
   const handleSave = useCallback(
     async (data: { title: string; type: DiagramType; content: string }) => {
+      const projectId = editingDiagram?.projectId ?? selectedProjectId;
+      if (!projectId) return;
       setSaving(true);
       try {
         if (editingDiagram) {
           await api.diagrams.update(editingDiagram.id, data);
         } else {
-          await api.diagrams.create({
-            ...data,
-            projectId: "",
-          });
+          await api.diagrams.create({ ...data, projectId });
         }
         await refetchDiagrams();
         setTab("list");
@@ -51,7 +53,7 @@ export function DiagramsView() {
         setSaving(false);
       }
     },
-    [editingDiagram, refetchDiagrams],
+    [editingDiagram, selectedProjectId, refetchDiagrams],
   );
 
   const handleDelete = useCallback(
@@ -102,14 +104,40 @@ export function DiagramsView() {
         />
       )}
       {tab === "editor" && (
-        <DiagramEditor
-          key={editingDiagram?.id ?? "new"}
-          initialContent={editingDiagram?.content}
-          initialTitle={editingDiagram?.title}
-          initialType={editingDiagram?.type}
-          onSave={handleSave}
-          saving={saving}
-        />
+        <>
+          {!editingDiagram && (
+            <div className="flex items-center gap-2 border-b border-zinc-800 px-4 py-2">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                Project
+              </span>
+              <select
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300"
+              >
+                <option value="">Select a project...</option>
+                {projectList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {!selectedProjectId && (
+                <span className="text-[10px] text-amber-500">
+                  Required to save
+                </span>
+              )}
+            </div>
+          )}
+          <DiagramEditor
+            key={editingDiagram?.id ?? "new"}
+            initialContent={editingDiagram?.content}
+            initialTitle={editingDiagram?.title}
+            initialType={editingDiagram?.type}
+            onSave={handleSave}
+            saving={saving || (!editingDiagram && !selectedProjectId)}
+          />
+        </>
       )}
       {tab === "architecture" && (
         <ArchitectureView

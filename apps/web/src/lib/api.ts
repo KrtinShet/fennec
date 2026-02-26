@@ -19,6 +19,11 @@ export const api = {
   projects: {
     list: () => request<Project[]>("/projects"),
     get: (id: string) => request<Project>(`/projects/${id}`),
+    create: (data: { name: string; path: string }) =>
+      request<Project>("/projects", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
   },
   tasks: {
     list: (params?: { projectId?: string; status?: string }) => {
@@ -29,6 +34,11 @@ export const api = {
       return request<Task[]>(`/tasks${query ? `?${query}` : ""}`);
     },
     get: (id: string) => request<Task>(`/tasks/${id}`),
+    create: (data: { projectId: string; title: string; description?: string; priority?: string }) =>
+      request<Task>("/tasks", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
     update: (id: string, data: Partial<Task>) =>
       request<Task>(`/tasks/${id}`, {
         method: "PATCH",

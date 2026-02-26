@@ -7,9 +7,10 @@ import { ActivityFeed } from "./ActivityFeed.js";
 import { AgentView } from "./AgentView.js";
 import { PlaceholderView } from "./PlaceholderView.js";
 import { DiagramsView } from "../views/mermaid/DiagramsView.js";
+import { ProjectsView } from "../views/projects/ProjectsView.js";
 
 export function AppLayout() {
-  const [view, setView] = useState<View>("kanban");
+  const [view, setView] = useState<View>("projects");
   const { connected } = useDaemonEvents();
 
   return (
@@ -24,6 +25,7 @@ export function AppLayout() {
             </h1>
           </header>
 
+          {view === "projects" && <ProjectsView />}
           {view === "kanban" && <KanbanBoard />}
           {view === "activity" && <ActivityFeed />}
           {view === "agents" && <AgentView />}
