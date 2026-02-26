@@ -5,3 +5,22 @@ export {
   type TaskInput,
   type ProjectRecord,
 } from "./context-builder.js";
+
+export {
+  parseAgentOutput,
+  type ParsedOutput,
+  type CostData,
+  type ToolCall,
+} from "./output-parser.js";
+
+export {
+  createTaskExecutor,
+  type TaskExecutor,
+  type TaskExecutorDeps,
+  type ExecutionResult,
+  type ExecutionStage,
+  type ExecutionStatus,
+  type ExecutorProjectStore,
+  type ExecutorTaskStore,
+  type ExecutorCostStore,
+} from "./task-executor.js";

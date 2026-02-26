@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { importTasks, type ImportTaskStore } from "../import/index.js";
+import type { TaskExecutor } from "../executor/task-executor.js";
 
 export interface TaskStoreRoutes {
   listTasks(filter?: { projectId?: string; status?: string }): Promise<unknown[]>;
@@ -12,7 +13,7 @@ function hasImportSupport(store: TaskStoreRoutes): store is TaskStoreRoutes & Im
   return "addDependency" in store && typeof (store as Record<string, unknown>)["addDependency"] === "function";
 }
 
-export function taskRoutes(store: TaskStoreRoutes): Hono {
+export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor): Hono {
   const app = new Hono();
 
   app.get("/api/tasks", async (c) => {
@@ -44,6 +45,56 @@ export function taskRoutes(store: TaskStoreRoutes): Hono {
     }
     return c.json(task);
   });
+
+  // POST /api/tasks/:id/execute — trigger task execution
+  if (taskExecutor) {
+    app.post("/api/tasks/:id/execute", async (c) => {
+      const taskId = c.req.param("id");
+      const task = await store.getTask(taskId);
+      if (!task) {
+        return c.json({ error: "Task not found" }, 404);
+      }
+
+      // Check if already running
+      const existing = taskExecutor.getStatus(taskId);
+      if (existing) {
+        return c.json({ error: "Task is already being executed", status: existing }, 409);
+      }
+
+      try {
+        const result = await taskExecutor.execute(taskId);
+        return c.json(result);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return c.json({ error: message }, 500);
+      }
+    });
+
+    app.delete("/api/tasks/:id/execute", async (c) => {
+      const taskId = c.req.param("id");
+      const status = taskExecutor.getStatus(taskId);
+      if (!status) {
+        return c.json({ error: "No active execution for this task" }, 404);
+      }
+
+      try {
+        await taskExecutor.cancel(taskId);
+        return c.json({ cancelled: true });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return c.json({ error: message }, 500);
+      }
+    });
+
+    app.get("/api/tasks/:id/execute/status", async (c) => {
+      const taskId = c.req.param("id");
+      const status = taskExecutor.getStatus(taskId);
+      if (!status) {
+        return c.json({ error: "No active execution for this task" }, 404);
+      }
+      return c.json(status);
+    });
+  }
 
   // POST /api/tasks/import — bulk import from markdown or YAML
   if (hasImportSupport(store)) {

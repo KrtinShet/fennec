@@ -9,10 +9,23 @@ import type {
 
 // --- Event map: every event name → its payload type ---
 
+export interface ExecutionResultPayload {
+  taskId: string;
+  status: "completed" | "failed";
+  prUrl?: string;
+  filesChanged: string[];
+  cost: { inputTokens: number; outputTokens: number; totalUsd: number };
+  duration: number;
+  error?: string;
+}
+
 export interface EventMap {
   "task.created": { taskId: string; projectId: string };
   "task.assigned": { taskId: string; agentSessionId: string };
   "task.status_changed": { taskId: string; from: string; to: string };
+  "task.executing": { taskId: string; stage: string };
+  "task.completed": ExecutionResultPayload;
+  "task.failed": ExecutionResultPayload;
   "agent.spawned": { session: AgentSession; handle: AgentHandle };
   "agent.completed": { handle: AgentHandle; taskId: string };
   "agent.stuck": { handle: AgentHandle; taskId: string; reason: string };
