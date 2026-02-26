@@ -15,6 +15,7 @@ import {
   taskRoutes,
   agentRoutes,
   diagramRoutes,
+  costRoutes,
   setupEventStreaming,
   createClientTracker,
 } from "./routes/index.js";
@@ -22,7 +23,8 @@ import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
 import type { AgentManager } from "./routes/agents.js";
 import type { DiagramStore } from "./routes/diagrams.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, PluginAgentManager } from "./stores/index.js";
+import type { CostStoreRoutes } from "./routes/costs.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, PluginAgentManager } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -30,6 +32,7 @@ export interface DaemonDeps {
   taskStore?: TaskStoreRoutes;
   agentManager?: AgentManager;
   diagramStore?: DiagramStore;
+  costStore?: CostStoreRoutes;
   db?: DbType;
   agentPlugin?: AgentPlugin;
   pluginLoader?: PluginLoader;
@@ -51,6 +54,7 @@ export async function createDaemon(
   const projectStore = deps?.projectStore ?? (db ? new DrizzleProjectStore(db) : undefined);
   const taskStore = deps?.taskStore ?? (db ? new DrizzleTaskStore(db) : undefined);
   const diagramStore = deps?.diagramStore ?? (db ? new DrizzleDiagramStore(db) : undefined);
+  const costStore = deps?.costStore ?? (db ? new DrizzleCostStore(db) : undefined);
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // Wire scheduler to task store if available
@@ -84,6 +88,7 @@ export async function createDaemon(
   if (taskStore) app.route("", taskRoutes(taskStore));
   if (agentManager) app.route("", agentRoutes(agentManager));
   if (diagramStore) app.route("", diagramRoutes(diagramStore));
+  if (costStore) app.route("", costRoutes(costStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediation = deps?.pluginLoader
