@@ -1,0 +1,34 @@
+import { useState } from "react";
+import { useDaemonEvents } from "../hooks/use-daemon-events.js";
+import { Sidebar, type View } from "./Sidebar.js";
+import { StatusBar } from "./StatusBar.js";
+import { KanbanBoard } from "./KanbanBoard.js";
+import { PlaceholderView } from "./PlaceholderView.js";
+
+export function AppLayout() {
+  const [view, setView] = useState<View>("kanban");
+  const { connected } = useDaemonEvents();
+
+  return (
+    <div className="flex h-screen flex-col">
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar activeView={view} onNavigate={setView} />
+
+        <main className="flex flex-1 flex-col overflow-hidden">
+          <header className="flex h-12 items-center border-b border-zinc-800 px-4">
+            <h1 className="text-sm font-medium text-zinc-200 capitalize">
+              {view}
+            </h1>
+          </header>
+
+          {view === "kanban" && <KanbanBoard />}
+          {view === "activity" && <PlaceholderView name="Activity" />}
+          {view === "agents" && <PlaceholderView name="Agents" />}
+          {view === "settings" && <PlaceholderView name="Settings" />}
+        </main>
+      </div>
+
+      <StatusBar connected={connected} />
+    </div>
+  );
+}

@@ -1,2 +1,144 @@
-// @fennec/daemon — stub for T5
-console.log("Fennec daemon — not yet implemented");
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { serve } from "@hono/node-server";
+import { createNodeWebSocket } from "@hono/node-ws";
+import { EventBus } from "@fennec/core";
+import type { AgentPlugin } from "@fennec/core";
+import { loadConfig, type DaemonConfig } from "./config.js";
+import { createLogger } from "./logger.js";
+import { Lifecycle } from "./lifecycle.js";
+import { Scheduler } from "./scheduler.js";
+import { authMiddleware, errorHandler } from "./middleware/index.js";
+import {
+  healthRoutes,
+  projectRoutes,
+  taskRoutes,
+  agentRoutes,
+  setupEventStreaming,
+  createClientTracker,
+} from "./routes/index.js";
+import type { ProjectStore } from "./routes/projects.js";
+import type { TaskStoreRoutes } from "./routes/tasks.js";
+import type { AgentManager } from "./routes/agents.js";
+import { DrizzleProjectStore, DrizzleTaskStore, PluginAgentManager } from "./stores/index.js";
+import type { Database as DbType } from "@fennec/db";
+
+export interface DaemonDeps {
+  projectStore?: ProjectStore;
+  taskStore?: TaskStoreRoutes;
+  agentManager?: AgentManager;
+  db?: DbType;
+  agentPlugin?: AgentPlugin;
+}
+
+export async function createDaemon(
+  overrides?: Partial<DaemonConfig>,
+  deps?: DaemonDeps,
+) {
+  const config = loadConfig(overrides);
+  const log = createLogger(config);
+  const eventBus = new EventBus();
+  const lifecycle = new Lifecycle(config, log);
+  const scheduler = new Scheduler(config, eventBus, log);
+
+  // Resolve stores: explicit deps take precedence, then auto-create from db
+  const db = deps?.db;
+  const projectStore = deps?.projectStore ?? (db ? new DrizzleProjectStore(db) : undefined);
+  const taskStore = deps?.taskStore ?? (db ? new DrizzleTaskStore(db) : undefined);
+  const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
+
+  // Wire scheduler to task store if available
+  if (taskStore && "listPendingTasks" in taskStore) {
+    scheduler.setStore(taskStore as DrizzleTaskStore);
+  }
+
+  const app = new Hono();
+  const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
+
+  // WebSocket event stream (set up early so clientCount is available for health)
+  const eventStream = setupEventStreaming(eventBus, log);
+
+  // Global middleware
+  app.use("/*", cors());
+  app.use("/*", errorHandler(log));
+  app.use("/*", authMiddleware(config));
+
+  // Health route (always available — auth is skipped for /api/health)
+  app.route(
+    "",
+    healthRoutes({
+      lifecycle,
+      activeAgentCount: () => agentManager?.listAgents().length ?? 0,
+      wsClientCount: () => eventStream.clientCount(),
+    }),
+  );
+
+  // Data routes — mount when stores are available
+  if (projectStore) {
+    app.route("", projectRoutes(projectStore));
+  }
+  if (taskStore) {
+    app.route("", taskRoutes(taskStore));
+  }
+  if (agentManager) {
+    app.route("", agentRoutes(agentManager));
+  }
+
+  // WebSocket upgrade handler with ping/pong and subscription support
+  const tracker = createClientTracker(eventStream, log);
+
+  app.get(
+    "/ws/events",
+    upgradeWebSocket(() => ({
+      onOpen: tracker.onOpen,
+      onMessage: tracker.onMessage,
+      onClose: tracker.onClose,
+    })),
+  );
+
+  return {
+    app,
+    config,
+    log,
+    eventBus,
+    lifecycle,
+    scheduler,
+    injectWebSocket,
+
+    async start() {
+      await lifecycle.start();
+
+      lifecycle.onShutdown(async () => {
+        scheduler.stop();
+        eventStream.shutdown();
+      });
+
+      scheduler.start();
+
+      const server = serve(
+        { fetch: app.fetch, port: config.port },
+        (info) => {
+          log.info({ port: info.port }, "Fennec daemon listening");
+        },
+      );
+
+      injectWebSocket(server);
+
+      lifecycle.onShutdown(async () => {
+        server.close();
+      });
+
+      return server;
+    },
+  };
+}
+
+// Direct execution entry point
+const isMain =
+  import.meta.url === `file://${process.argv[1]}` ||
+  process.argv[1]?.endsWith("/daemon/dist/server.js");
+
+if (isMain) {
+  const daemon = await createDaemon();
+  await daemon.start();
+}

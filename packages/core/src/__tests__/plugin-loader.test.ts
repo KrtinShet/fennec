@@ -1,0 +1,156 @@
+import { describe, it, expect } from "vitest";
+import { PluginLoader } from "../plugin-loader.js";
+import { PluginError } from "../errors.js";
+import type { PluginManifest, PluginModule, AgentPlugin, RuntimePlugin, WorkspacePlugin, NotifierPlugin } from "../types.js";
+
+// --- Test doubles ---
+
+function stubAgent(): AgentPlugin {
+  return {
+    spawn: async () => ({ sessionId: "s1" }),
+    send: async () => {},
+    getActivity: async () => "idle",
+    kill: async () => {},
+  };
+}
+
+function stubRuntime(): RuntimePlugin {
+  return {
+    createSession: async () => ({ sessionId: "s1", status: "running" }),
+    attachSession: async () => ({ sessionId: "s1", status: "running" }),
+    destroySession: async () => {},
+    listSessions: async () => [],
+  };
+}
+
+function stubWorkspace(): WorkspacePlugin {
+  return {
+    create: async () => ({ taskId: "t1", path: "/tmp", branch: "main" }),
+    cleanup: async () => {},
+    getPath: () => "/tmp",
+  };
+}
+
+function makeModule<T>(slot: string, name: string, instance: T): { manifest: PluginManifest; module: PluginModule<T> } {
+  const manifest: PluginManifest = { name, slot: slot as PluginManifest["slot"], version: "1.0.0" };
+  const module: PluginModule<T> = { manifest, create: () => instance };
+  return { manifest, module };
+}
+
+describe("PluginLoader", () => {
+  it("registers and retrieves a plugin by slot", () => {
+    const loader = new PluginLoader();
+    const agent = stubAgent();
+    const { manifest, module } = makeModule("agent", "test-agent", agent);
+
+    loader.register(manifest, module);
+
+    expect(loader.get("agent")).toBe(agent);
+  });
+
+  it("throws when getting an unfilled slot", () => {
+    const loader = new PluginLoader();
+    expect(() => loader.get("agent")).toThrow(PluginError);
+  });
+
+  it("getOptional returns undefined for unfilled slot", () => {
+    const loader = new PluginLoader();
+    expect(loader.getOptional("agent")).toBeUndefined();
+  });
+
+  it("getOptional returns instance for filled slot", () => {
+    const loader = new PluginLoader();
+    const agent = stubAgent();
+    const { manifest, module } = makeModule("agent", "test-agent", agent);
+    loader.register(manifest, module);
+
+    expect(loader.getOptional("agent")).toBe(agent);
+  });
+
+  it("has() returns true for filled slots", () => {
+    const loader = new PluginLoader();
+    const { manifest, module } = makeModule("agent", "test-agent", stubAgent());
+    loader.register(manifest, module);
+
+    expect(loader.has("agent")).toBe(true);
+    expect(loader.has("runtime")).toBe(false);
+  });
+
+  it("throws on duplicate registration for the same slot", () => {
+    const loader = new PluginLoader();
+    const { manifest: m1, module: mod1 } = makeModule("agent", "agent-a", stubAgent());
+    const { manifest: m2, module: mod2 } = makeModule("agent", "agent-b", stubAgent());
+
+    loader.register(m1, mod1);
+    expect(() => loader.register(m2, mod2)).toThrow(PluginError);
+    expect(() => loader.register(m2, mod2)).toThrow(/already filled/);
+  });
+
+  it("listPlugins() returns all registered manifests", () => {
+    const loader = new PluginLoader();
+    const { manifest: m1, module: mod1 } = makeModule("agent", "my-agent", stubAgent());
+    const { manifest: m2, module: mod2 } = makeModule("runtime", "my-runtime", stubRuntime());
+    loader.register(m1, mod1);
+    loader.register(m2, mod2);
+
+    const list = loader.listPlugins();
+    expect(list).toHaveLength(2);
+    expect(list.map((m) => m.name)).toContain("my-agent");
+    expect(list.map((m) => m.name)).toContain("my-runtime");
+  });
+
+  it("validate() reports missing required slots", () => {
+    const loader = new PluginLoader();
+    const result = loader.validate();
+
+    expect(result.valid).toBe(false);
+    expect(result.missing).toContain("agent");
+    expect(result.missing).toContain("runtime");
+    expect(result.missing).toContain("workspace");
+  });
+
+  it("validate() passes when all required slots are filled", () => {
+    const loader = new PluginLoader();
+    const { manifest: m1, module: mod1 } = makeModule("agent", "a", stubAgent());
+    const { manifest: m2, module: mod2 } = makeModule("runtime", "r", stubRuntime());
+    const { manifest: m3, module: mod3 } = makeModule("workspace", "w", stubWorkspace());
+    loader.register(m1, mod1);
+    loader.register(m2, mod2);
+    loader.register(m3, mod3);
+
+    const result = loader.validate();
+    expect(result.valid).toBe(true);
+    expect(result.missing).toHaveLength(0);
+  });
+
+  it("validate() does not require optional slots", () => {
+    const loader = new PluginLoader();
+    const { manifest: m1, module: mod1 } = makeModule("agent", "a", stubAgent());
+    const { manifest: m2, module: mod2 } = makeModule("runtime", "r", stubRuntime());
+    const { manifest: m3, module: mod3 } = makeModule("workspace", "w", stubWorkspace());
+    loader.register(m1, mod1);
+    loader.register(m2, mod2);
+    loader.register(m3, mod3);
+    // notifier, scm, tracker, knowledge, visual are optional
+
+    expect(loader.validate().valid).toBe(true);
+  });
+
+  it("supports optional plugin slots alongside required ones", () => {
+    const loader = new PluginLoader();
+    const { manifest: m1, module: mod1 } = makeModule("agent", "a", stubAgent());
+    const { manifest: m2, module: mod2 } = makeModule("runtime", "r", stubRuntime());
+    const { manifest: m3, module: mod3 } = makeModule("workspace", "w", stubWorkspace());
+    const notifier: NotifierPlugin = { notify: async () => {} };
+    const { manifest: m4, module: mod4 } = makeModule("notifier", "n", notifier);
+
+    loader.register(m1, mod1);
+    loader.register(m2, mod2);
+    loader.register(m3, mod3);
+    loader.register(m4, mod4);
+
+    expect(loader.get("notifier")).toBe(notifier);
+    expect(loader.validate().valid).toBe(true);
+    expect(loader.listPlugins()).toHaveLength(4);
+  });
+});
