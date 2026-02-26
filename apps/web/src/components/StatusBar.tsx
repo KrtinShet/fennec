@@ -1,8 +1,16 @@
 import { usePolling } from "../hooks/use-polling.js";
+import { useAgents } from "../hooks/useDaemon.js";
+import { usePanelState } from "../hooks/usePanelState.js";
 import { api } from "../lib/api.js";
+import { formatUptime } from "../lib/format.js";
+import { StatusDot } from "./ui/index.js";
 
 export function StatusBar({ connected }: { connected: boolean }) {
   const { data: health } = usePolling(() => api.health(), 10_000);
+  const { agents } = useAgents();
+  const { openPanel } = usePanelState();
+
+  const agentList = agents ?? [];
 
   return (
     <div className="flex h-7 items-center gap-3 border-t border-charcoal-50/15 bg-charcoal-500 px-3 text-[11px]">
@@ -29,12 +37,32 @@ export function StatusBar({ connected }: { connected: boolean }) {
         <span className="tabular-nums">{health?.activeAgents ?? 0} agents</span>
       </span>
 
+      {/* Mini agent strip */}
+      {agentList.length > 0 && (
+        <div className="flex items-center gap-2 border-l border-charcoal-50/20 pl-3">
+          {agentList.slice(0, 3).map((agent) => (
+            <button
+              key={agent.sessionId}
+              onClick={() => openPanel({ type: "agent-theater", sessionId: agent.sessionId })}
+              className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[10px] transition-colors hover:bg-charcoal-300"
+            >
+              <StatusDot status="active" pulse size="sm" />
+              <span className="font-mono text-cream-400">{agent.sessionId.slice(0, 4)}</span>
+              <span className="font-mono text-cream-500/50">{formatUptime(agent.startedAt ?? Date.now())}</span>
+            </button>
+          ))}
+          {agentList.length > 3 && (
+            <span className="font-mono text-[10px] text-cream-500/40">+{agentList.length - 3}</span>
+          )}
+        </div>
+      )}
+
       <span className="h-3 w-px bg-charcoal-50/30" />
 
       {/* Uptime */}
       {health && (
         <span className="text-cream-500/60 tabular-nums">
-          PID {health.pid} &middot; up {formatUptime(health.uptime)}
+          PID {health.pid} &middot; up {formatUptimeSeconds(health.uptime)}
         </span>
       )}
 
@@ -44,7 +72,7 @@ export function StatusBar({ connected }: { connected: boolean }) {
   );
 }
 
-function formatUptime(seconds: number): string {
+function formatUptimeSeconds(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
   return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;

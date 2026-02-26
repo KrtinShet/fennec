@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MermaidRenderer } from "./MermaidRenderer.js";
+import { Button } from "./ui/index.js";
 import type { DiagramType } from "../lib/types.js";
 
 const TEMPLATES: Record<DiagramType, string> = {
@@ -71,7 +72,6 @@ export function DiagramEditor({
   const [preview, setPreview] = useState(content);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Debounce preview updates
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -85,7 +85,6 @@ export function DiagramEditor({
   const handleTypeChange = useCallback(
     (newType: DiagramType) => {
       setType(newType);
-      // Only apply template if content is empty or matches a template
       const isTemplate = Object.values(TEMPLATES).some(
         (t) => t.trim() === content.trim(),
       );
@@ -103,18 +102,18 @@ export function DiagramEditor({
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex items-center gap-3 border-b border-zinc-800 px-4 py-2">
+      <div className="flex items-center gap-3 border-b border-charcoal-50/20 px-4 py-2">
         <input
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Diagram title..."
-          className="flex-1 bg-transparent text-sm text-zinc-200 placeholder-zinc-600 outline-none"
+          className="flex-1 bg-transparent text-sm text-cream-200 placeholder:text-cream-500/40 outline-none"
         />
         <select
           value={type}
           onChange={(e) => handleTypeChange(e.target.value as DiagramType)}
-          className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300"
+          className="rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-2.5 py-1 text-xs text-cream-300"
         >
           <option value="flowchart">Flowchart</option>
           <option value="sequence">Sequence</option>
@@ -123,38 +122,39 @@ export function DiagramEditor({
           <option value="architecture">Architecture</option>
         </select>
         {onSave && (
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             onClick={handleSave}
             disabled={saving || !content.trim()}
-            className="rounded bg-amber-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-amber-500 disabled:opacity-40"
           >
             {saving ? "Saving..." : "Save"}
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Split pane: editor + preview */}
       <div className="flex flex-1 overflow-hidden">
         {/* Editor */}
-        <div className="flex w-1/2 flex-col border-r border-zinc-800">
-          <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+        <div className="flex w-1/2 flex-col border-r border-charcoal-50/20">
+          <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-cream-500">
             Mermaid Source
           </div>
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             spellCheck={false}
-            className="flex-1 resize-none bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-300 outline-none"
+            className="flex-1 resize-none bg-charcoal-500 px-3 py-2 font-mono text-sm text-cream-300 outline-none"
             placeholder="Enter mermaid syntax..."
           />
         </div>
 
         {/* Preview */}
         <div className="flex w-1/2 flex-col">
-          <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+          <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-cream-500">
             Preview
           </div>
-          <MermaidRenderer content={preview} className="flex-1 bg-zinc-950" />
+          <MermaidRenderer content={preview} className="flex-1 bg-charcoal-500" />
         </div>
       </div>
     </div>

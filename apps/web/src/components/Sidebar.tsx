@@ -1,17 +1,30 @@
 import { useState } from "react";
+import type { View, Project } from "../lib/types.js";
+import { useProject } from "../hooks/useProject.js";
+import { usePanelState } from "../hooks/usePanelState.js";
 
-const NAV_ITEMS = [
-  { id: "dashboard" as const, label: "Command Center", icon: "command" },
-  { id: "projects" as const, label: "Projects", icon: "folder" },
-  { id: "pipeline" as const, label: "Pipeline", icon: "pipeline" },
-  { id: "agents" as const, label: "Agents", icon: "cpu" },
-  { id: "activity" as const, label: "Activity", icon: "activity" },
-  { id: "diagrams" as const, label: "Diagrams", icon: "diagram" },
-  { id: "costs" as const, label: "Costs", icon: "dollar" },
-  { id: "settings" as const, label: "Settings", icon: "gear" },
-] as const;
+/* ─── Nav config ────────────────────────────────────────── */
 
-export type View = (typeof NAV_ITEMS)[number]["id"];
+interface NavItem {
+  id: string;
+  label: string;
+  icon: string;
+  isPanel?: boolean;
+}
+
+const GLOBAL_NAV: NavItem[] = [
+  { id: "mission-control", label: "Mission Control", icon: "command" },
+  { id: "projects", label: "Projects", icon: "folder" },
+  { id: "settings", label: "Settings", icon: "gear" },
+];
+
+const PROJECT_NAV: NavItem[] = [
+  { id: "project-cockpit", label: "Cockpit", icon: "command" },
+  { id: "ideas-panel", label: "Ideas", icon: "lightbulb", isPanel: true },
+  { id: "settings", label: "Settings", icon: "gear" },
+];
+
+/* ─── Icons ─────────────────────────────────────────────── */
 
 function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
   const s = `${size}`;
@@ -29,42 +42,10 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
         </svg>
       );
-    case "pipeline":
+    case "lightbulb":
       return (
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="3" width="6" height="5" rx="1" />
-          <rect x="16" y="3" width="6" height="5" rx="1" />
-          <rect x="9" y="16" width="6" height="5" rx="1" />
-          <path d="M5 8v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" />
-          <path d="M12 13v3" />
-        </svg>
-      );
-    case "cpu":
-      return (
-        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="4" y="4" width="16" height="16" rx="2" />
-          <rect x="9" y="9" width="6" height="6" rx="1" />
-          <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
-        </svg>
-      );
-    case "activity":
-      return (
-        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-        </svg>
-      );
-    case "diagram":
-      return (
-        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
-          <path d="M3 12v5h16a2 2 0 0 1 0 4H3v-4" />
-        </svg>
-      );
-    case "dollar":
-      return (
-        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <line x1="12" y1="1" x2="12" y2="23" />
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
         </svg>
       );
     case "gear":
@@ -74,18 +55,41 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       );
+    case "back":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+      );
     default:
       return null;
   }
 }
 
+/* ─── Sidebar ───────────────────────────────────────────── */
+
 interface SidebarProps {
   activeView: View;
   onNavigate: (view: View) => void;
+  projects?: Project[];
 }
 
-export function Sidebar({ activeView, onNavigate }: SidebarProps) {
+export function Sidebar({ activeView, onNavigate, projects }: SidebarProps) {
   const [expanded, setExpanded] = useState(false);
+  const { project, setProject } = useProject();
+  const { openPanel } = usePanelState();
+
+  const navItems = project ? PROJECT_NAV : GLOBAL_NAV;
+
+  function handleNavClick(item: NavItem) {
+    if (item.isPanel) {
+      if (item.id === "ideas-panel" && project) {
+        openPanel({ type: "idea-wizard", projectId: project.id });
+      }
+      return;
+    }
+    onNavigate(item.id as View);
+  }
 
   return (
     <aside
@@ -109,14 +113,60 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
         </span>
       </div>
 
+      {/* Project context indicator */}
+      {project && (
+        <div className="mx-2 mb-1">
+          <button
+            onClick={() => {
+              setProject(null);
+              onNavigate("mission-control");
+            }}
+            className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-charcoal-300`}
+          >
+            <span className="flex-shrink-0 text-cream-500">
+              <NavIcon icon="back" size={14} />
+            </span>
+            <span
+              className={`text-[11px] font-medium text-teal-400 truncate transition-opacity duration-200 ${
+                expanded ? "opacity-100" : "opacity-0 w-0 overflow-hidden"
+              }`}
+            >
+              {project.name}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Project quick-switcher (when not in a project, expanded, and projects available) */}
+      {!project && expanded && projects && projects.length > 0 && (
+        <div className="mx-2 mb-2">
+          <select
+            onChange={(e) => {
+              const p = projects.find((pr) => pr.id === e.target.value);
+              if (p) {
+                setProject(p);
+                onNavigate("project-cockpit");
+              }
+            }}
+            value=""
+            className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-2 py-1.5 text-[11px] text-cream-400 outline-none hover:border-charcoal-50/50 transition-colors"
+          >
+            <option value="" disabled>Jump to project...</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* Nav items */}
       <nav className="flex-1 space-y-0.5 px-2 py-3">
-        {NAV_ITEMS.map((item) => {
-          const isActive = activeView === item.id;
+        {navItems.map((item) => {
+          const isActive = !item.isPanel && activeView === item.id;
           return (
             <button
               key={item.id}
-              onClick={() => onNavigate(item.id)}
+              onClick={() => handleNavClick(item)}
               title={!expanded ? item.label : undefined}
               className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-all duration-150 ${
                 isActive

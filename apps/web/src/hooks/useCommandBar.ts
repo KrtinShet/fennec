@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { View } from "../components/Sidebar.js";
-import type { Project, Task } from "../lib/types.js";
+import type { Project, Task, View } from "../lib/types.js";
 import { api } from "../lib/api.js";
 
 export type CommandType = "search" | "navigate" | "create-task" | "execute-task" | "kill-agent";
@@ -26,13 +25,8 @@ const RECENT_KEY = "fennec:command-bar:recent";
 const MAX_RECENT = 8;
 
 const NAV_VIEWS: { id: View; label: string }[] = [
-  { id: "dashboard", label: "Command Center" },
+  { id: "mission-control", label: "Mission Control" },
   { id: "projects", label: "Projects" },
-  { id: "pipeline", label: "Pipeline" },
-  { id: "activity", label: "Activity" },
-  { id: "agents", label: "Agents" },
-  { id: "diagrams", label: "Diagrams" },
-  { id: "costs", label: "Costs" },
   { id: "settings", label: "Settings" },
 ];
 
@@ -221,7 +215,7 @@ export function useCommandBar(onNavigate: (view: View) => void) {
             label: task.title,
             description: `Task - ${task.status}`,
             action: () => {
-              onNavigate("pipeline");
+              onNavigate("mission-control");
               addRecent(input);
               setOpen(false);
             },

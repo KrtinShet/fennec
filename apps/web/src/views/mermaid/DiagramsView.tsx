@@ -5,9 +5,17 @@ import { ArchitectureView } from "../architecture/ArchitectureView.js";
 import { api } from "../../lib/api.js";
 import { usePolling } from "../../hooks/use-polling.js";
 import { useTasks } from "../../hooks/useDaemon.js";
+import { relativeTime } from "../../lib/format.js";
 import type { Diagram, DiagramType, Project } from "../../lib/types.js";
+import { Button, Tabs, EmptyState, Card } from "../../components/ui/index.js";
 
-type Tab = "list" | "editor" | "architecture";
+const DIAGRAM_TABS = [
+  { id: "list", label: "Diagrams" },
+  { id: "editor", label: "Editor" },
+  { id: "architecture", label: "Architecture" },
+] as const;
+
+type Tab = (typeof DIAGRAM_TABS)[number]["id"];
 
 export function DiagramsView() {
   const [tab, setTab] = useState<Tab>("list");
@@ -71,27 +79,16 @@ export function DiagramsView() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Tab bar */}
-      <div className="flex items-center gap-1 border-b border-zinc-800 px-4">
-        <TabButton active={tab === "list"} onClick={() => setTab("list")}>
-          Diagrams
-        </TabButton>
-        <TabButton active={tab === "editor"} onClick={() => setTab("editor")}>
-          {editingDiagram ? "Edit" : "New"}
-        </TabButton>
-        <TabButton
-          active={tab === "architecture"}
-          onClick={() => setTab("architecture")}
-        >
-          Architecture
-        </TabButton>
-        <div className="flex-1" />
+      <div className="flex items-center justify-between border-b border-charcoal-50/20 px-4">
+        <Tabs
+          tabs={DIAGRAM_TABS.map((t) => ({ ...t }))}
+          active={tab}
+          onChange={(id) => setTab(id as Tab)}
+        />
         {tab === "list" && (
-          <button
-            onClick={handleNew}
-            className="my-1 rounded bg-amber-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-amber-500"
-          >
+          <Button variant="secondary" size="sm" onClick={handleNew}>
             + New Diagram
-          </button>
+          </Button>
         )}
       </div>
 
@@ -106,14 +103,14 @@ export function DiagramsView() {
       {tab === "editor" && (
         <>
           {!editingDiagram && (
-            <div className="flex items-center gap-2 border-b border-zinc-800 px-4 py-2">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+            <div className="flex items-center gap-2 border-b border-charcoal-50/20 px-4 py-2">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
                 Project
               </span>
               <select
                 value={selectedProjectId}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300"
+                className="rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-2.5 py-1 text-xs text-cream-300"
               >
                 <option value="">Select a project...</option>
                 {projectList.map((p) => (
@@ -123,7 +120,7 @@ export function DiagramsView() {
                 ))}
               </select>
               {!selectedProjectId && (
-                <span className="text-[10px] text-amber-500">
+                <span className="text-[10px] text-fennec-red-400">
                   Required to save
                 </span>
               )}
@@ -149,29 +146,6 @@ export function DiagramsView() {
   );
 }
 
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
-        active
-          ? "border-amber-500 text-zinc-200"
-          : "border-transparent text-zinc-500 hover:text-zinc-300"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function DiagramList({
   diagrams,
   onEdit,
@@ -183,17 +157,17 @@ function DiagramList({
 }) {
   if (diagrams.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2">
-        <p className="text-sm text-zinc-500">No diagrams yet</p>
-        <p className="text-xs text-zinc-600">
-          Create a new diagram or view the system architecture
-        </p>
+      <div className="flex flex-1 items-center justify-center">
+        <EmptyState
+          title="No diagrams yet"
+          description="Create a new diagram or view the system architecture"
+        />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 overflow-auto p-4">
+    <div className="flex-1 overflow-auto p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {diagrams.map((diagram) => (
           <DiagramCard
@@ -218,37 +192,37 @@ function DiagramCard({
   onDelete: () => void;
 }) {
   return (
-    <div className="group flex flex-col rounded-lg border border-zinc-800 bg-zinc-900/50 transition-colors hover:border-zinc-700">
-      {/* Diagram preview (compact) */}
-      <div className="h-40 overflow-hidden border-b border-zinc-800 p-2">
+    <Card className="group flex flex-col transition-colors hover:bg-charcoal-100">
+      {/* Diagram preview */}
+      <div className="h-40 overflow-hidden border-b border-charcoal-50/10 p-2">
         <MermaidRenderer content={diagram.content} className="h-full scale-75" />
       </div>
 
       {/* Info */}
-      <div className="flex items-center gap-2 px-3 py-2">
-        <div className="flex-1 min-w-0">
-          <h3 className="truncate text-sm font-medium text-zinc-200">
+      <div className="flex items-center gap-2 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-medium text-cream-200">
             {diagram.title}
           </h3>
-          <p className="text-xs text-zinc-500">
-            {diagram.type} | {new Date(diagram.updatedAt).toLocaleDateString()}
+          <p className="mt-0.5 font-mono text-[11px] text-cream-500/50">
+            {diagram.type} · {relativeTime(diagram.updatedAt)}
           </p>
         </div>
         <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <button
             onClick={onEdit}
-            className="rounded px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+            className="rounded-lg px-2 py-1 text-xs text-cream-400 transition-colors hover:bg-charcoal-200 hover:text-cream-200"
           >
             Edit
           </button>
           <button
             onClick={onDelete}
-            className="rounded px-2 py-1 text-xs text-red-400 transition-colors hover:bg-red-950/50 hover:text-red-300"
+            className="rounded-lg px-2 py-1 text-xs text-fennec-red-400 transition-colors hover:bg-fennec-red-900/20"
           >
             Delete
           </button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

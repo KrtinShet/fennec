@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button, Card } from "../../components/ui/index.js";
 
 interface Settings {
   daemonUrl: string;
@@ -47,7 +48,6 @@ export function SettingsView() {
   }, [feedback]);
 
   const handleSave = useCallback(() => {
-    // Validate daemon URL
     try {
       new URL(settings.daemonUrl);
     } catch {
@@ -85,10 +85,10 @@ export function SettingsView() {
         {/* Feedback banner */}
         {feedback && (
           <div
-            className={`rounded-md px-3 py-2 text-sm ${
+            className={`rounded-lg px-3 py-2 text-sm ${
               feedback.type === "success"
-                ? "border border-green-800 bg-green-950 text-green-300"
-                : "border border-red-800 bg-red-950 text-red-300"
+                ? "border border-teal-900/50 bg-teal-900/10 text-teal-400"
+                : "border border-fennec-red-900/50 bg-fennec-red-900/10 text-fennec-red-400"
             }`}
           >
             {feedback.message}
@@ -103,9 +103,9 @@ export function SettingsView() {
               value={settings.daemonUrl}
               onChange={(e) => update("daemonUrl", e.target.value)}
               placeholder="http://localhost:4567"
-              className="w-full rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-amber-600"
+              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/40 focus:border-teal-500/50 focus:outline-none"
             />
-            <p className="mt-1 text-xs text-zinc-600">
+            <p className="mt-1 text-xs text-cream-500/50">
               The URL where the Fennec daemon is running
             </p>
           </Field>
@@ -120,9 +120,9 @@ export function SettingsView() {
               max={6}
               value={settings.maxConcurrentAgents}
               onChange={(e) => update("maxConcurrentAgents", Math.max(1, Math.min(6, Number(e.target.value) || 1)))}
-              className="w-32 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-200 outline-none focus:border-amber-600"
+              className="w-32 rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-3 py-2 text-sm text-cream-100 focus:border-teal-500/50 focus:outline-none"
             />
-            <p className="mt-1 text-xs text-zinc-600">
+            <p className="mt-1 text-xs text-cream-500/50">
               Maximum number of agents that can run simultaneously (1-6)
             </p>
           </Field>
@@ -134,9 +134,9 @@ export function SettingsView() {
               max={240}
               value={settings.stuckTimeoutMinutes}
               onChange={(e) => update("stuckTimeoutMinutes", Math.max(1, Math.min(240, Number(e.target.value) || 1)))}
-              className="w-32 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-200 outline-none focus:border-amber-600"
+              className="w-32 rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-3 py-2 text-sm text-cream-100 focus:border-teal-500/50 focus:outline-none"
             />
-            <p className="mt-1 text-xs text-zinc-600">
+            <p className="mt-1 text-xs text-cream-500/50">
               Kill agents that have been idle longer than this duration
             </p>
           </Field>
@@ -150,36 +150,30 @@ export function SettingsView() {
                 <button
                   key={d}
                   onClick={() => update("density", d)}
-                  className={`rounded px-3 py-1.5 text-sm capitalize transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-sm capitalize transition-colors ${
                     settings.density === d
-                      ? "bg-amber-600 text-white"
-                      : "border border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                      ? "bg-teal-500 text-charcoal-400"
+                      : "border border-charcoal-50/30 bg-charcoal-200 text-cream-400 hover:text-cream-200"
                   }`}
                 >
                   {d}
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-zinc-600">
+            <p className="mt-1 text-xs text-cream-500/50">
               Controls spacing in list views and cards
             </p>
           </Field>
         </Section>
 
         {/* Actions */}
-        <div className="flex items-center gap-3 border-t border-zinc-800 pt-4">
-          <button
-            onClick={handleSave}
-            className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-500"
-          >
+        <div className="flex items-center gap-3 border-t border-charcoal-50/20 pt-4">
+          <Button variant="primary" size="sm" onClick={handleSave}>
             Save Settings
-          </button>
-          <button
-            onClick={handleReset}
-            className="rounded border border-zinc-700 px-4 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-          >
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleReset}>
             Reset to Defaults
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -188,19 +182,19 @@ export function SettingsView() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50">
-      <div className="border-b border-zinc-800 px-4 py-3">
-        <h2 className="text-sm font-medium text-zinc-200">{title}</h2>
+    <Card>
+      <div className="border-b border-charcoal-50/20 px-4 py-3">
+        <h2 className="text-sm font-medium text-cream-200">{title}</h2>
       </div>
       <div className="space-y-4 p-4">{children}</div>
-    </div>
+    </Card>
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+      <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-cream-500">
         {label}
       </label>
       {children}

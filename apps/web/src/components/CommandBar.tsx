@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useCommandBar, type CommandResult, type CommandType } from "../hooks/useCommandBar.js";
-import type { View } from "./Sidebar.js";
+import type { View } from "../lib/types.js";
 
 function CommandIcon({ type }: { type: CommandType }) {
   switch (type) {

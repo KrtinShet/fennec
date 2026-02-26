@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { api } from "../lib/api.js";
-import type { AgentHandle, DaemonEvent, Task } from "../lib/types.js";
+import type { AgentHandle, DaemonEvent, Idea, Proposal, Task } from "../lib/types.js";
 import { useDaemonEvents } from "./use-daemon-events.js";
 import { usePolling } from "./use-polling.js";
 
@@ -16,7 +16,10 @@ export function useTasks(params?: { projectId?: string; status?: string }) {
       if (
         event.event === "task:created" ||
         event.event === "task:updated" ||
-        event.event === "task:status_changed"
+        event.event === "task:status_changed" ||
+        event.event === "task.created" ||
+        event.event === "task.updated" ||
+        event.event === "task.status_changed"
       ) {
         void refetch();
       }
@@ -36,6 +39,26 @@ export function useAgents() {
   );
 
   return { agents: data as AgentHandle[] | null, error, loading, refetch };
+}
+
+/** Fetch ideas with polling. */
+export function useIdeas(params?: { projectId?: string; status?: string }) {
+  const { data, error, loading, refetch } = usePolling(
+    () => api.ideas.list(params),
+    10_000,
+  );
+
+  return { ideas: data as Idea[] | null, error, loading, refetch };
+}
+
+/** Fetch proposals with polling. */
+export function useProposals(params?: { projectId?: string; ideaId?: string; status?: string }) {
+  const { data, error, loading, refetch } = usePolling(
+    () => api.proposals.list(params),
+    10_000,
+  );
+
+  return { proposals: data as Proposal[] | null, error, loading, refetch };
 }
 
 /** Subscribe to daemon WebSocket event stream. */

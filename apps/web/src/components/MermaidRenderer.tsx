@@ -6,13 +6,13 @@ mermaid.initialize({
   theme: "dark",
   themeVariables: {
     darkMode: true,
-    background: "#18181b",
-    primaryColor: "#f59e0b",
-    primaryTextColor: "#fafafa",
-    primaryBorderColor: "#52525b",
-    lineColor: "#71717a",
-    secondaryColor: "#27272a",
-    tertiaryColor: "#3f3f46",
+    background: "#282728",
+    primaryColor: "#1c767a",
+    primaryTextColor: "#f6f6f4",
+    primaryBorderColor: "#404040",
+    lineColor: "#606060",
+    secondaryColor: "#333233",
+    tertiaryColor: "#3a393a",
     fontFamily: "ui-monospace, monospace",
   },
 });
@@ -51,7 +51,6 @@ export function MermaidRenderer({ content, className = "" }: MermaidRendererProp
             container.innerHTML = "";
           }
         }
-        // Clean up any leftover temp element mermaid may have created
         document.getElementById(`d${id}`)?.remove();
       }
     }
@@ -65,7 +64,7 @@ export function MermaidRenderer({ content, className = "" }: MermaidRendererProp
 
   if (!content.trim()) {
     return (
-      <div className={`flex items-center justify-center text-sm text-zinc-500 ${className}`}>
+      <div className={`flex items-center justify-center text-sm text-cream-500 ${className}`}>
         No diagram content
       </div>
     );
@@ -75,7 +74,7 @@ export function MermaidRenderer({ content, className = "" }: MermaidRendererProp
     return (
       <div className={`flex flex-col gap-2 p-4 ${className}`}>
         <div ref={containerRef} className="hidden" />
-        <div className="rounded border border-red-900/50 bg-red-950/30 px-3 py-2 text-sm text-red-400">
+        <div className="rounded-lg border border-fennec-red-900/50 bg-fennec-red-900/10 px-3 py-2 text-sm text-fennec-red-400">
           <span className="font-medium">Syntax error: </span>
           {error}
         </div>

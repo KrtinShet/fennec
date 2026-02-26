@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { MermaidRenderer } from "../../components/MermaidRenderer.js";
 import type { Project, Task } from "../../lib/types.js";
+import { SectionHeader } from "../../components/ui/index.js";
 
 interface ArchitectureViewProps {
   projects: Project[];
@@ -11,7 +12,7 @@ function generateArchitectureDiagram(projects: Project[], tasks: Task[]): string
   if (projects.length === 0) {
     return `flowchart TD
     empty["No projects registered"]
-    style empty fill:#27272a,stroke:#52525b,color:#a1a1aa`;
+    style empty fill:#282728,stroke:#404040,color:#a0a09e`;
   }
 
   const lines: string[] = ["flowchart TD"];
@@ -36,7 +37,6 @@ function generateArchitectureDiagram(projects: Project[], tasks: Task[]): string
     lines.push("    end");
   }
 
-  // Connect projects that share common patterns (for visual layout)
   if (projects.length > 1) {
     for (let i = 0; i < projects.length - 1; i++) {
       const a = projects[i]!.id.replace(/[^a-zA-Z0-9]/g, "_");
@@ -56,12 +56,10 @@ export function ArchitectureView({ projects, tasks }: ArchitectureViewProps) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="border-b border-zinc-800 px-4 py-2">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-          System Architecture
-        </h2>
-        <p className="mt-0.5 text-xs text-zinc-600">
-          {projects.length} project{projects.length !== 1 ? "s" : ""} |{" "}
+      <div className="border-b border-charcoal-50/20 px-4 py-2">
+        <SectionHeader title="System Architecture" />
+        <p className="mt-0.5 font-mono text-[11px] text-cream-500/50">
+          {projects.length} project{projects.length !== 1 ? "s" : ""} ·{" "}
           {tasks.length} task{tasks.length !== 1 ? "s" : ""}
         </p>
       </div>

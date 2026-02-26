@@ -1,10 +1,20 @@
 import { useCallback, useState } from "react";
 import { api } from "../../lib/api.js";
+import type { Project, Task } from "../../lib/types.js";
+import { relativeTime } from "../../lib/format.js";
 import { usePolling } from "../../hooks/use-polling.js";
 import { useTasks } from "../../hooks/useDaemon.js";
-import type { Project, Task } from "../../lib/types.js";
+import { Card, Button, SectionHeader, EmptyState } from "../../components/ui/index.js";
 
-export function ProjectsView() {
+/* ─── Props ─────────────────────────────────────────────── */
+
+interface ProjectsViewProps {
+  onProjectSelect?: (project: Project) => void;
+}
+
+/* ─── Projects View ─────────────────────────────────────── */
+
+export function ProjectsView({ onProjectSelect }: ProjectsViewProps) {
   const { data: projects, refetch } = usePolling(() => api.projects.list(), 10_000);
   const { tasks } = useTasks();
   const [showForm, setShowForm] = useState(false);
@@ -19,16 +29,11 @@ export function ProjectsView() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
-        <span className="text-xs text-zinc-500">
-          {projectList.length} project{projectList.length !== 1 ? "s" : ""}
-        </span>
-        <button
-          onClick={() => setShowForm(true)}
-          className="rounded bg-amber-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-amber-500"
-        >
+      <div className="flex items-center justify-between border-b border-charcoal-50/20 px-5 py-3">
+        <SectionHeader title="Projects" count={projectList.length} />
+        <Button size="sm" onClick={() => setShowForm(true)}>
           + New Project
-        </button>
+        </Button>
       </div>
 
       {/* Create form */}
@@ -41,26 +46,26 @@ export function ProjectsView() {
 
       {/* List */}
       {projectList.length === 0 && !showForm ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2">
-          <p className="text-sm text-zinc-500">No projects registered</p>
-          <p className="text-xs text-zinc-600">
-            Create a project to start tracking tasks and diagrams
-          </p>
-          <button
-            onClick={() => setShowForm(true)}
-            className="mt-2 rounded bg-amber-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-amber-500"
-          >
-            Create your first project
-          </button>
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState
+            title="No projects registered"
+            description="Create a project to start tracking tasks and diagrams"
+            action={
+              <Button size="sm" onClick={() => setShowForm(true)}>
+                Create your first project
+              </Button>
+            }
+          />
         </div>
       ) : (
-        <div className="flex-1 overflow-auto p-4">
+        <div className="flex-1 overflow-auto p-5">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {projectList.map((project) => (
               <ProjectCard
                 key={project.id}
                 project={project}
                 tasks={(tasks ?? []).filter((t) => t.projectId === project.id)}
+                onClick={() => onProjectSelect?.(project)}
               />
             ))}
           </div>
@@ -69,6 +74,8 @@ export function ProjectsView() {
     </div>
   );
 }
+
+/* ─── Create Form ───────────────────────────────────────── */
 
 function CreateProjectForm({
   onCreated,
@@ -101,64 +108,59 @@ function CreateProjectForm({
   );
 
   return (
-    <form
-      onSubmit={(e) => void handleSubmit(e)}
-      className="border-b border-zinc-800 bg-zinc-900/50 px-4 py-3"
-    >
-      <div className="flex items-end gap-3">
-        <div className="flex-1">
-          <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-            Project Name
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="My Project"
-            autoFocus
-            className="w-full rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-amber-600"
-          />
+    <Card className="mx-5 mt-4 px-5 py-4">
+      <form onSubmit={(e) => void handleSubmit(e)}>
+        <div className="flex items-end gap-3">
+          <div className="flex-1">
+            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              Project Name
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="My Project"
+              autoFocus
+              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+            />
+          </div>
+          <div className="flex-1">
+            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              Repository Path
+            </label>
+            <input
+              type="text"
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+              placeholder="/path/to/repo"
+              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+            />
+          </div>
+          <Button type="submit" size="sm" disabled={saving || !name.trim() || !path.trim()}>
+            {saving ? "Creating..." : "Create"}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
         </div>
-        <div className="flex-1">
-          <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-            Repository Path
-          </label>
-          <input
-            type="text"
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-            placeholder="/path/to/repo"
-            className="w-full rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-amber-600"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={saving || !name.trim() || !path.trim()}
-          className="rounded bg-amber-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-amber-500 disabled:opacity-40"
-        >
-          {saving ? "Creating..." : "Create"}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-        >
-          Cancel
-        </button>
-      </div>
-      {error && (
-        <p className="mt-2 text-xs text-red-400">{error}</p>
-      )}
-    </form>
+        {error && (
+          <p className="mt-2 text-xs text-fennec-red-400">{error}</p>
+        )}
+      </form>
+    </Card>
   );
 }
+
+/* ─── Project Card ──────────────────────────────────────── */
 
 function ProjectCard({
   project,
   tasks,
+  onClick,
 }: {
   project: Project;
   tasks: Task[];
+  onClick: () => void;
 }) {
   const openCount = tasks.filter((t) => t.status === "open").length;
   const activeCount = tasks.filter(
@@ -167,37 +169,38 @@ function ProjectCard({
   const doneCount = tasks.filter((t) => t.status === "done").length;
 
   return (
-    <div className="flex flex-col rounded-lg border border-zinc-800 bg-zinc-900/50 p-4 transition-colors hover:border-zinc-700">
+    <Card hover className="px-5 py-4" onClick={onClick}>
       <div className="mb-3 flex items-start justify-between">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-medium text-zinc-200">
+          <h3 className="truncate text-sm font-medium text-cream-100">
             {project.name}
           </h3>
-          <p className="mt-0.5 truncate text-xs text-zinc-500 font-mono">
+          <p className="mt-0.5 truncate font-mono text-xs text-cream-500/50">
             {project.repoPath}
           </p>
         </div>
       </div>
 
       {project.description && (
-        <p className="mb-3 line-clamp-2 text-xs text-zinc-400">
+        <p className="mb-3 line-clamp-2 text-xs text-cream-400">
           {project.description}
         </p>
       )}
 
-      {/* Task stats */}
-      <div className="mt-auto flex items-center gap-3 border-t border-zinc-800 pt-3">
-        <StatBadge label="Open" count={openCount} color="text-blue-400" />
-        <StatBadge label="Active" count={activeCount} color="text-amber-400" />
-        <StatBadge label="Done" count={doneCount} color="text-green-400" />
+      <div className="mt-auto flex items-center gap-3 border-t border-charcoal-50/15 pt-3">
+        <StatBadge label="Open" count={openCount} color="text-cream-300" />
+        <StatBadge label="Active" count={activeCount} color="text-teal-400" />
+        <StatBadge label="Done" count={doneCount} color="text-cream-500" />
         <div className="flex-1" />
-        <span className="text-[10px] text-zinc-600">
-          {new Date(project.createdAt).toLocaleDateString()}
+        <span className="font-mono text-[10px] text-cream-500/40">
+          {relativeTime(project.createdAt)}
         </span>
       </div>
-    </div>
+    </Card>
   );
 }
+
+/* ─── Stat Badge ────────────────────────────────────────── */
 
 function StatBadge({
   label,
@@ -210,8 +213,8 @@ function StatBadge({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <span className={`text-xs font-medium ${color}`}>{count}</span>
-      <span className="text-[10px] text-zinc-600">{label}</span>
+      <span className={`font-mono text-xs font-medium tabular-nums ${color}`}>{count}</span>
+      <span className="text-[10px] text-cream-500/50">{label}</span>
     </div>
   );
 }

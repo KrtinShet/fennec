@@ -156,3 +156,23 @@ body {
 .stagger-list > *:nth-child(6) { animation-delay: 250ms; }
 .stagger-list > *:nth-child(7) { animation-delay: 300ms; }
 .stagger-list > *:nth-child(8) { animation-delay: 350ms; }
+
+/* Column slide animation */
+@keyframes slide-column {
+  from { opacity: 0.5; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-column {
+  animation: slide-column 0.4s ease-out forwards;
+}
+
+/* Agent active glow — teal left border with inset shadow */
+.agent-active-glow {
+  border-left: 2px solid var(--color-teal-400);
+  box-shadow: inset 2px 0 8px rgba(28, 118, 122, 0.15);
+}
+
+/* Needs review highlight — red left border */
+.needs-review-highlight {
+  border-left: 2px solid var(--color-fennec-red-400);
+}
