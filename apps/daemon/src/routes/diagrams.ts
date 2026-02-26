@@ -42,6 +42,12 @@ export function diagramRoutes(store: DiagramStore): Hono {
       type: string;
       content: string;
     }>();
+    if (!body.projectId) {
+      return c.json({ error: "projectId is required" }, 400);
+    }
+    if (!body.title || !body.type || !body.content) {
+      return c.json({ error: "title, type, and content are required" }, 400);
+    }
     const diagram = await store.createDiagram(body);
     return c.json(diagram, 201);
   });

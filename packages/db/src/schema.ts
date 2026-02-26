@@ -81,6 +81,12 @@ export const diagramTypeEnum = pgEnum("diagram_type", [
   "mermaid",
   "flow",
   "architecture",
+  "flowchart",
+  "sequence",
+  "classDiagram",
+  "erDiagram",
+  "stateDiagram",
+  "c4",
 ]);
 
 // --- Tables ---

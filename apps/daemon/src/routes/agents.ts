@@ -26,14 +26,24 @@ export function agentRoutes(manager: AgentManager): Hono {
   });
 
   app.post("/api/agents/:id/send", async (c) => {
-    const body = await c.req.json<{ message: string }>();
-    await manager.send(c.req.param("id"), body.message);
-    return c.json({ ok: true });
+    try {
+      const body = await c.req.json<{ message: string }>();
+      await manager.send(c.req.param("id"), body.message);
+      return c.json({ ok: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      return c.json({ error: msg }, 404);
+    }
   });
 
   app.delete("/api/agents/:id", async (c) => {
-    await manager.kill(c.req.param("id"));
-    return c.json({ ok: true });
+    try {
+      await manager.kill(c.req.param("id"));
+      return c.json({ ok: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      return c.json({ error: msg }, 404);
+    }
   });
 
   return app;
