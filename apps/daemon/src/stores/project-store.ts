@@ -27,4 +27,13 @@ export class DrizzleProjectStore implements ProjectStore {
       .returning();
     return rows[0]!;
   }
+
+  async updateProjectConfig(id: string, config: Record<string, unknown>) {
+    const rows = await this.db
+      .update(projects)
+      .set({ config, updatedAt: new Date() })
+      .where(eq(projects.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
 }

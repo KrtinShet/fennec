@@ -1,10 +1,15 @@
 import { Hono } from "hono";
+import { importTasks, type ImportTaskStore } from "../import/index.js";
 
 export interface TaskStoreRoutes {
   listTasks(filter?: { projectId?: string; status?: string }): Promise<unknown[]>;
   getTask(id: string): Promise<unknown | null>;
   createTask(data: Record<string, unknown>): Promise<unknown>;
   updateTask(id: string, data: Record<string, unknown>): Promise<unknown | null>;
+}
+
+function hasImportSupport(store: TaskStoreRoutes): store is TaskStoreRoutes & ImportTaskStore {
+  return "addDependency" in store && typeof (store as Record<string, unknown>)["addDependency"] === "function";
 }
 
 export function taskRoutes(store: TaskStoreRoutes): Hono {
@@ -39,6 +44,28 @@ export function taskRoutes(store: TaskStoreRoutes): Hono {
     }
     return c.json(task);
   });
+
+  // POST /api/tasks/import — bulk import from markdown or YAML
+  if (hasImportSupport(store)) {
+    const importStore = store;
+
+    app.post("/api/tasks/import", async (c) => {
+      const body = await c.req.json<{ projectId?: string; format?: string; content?: string }>();
+
+      if (!body.projectId || typeof body.projectId !== "string") {
+        return c.json({ error: "projectId is required" }, 400);
+      }
+      if (!body.content || typeof body.content !== "string") {
+        return c.json({ error: "content is required" }, 400);
+      }
+      if (body.format !== "markdown" && body.format !== "yaml") {
+        return c.json({ error: "format must be 'markdown' or 'yaml'" }, 400);
+      }
+
+      const result = await importTasks(importStore, body.projectId, body.format, body.content);
+      return c.json(result, 201);
+    });
+  }
 
   return app;
 }

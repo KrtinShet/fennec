@@ -2,8 +2,9 @@ import { eq, and } from "drizzle-orm";
 import { tasks, taskDependencies, type Database } from "@fennec/db";
 import type { TaskStoreRoutes } from "../routes/tasks.js";
 import type { TaskStore, TaskRecord } from "../scheduler.js";
+import type { ImportTaskStore } from "../import/index.js";
 
-export class DrizzleTaskStore implements TaskStoreRoutes, TaskStore {
+export class DrizzleTaskStore implements TaskStoreRoutes, TaskStore, ImportTaskStore {
   constructor(private db: Database) {}
 
   // --- TaskStoreRoutes (HTTP API) ---
@@ -69,6 +70,14 @@ export class DrizzleTaskStore implements TaskStoreRoutes, TaskStore {
       .where(eq(tasks.id, id))
       .returning();
     return rows[0] ?? null;
+  }
+
+  // --- ImportTaskStore ---
+
+  async addDependency(taskId: string, dependsOnTaskId: string): Promise<void> {
+    await this.db
+      .insert(taskDependencies)
+      .values({ taskId, dependsOnTaskId });
   }
 
   // --- TaskStore (Scheduler) ---
