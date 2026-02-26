@@ -2,14 +2,16 @@ import { api } from "../../lib/api.js";
 import { usePolling } from "../../hooks/use-polling.js";
 import type { CostSummary, CostBreakdownItem } from "../../lib/types.js";
 
-function formatUsd(amount: number): string {
-  return `$${amount.toFixed(2)}`;
+function formatUsd(amount: number | string): string {
+  const n = Number(amount) || 0;
+  return `$${n.toFixed(2)}`;
 }
 
-function formatTokens(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return String(count);
+function formatTokens(count: number | string): string {
+  const n = Number(count) || 0;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
 }
 
 export function CostView() {

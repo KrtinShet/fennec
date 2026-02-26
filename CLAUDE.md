@@ -225,12 +225,27 @@ When using agent teams for parallel work:
 - Agents should verify their builds pass before reporting completion
 - Team lead coordinates, resolves merge conflicts, does final build verification
 
-## Chorus Integration
+## Fennec Self-Management
 
-Project managed via Chorus AI-DLC at localhost:3000:
-- Project UUID: `f3e78bb5-67ba-4960-818c-9540437ee986`
-- Agent: `test-key` (dev@chorus.local / chorus123 for web UI)
-- Use `/review` skill to update Chorus task status after completing work
+This project is managed by Fennec itself. The daemon runs at `http://localhost:4567` with 26 MCP tools available via the `fennec` MCP server.
+
+### Workflow for tasks
+- Use `fennec_create_task` to create tasks, `fennec_update_task` to update status
+- Use `fennec_execute_task` to dispatch agents for automated execution
+- Use `fennec_report_status` to report progress on in-flight work
+- Use `fennec_log_decision` to record architectural decisions
+- Use `fennec_search_knowledge` to query past decisions and context
+
+### SDLC workflow (for larger features)
+- Create an idea with `fennec_create_idea`
+- Elaborate with `fennec_start_elaboration` → `fennec_answer_elaboration`
+- Formalize with `fennec_create_proposal` → `fennec_submit_proposal` → `fennec_approve_proposal`
+- Tasks are created from approved proposals and executed via the agent pipeline
+
+### Quick reference
+- List projects: `fennec_list_projects`
+- Health check: `fennec_ping`
+- Activity feed: `fennec_get_activity`
 
 ## MVP Task Map (T19-T38) — All Complete
 

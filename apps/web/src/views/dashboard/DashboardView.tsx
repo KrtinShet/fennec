@@ -15,14 +15,16 @@ import type {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function formatUsd(amount: number): string {
-  return `$${amount.toFixed(2)}`;
+function formatUsd(amount: number | string): string {
+  const n = Number(amount) || 0;
+  return `$${n.toFixed(2)}`;
 }
 
-function formatTokens(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return String(count);
+function formatTokens(count: number | string): string {
+  const n = Number(count) || 0;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
 }
 
 function relativeTime(ts: number): string {
@@ -85,7 +87,8 @@ const EVENT_COLORS: Record<string, string> = {
   "knowledge.": "text-cyan-400",
 };
 
-function eventColor(name: string): string {
+function eventColor(name: string | undefined): string {
+  if (!name) return "text-zinc-400";
   for (const [prefix, color] of Object.entries(EVENT_COLORS)) {
     if (name.startsWith(prefix)) return color;
   }
@@ -264,7 +267,7 @@ function ActivityItem({ event }: { event: DaemonEvent }) {
       <span
         className={`mt-0.5 text-[10px] font-medium uppercase tracking-wider ${eventColor(event.event)}`}
       >
-        {event.event.split(".")[0]}
+        {event.event?.split(".")[0] ?? "event"}
       </span>
       <span className="min-w-0 flex-1 text-xs text-zinc-300">
         {summarizeEvent(event)}

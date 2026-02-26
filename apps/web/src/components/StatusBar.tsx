@@ -5,25 +5,47 @@ export function StatusBar({ connected }: { connected: boolean }) {
   const { data: health } = usePolling(() => api.health(), 10_000);
 
   return (
-    <div className="flex h-8 items-center gap-4 border-t border-zinc-800 bg-zinc-950 px-4 text-xs text-zinc-500">
+    <div className="flex h-7 items-center gap-3 border-t border-charcoal-50/15 bg-charcoal-500 px-3 text-[11px]">
+      {/* Connection status */}
       <span className="flex items-center gap-1.5">
         <span
-          className={`inline-block h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-red-500"}`}
+          className={`inline-block h-[6px] w-[6px] rounded-full ${
+            connected ? "bg-teal-400 animate-pulse-dot" : "bg-fennec-red-400"
+          }`}
         />
-        {connected ? "Connected" : "Disconnected"}
+        <span className={connected ? "text-teal-400" : "text-fennec-red-400"}>
+          {connected ? "Live" : "Offline"}
+        </span>
       </span>
 
-      <span className="border-l border-zinc-800 pl-4">
-        Agents: {health?.activeAgents ?? 0}
+      <span className="h-3 w-px bg-charcoal-50/30" />
+
+      {/* Agent count */}
+      <span className="flex items-center gap-1.5 text-cream-500">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <rect x="9" y="9" width="6" height="6" rx="1" />
+        </svg>
+        <span className="tabular-nums">{health?.activeAgents ?? 0} agents</span>
       </span>
 
+      <span className="h-3 w-px bg-charcoal-50/30" />
+
+      {/* Uptime */}
       {health && (
-        <span className="border-l border-zinc-800 pl-4">
-          PID {health.pid}
+        <span className="text-cream-500/60 tabular-nums">
+          PID {health.pid} &middot; up {formatUptime(health.uptime)}
         </span>
       )}
 
-      <span className="ml-auto text-zinc-600">fennec v0.1.0</span>
+      {/* Version */}
+      <span className="ml-auto text-cream-500/40 font-mono">fennec v0.1.0</span>
     </div>
   );
+}
+
+function formatUptime(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
 }

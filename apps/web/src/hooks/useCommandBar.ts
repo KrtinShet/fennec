@@ -26,9 +26,9 @@ const RECENT_KEY = "fennec:command-bar:recent";
 const MAX_RECENT = 8;
 
 const NAV_VIEWS: { id: View; label: string }[] = [
-  { id: "dashboard", label: "Dashboard" },
+  { id: "dashboard", label: "Command Center" },
   { id: "projects", label: "Projects" },
-  { id: "kanban", label: "Kanban" },
+  { id: "pipeline", label: "Pipeline" },
   { id: "activity", label: "Activity" },
   { id: "agents", label: "Agents" },
   { id: "diagrams", label: "Diagrams" },
@@ -221,7 +221,7 @@ export function useCommandBar(onNavigate: (view: View) => void) {
             label: task.title,
             description: `Task - ${task.status}`,
             action: () => {
-              onNavigate("kanban");
+              onNavigate("pipeline");
               addRecent(input);
               setOpen(false);
             },

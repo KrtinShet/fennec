@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "fennec": {
+      "command": "node",
+      "args": [
+        "/Users/krtinshet/Development/Fennec/fennec-v3/packages/mcp/dist/index.js"
+      ],
+      "env": {
+        "FENNEC_DAEMON_URL": "http://localhost:4567"
+      }
+    }
+  }
+}
