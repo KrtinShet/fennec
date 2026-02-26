@@ -2,6 +2,8 @@ import type { ToolDefinition } from "../types.js";
 import { ping } from "./ping.js";
 import { listProjects, getProject, scanProject } from "./projects.js";
 import { createTask, listTasks, updateTask, getDependencies } from "./tasks.js";
+import { searchKnowledge, logDecision, getDecisions } from "./knowledge.js";
+import { reportStatus, getActivity } from "./status.js";
 
 /**
  * All registered tools.
@@ -16,4 +18,9 @@ export const allTools: ToolDefinition[] = [
   listTasks,
   updateTask,
   getDependencies,
+  searchKnowledge,
+  logDecision,
+  getDecisions,
+  reportStatus,
+  getActivity,
 ];

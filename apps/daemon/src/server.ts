@@ -3,7 +3,8 @@ import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
 import { EventBus, PluginLoader, createRemediationEngine } from "@fennec/core";
-import type { AgentPlugin, RemediationConfig } from "@fennec/core";
+import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RemediationConfig } from "@fennec/core";
+import { createTaskExecutor, createContextBuilder, type TaskExecutor } from "./executor/index.js";
 import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { Lifecycle } from "./lifecycle.js";
@@ -16,6 +17,9 @@ import {
   agentRoutes,
   diagramRoutes,
   costRoutes,
+  decisionRoutes,
+  knowledgeRoutes,
+  eventApiRoutes,
   setupEventStreaming,
   createClientTracker,
 } from "./routes/index.js";
@@ -24,7 +28,10 @@ import type { TaskStoreRoutes } from "./routes/tasks.js";
 import type { AgentManager } from "./routes/agents.js";
 import type { DiagramStore } from "./routes/diagrams.js";
 import type { CostStoreRoutes } from "./routes/costs.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, PluginAgentManager } from "./stores/index.js";
+import type { DecisionStore } from "./routes/decisions.js";
+import type { KnowledgeSearchStore } from "./routes/knowledge.js";
+import type { EventStoreRoutes } from "./routes/event-api.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -33,6 +40,9 @@ export interface DaemonDeps {
   agentManager?: AgentManager;
   diagramStore?: DiagramStore;
   costStore?: CostStoreRoutes;
+  decisionStore?: DecisionStore;
+  knowledgeSearchStore?: KnowledgeSearchStore;
+  eventStore?: EventStoreRoutes;
   db?: DbType;
   agentPlugin?: AgentPlugin;
   pluginLoader?: PluginLoader;
@@ -55,6 +65,9 @@ export async function createDaemon(
   const taskStore = deps?.taskStore ?? (db ? new DrizzleTaskStore(db) : undefined);
   const diagramStore = deps?.diagramStore ?? (db ? new DrizzleDiagramStore(db) : undefined);
   const costStore = deps?.costStore ?? (db ? new DrizzleCostStore(db) : undefined);
+  const decisionStore = deps?.decisionStore ?? (db ? new DrizzleDecisionStore(db) : undefined);
+  const knowledgeSearchStore = deps?.knowledgeSearchStore ?? (db ? new DrizzleKnowledgeSearchStore(db) : undefined);
+  const eventStore = deps?.eventStore ?? (db ? new DrizzleEventStore(db) : undefined);
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // Wire scheduler to task store if available
@@ -83,12 +96,35 @@ export async function createDaemon(
     }),
   );
 
+  // Task executor — created when agent + workspace plugins are available
+  let taskExecutor: TaskExecutor | undefined;
+  const workspacePlugin = deps?.pluginLoader?.get("workspace") as WorkspacePlugin | undefined;
+  const scmPluginInstance = deps?.pluginLoader?.get("scm") as ScmPlugin | undefined;
+
+  if (deps?.agentPlugin && workspacePlugin && projectStore && taskStore) {
+    taskExecutor = createTaskExecutor({
+      eventBus,
+      agentPlugin: deps.agentPlugin,
+      workspacePlugin,
+      scmPlugin: scmPluginInstance,
+      projectStore,
+      taskStore,
+      costStore: costStore && "createCostEvent" in costStore
+        ? costStore as typeof costStore & { createCostEvent: (data: { sessionId: string; inputTokens: number; outputTokens: number; cost: string; model: string }) => Promise<unknown> }
+        : undefined,
+      contextBuilder: createContextBuilder(),
+    });
+  }
+
   // Data routes — mounted only when stores are available
   if (projectStore) app.route("", projectRoutes(projectStore));
-  if (taskStore) app.route("", taskRoutes(taskStore));
+  if (taskStore) app.route("", taskRoutes(taskStore, taskExecutor));
   if (agentManager) app.route("", agentRoutes(agentManager));
   if (diagramStore) app.route("", diagramRoutes(diagramStore));
   if (costStore) app.route("", costRoutes(costStore));
+  if (decisionStore) app.route("", decisionRoutes(decisionStore));
+  if (knowledgeSearchStore) app.route("", knowledgeRoutes(knowledgeSearchStore));
+  if (eventStore) app.route("", eventApiRoutes(eventStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediation = deps?.pluginLoader
@@ -115,6 +151,7 @@ export async function createDaemon(
     lifecycle,
     scheduler,
     remediation,
+    taskExecutor,
     injectWebSocket,
 
     async start() {

@@ -4,4 +4,7 @@ export { taskRoutes, type TaskStoreRoutes } from "./tasks.js";
 export { agentRoutes, type AgentManager } from "./agents.js";
 export { diagramRoutes, type DiagramStore, type DiagramRecord } from "./diagrams.js";
 export { costRoutes, type CostStoreRoutes, type CostRecord, type CostSummary } from "./costs.js";
+export { decisionRoutes, type DecisionStore, type DecisionRecord } from "./decisions.js";
+export { knowledgeRoutes, type KnowledgeSearchStore, type KnowledgeSearchResult } from "./knowledge.js";
 export { setupEventStreaming, createClientTracker, type EventStreamState } from "./events.js";
+export { eventApiRoutes, type EventStoreRoutes, type EventRecord } from "./event-api.js";
