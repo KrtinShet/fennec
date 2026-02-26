@@ -1,0 +1,2 @@
+// @fennec/shared — stub
+export {};
