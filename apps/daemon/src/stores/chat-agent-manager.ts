@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { parseLine, type ParsedMessage } from "@fennec/plugin-agent-claude-code";
 import type { ActivityState } from "@fennec/core";
-import type { ChatStore } from "../routes/chat.js";
+import type { ChatStore, ChatThreadMode } from "../routes/chat.js";
 
 // SSE event types emitted to the client
 export type ChatSSEEvent =
@@ -25,6 +25,7 @@ export type ChatSSEEvent =
 interface ActiveSession {
   threadId: string;
   sessionId: string;
+  mode: ChatThreadMode;
   pid: number | undefined;
   proc: ChildProcess;
   emitter: EventEmitter;
@@ -39,6 +40,21 @@ const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 const STALE_SESSION_TIMEOUT_MS = 5_000; // if process exits within 5s of resume, session is stale
 const MAX_CONTEXT_MESSAGES = 50;
 const MAX_CONTEXT_CHARS = 32_000;
+
+const PLANNING_MODE_PROMPT = `You are in PLANNING mode. You may: generate diagrams, write specifications, ask clarifying questions, analyze requirements, suggest architecture. You may NOT: create tasks, spawn execution agents, modify code, run commands. If the user asks you to build or implement, explain that they need to switch to Execution mode.`;
+
+const EXECUTION_MODE_PROMPT = `You are in EXECUTION mode. You may: create ideas, proposals, and tasks via Fennec MCP tools. You may: spawn sub-agents for task execution. You may: analyze code, run commands, make changes. Confirm significant actions before proceeding.`;
+
+/** Tool names that are restricted in planning mode */
+const PLANNING_RESTRICTED_TOOLS = new Set([
+  "fennec_create_task",
+  "fennec_create_idea",
+  "fennec_create_proposal",
+  "fennec_execute_task",
+  "fennec_update_task",
+  "fennec_submit_proposal",
+  "fennec_approve_proposal",
+]);
 
 export interface ChatAgentManagerConfig {
   cliBin?: string;
@@ -61,8 +77,10 @@ export class ChatAgentManager {
   /** Spawn an agent for a chat thread */
   async spawn(
     threadId: string,
-    opts: { workspacePath: string; claudeSessionId?: string | null },
+    opts: { workspacePath: string; claudeSessionId?: string | null; mode?: ChatThreadMode },
   ): Promise<{ sessionId: string }> {
+    const mode = opts.mode ?? "planning";
+
     // Check if there's already an active agent for this thread
     const existing = this.sessions.get(threadId);
     if (existing && !existing.exited) {
@@ -73,26 +91,26 @@ export class ChatAgentManager {
       this.cleanup(threadId);
     }
 
-    // Build context from thread history
-    const context = await this.buildContext(threadId);
+    // Build context from thread history with mode-specific system prompt
+    const context = await this.buildContext(threadId, mode);
 
     // Try with --resume if we have a session ID
     if (opts.claudeSessionId) {
-      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId);
+      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId, mode);
 
       // Wait briefly to detect stale session (quick exit = stale)
       const isStale = await this.waitForStaleCheck(threadId);
       if (isStale) {
         this.cleanup(threadId);
         // Fall back to fresh spawn without resume
-        return this.spawnProcess(threadId, context, opts.workspacePath, null);
+        return this.spawnProcess(threadId, context, opts.workspacePath, null, mode);
       }
 
       return result;
     }
 
     // Fresh spawn (no resume)
-    return this.spawnProcess(threadId, context, opts.workspacePath, null);
+    return this.spawnProcess(threadId, context, opts.workspacePath, null, mode);
   }
 
   /** Wait briefly after spawn to detect stale resume sessions */
@@ -130,6 +148,7 @@ export class ChatAgentManager {
     context: string,
     workspacePath: string,
     resumeSessionId: string | null,
+    mode: ChatThreadMode,
   ): Promise<{ sessionId: string }> {
     const sessionId = resumeSessionId ?? randomUUID();
 
@@ -159,6 +178,7 @@ export class ChatAgentManager {
     const session: ActiveSession = {
       threadId,
       sessionId,
+      mode,
       pid: proc.pid,
       proc,
       emitter,
@@ -331,14 +351,26 @@ export class ChatAgentManager {
         event = { type: "text_delta", content: msg.content, raw: msg.raw };
         break;
 
-      case "tool_use":
+      case "tool_use": {
+        const toolName = msg.toolName ?? "unknown";
+
+        // Enforce planning mode restrictions
+        if (session.mode === "planning" && PLANNING_RESTRICTED_TOOLS.has(toolName)) {
+          event = {
+            type: "error",
+            message: `Tool "${toolName}" is not allowed in planning mode. Switch to execution mode to create entities or modify code.`,
+          };
+          break;
+        }
+
         event = {
           type: "tool_use_start",
-          toolName: msg.toolName ?? "unknown",
+          toolName,
           toolInput: msg.toolInput,
           raw: msg.raw,
         };
         break;
+      }
 
       case "tool_result":
         event = { type: "tool_result", content: msg.content, raw: msg.raw };
@@ -356,13 +388,16 @@ export class ChatAgentManager {
     session.emitter.emit("event", event);
   }
 
-  private async buildContext(threadId: string): Promise<string> {
+  private async buildContext(threadId: string, mode: ChatThreadMode): Promise<string> {
     const messages = await this.chatStore.listMessages(threadId, MAX_CONTEXT_MESSAGES);
 
     // Filter to user/assistant messages for context
     const relevant = (messages as Array<{ role: string; content: string }>).filter(
       (m) => m.role === "user" || m.role === "assistant",
     );
+
+    // Mode-specific system prompt
+    const modePrompt = mode === "execution" ? EXECUTION_MODE_PROMPT : PLANNING_MODE_PROMPT;
 
     // Build context string, respecting char limit
     const parts: string[] = [];
@@ -378,10 +413,10 @@ export class ChatAgentManager {
     }
 
     if (parts.length === 0) {
-      return "Start a new conversation. The user has initiated a chat thread.";
+      return `${modePrompt}\n\nStart a new conversation. The user has initiated a chat thread.`;
     }
 
-    return `Continue the following conversation:\n\n${parts.join("\n\n")}`;
+    return `${modePrompt}\n\nContinue the following conversation:\n\n${parts.join("\n\n")}`;
   }
 
   private async onAgentExit(threadId: string): Promise<void> {

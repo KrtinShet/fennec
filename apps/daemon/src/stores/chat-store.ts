@@ -5,14 +5,18 @@ import type { ChatStore } from "../routes/chat.js";
 export class DrizzleChatStore implements ChatStore {
   constructor(private db: Database) {}
 
-  async createThread(data: { projectId?: string; title: string; metadata?: Record<string, unknown> }) {
+  async createThread(data: { projectId?: string; title: string; mode?: string; metadata?: Record<string, unknown> }) {
+    const values: Record<string, unknown> = {
+      projectId: data.projectId ?? null,
+      title: data.title,
+      metadata: data.metadata ?? {},
+    };
+    if (data.mode) {
+      values["mode"] = data.mode;
+    }
     const rows = await this.db
       .insert(chatThreads)
-      .values({
-        projectId: data.projectId ?? null,
-        title: data.title,
-        metadata: data.metadata ?? {},
-      })
+      .values(values as typeof chatThreads.$inferInsert)
       .returning();
     return rows[0]!;
   }
@@ -46,6 +50,7 @@ export class DrizzleChatStore implements ChatStore {
     if ("metadata" in data) values["metadata"] = data["metadata"];
     if ("claudeSessionId" in data) values["claudeSessionId"] = data["claudeSessionId"];
     if ("projectId" in data) values["projectId"] = data["projectId"];
+    if ("mode" in data) values["mode"] = data["mode"];
 
     const rows = await this.db
       .update(chatThreads)

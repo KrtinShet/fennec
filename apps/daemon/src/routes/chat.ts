@@ -3,8 +3,10 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { ChatAgentManager, ChatSSEEvent } from "../stores/chat-agent-manager.js";
 
+export type ChatThreadMode = "planning" | "execution";
+
 export interface ChatStore {
-  createThread(data: { projectId?: string; title: string; metadata?: Record<string, unknown> }): Promise<unknown>;
+  createThread(data: { projectId?: string; title: string; mode?: ChatThreadMode; metadata?: Record<string, unknown> }): Promise<unknown>;
   listThreads(filter?: { projectId?: string }): Promise<unknown[]>;
   getThread(id: string): Promise<unknown | null>;
   updateThread(id: string, data: Record<string, unknown>): Promise<unknown | null>;
@@ -20,9 +22,12 @@ export interface ChatStore {
   listMessages(threadId: string, limit?: number, offset?: number): Promise<unknown[]>;
 }
 
+const chatThreadModes = ["planning", "execution"] as const;
+
 const createThreadSchema = z.object({
   projectId: z.string().uuid().optional(),
   title: z.string().min(1, "title is required"),
+  mode: z.enum(chatThreadModes).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -30,6 +35,7 @@ const updateThreadSchema = z.object({
   title: z.string().min(1).optional(),
   projectId: z.string().uuid().nullable().optional(),
   claudeSessionId: z.string().nullable().optional(),
+  mode: z.enum(chatThreadModes).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -155,7 +161,7 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
     // POST /api/chat/threads/:id/spawn — spawn agent for chat thread
     app.post("/api/chat/threads/:id/spawn", async (c) => {
       const threadId = c.req.param("id");
-      const thread = (await store.getThread(threadId)) as { id: string; claudeSessionId?: string | null } | null;
+      const thread = (await store.getThread(threadId)) as { id: string; mode?: string; claudeSessionId?: string | null } | null;
       if (!thread) {
         return c.json({ error: "Thread not found" }, 404);
       }
@@ -166,10 +172,13 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
         return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
       }
 
+      const mode = (thread.mode ?? "planning") as ChatThreadMode;
+
       try {
         const result = await agentManager.spawn(threadId, {
           workspacePath: parsed.data.workspacePath,
           claudeSessionId: thread.claudeSessionId,
+          mode,
         });
         return c.json(result, 201);
       } catch (err) {

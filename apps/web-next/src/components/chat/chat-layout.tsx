@@ -166,18 +166,29 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
   );
 }
 
-/* ─── Thread Header with inline rename ─── */
+/* ─── Thread Header with inline rename + mode toggle ─── */
 
 function ThreadHeader({ thread }: { thread: ChatThread }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(thread.title);
+  const [showModeConfirm, setShowModeConfirm] = useState(false);
 
   const rename = useMutation({
     mutationFn: (newTitle: string) => api.chat.threads.update(thread.id, { title: newTitle }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
       setEditing(false);
+    },
+  });
+
+  const toggleMode = useMutation({
+    mutationFn: (mode: "planning" | "execution") =>
+      api.chat.threads.update(thread.id, { mode }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
+      void queryClient.invalidateQueries({ queryKey: ["chat", "thread"] });
+      setShowModeConfirm(false);
     },
   });
 
@@ -191,39 +202,92 @@ function ThreadHeader({ thread }: { thread: ChatThread }) {
     }
   }, [title, thread.title, rename]);
 
-  return (
-    <div className="flex items-center gap-2 border-b border-charcoal-50/15 px-4 py-2">
-      {editing ? (
-        <input
-          autoFocus
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={handleSubmit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSubmit();
-            if (e.key === "Escape") { setTitle(thread.title); setEditing(false); }
-          }}
-          className="flex-1 rounded bg-charcoal-300 px-2 py-1 text-sm text-cream-100 outline-none border border-teal-500/30 focus:border-teal-500/60"
-        />
-      ) : (
-        <button
-          onClick={() => setEditing(true)}
-          className="flex-1 truncate text-left text-sm font-medium text-cream-200 hover:text-cream-100 transition-colors"
-          title="Click to rename"
-        >
-          {thread.title}
-        </button>
-      )}
+  const handleModeClick = useCallback(() => {
+    const currentMode = thread.mode ?? "planning";
+    if (currentMode === "planning") {
+      // Switching to execution requires confirmation
+      setShowModeConfirm(true);
+    } else {
+      // Switching back to planning is safe
+      toggleMode.mutate("planning");
+    }
+  }, [thread.mode, toggleMode]);
 
-      <svg
-        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-        className="shrink-0 text-cream-500/40 cursor-pointer hover:text-cream-300 transition-colors"
-        onClick={() => setEditing(true)}
-      >
-        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-      </svg>
-    </div>
+  const isPlanning = (thread.mode ?? "planning") === "planning";
+
+  return (
+    <>
+      <div className="flex items-center gap-2 border-b border-charcoal-50/15 px-4 py-2">
+        {editing ? (
+          <input
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={handleSubmit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSubmit();
+              if (e.key === "Escape") { setTitle(thread.title); setEditing(false); }
+            }}
+            className="flex-1 rounded bg-charcoal-300 px-2 py-1 text-sm text-cream-100 outline-none border border-teal-500/30 focus:border-teal-500/60"
+          />
+        ) : (
+          <button
+            onClick={() => setEditing(true)}
+            className="flex-1 truncate text-left text-sm font-medium text-cream-200 hover:text-cream-100 transition-colors"
+            title="Click to rename"
+          >
+            {thread.title}
+          </button>
+        )}
+
+        {/* Mode toggle button */}
+        <button
+          onClick={handleModeClick}
+          disabled={toggleMode.isPending}
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
+            isPlanning
+              ? "bg-teal-500/20 text-teal-300 hover:bg-teal-500/30"
+              : "bg-fennec-red-500/20 text-fennec-red-300 hover:bg-fennec-red-500/30"
+          }`}
+          title={isPlanning ? "Planning mode — click to switch to Execution" : "Execution mode — click to switch to Planning"}
+        >
+          {isPlanning ? "Planning" : "Execution"}
+        </button>
+
+        <svg
+          width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+          className="shrink-0 text-cream-500/40 cursor-pointer hover:text-cream-300 transition-colors"
+          onClick={() => setEditing(true)}
+        >
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+        </svg>
+      </div>
+
+      {/* Execution mode confirmation dialog */}
+      {showModeConfirm && (
+        <div className="border-b border-fennec-red-700/30 bg-fennec-red-900/20 px-4 py-3">
+          <p className="text-xs text-fennec-red-200 mb-2">
+            This will allow the AI to create tasks and modify code. Proceed?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => toggleMode.mutate("execution")}
+              disabled={toggleMode.isPending}
+              className="rounded bg-fennec-red-600/80 px-3 py-1 text-xs font-medium text-white hover:bg-fennec-red-600 transition-colors"
+            >
+              Switch to Execution
+            </button>
+            <button
+              onClick={() => setShowModeConfirm(false)}
+              className="rounded px-3 py-1 text-xs font-medium text-cream-400 hover:text-cream-200 transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -117,11 +117,20 @@ export function ThreadSidebar({ projectId, activeThreadId, onThreadSelect }: Thr
                   {formatRelativeTime(thread.updatedAt)}
                 </span>
               </div>
-              {thread.projectId && (
-                <span className="text-[10px] text-teal-400/70 truncate">
-                  Project-scoped
+              <div className="flex items-center gap-1.5">
+                {thread.projectId && (
+                  <span className="text-[10px] text-teal-400/70 truncate">
+                    Project-scoped
+                  </span>
+                )}
+                <span className={`text-[10px] font-medium ${
+                  (thread.mode ?? "planning") === "execution"
+                    ? "text-fennec-red-400/70"
+                    : "text-teal-400/50"
+                }`}>
+                  {(thread.mode ?? "planning") === "execution" ? "exec" : "plan"}
                 </span>
-              )}
+              </div>
             </button>
 
             {/* Delete button on hover */}

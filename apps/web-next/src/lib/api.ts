@@ -3,6 +3,7 @@ import type {
   ChatMessage,
   ChatMessageRole,
   ChatThread,
+  ChatThreadMode,
   CostBreakdownItem,
   CostSummary,
   Decision,
@@ -204,9 +205,9 @@ export const api = {
       list: (projectId?: string) =>
         request<ChatThread[]>(`/chat/threads${qs({ projectId })}`),
       get: (id: string) => request<ChatThread>(`/chat/threads/${id}`),
-      create: (data: { title: string; projectId?: string; metadata?: Record<string, unknown> }) =>
+      create: (data: { title: string; projectId?: string; mode?: ChatThreadMode; metadata?: Record<string, unknown> }) =>
         request<ChatThread>("/chat/threads", { method: "POST", body: JSON.stringify(data) }),
-      update: (id: string, data: { title?: string; projectId?: string | null; claudeSessionId?: string | null; metadata?: Record<string, unknown> }) =>
+      update: (id: string, data: { title?: string; projectId?: string | null; claudeSessionId?: string | null; mode?: ChatThreadMode; metadata?: Record<string, unknown> }) =>
         request<ChatThread>(`/chat/threads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
       delete: (id: string) =>
         request<{ ok: boolean }>(`/chat/threads/${id}`, { method: "DELETE" }),

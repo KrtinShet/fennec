@@ -228,11 +228,13 @@ export interface ExecutionStatus {
 /* ─── Chat ──────────────────────────────────────────────── */
 
 export type ChatMessageRole = "user" | "assistant" | "system" | "tool_use" | "tool_result";
+export type ChatThreadMode = "planning" | "execution";
 
 export interface ChatThread {
   id: string;
   projectId: string | null;
   title: string;
+  mode: ChatThreadMode;
   claudeSessionId: string | null;
   metadata: Record<string, unknown>;
   createdAt: string;

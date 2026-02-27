@@ -7,7 +7,7 @@
 | Epic | E06 - SDLC Chat Integration |
 | Sprint | Sprint 4 |
 | Planned Window | Week 7 Day 4-5 |
-| Status | Planned |
+| Status | Done |
 | Estimate | 8 hours (1 day) |
 
 ## Goal
