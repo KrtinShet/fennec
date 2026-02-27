@@ -12,7 +12,7 @@ import { usePanelState } from "@/hooks/use-panel";
 import { Button, Badge, StatusDot } from "@/components/ui";
 import { ToolCallCard } from "@/components/chat/tools/tool-call-card";
 import { CodeBlock } from "@/components/chat/code-block";
-import type { DaemonEvent, ExecutionStage, ParsedMessage } from "@/lib/types";
+import type { AgentMessage, DaemonEvent, ExecutionStage, ParsedMessage } from "@/lib/types";
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -266,6 +266,101 @@ const LOG_VARIANT_DOT: Record<EventLogEntry["variant"], string> = {
   info: "bg-cream-500/40", warning: "bg-yellow-400", success: "bg-teal-400", error: "bg-fennec-red-400",
 };
 
+/* ─── Historical message conversion ──────────────────────── */
+
+function agentMessageToParsed(msg: AgentMessage): ParsedMessage | null {
+  if (msg.role === "system") {
+    if (msg.content.startsWith("init:") || msg.content.startsWith("{")) return null;
+    return { type: "system", content: msg.content };
+  }
+
+  // Agent messages: if content is valid JSON with a "type" field, it's a tool_use or tool_result
+  if (msg.role === "agent" && msg.content.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(msg.content) as Record<string, unknown>;
+      const msgType = parsed["type"] as string | undefined;
+      if (msgType === "tool_use") {
+        return {
+          type: "tool_use",
+          content: (parsed["content"] as string) ?? "",
+          toolName: parsed["toolName"] as string | undefined,
+          toolInput: parsed["toolInput"] as Record<string, unknown> | undefined,
+          filePath: parsed["filePath"] as string | undefined,
+          command: parsed["command"] as string | undefined,
+        };
+      }
+      if (msgType === "tool_result") {
+        return {
+          type: "tool_result",
+          content: (parsed["content"] as string) ?? "",
+        };
+      }
+    } catch {
+      // Not JSON — treat as assistant text
+    }
+  }
+
+  // Plain text agent message = assistant
+  if (msg.role === "agent") {
+    return { type: "assistant", content: msg.content };
+  }
+
+  // User messages
+  if (msg.role === "user") {
+    return { type: "system", content: `User: ${msg.content}` };
+  }
+
+  return null;
+}
+
+function useHistoricalMessages(taskId: string | null, skipIfStreaming: boolean) {
+  const [messages, setMessages] = useState<ParsedMessage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const fetchedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!taskId || skipIfStreaming) {
+      setMessages([]);
+      setLoaded(false);
+      fetchedRef.current = null;
+      return;
+    }
+
+    // Don't re-fetch for the same task
+    if (fetchedRef.current === taskId) return;
+    fetchedRef.current = taskId;
+
+    setLoading(true);
+    void (async () => {
+      try {
+        const sessions = await api.tasks.listSessions(taskId);
+        if (sessions.length === 0) {
+          setMessages([]);
+          setLoaded(true);
+          setLoading(false);
+          return;
+        }
+        // Use the most recent session
+        const session = sessions[0]!;
+        const dbMessages = await api.tasks.listSessionMessages(taskId, session.id);
+        const parsed = dbMessages
+          .map(agentMessageToParsed)
+          .filter((m): m is ParsedMessage => m !== null);
+        setMessages(parsed);
+        setLoaded(true);
+      } catch {
+        // Silently fail — historical data is optional
+        setLoaded(true);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [taskId, skipIfStreaming]);
+
+  return { messages, loading, loaded };
+}
+
 /* ─── Streaming View ──────────────────────────────────────── */
 
 function StreamingView({
@@ -274,12 +369,16 @@ function StreamingView({
   isDone,
   streamError,
   isConnected,
+  isHistorical,
+  historyLoading,
 }: {
   messages: ParsedMessage[];
   stage: ExecutionStage | null;
   isDone: boolean;
   streamError: string | null;
   isConnected: boolean;
+  isHistorical?: boolean;
+  historyLoading?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -299,7 +398,10 @@ function StreamingView({
             {!isDone && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}
             {STAGE_LABELS[stage] ?? stage}
           </span>
-          {isConnected && !isDone && (
+          {isHistorical && (
+            <span className="text-[9px] text-cream-500/30">historical</span>
+          )}
+          {isConnected && !isDone && !isHistorical && (
             <span className="text-[9px] text-cream-500/30">streaming</span>
           )}
           {toolGroupCount > 0 && (
@@ -319,7 +421,7 @@ function StreamingView({
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <span className="text-[11px] text-cream-500/30">
-              {isConnected ? "Waiting for agent output..." : "Connecting..."}
+              {historyLoading ? "Loading history..." : isHistorical ? "No messages recorded" : isConnected ? "Waiting for agent output..." : "Connecting..."}
             </span>
           </div>
         ) : (
@@ -442,6 +544,16 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
   const { messages: streamMessages, stage, isDone, error: streamError, isConnected } =
     useExecutionStream(taskId ?? null);
 
+  // Load historical messages when stream is not active (no live data)
+  const streamHasMessages = streamMessages.length > 0;
+  const skipHistorical = isConnected || streamHasMessages;
+  const { messages: historicalMessages, loading: historyLoading, loaded: historyLoaded } =
+    useHistoricalMessages(taskId ?? null, skipHistorical);
+
+  // Use stream messages if we have them, otherwise fall back to historical
+  const displayMessages = streamHasMessages ? streamMessages : historicalMessages;
+  const isHistoricalView = !streamHasMessages && historyLoaded && historicalMessages.length > 0;
+
   const useStreamMode = Boolean(taskId);
 
   const agent = useMemo(
@@ -545,11 +657,13 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
       {/* Main Content */}
       {useStreamMode ? (
         <StreamingView
-          messages={streamMessages}
-          stage={stage}
-          isDone={isDone}
+          messages={displayMessages}
+          stage={isHistoricalView ? "completed" : stage}
+          isDone={isDone || isHistoricalView}
           streamError={streamError}
           isConnected={isConnected}
+          isHistorical={isHistoricalView}
+          historyLoading={historyLoading}
         />
       ) : (
         <EventLogView sessionId={sessionId!} agentTaskId={agent?.taskId} />

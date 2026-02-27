@@ -10,6 +10,11 @@ export interface TaskStoreRoutes {
   updateTask(id: string, data: Record<string, unknown>): Promise<unknown | null>;
 }
 
+export interface AgentSessionStoreRoutes {
+  listSessionsByTask(taskId: string): Promise<unknown[]>;
+  listMessages(sessionId: string): Promise<unknown[]>;
+}
+
 export interface DependencyStoreRoutes {
   getDependencies(taskId: string): Promise<{ dependsOn: unknown[]; blockedBy: unknown[] }>;
   listAllEdges(projectId: string): Promise<{ taskId: string; dependsOnTaskId: string }[]>;
@@ -25,7 +30,7 @@ function hasDependencySupport(store: TaskStoreRoutes): store is TaskStoreRoutes 
   return "getDependencies" in store && typeof (store as Record<string, unknown>)["getDependencies"] === "function";
 }
 
-export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor): Hono {
+export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor, agentSessionStore?: AgentSessionStoreRoutes): Hono {
   const app = new Hono();
 
   const VALID_STATUSES = ["open", "assigned", "in_progress", "review", "done", "closed"];
@@ -329,6 +334,27 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
         return c.json({ error: "Dependency not found" }, 404);
       }
       return c.json({ deleted: true });
+    });
+  }
+
+  // Agent session history routes — available when agent session store is provided
+  if (agentSessionStore) {
+    const sessStore = agentSessionStore;
+
+    app.get("/api/tasks/:id/sessions", async (c) => {
+      const taskId = c.req.param("id");
+      const task = await store.getTask(taskId);
+      if (!task) {
+        return c.json({ error: "Task not found" }, 404);
+      }
+      const sessions = await sessStore.listSessionsByTask(taskId);
+      return c.json(sessions);
+    });
+
+    app.get("/api/tasks/:id/sessions/:sid/messages", async (c) => {
+      const sessionId = c.req.param("sid");
+      const messages = await sessStore.listMessages(sessionId);
+      return c.json(messages);
     });
   }
 

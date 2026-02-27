@@ -1,5 +1,7 @@
 import type {
   AgentHandle,
+  AgentMessage,
+  AgentSession,
   AgentStatus,
   ChatMessage,
   ChatMessageRole,
@@ -96,6 +98,10 @@ export const api = {
       }),
     removeDependency: (taskId: string, depId: number) =>
       request<{ deleted: boolean }>(`/tasks/${taskId}/dependencies/${depId}`, { method: "DELETE" }),
+    listSessions: (taskId: string) =>
+      request<AgentSession[]>(`/tasks/${taskId}/sessions`),
+    listSessionMessages: (taskId: string, sessionId: string) =>
+      request<AgentMessage[]>(`/tasks/${taskId}/sessions/${sessionId}/messages`),
     listEdges: (projectId: string) =>
       request<{ taskId: string; dependsOnTaskId: string }[]>(`/tasks/edges?projectId=${projectId}`),
     import: (data: { projectId: string; format: string; content: string }) =>

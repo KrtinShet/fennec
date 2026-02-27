@@ -115,6 +115,12 @@ export interface ExecutorCostStore {
   }): Promise<unknown>;
 }
 
+export interface ExecutorAgentSessionStore {
+  createSession(data: { id: string; taskId: string; agentPlugin: string; pid?: number }): Promise<unknown>;
+  updateSession(id: string, data: { status?: string; endedAt?: Date }): Promise<unknown>;
+  appendMessage(data: { sessionId: string; role: string; content: string }): Promise<unknown>;
+}
+
 // --- Agent registry (optional — for /api/agents visibility) ---
 
 export interface AgentRegistry {
@@ -132,6 +138,7 @@ export interface TaskExecutorDeps {
   projectStore: ExecutorProjectStore;
   taskStore: ExecutorTaskStore;
   costStore?: ExecutorCostStore;
+  agentSessionStore?: ExecutorAgentSessionStore;
   contextBuilder: ContextBuilder;
   agentRegistry?: AgentRegistry;
   maxConcurrency?: number;
@@ -172,6 +179,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     projectStore,
     taskStore,
     costStore,
+    agentSessionStore,
     contextBuilder,
     agentRegistry,
     maxConcurrency = MAX_CONCURRENCY,
@@ -397,6 +405,16 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     execStatus.handle = enriched;
     agentRegistry?.register(enriched);
 
+    // Persist session to DB (fire-and-forget to avoid blocking spawn)
+    if (agentSessionStore) {
+      void agentSessionStore.createSession({
+        id: sessionId,
+        taskId,
+        agentPlugin: "agent-claude-code",
+        pid: handle.pid,
+      }).catch(() => {}); // best-effort
+    }
+
     // Subscribe to real-time agent output for streaming
     let unsubscribe: (() => void) | undefined;
     if (ext.onEvent) {
@@ -408,6 +426,38 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         });
         // Bridge to per-task emitter for SSE streaming
         execStatus.emitter?.emit("output", msg);
+
+        // Persist message to DB (fire-and-forget)
+        if (agentSessionStore && msg && typeof msg === "object") {
+          const m = msg as Record<string, unknown>;
+          const msgType = m["type"] as string | undefined;
+          if (msgType === "text_delta" || msgType === "assistant") {
+            const content = m["content"] as string | undefined;
+            if (content) {
+              void agentSessionStore.appendMessage({
+                sessionId,
+                role: "agent",
+                content,
+              }).catch(() => {});
+            }
+          } else if (msgType === "tool_use" || msgType === "tool_result") {
+            void agentSessionStore.appendMessage({
+              sessionId,
+              role: "agent",
+              content: JSON.stringify(m),
+            }).catch(() => {});
+          } else if (msgType === "system") {
+            const content = m["content"] as string | undefined;
+            if (content) {
+              void agentSessionStore.appendMessage({
+                sessionId,
+                role: "system",
+                content,
+              }).catch(() => {});
+            }
+          }
+          // Skip "result" (cost summary) and "unknown" types
+        }
       });
     }
 
@@ -417,6 +467,13 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
     try {
       await waitForAgent(handle, taskId, signal);
+      // Agent exited normally — mark session completed
+      if (agentSessionStore) {
+        void agentSessionStore.updateSession(sessionId, {
+          status: "completed",
+          endedAt: new Date(),
+        }).catch(() => {});
+      }
     } finally {
       // Clean up event subscription
       unsubscribe?.();
@@ -604,6 +661,14 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
             // Kill the stuck/failed agent before retrying or failing
             if (status.handle) {
+              // Mark session as errored in DB
+              if (agentSessionStore) {
+                const sid = status.handle.sessionId;
+                void agentSessionStore.updateSession(sid, {
+                  status: "errored",
+                  endedAt: new Date(),
+                }).catch(() => {});
+              }
               agentRegistry?.unregister(status.handle.sessionId);
               try {
                 await agentPlugin.kill(status.handle);

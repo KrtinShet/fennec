@@ -12,3 +12,4 @@ export { DrizzleElaborationStore } from "./elaboration-store.js";
 export { DrizzleWorkflowStore } from "./workflow-store.js";
 export { DrizzleChatStore } from "./chat-store.js";
 export { ChatAgentManager, type ChatAgentManagerConfig, type ChatSSEEvent } from "./chat-agent-manager.js";
+export { DrizzleAgentSessionStore, type AgentSessionRow, type AgentMessageRow } from "./agent-session-store.js";

@@ -247,6 +247,24 @@ export interface ParsedMessage {
   command?: string;
 }
 
+export interface AgentSession {
+  id: string;
+  taskId: string;
+  agentPlugin: string;
+  status: "active" | "idle" | "stuck" | "completed" | "errored";
+  pid: number | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface AgentMessage {
+  id: number;
+  sessionId: string;
+  role: "agent" | "system" | "user";
+  content: string;
+  timestamp: string;
+}
+
 export type ActivityState = "active" | "idle" | "stuck" | "exited";
 
 export interface AgentStatus {

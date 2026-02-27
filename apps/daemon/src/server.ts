@@ -45,7 +45,7 @@ import type { IdeaStore } from "./routes/ideas.js";
 import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -91,6 +91,7 @@ export async function createDaemon(
   const elaborationStore = db ? new DrizzleElaborationStore(db) : undefined;
   const workflowStore = deps?.workflowStore ?? (db ? new DrizzleWorkflowStore(db) : undefined);
   const chatStore = deps?.chatStore ?? (db ? new DrizzleChatStore(db) : undefined);
+  const agentSessionStore = db ? new DrizzleAgentSessionStore(db) : undefined;
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // SDLC workflow engine
@@ -176,6 +177,7 @@ export async function createDaemon(
       costStore: costStore && "createCostEvent" in costStore
         ? costStore as typeof costStore & { createCostEvent: (data: { sessionId: string; inputTokens: number; outputTokens: number; cost: string; model: string }) => Promise<unknown> }
         : undefined,
+      agentSessionStore,
       contextBuilder: createContextBuilder(semanticSearch),
       agentRegistry: agentManager && "register" in agentManager
         ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
@@ -198,7 +200,7 @@ export async function createDaemon(
 
   // Data routes — mounted only when stores are available
   if (projectStore) app.route("", projectRoutes(projectStore));
-  if (taskStore) app.route("", taskRoutes(taskStore, taskExecutor));
+  if (taskStore) app.route("", taskRoutes(taskStore, taskExecutor, agentSessionStore));
   if (agentManager) app.route("", agentRoutes(agentManager));
   if (diagramStore) app.route("", diagramRoutes(diagramStore));
   if (costStore) app.route("", costRoutes(costStore));
