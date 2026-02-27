@@ -3,7 +3,8 @@ import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
 import { EventBus, PluginLoader, createRemediationEngine } from "@fennec/core";
-import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RemediationConfig } from "@fennec/core";
+import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RemediationConfig, PRHandle } from "@fennec/core";
+import type { PRMonitor } from "./monitors/pr-monitor.js";
 import { WorkflowEngine } from "@fennec/sdlc";
 import { createTaskExecutor, createContextBuilder, type TaskExecutor } from "./executor/index.js";
 import { loadConfig, type DaemonConfig } from "./config.js";
@@ -153,6 +154,13 @@ export async function createDaemon(
     scheduler.setAgentPool(new ExecutorPool(taskExecutor));
   }
 
+  // PR Monitor — polls GitHub for CI failures and review changes
+  let prMonitor: PRMonitor | undefined;
+  if (scmPluginInstance) {
+    const { PRMonitor: PRMonitorClass } = await import("./monitors/pr-monitor.js");
+    prMonitor = new PRMonitorClass(eventBus, scmPluginInstance, log);
+  }
+
   // Data routes — mounted only when stores are available
   if (projectStore) app.route("", projectRoutes(projectStore));
   if (taskStore) app.route("", taskRoutes(taskStore, taskExecutor));
@@ -170,8 +178,39 @@ export async function createDaemon(
   if (chatStore) app.route("", chatRoutes(chatStore, chatAgentManager));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
+  const remediationConfig: Partial<RemediationConfig> = {
+    ...deps?.remediationConfig,
+  };
+
+  // If workspace plugin is available, use it for remediation workspaces
+  if (workspacePlugin && projectStore) {
+    remediationConfig.resolveWorkspacePath = async (pr: PRHandle) => {
+      const projects = await projectStore.listProjects() as Array<{
+        id: string;
+        repoPath: string;
+        config: Record<string, unknown> | null;
+      }>;
+      const match = projects.find((p) => {
+        const cfg = p.config ?? {};
+        return cfg["githubOwner"] === pr.owner && cfg["githubRepo"] === pr.repo;
+      });
+
+      if (match) {
+        const ws = await workspacePlugin.create({
+          repoPath: match.repoPath,
+          taskId: `remediation-${pr.owner}-${pr.repo}-${String(pr.id)}`,
+          baseBranch: "main",
+        });
+        return workspacePlugin.getPath(ws);
+      }
+
+      // Fallback to /tmp
+      return `/tmp/fennec/${pr.owner}/${pr.repo}/${String(pr.id)}`;
+    };
+  }
+
   const remediation = deps?.pluginLoader
-    ? createRemediationEngine(eventBus, deps.pluginLoader, deps?.remediationConfig)
+    ? createRemediationEngine(eventBus, deps.pluginLoader, remediationConfig)
     : undefined;
 
   // WebSocket upgrade handler with ping/pong and subscription support
@@ -194,6 +233,7 @@ export async function createDaemon(
     lifecycle,
     scheduler,
     remediation,
+    prMonitor,
     taskExecutor,
     workflowEngine,
     injectWebSocket,
@@ -203,11 +243,13 @@ export async function createDaemon(
 
       lifecycle.onShutdown(async () => {
         remediation?.stop();
+        prMonitor?.stop();
         scheduler.stop();
         eventStream.shutdown();
       });
 
       remediation?.start();
+      prMonitor?.start();
       scheduler.start();
 
       const server = serve(
