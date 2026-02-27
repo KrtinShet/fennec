@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { useChatMessages, useChatThread } from "@/hooks/use-queries";
+import { useChatMessages, useChatThread, useProject } from "@/hooks/use-queries";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import type { ChatMessage, ChatThread, ComplexityLevel, AgentStatus } from "@/lib/types";
 import { parseEntityCreation } from "./tools/entity-card";
@@ -25,6 +25,7 @@ const STUCK_POLL_INTERVAL = 10_000; // Poll agent status every 10s
 export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: project } = useProject(projectId ?? "");
 
   const { data: thread } = useChatThread(threadId ?? "");
   const { data: persistedMessages } = useChatMessages(threadId ?? "");
@@ -117,16 +118,18 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
     },
   });
 
+  // Resolve workspace path from project context, fall back to home dir
+  const workspacePath = project?.repoPath ?? process.env.HOME ?? "/tmp";
+
   // Spawn agent for a thread (optionally with task context)
   const spawnAndStream = useCallback(async (tId: string, opts?: { taskId?: string; taskTitle?: string }) => {
     try {
-      const workspacePath = "/Users/krtinshet/Development/Fennec/fennec-v3"; // TODO: make configurable
       await api.chat.spawn(tId, workspacePath, opts);
       startStream(tId);
     } catch {
       // Agent might not be available — still works for message history
     }
-  }, [startStream]);
+  }, [startStream, workspacePath]);
 
   // Send message to existing thread — daemon auto-respawns agent
   const sendToThread = useMutation({
@@ -140,7 +143,6 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
       void queryClient.invalidateQueries({ queryKey: ["chat", "messages", threadId] });
 
       // Send to daemon — this saves message, kills old agent, respawns new one
-      const workspacePath = "/Users/krtinshet/Development/Fennec/fennec-v3"; // TODO: make configurable
       await api.chat.send(threadId, content, workspacePath);
 
       // Start streaming from the newly spawned agent

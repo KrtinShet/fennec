@@ -84,6 +84,8 @@ function CreateProjectForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [scanning, setScanning] = useState(false);
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
@@ -91,7 +93,10 @@ function CreateProjectForm({
       setSaving(true);
       setError(null);
       try {
-        await api.projects.create({ name: name.trim(), path: path.trim() });
+        const project = await api.projects.create({ name: name.trim(), path: path.trim() });
+        // Auto-scan to detect tech stack, build commands, etc.
+        setScanning(true);
+        void api.projects.scan(project.id).finally(() => setScanning(false));
         onCreated();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to create project");
@@ -131,8 +136,8 @@ function CreateProjectForm({
               className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
             />
           </div>
-          <Button type="submit" size="sm" disabled={saving || !name.trim() || !path.trim()}>
-            {saving ? "Creating..." : "Create"}
+          <Button type="submit" size="sm" disabled={saving || scanning || !name.trim() || !path.trim()}>
+            {scanning ? "Scanning..." : saving ? "Creating..." : "Create"}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             Cancel
