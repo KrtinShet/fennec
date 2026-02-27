@@ -8,4 +8,4 @@
 | E04 | [Artifact System + Universal Context Panel](./epic-04-artifact-system/README.md) | 3 | HIGH | E01 | Done |
 | E05 | [Port Existing Views](./epic-05-port-existing-views/README.md) | 4 | MEDIUM | E01 | Done |
 | E06 | [SDLC Chat Integration](./epic-06-sdlc-chat-integration/README.md) | 3 | HIGH | E03 | Done |
-| E07 | [Agent Streaming in Chat](./epic-07-agent-streaming/README.md) | 3 | HIGH | E02, E03 | Planned |
+| E07 | [Agent Streaming in Chat](./epic-07-agent-streaming/README.md) | 3 | HIGH | E02, E03 | Done |

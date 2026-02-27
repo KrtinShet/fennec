@@ -2,15 +2,15 @@
 
 ## Week 9 Day 1-3
 
-- [ ] [E07-S01 - Agent Spawn + Output Streaming](../../epics/epic-07-agent-streaming/stories/story-e07-s01-agent-spawn-streaming/tasks.md)
+- [x] [E07-S01 - Agent Spawn + Output Streaming](../../epics/epic-07-agent-streaming/stories/story-e07-s01-agent-spawn-streaming/tasks.md)
 
 ## Week 9 Day 3-5
 
-- [ ] [E07-S02 - Structured Agent Output](../../epics/epic-07-agent-streaming/stories/story-e07-s02-structured-output/tasks.md)
+- [x] [E07-S02 - Structured Agent Output](../../epics/epic-07-agent-streaming/stories/story-e07-s02-structured-output/tasks.md)
 
 ## Week 10 Day 1-3
 
-- [ ] [E07-S03 - Agent Lifecycle Controls](../../epics/epic-07-agent-streaming/stories/story-e07-s03-lifecycle-controls/tasks.md)
+- [x] [E07-S03 - Agent Lifecycle Controls](../../epics/epic-07-agent-streaming/stories/story-e07-s03-lifecycle-controls/tasks.md)
 
 ## Week 10 Day 4-5 (Buffer)
 

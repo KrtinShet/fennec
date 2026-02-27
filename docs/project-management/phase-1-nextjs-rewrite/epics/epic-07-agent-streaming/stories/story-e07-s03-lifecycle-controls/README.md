@@ -7,7 +7,7 @@
 | Epic | E07 - Agent Streaming in Chat |
 | Sprint | Sprint 5 |
 | Planned Window | Week 10 Day 1-3 |
-| Status | Planned |
+| Status | Done |
 | Estimate | 8 hours (1 day) |
 
 ## Goal
@@ -30,3 +30,8 @@ Add kill/restart/status controls for agents running in chat context.
 
 - [Tasks](./tasks.md)
 - [Acceptance Criteria](./acceptance.md)
+
+## Verification Snapshot
+
+- Implemented in `apps/web-next/src/components/chat/execution-banner.tsx`, `agent-status-indicator.tsx`, `chat-layout.tsx` (kill/restart/stuck detection)
+- Build: 14/14 packages, 321 tests passing (234 daemon + 87 MCP)

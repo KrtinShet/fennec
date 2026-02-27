@@ -1,6 +1,6 @@
 # Sprint 5 - Agent Streaming + Polish
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -18,13 +18,13 @@
 
 ## Exit Criteria
 
-- [ ] User can say "build this" in chat and agent spawns, output streams into conversation
-- [ ] Tool calls render as collapsible cards with tool-specific views (diff, file, bash)
-- [ ] Agent errors render in red-bordered blocks
-- [ ] Kill/restart buttons work inline in chat
-- [ ] Agent status indicators show spawned → working → completed/stuck
-- [ ] Full app build succeeds: `pnpm build --filter @fennec/web-next`
-- [ ] All existing functionality from Vite app works in Next.js
+- [x] User can say "build this" in chat and agent spawns, output streams into conversation
+- [x] Tool calls render as collapsible cards with tool-specific views (diff, file, bash)
+- [x] Agent errors render in red-bordered blocks
+- [x] Kill/restart buttons work inline in chat
+- [x] Agent status indicators show spawned → working → completed/stuck
+- [x] Full app build succeeds: `pnpm build --filter @fennec/web-next`
+- [x] All existing functionality from Vite app works in Next.js
 
 ## Detailed Plan
 

@@ -6,23 +6,23 @@ Replace the current Vite SPA (`apps/web`) with a Next.js 15 App Router applicati
 
 ## Success Criteria
 
-- [ ] Next.js app builds and serves all routes from `docs/architecture/next-js-rewrite.md`
-- [ ] Chat interface can brainstorm, generate artifacts, and spawn execution agents
-- [ ] All existing views (Mission Control, Kanban, Ideas, etc.) are ported
-- [ ] Agent output streams into chat conversations in real-time
-- [ ] Planning/execution mode guardrails prevent unintended task creation
+- [x] Next.js app builds and serves all routes from `docs/architecture/next-js-rewrite.md`
+- [x] Chat interface can brainstorm, generate artifacts, and spawn execution agents
+- [x] All existing views (Mission Control, Kanban, Ideas, etc.) are ported
+- [x] Agent output streams into chat conversations in real-time
+- [x] Planning/execution mode guardrails prevent unintended task creation
 
 ## Epics
 
 | Epic | Name | Stories | Sprint Coverage | Status |
 |------|------|---------|----------------|--------|
-| E01 | [Next.js Scaffold + Infrastructure](./epics/epic-01-nextjs-scaffold/README.md) | 4 | SPR-01 | Planned |
-| E02 | [Chat Backend (Daemon)](./epics/epic-02-chat-backend/README.md) | 4 | SPR-01, SPR-02 | Planned |
-| E03 | [Chat Frontend](./epics/epic-03-chat-frontend/README.md) | 4 | SPR-02 | Planned |
-| E04 | [Artifact System + Universal Context Panel](./epics/epic-04-artifact-system/README.md) | 3 | SPR-03 | Planned |
-| E05 | [Port Existing Views](./epics/epic-05-port-existing-views/README.md) | 4 | SPR-03, SPR-04 | Planned |
-| E06 | [SDLC Chat Integration](./epics/epic-06-sdlc-chat-integration/README.md) | 3 | SPR-04 | Planned |
-| E07 | [Agent Streaming in Chat](./epics/epic-07-agent-streaming/README.md) | 3 | SPR-05 | Planned |
+| E01 | [Next.js Scaffold + Infrastructure](./epics/epic-01-nextjs-scaffold/README.md) | 4 | SPR-01 | Done |
+| E02 | [Chat Backend (Daemon)](./epics/epic-02-chat-backend/README.md) | 4 | SPR-01, SPR-02 | Done |
+| E03 | [Chat Frontend](./epics/epic-03-chat-frontend/README.md) | 4 | SPR-02 | Done |
+| E04 | [Artifact System + Universal Context Panel](./epics/epic-04-artifact-system/README.md) | 3 | SPR-03 | Done |
+| E05 | [Port Existing Views](./epics/epic-05-port-existing-views/README.md) | 4 | SPR-03, SPR-04 | Done |
+| E06 | [SDLC Chat Integration](./epics/epic-06-sdlc-chat-integration/README.md) | 3 | SPR-04 | Done |
+| E07 | [Agent Streaming in Chat](./epics/epic-07-agent-streaming/README.md) | 3 | SPR-05 | Done |
 
 **Total: 25 stories across 7 epics, 5 sprints (10 weeks)**
 
