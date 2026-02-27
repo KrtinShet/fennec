@@ -77,6 +77,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
   // Action state
   const [saving, setSaving] = useState(false);
   const [executing, setExecuting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [markingDone, setMarkingDone] = useState(false);
   const [closing, setClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +141,25 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       setExecuting(false);
     }
   }, [taskId, queryClient, clearMessages]);
+
+  const handleCancelExecution = useCallback(async () => {
+    if (!taskId) return;
+    setCancelling(true);
+    clearMessages();
+    try {
+      await api.tasks.cancelExecution(taskId);
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      setSuccess("Execution cancelled");
+      toast.success("Execution cancelled");
+      setTimeout(() => setSuccess(null), 2000);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to cancel";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setCancelling(false);
+    }
+  }, [taskId, queryClient, clearMessages, toast]);
 
   const handleMarkDone = useCallback(async () => {
     if (!taskId) return;
@@ -422,6 +442,16 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
                 onClick={() => void handleExecute()}
               >
                 {executing ? "Starting..." : "Execute"}
+              </Button>
+            )}
+            {status === "in_progress" && (
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={cancelling}
+                onClick={() => void handleCancelExecution()}
+              >
+                {cancelling ? "Cancelling..." : "Cancel Execution"}
               </Button>
             )}
             {canMarkDone && (

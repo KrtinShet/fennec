@@ -89,6 +89,8 @@ export const api = {
       }),
     removeDependency: (taskId: string, depId: number) =>
       request<{ deleted: boolean }>(`/tasks/${taskId}/dependencies/${depId}`, { method: "DELETE" }),
+    import: (data: { projectId: string; format: string; content: string }) =>
+      request<{ imported: number; tasks: Task[] }>("/tasks/import", { method: "POST", body: JSON.stringify(data) }),
   },
 
   /* ─── Agents ─────────────────────────────────────────── */

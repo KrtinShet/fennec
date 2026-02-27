@@ -1,9 +1,12 @@
 "use client";
 
 import { use, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { KanbanBoard } from "@/components/views/project-cockpit/kanban-board";
 import { TaskList } from "@/components/views/project-cockpit/task-list";
-import { Pill } from "@/components/ui";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+import { Button, Card, Pill } from "@/components/ui";
 
 type ViewMode = "kanban" | "list";
 
@@ -14,6 +17,7 @@ export default function BoardPage({
 }) {
   const { id } = use(params);
   const [view, setView] = useState<ViewMode>("kanban");
+  const [showImport, setShowImport] = useState(false);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -25,7 +29,20 @@ export default function BoardPage({
         <Pill active={view === "list"} onClick={() => setView("list")}>
           List
         </Pill>
+        <div className="ml-auto">
+          <Button size="sm" variant="ghost" onClick={() => setShowImport(!showImport)}>
+            {showImport ? "Cancel" : "Import"}
+          </Button>
+        </div>
       </div>
+
+      {/* Import form */}
+      {showImport && (
+        <ImportForm
+          projectId={id}
+          onDone={() => setShowImport(false)}
+        />
+      )}
 
       {/* View content */}
       {view === "kanban" ? (
@@ -34,5 +51,55 @@ export default function BoardPage({
         <TaskList projectId={id} />
       )}
     </div>
+  );
+}
+
+function ImportForm({ projectId, onDone }: { projectId: string; onDone: () => void }) {
+  const [format, setFormat] = useState<"markdown" | "yaml">("markdown");
+  const [content, setContent] = useState("");
+  const [importing, setImporting] = useState(false);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  async function handleImport() {
+    if (!content.trim()) return;
+    setImporting(true);
+    try {
+      const result = await api.tasks.import({ projectId, format, content: content.trim() });
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      toast.success(`Imported ${result.imported} tasks`);
+      onDone();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Import failed");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  return (
+    <Card className="mx-5 mt-3 mb-2 p-4 space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-cream-500">Format</span>
+        <Pill active={format === "markdown"} onClick={() => setFormat("markdown")}>Markdown</Pill>
+        <Pill active={format === "yaml"} onClick={() => setFormat("yaml")}>YAML</Pill>
+      </div>
+      <textarea
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder={format === "markdown"
+          ? "- [ ] Task title\n- [ ] Another task\n  Description goes here"
+          : "tasks:\n  - title: Task title\n    priority: high"}
+        rows={6}
+        className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-xs font-mono text-cream-100 placeholder:text-cream-500/30 focus:border-teal-500/50 focus:outline-none resize-none"
+      />
+      <div className="flex items-center gap-2">
+        <Button size="sm" onClick={() => void handleImport()} disabled={importing || !content.trim()}>
+          {importing ? "Importing..." : "Import Tasks"}
+        </Button>
+        <span className="text-[10px] text-cream-500/40">
+          Paste markdown checkboxes or YAML task definitions
+        </span>
+      </div>
+    </Card>
   );
 }
