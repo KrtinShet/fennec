@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useProject } from "@/hooks/use-queries";
+import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { Button, Card, EmptyState, SectionHeader } from "@/components/ui";
@@ -15,6 +16,7 @@ export default function ProjectSettingsPage({
   const { id } = use(params);
   const queryClient = useQueryClient();
   const { data: project, isLoading } = useProject(id);
+  const toast = useToast();
 
   const [name, setName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -44,8 +46,9 @@ export default function ProjectSettingsPage({
       setName(null);
       void queryClient.invalidateQueries({ queryKey: ["projects", id] });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      toast.success("Project name saved");
     } catch {
-      // silently handle
+      toast.error("Failed to save project name");
     } finally {
       setSaving(false);
     }
@@ -56,8 +59,9 @@ export default function ProjectSettingsPage({
     try {
       await api.projects.scan(id);
       void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+      toast.success("Scan complete");
     } catch {
-      // silently handle
+      toast.error("Scan failed");
     } finally {
       setScanning(false);
     }

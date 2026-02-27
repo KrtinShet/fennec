@@ -3,6 +3,7 @@
 import { use, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAgents, useTasks } from "@/hooks/use-queries";
+import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import {
   Button,
@@ -48,7 +49,7 @@ function SendForm({
       setMessage("");
       onSent();
     } catch {
-      // allow retry
+      // form stays open for retry
     } finally {
       setSending(false);
     }
@@ -82,6 +83,7 @@ function AgentCard({
   elapsed: string;
 }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [showSend, setShowSend] = useState(false);
   const [killing, setKilling] = useState(false);
 
@@ -90,8 +92,9 @@ function AgentCard({
     try {
       await api.agents.kill(agent.sessionId);
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
+      toast.success("Agent killed");
     } catch {
-      // allow retry
+      toast.error("Failed to kill agent");
     } finally {
       setKilling(false);
     }

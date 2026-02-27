@@ -186,6 +186,7 @@ export default function IdeasPage({
                         disabled={deletingId === idea.id}
                         className="rounded p-1 text-cream-500/30 hover:text-fennec-red-400 hover:bg-fennec-red-500/10 transition-colors"
                         title="Delete idea"
+                        aria-label="Delete idea"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="3 6 5 6 21 6" />

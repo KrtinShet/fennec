@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDecisions } from "@/hooks/use-queries";
+import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { Button, Card, EmptyState, SectionHeader } from "@/components/ui";
@@ -15,6 +16,7 @@ export default function DecisionsPage({
   const { id } = use(params);
   const queryClient = useQueryClient();
   const { data: decisions, isLoading } = useDecisions(id);
+  const toast = useToast();
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
   const [rationale, setRationale] = useState("");
@@ -48,8 +50,9 @@ export default function DecisionsPage({
       setContext("");
       setShowForm(false);
       void queryClient.invalidateQueries({ queryKey: ["decisions"] });
+      toast.success("Decision logged");
     } catch {
-      // silently handle
+      toast.error("Failed to log decision");
     } finally {
       setCreating(false);
     }

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
 import type { Proposal, ProposalStatus } from "@/lib/types";
 
@@ -22,6 +23,7 @@ export default function ProposalDetailPage({
 }) {
   const { id, proposalId } = use(params);
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,8 +55,10 @@ export default function ProposalDetailPage({
     setActing(true);
     try {
       await api.proposals.submit(proposalId);
+      toast.success("Proposal submitted for review");
       await refresh();
     } catch {
+      toast.error("Failed to submit proposal");
       setError("Failed to submit");
     } finally {
       setActing(false);
@@ -65,8 +69,10 @@ export default function ProposalDetailPage({
     setActing(true);
     try {
       await api.proposals.approve(proposalId);
+      toast.success("Proposal approved");
       await refresh();
     } catch {
+      toast.error("Failed to approve proposal");
       setError("Failed to approve");
     } finally {
       setActing(false);
@@ -80,8 +86,10 @@ export default function ProposalDetailPage({
       await api.proposals.reject(proposalId, rejectReason.trim());
       setShowRejectForm(false);
       setRejectReason("");
+      toast.success("Proposal rejected");
       await refresh();
     } catch {
+      toast.error("Failed to reject proposal");
       setError("Failed to reject");
     } finally {
       setActing(false);

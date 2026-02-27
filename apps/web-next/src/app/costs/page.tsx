@@ -1,12 +1,14 @@
 "use client";
 
 import { useCostSummary, useCostBreakdown } from "@/hooks/use-queries";
+import { usePanelState } from "@/hooks/use-panel";
 import { formatUsd, formatTokens } from "@/lib/format";
 import { Card, EmptyState, Metric, SectionHeader } from "@/components/ui";
 
 export default function CostsPage() {
   const { data: summary, isLoading: summaryLoading } = useCostSummary();
   const { data: breakdown, isLoading: breakdownLoading } = useCostBreakdown();
+  const { openPanel } = usePanelState();
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -97,7 +99,11 @@ export default function CostsPage() {
                 </thead>
                 <tbody className="divide-y divide-charcoal-50/10">
                   {breakdown.map((row) => (
-                    <tr key={row.taskId} className="hover:bg-charcoal-50/10 transition-colors">
+                    <tr
+                      key={row.taskId}
+                      className="hover:bg-charcoal-50/10 transition-colors cursor-pointer"
+                      onClick={() => openPanel("task-detail", { taskId: row.taskId })}
+                    >
                       <td className="px-4 py-2.5 text-sm text-cream-200 truncate max-w-[200px]">
                         {row.taskTitle ?? row.taskId.slice(0, 8)}
                       </td>

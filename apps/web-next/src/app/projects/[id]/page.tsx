@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useProject, useTasks, useAgents, useIdeas, useProposals, useCostSummary, useDecisions } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
+import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { formatUsd, relativeTime } from "@/lib/format";
 import { Card, Metric, SectionHeader, EmptyState, StatusDot, Button } from "@/components/ui";
@@ -27,6 +28,7 @@ export default function ProjectOverviewPage({
   const { data: proposals } = useProposals({ projectId: id });
   const { data: costSummary } = useCostSummary(id);
   const { data: decisions } = useDecisions(id);
+  const toast = useToast();
   const [scanning, setScanning] = useState(false);
 
   const handleScan = useCallback(async () => {
@@ -34,12 +36,13 @@ export default function ProjectOverviewPage({
     try {
       await api.projects.scan(id);
       void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+      toast.success("Project scanned");
     } catch {
-      // scan failed silently
+      toast.error("Scan failed");
     } finally {
       setScanning(false);
     }
-  }, [id, queryClient]);
+  }, [id, queryClient, toast]);
 
   const handleStageClick = useCallback((stage: string) => {
     switch (stage) {
@@ -118,6 +121,9 @@ export default function ProjectOverviewPage({
             <Button size="sm" variant="ghost" onClick={() => openPanel("create-task", { projectId: id })}>
               + Task
             </Button>
+            <Link href={`/projects/${id}/ideas`}>
+              <Button size="sm" variant="ghost">Ideas</Button>
+            </Link>
             <Button size="sm" variant="ghost" onClick={() => void handleScan()} disabled={scanning}>
               {scanning ? "Scanning..." : "Scan Project"}
             </Button>

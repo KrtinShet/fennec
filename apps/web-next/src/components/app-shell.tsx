@@ -29,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
                 className="flex items-center gap-1.5 rounded-md border border-charcoal-50/30 bg-charcoal-300 px-2.5 py-1 text-[11px] text-cream-500 transition-colors hover:border-charcoal-50/50 hover:text-cream-300"
+                aria-label="Open command bar"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="11" cy="11" r="8" />
