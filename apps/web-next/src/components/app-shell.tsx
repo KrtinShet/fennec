@@ -2,6 +2,7 @@
 
 import { type ReactNode } from "react";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { useKeyboardNav } from "@/hooks/use-keyboard-nav";
 import { Sidebar } from "@/components/sidebar";
 import { StatusBar } from "@/components/status-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -10,6 +11,7 @@ import { ContextPanel } from "@/components/panel/context-panel";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { connected } = useRealtimeSync();
+  useKeyboardNav();
 
   return (
     <div className="flex h-screen flex-col bg-charcoal-400">
