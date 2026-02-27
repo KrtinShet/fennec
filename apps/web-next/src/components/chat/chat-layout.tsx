@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useChatMessages, useChatThread } from "@/hooks/use-queries";
 import { useChatStream } from "@/hooks/use-chat-stream";
-import type { ChatMessage, ChatThread, ComplexityLevel } from "@/lib/types";
+import type { ChatMessage, ChatThread, ComplexityLevel, AgentStatus } from "@/lib/types";
 import { parseEntityCreation } from "./tools/entity-card";
 import { ComplexityBadge } from "./complexity-badge";
+import { AgentStatusIndicator } from "./agent-status-indicator";
+import { ExecutionBanner } from "./execution-banner";
 import { ThreadSidebar } from "./thread-sidebar";
 import { MessageArea } from "./message-area";
 import { ChatInput } from "./chat-input";
@@ -18,13 +20,49 @@ interface ChatLayoutProps {
   threadId?: string;
 }
 
+const STUCK_POLL_INTERVAL = 10_000; // Poll agent status every 10s
+
 export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
   const { data: thread } = useChatThread(threadId ?? "");
   const { data: persistedMessages } = useChatMessages(threadId ?? "");
-  const { isStreaming, streamingMessages, error: streamError, startStream, stopStream } = useChatStream();
+  const { isStreaming, streamingMessages, executionInfo, error: streamError, startStream, stopStream } = useChatStream();
+  const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
+  const [stuckWarning, setStuckWarning] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Poll agent status while streaming
+  useEffect(() => {
+    if (!isStreaming || !threadId) {
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = null;
+      setAgentStatus(null);
+      setStuckWarning(false);
+      return;
+    }
+
+    const poll = async () => {
+      try {
+        const status = await api.chat.agentStatus(threadId);
+        if (status.active) {
+          setAgentStatus(status as unknown as AgentStatus);
+          setStuckWarning(status.state === "stuck");
+        } else {
+          setAgentStatus(null);
+        }
+      } catch {
+        // Agent not available
+      }
+    };
+
+    void poll();
+    pollRef.current = setInterval(() => void poll(), STUCK_POLL_INTERVAL);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [isStreaming, threadId]);
 
   // Merge persisted messages with streaming messages
   const allMessages: ChatMessage[] = useMemo(() => {
@@ -79,11 +117,11 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
     },
   });
 
-  // Spawn agent for a thread
-  const spawnAndStream = useCallback(async (tId: string) => {
+  // Spawn agent for a thread (optionally with task context)
+  const spawnAndStream = useCallback(async (tId: string, opts?: { taskId?: string; taskTitle?: string }) => {
     try {
       const workspacePath = "/Users/krtinshet/Development/Fennec/fennec-v3"; // TODO: make configurable
-      await api.chat.spawn(tId, workspacePath);
+      await api.chat.spawn(tId, workspacePath, opts);
       startStream(tId);
     } catch {
       // Agent might not be available — still works for message history
@@ -124,13 +162,41 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
     [threadId, createAndSend, sendToThread],
   );
 
-  const handleCancel = useCallback(() => {
+  const handleCancel = useCallback(async () => {
+    if (threadId) {
+      // Kill the agent server-side
+      try {
+        await api.chat.killAgent(threadId);
+      } catch {
+        // Agent might already be gone
+      }
+    }
     stopStream();
     // Invalidate to get final state from server
     if (threadId) {
       void queryClient.invalidateQueries({ queryKey: ["chat", "messages", threadId] });
     }
   }, [stopStream, queryClient, threadId]);
+
+  // Restart execution agent
+  const handleRestart = useCallback(() => {
+    if (!threadId || !executionInfo) return;
+    void spawnAndStream(threadId, {
+      taskId: executionInfo.taskId,
+      taskTitle: executionInfo.taskTitle,
+    });
+  }, [threadId, executionInfo, spawnAndStream]);
+
+  // Handle stuck agent actions
+  const handleNudge = useCallback(async () => {
+    if (!threadId) return;
+    try {
+      await api.chat.send(threadId, "Please continue with the task. If you're stuck, summarize what's blocking you.");
+      setStuckWarning(false);
+    } catch {
+      // Agent might not be running
+    }
+  }, [threadId]);
 
   const isSending = createAndSend.isPending || sendToThread.isPending;
 
@@ -159,7 +225,51 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
       <div className="flex flex-1 flex-col overflow-hidden bg-charcoal-400">
         {/* Thread title header */}
         {threadId && thread && (
-          <ThreadHeader thread={thread} createdEntities={createdEntities} />
+          <ThreadHeader
+            thread={thread}
+            createdEntities={createdEntities}
+            agentStatus={agentStatus}
+          />
+        )}
+
+        {/* Execution banner */}
+        {executionInfo && (
+          <ExecutionBanner
+            execution={executionInfo}
+            onKill={executionInfo.state === "running" ? handleCancel : undefined}
+            onRestart={executionInfo.state === "completed" ? handleRestart : undefined}
+          />
+        )}
+
+        {/* Stuck warning */}
+        {stuckWarning && (
+          <div className="flex items-center gap-3 border-b border-amber-500/20 bg-amber-900/10 px-4 py-2 text-xs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-amber-400">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span className="text-amber-300">Agent appears stuck (no output for 5+ minutes)</span>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={handleNudge}
+                className="rounded border border-amber-500/30 px-2 py-0.5 text-[10px] font-medium text-amber-400 hover:bg-amber-500/10 transition-colors"
+              >
+                Send nudge
+              </button>
+              <button
+                onClick={handleCancel}
+                className="rounded border border-fennec-red-500/30 px-2 py-0.5 text-[10px] font-medium text-fennec-red-400 hover:bg-fennec-red-500/10 transition-colors"
+              >
+                Kill and retry
+              </button>
+              <button
+                onClick={() => setStuckWarning(false)}
+                className="rounded px-2 py-0.5 text-[10px] text-cream-500 hover:text-cream-300 transition-colors"
+              >
+                Wait longer
+              </button>
+            </div>
+          </div>
         )}
 
         {/* Stream error banner */}
@@ -172,6 +282,7 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
         <MessageArea
           threadId={threadId ?? null}
           messages={allMessages.length > 0 ? allMessages : undefined}
+          isExecution={!!executionInfo}
         />
 
         <ChatInput
@@ -185,11 +296,12 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
   );
 }
 
-/* ─── Thread Header with inline rename + mode toggle ─── */
+/* ─── Thread Header with inline rename + mode toggle + agent status ─── */
 
-function ThreadHeader({ thread, createdEntities = [] }: {
+function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
   thread: ChatThread;
   createdEntities?: Array<{ type: "idea" | "proposal" | "task"; title: string; id: string }>;
+  agentStatus?: AgentStatus | null;
 }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -261,6 +373,11 @@ function ThreadHeader({ thread, createdEntities = [] }: {
           >
             {thread.title}
           </button>
+        )}
+
+        {/* Agent status indicator */}
+        {agentStatus && (
+          <AgentStatusIndicator state={agentStatus.state} />
         )}
 
         {/* Mode toggle button */}

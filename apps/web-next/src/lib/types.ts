@@ -225,6 +225,19 @@ export interface ExecutionStatus {
   startedAt?: string;
 }
 
+export type ActivityState = "active" | "idle" | "stuck" | "exited";
+
+export interface AgentStatus {
+  sessionId: string;
+  state: ActivityState;
+  taskId?: string;
+  taskTitle?: string;
+  isExecution: boolean;
+  elapsed: number;
+  toolCallCount: number;
+  filesModified: number;
+}
+
 /* ─── Chat ──────────────────────────────────────────────── */
 
 export type ChatMessageRole = "user" | "assistant" | "system" | "tool_use" | "tool_result";

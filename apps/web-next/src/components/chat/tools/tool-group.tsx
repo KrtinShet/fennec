@@ -6,9 +6,10 @@ import { ToolRenderer } from "./tool-renderer";
 
 interface ToolGroupProps {
   messages: ChatMessage[];
+  isExecution?: boolean;
 }
 
-export function ToolGroup({ messages }: ToolGroupProps) {
+export function ToolGroup({ messages, isExecution }: ToolGroupProps) {
   const [expanded, setExpanded] = useState(false);
   const count = messages.length;
 
@@ -38,12 +39,14 @@ export function ToolGroup({ messages }: ToolGroupProps) {
           <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
         </svg>
 
-        <span className="h-2 w-2 rounded-full bg-teal-400 animate-pulse-dot" />
+        <span className={`h-2 w-2 rounded-full ${isExecution ? "bg-amber-400" : "bg-teal-400"} animate-pulse-dot`} />
 
-        <span className="text-xs font-medium text-cream-300">Working...</span>
+        <span className="text-xs font-medium text-cream-300">
+          {isExecution ? "Building..." : "Working..."}
+        </span>
 
         <span className="text-[10px] text-cream-500">
-          ({count} tool calls)
+          ({count} tool calls{isExecution ? summarizeToolCalls(messages) : ""})
         </span>
       </button>
 
@@ -65,4 +68,21 @@ export function ToolGroup({ messages }: ToolGroupProps) {
       )}
     </div>
   );
+}
+
+function summarizeToolCalls(messages: ChatMessage[]): string {
+  let edits = 0;
+  let reads = 0;
+  let bashes = 0;
+  for (const m of messages) {
+    const name = m.toolName?.toLowerCase() ?? "";
+    if (name === "edit" || name === "edit_file" || name === "write" || name === "write_file" || name === "create_file") edits++;
+    else if (name === "read" || name === "read_file") reads++;
+    else if (name === "bash" || name === "execute_command") bashes++;
+  }
+  const parts: string[] = [];
+  if (edits > 0) parts.push(`${edits} edits`);
+  if (reads > 0) parts.push(`${reads} reads`);
+  if (bashes > 0) parts.push(`${bashes} cmds`);
+  return parts.length > 0 ? ` — ${parts.join(", ")}` : "";
 }

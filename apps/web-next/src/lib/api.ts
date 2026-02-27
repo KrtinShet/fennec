@@ -1,5 +1,6 @@
 import type {
   AgentHandle,
+  AgentStatus,
   ChatMessage,
   ChatMessageRole,
   ChatThread,
@@ -220,10 +221,10 @@ export const api = {
       create: (threadId: string, data: { role: ChatMessageRole; content: string; toolName?: string; toolCallId?: string; metadata?: Record<string, unknown> }) =>
         request<ChatMessage>(`/chat/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify(data) }),
     },
-    spawn: (threadId: string, workspacePath: string) =>
+    spawn: (threadId: string, workspacePath: string, opts?: { taskId?: string; taskTitle?: string }) =>
       request<{ sessionId: string }>(`/chat/threads/${threadId}/spawn`, {
         method: "POST",
-        body: JSON.stringify({ workspacePath }),
+        body: JSON.stringify({ workspacePath, ...opts }),
       }),
     send: (threadId: string, message: string) =>
       request<{ ok: boolean }>(`/chat/threads/${threadId}/send`, {
@@ -231,7 +232,11 @@ export const api = {
         body: JSON.stringify({ message }),
       }),
     reconnect: (threadId: string) =>
-      request<{ sessionId: string; state: string }>(`/chat/threads/${threadId}/reconnect`),
+      request<AgentStatus>(`/chat/threads/${threadId}/reconnect`),
+    agentStatus: (threadId: string) =>
+      request<AgentStatus & { active: boolean }>(`/chat/threads/${threadId}/agent-status`),
+    killAgent: (threadId: string) =>
+      request<{ ok: boolean }>(`/chat/threads/${threadId}/agent`, { method: "DELETE" }),
     classify: (threadId: string, text: string, override?: ComplexityLevel) =>
       request<ClassificationResult>(`/chat/threads/${threadId}/classify`, {
         method: "POST",

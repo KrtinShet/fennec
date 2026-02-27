@@ -58,6 +58,8 @@ const createMessageSchema = z.object({
 
 const spawnSchema = z.object({
   workspacePath: z.string().min(1, "workspacePath is required"),
+  taskId: z.string().optional(),
+  taskTitle: z.string().optional(),
 });
 
 const sendMessageSchema = z.object({
@@ -188,6 +190,8 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
           claudeSessionId: thread.claudeSessionId,
           mode,
           complexity,
+          taskId: parsed.data.taskId,
+          taskTitle: parsed.data.taskTitle,
         });
         return c.json(result, 201);
       } catch (err) {
@@ -294,7 +298,46 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       return c.json({
         sessionId: activeSession.sessionId,
         state: activeSession.state,
+        taskId: activeSession.taskId,
+        taskTitle: activeSession.taskTitle,
+        isExecution: activeSession.isExecution,
+        elapsed: activeSession.elapsed,
+        toolCallCount: activeSession.toolCallCount,
+        filesModified: activeSession.filesModified,
       });
+    });
+
+    // GET /api/chat/threads/:id/agent-status — poll agent execution status
+    app.get("/api/chat/threads/:id/agent-status", async (c) => {
+      const threadId = c.req.param("id");
+      const activeSession = agentManager.getActiveSession(threadId);
+      if (!activeSession) {
+        return c.json({ active: false });
+      }
+
+      return c.json({
+        active: true,
+        sessionId: activeSession.sessionId,
+        state: activeSession.state,
+        taskId: activeSession.taskId,
+        taskTitle: activeSession.taskTitle,
+        isExecution: activeSession.isExecution,
+        elapsed: activeSession.elapsed,
+        toolCallCount: activeSession.toolCallCount,
+        filesModified: activeSession.filesModified,
+      });
+    });
+
+    // DELETE /api/chat/threads/:id/agent — kill the agent for a thread
+    app.delete("/api/chat/threads/:id/agent", async (c) => {
+      const threadId = c.req.param("id");
+      try {
+        await agentManager.kill(threadId);
+        return c.json({ ok: true });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to kill agent";
+        return c.json({ error: msg }, 500);
+      }
     });
   }
 

@@ -6,10 +6,13 @@ import type { ChatMessage } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessageBubble } from "./chat-message-bubble";
 import { ToolGroup } from "./tools/tool-group";
+import { ExecutionStartCard, ExecutionCompleteCard } from "./execution-card";
 
 type GroupedItem =
   | { type: "message"; message: ChatMessage }
-  | { type: "tool_group"; messages: ChatMessage[] };
+  | { type: "tool_group"; messages: ChatMessage[] }
+  | { type: "execution_start"; message: ChatMessage }
+  | { type: "execution_complete"; message: ChatMessage };
 
 function groupMessages(messages: ChatMessage[]): GroupedItem[] {
   const result: GroupedItem[] = [];
@@ -23,6 +26,18 @@ function groupMessages(messages: ChatMessage[]): GroupedItem[] {
   }
 
   for (const msg of messages) {
+    // Detect execution system messages
+    if (msg.role === "system") {
+      flushToolBuffer();
+      const meta = msg.metadata as Record<string, unknown> | undefined;
+      if (meta?.["taskId"] && msg.content.includes("spawned")) {
+        result.push({ type: "execution_start", message: msg });
+        continue;
+      }
+      result.push({ type: "message", message: msg });
+      continue;
+    }
+
     if (msg.role === "tool_use" || msg.role === "tool_result") {
       toolBuffer.push(msg);
     } else {
@@ -38,9 +53,10 @@ function groupMessages(messages: ChatMessage[]): GroupedItem[] {
 interface MessageAreaProps {
   threadId: string | null;
   messages?: ChatMessage[];
+  isExecution?: boolean;
 }
 
-export function MessageArea({ threadId, messages: externalMessages }: MessageAreaProps) {
+export function MessageArea({ threadId, messages: externalMessages, isExecution }: MessageAreaProps) {
   const { data: fetchedMessages, isLoading } = useChatMessages(threadId ?? "");
   const messages = externalMessages ?? fetchedMessages ?? [];
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -116,9 +132,35 @@ export function MessageArea({ threadId, messages: externalMessages }: MessageAre
           <div className="space-y-1">
             {grouped.map((item, i) => {
               if (item.type === "tool_group") {
-                return <ToolGroup key={`tg-${i}`} messages={item.messages} />;
+                return <ToolGroup key={`tg-${i}`} messages={item.messages} isExecution={isExecution} />;
               }
-              return <ChatMessageBubble key={item.message.id} message={item.message} />;
+              if (item.type === "execution_start") {
+                const meta = item.message.metadata as Record<string, unknown>;
+                return (
+                  <ExecutionStartCard
+                    key={item.message.id}
+                    taskId={(meta["taskId"] as string) ?? ""}
+                    taskTitle={item.message.content.replace("Execution agent spawned for task: ", "")}
+                  />
+                );
+              }
+              if (item.type === "execution_complete") {
+                return (
+                  <ExecutionCompleteCard
+                    key={item.message.id}
+                    taskId=""
+                    summary={item.message.content}
+                    success={!item.message.content.includes("failed")}
+                  />
+                );
+              }
+              return (
+                <ChatMessageBubble
+                  key={item.message.id}
+                  message={item.message}
+                  isExecution={isExecution && item.message.role === "assistant"}
+                />
+              );
             })}
           </div>
         )}

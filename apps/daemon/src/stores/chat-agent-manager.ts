@@ -21,7 +21,10 @@ export type ChatSSEEvent =
   | { type: "tool_result"; content: string; toolCallId?: string; raw?: unknown }
   | { type: "status"; state: ActivityState }
   | { type: "done"; sessionId: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "execution_start"; taskId: string; taskTitle?: string; sessionId: string }
+  | { type: "execution_progress"; elapsed: number; state: ActivityState }
+  | { type: "execution_complete"; taskId: string; summary: string };
 
 interface ActiveSession {
   threadId: string;
@@ -34,7 +37,13 @@ interface ActiveSession {
   exited: boolean;
   exitCode: number | null;
   lastOutputAt: number;
+  startedAt: number;
   assistantContent: string[]; // accumulate assistant text for final save
+  taskId?: string; // linked task for execution agents
+  taskTitle?: string;
+  isExecution: boolean; // whether this is an execution agent (vs chat agent)
+  toolCallCount: number; // track tool calls for summary
+  filesModified: Set<string>; // track unique files modified
 }
 
 const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
@@ -78,7 +87,14 @@ export class ChatAgentManager {
   /** Spawn an agent for a chat thread */
   async spawn(
     threadId: string,
-    opts: { workspacePath: string; claudeSessionId?: string | null; mode?: ChatThreadMode; complexity?: ComplexityLevel },
+    opts: {
+      workspacePath: string;
+      claudeSessionId?: string | null;
+      mode?: ChatThreadMode;
+      complexity?: ComplexityLevel;
+      taskId?: string;
+      taskTitle?: string;
+    },
   ): Promise<{ sessionId: string }> {
     const mode = opts.mode ?? "planning";
     const complexity = opts.complexity;
@@ -96,23 +112,25 @@ export class ChatAgentManager {
     // Build context from thread history with mode-specific system prompt
     const context = await this.buildContext(threadId, mode, complexity);
 
+    const taskMeta = opts.taskId ? { taskId: opts.taskId, taskTitle: opts.taskTitle } : undefined;
+
     // Try with --resume if we have a session ID
     if (opts.claudeSessionId) {
-      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId, mode);
+      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId, mode, taskMeta);
 
       // Wait briefly to detect stale session (quick exit = stale)
       const isStale = await this.waitForStaleCheck(threadId);
       if (isStale) {
         this.cleanup(threadId);
         // Fall back to fresh spawn without resume
-        return this.spawnProcess(threadId, context, opts.workspacePath, null, mode);
+        return this.spawnProcess(threadId, context, opts.workspacePath, null, mode, taskMeta);
       }
 
       return result;
     }
 
     // Fresh spawn (no resume)
-    return this.spawnProcess(threadId, context, opts.workspacePath, null, mode);
+    return this.spawnProcess(threadId, context, opts.workspacePath, null, mode, taskMeta);
   }
 
   /** Wait briefly after spawn to detect stale resume sessions */
@@ -151,6 +169,7 @@ export class ChatAgentManager {
     workspacePath: string,
     resumeSessionId: string | null,
     mode: ChatThreadMode,
+    taskMeta?: { taskId: string; taskTitle?: string },
   ): Promise<{ sessionId: string }> {
     const sessionId = resumeSessionId ?? randomUUID();
 
@@ -188,7 +207,13 @@ export class ChatAgentManager {
       exited: false,
       exitCode: null,
       lastOutputAt: Date.now(),
+      startedAt: Date.now(),
       assistantContent: [],
+      taskId: taskMeta?.taskId,
+      taskTitle: taskMeta?.taskTitle,
+      isExecution: !!taskMeta,
+      toolCallCount: 0,
+      filesModified: new Set<string>(),
     };
 
     this.sessions.set(threadId, session);
@@ -234,12 +259,26 @@ export class ChatAgentManager {
     });
 
     // Save spawn event as system message
+    const spawnContent = taskMeta
+      ? `Execution agent spawned for task: ${taskMeta.taskTitle ?? taskMeta.taskId}`
+      : `Agent spawned (session: ${sessionId}${resumeSessionId ? ", resumed" : ""})`;
+
     await this.chatStore.createMessage({
       threadId,
       role: "system",
-      content: `Agent spawned (session: ${sessionId}${resumeSessionId ? ", resumed" : ""})`,
-      metadata: { sessionId, pid: proc.pid, resumed: !!resumeSessionId },
+      content: spawnContent,
+      metadata: { sessionId, pid: proc.pid, resumed: !!resumeSessionId, taskId: taskMeta?.taskId },
     });
+
+    // Emit execution_start for execution agents
+    if (taskMeta) {
+      session.emitter.emit("event", {
+        type: "execution_start",
+        taskId: taskMeta.taskId,
+        taskTitle: taskMeta.taskTitle,
+        sessionId,
+      } satisfies ChatSSEEvent);
+    }
 
     return { sessionId };
   }
@@ -278,7 +317,16 @@ export class ChatAgentManager {
   }
 
   /** Check if a thread has an active agent */
-  getActiveSession(threadId: string): { sessionId: string; state: ActivityState } | null {
+  getActiveSession(threadId: string): {
+    sessionId: string;
+    state: ActivityState;
+    taskId?: string;
+    taskTitle?: string;
+    isExecution: boolean;
+    elapsed: number;
+    toolCallCount: number;
+    filesModified: number;
+  } | null {
     const session = this.sessions.get(threadId);
     if (!session) return null;
 
@@ -287,17 +335,26 @@ export class ChatAgentManager {
       return null;
     }
 
-    const elapsed = Date.now() - session.lastOutputAt;
+    const sinceLastOutput = Date.now() - session.lastOutputAt;
     let state: ActivityState;
-    if (elapsed > STUCK_TIMEOUT_MS) {
+    if (sinceLastOutput > STUCK_TIMEOUT_MS) {
       state = "stuck";
-    } else if (elapsed < 30_000) {
+    } else if (sinceLastOutput < 30_000) {
       state = "active";
     } else {
       state = "idle";
     }
 
-    return { sessionId: session.sessionId, state };
+    return {
+      sessionId: session.sessionId,
+      state,
+      taskId: session.taskId,
+      taskTitle: session.taskTitle,
+      isExecution: session.isExecution,
+      elapsed: Math.round((Date.now() - session.startedAt) / 1000),
+      toolCallCount: session.toolCallCount,
+      filesModified: session.filesModified.size,
+    };
   }
 
   /** Kill the agent for a thread */
@@ -363,6 +420,16 @@ export class ChatAgentManager {
             message: `Tool "${toolName}" is not allowed in planning mode. Switch to execution mode to create entities or modify code.`,
           };
           break;
+        }
+
+        // Track execution metrics
+        session.toolCallCount++;
+        if (session.isExecution && msg.toolInput) {
+          const filePath = msg.toolInput["file_path"] as string | undefined
+            ?? msg.toolInput["path"] as string | undefined;
+          if (filePath && (toolName === "edit" || toolName === "write" || toolName === "edit_file" || toolName === "write_file" || toolName === "create_file")) {
+            session.filesModified.add(filePath);
+          }
         }
 
         event = {
@@ -445,6 +512,17 @@ export class ChatAgentManager {
     await this.chatStore.updateThread(threadId, {
       claudeSessionId: session.sessionId,
     });
+
+    // Emit execution_complete for execution agents
+    if (session.isExecution && session.taskId) {
+      const elapsed = Math.round((Date.now() - session.startedAt) / 1000);
+      const summary = `Files modified: ${session.filesModified.size}. Tool calls: ${session.toolCallCount}. Duration: ${elapsed}s.${session.exitCode !== 0 ? ` Exit code: ${session.exitCode}` : ""}`;
+      session.emitter.emit("event", {
+        type: "execution_complete",
+        taskId: session.taskId,
+        summary,
+      } satisfies ChatSSEEvent);
+    }
 
     // Emit done event
     session.emitter.emit("event", {

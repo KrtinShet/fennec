@@ -15,7 +15,8 @@ export interface StreamingMessage {
 }
 
 interface SSEEvent {
-  type: "text_delta" | "tool_use_start" | "tool_result" | "status" | "done" | "error";
+  type: "text_delta" | "tool_use_start" | "tool_result" | "status" | "done" | "error"
+    | "execution_start" | "execution_progress" | "execution_complete";
   content?: string;
   toolName?: string;
   toolCallId?: string;
@@ -23,11 +24,24 @@ interface SSEEvent {
   state?: string;
   sessionId?: string;
   message?: string;
+  taskId?: string;
+  taskTitle?: string;
+  elapsed?: number;
+  summary?: string;
+}
+
+export interface ExecutionInfo {
+  taskId: string;
+  taskTitle?: string;
+  state: "running" | "completed" | "error";
+  elapsed: number;
+  summary?: string;
 }
 
 export interface UseChatStreamReturn {
   isStreaming: boolean;
   streamingMessages: StreamingMessage[];
+  executionInfo: ExecutionInfo | null;
   error: string | null;
   startStream: (threadId: string) => void;
   stopStream: () => void;
@@ -41,6 +55,7 @@ function tempId(): string {
 export function useChatStream(): UseChatStreamReturn {
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingMessages, setStreamingMessages] = useState<StreamingMessage[]>([]);
+  const [executionInfo, setExecutionInfo] = useState<ExecutionInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const currentAssistantRef = useRef<string | null>(null);
@@ -50,6 +65,7 @@ export function useChatStream(): UseChatStreamReturn {
     abortRef.current?.abort();
     abortRef.current = null;
     setIsStreaming(false);
+    setExecutionInfo(null);
     currentAssistantRef.current = null;
   }, []);
 
@@ -223,9 +239,37 @@ export function useChatStream(): UseChatStreamReturn {
         case "status":
           // No UI action needed for status updates
           break;
+
+        case "execution_start": {
+          setExecutionInfo({
+            taskId: event.taskId ?? "",
+            taskTitle: event.taskTitle,
+            state: "running",
+            elapsed: 0,
+          });
+          break;
+        }
+
+        case "execution_progress": {
+          setExecutionInfo((prev) => prev ? {
+            ...prev,
+            elapsed: event.elapsed ?? prev.elapsed,
+            state: "running",
+          } : null);
+          break;
+        }
+
+        case "execution_complete": {
+          setExecutionInfo((prev) => prev ? {
+            ...prev,
+            state: "completed",
+            summary: event.summary,
+          } : null);
+          break;
+        }
       }
     }
   }, []);
 
-  return { isStreaming, streamingMessages, error, startStream, stopStream };
+  return { isStreaming, streamingMessages, executionInfo, error, startStream, stopStream };
 }

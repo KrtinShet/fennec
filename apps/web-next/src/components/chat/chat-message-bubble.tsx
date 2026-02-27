@@ -17,11 +17,12 @@ function formatTime(dateStr: string): string {
 interface ChatMessageBubbleProps {
   message: ChatMessage;
   isLastTool?: boolean;
+  isExecution?: boolean;
 }
 
 const LONG_CONTENT_THRESHOLD = 50;
 
-export function ChatMessageBubble({ message, isLastTool = false }: ChatMessageBubbleProps) {
+export function ChatMessageBubble({ message, isLastTool = false, isExecution = false }: ChatMessageBubbleProps) {
   const isUser = message.role === "user";
   const isSystem = message.role === "system";
   const isToolUse = message.role === "tool_use";
@@ -49,10 +50,14 @@ export function ChatMessageBubble({ message, isLastTool = false }: ChatMessageBu
     <div className={`flex gap-3 py-2 animate-fade-in ${isUser ? "flex-row-reverse" : ""}`}>
       {/* Avatar */}
       <div className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-        isUser ? "bg-teal-500/20" : "bg-fennec-red-500/20"
+        isUser ? "bg-teal-500/20" : isExecution ? "bg-amber-500/20" : "bg-fennec-red-500/20"
       }`}>
         {isUser ? (
           <span className="text-[10px] font-bold text-teal-400">U</span>
+        ) : isExecution ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="text-amber-400">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
         ) : (
           <span className="text-[10px] font-bold text-fennec-red-400">F</span>
         )}
@@ -60,10 +65,18 @@ export function ChatMessageBubble({ message, isLastTool = false }: ChatMessageBu
 
       {/* Bubble */}
       <div className={`group ${isUser ? "max-w-[75%]" : "max-w-[85%]"}`}>
+        {/* Execution label */}
+        {isExecution && (
+          <span className="mb-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-400">
+            Execution
+          </span>
+        )}
         <div className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
           isUser
             ? "bg-teal-500/15 text-cream-100 border border-teal-500/20"
-            : "bg-charcoal-200 text-cream-200 border border-charcoal-50/20"
+            : isExecution
+              ? "bg-charcoal-200 text-cream-200 border border-amber-500/15"
+              : "bg-charcoal-200 text-cream-200 border border-charcoal-50/20"
         }`}>
           <div className="chat-markdown">
             <ReactMarkdown
