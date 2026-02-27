@@ -149,6 +149,7 @@ export default function DashboardPage() {
             costSummary={costSummary ?? null}
             tasks={taskList}
             projects={projectList}
+            onAgentClick={handleAgentClick}
           />
         </div>
       </div>

@@ -31,8 +31,24 @@ interface AttentionQueueProps {
 export function AttentionQueue({ items, onItemClick }: AttentionQueueProps) {
   if (items.length === 0) return null;
 
+  const criticalCount = items.filter((i) => i.urgency === "critical").length;
+  const highCount = items.filter((i) => i.urgency === "high").length;
+
   return (
-    <div className="flex gap-2 overflow-x-auto px-6 py-3 scrollbar-hide" style={{ maxHeight: "64px" }}>
+    <div className="flex items-center gap-2 overflow-x-auto px-6 py-3 scrollbar-hide" style={{ maxHeight: "64px" }}>
+      <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-charcoal-300 border border-charcoal-50/20 px-3 py-1.5">
+        <span className="text-[10px] font-semibold text-cream-300">{items.length}</span>
+        {criticalCount > 0 && (
+          <span className="rounded-full bg-fennec-red-500/20 px-1.5 py-0.5 text-[9px] font-bold text-fennec-red-400">
+            {criticalCount}
+          </span>
+        )}
+        {highCount > 0 && (
+          <span className="rounded-full bg-cream-400/10 px-1.5 py-0.5 text-[9px] font-bold text-cream-300">
+            {highCount}
+          </span>
+        )}
+      </div>
       {items.map((item) => (
         <button
           key={item.id}

@@ -25,9 +25,10 @@ interface SystemPulseProps {
   costSummary: CostSummary | null;
   tasks: Task[];
   projects: Project[];
+  onAgentClick?: (sessionId: string) => void;
 }
 
-export function SystemPulse({ agents, costSummary, tasks, projects }: SystemPulseProps) {
+export function SystemPulse({ agents, costSummary, tasks, projects, onAgentClick }: SystemPulseProps) {
   const doneTasks = tasks.filter((t) => t.status === "done");
   const todayCount = doneTasks.filter((t) => isToday(t.updatedAt)).length;
   const weekCount = doneTasks.filter((t) => isThisWeek(t.updatedAt)).length;
@@ -52,7 +53,14 @@ export function SystemPulse({ agents, costSummary, tasks, projects }: SystemPuls
         {agents.length > 0 ? (
           <div className="mt-3 flex items-center gap-2">
             {agents.map((a) => (
-              <StatusDot key={a.sessionId} status="active" pulse size="md" />
+              <button
+                key={a.sessionId}
+                onClick={() => onAgentClick?.(a.sessionId)}
+                title={`Agent ${a.sessionId.slice(0, 8)}${a.taskId ? ` — task ${a.taskId.slice(0, 8)}` : ""}`}
+                className="group relative rounded-full p-0.5 transition-colors hover:bg-teal-500/20"
+              >
+                <StatusDot status="active" pulse size="md" />
+              </button>
             ))}
           </div>
         ) : (
