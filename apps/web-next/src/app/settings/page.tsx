@@ -1,10 +1,14 @@
 "use client";
 
-import { useHealth } from "@/hooks/use-queries";
-import { Card, Metric, SectionHeader, StatusDot } from "@/components/ui";
+import { useHealth, useProjects, useAgents, useCostSummary } from "@/hooks/use-queries";
+import { Card, Metric, SectionHeader, StatusDot, Badge } from "@/components/ui";
+import { formatUsd } from "@/lib/format";
 
 export default function SettingsPage() {
   const { data: health, isLoading, error } = useHealth();
+  const { data: projects } = useProjects();
+  const { data: agents } = useAgents();
+  const { data: costSummary } = useCostSummary();
 
   function formatUptime(seconds: number): string {
     if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -15,6 +19,8 @@ export default function SettingsPage() {
   }
 
   const daemonUrl = process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567";
+  const projectList = projects ?? [];
+  const agentList = agents ?? [];
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -89,6 +95,140 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
+          </Card>
+        </section>
+
+        {/* System Overview */}
+        <section>
+          <SectionHeader title="System Overview" />
+          <Card className="mt-3 p-5">
+            <div className="flex items-center gap-6 flex-wrap">
+              <Metric label="Projects" value={projectList.length} />
+              <Metric label="Active Agents" value={agentList.length} accent="teal" />
+              <Metric
+                label="Total Cost"
+                value={costSummary ? formatUsd(costSummary.totalCost) : "$0.00"}
+                accent="red"
+              />
+            </div>
+          </Card>
+        </section>
+
+        {/* Registered Projects */}
+        {projectList.length > 0 && (
+          <section>
+            <SectionHeader title="Registered Projects" count={projectList.length} />
+            <div className="mt-3 space-y-1.5">
+              {projectList.map((project) => (
+                <Card key={project.id} className="px-4 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-cream-200 truncate">
+                        {project.name}
+                      </p>
+                      <p className="text-[11px] font-mono text-cream-500/50 truncate">
+                        {project.repoPath}
+                      </p>
+                    </div>
+                    <Badge variant="muted" size="sm">
+                      {project.id.slice(0, 8)}
+                    </Badge>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Active Agents */}
+        {agentList.length > 0 && (
+          <section>
+            <SectionHeader title="Active Agents" count={agentList.length} />
+            <div className="mt-3 space-y-1.5">
+              {agentList.map((agent) => (
+                <Card key={agent.sessionId} className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <StatusDot status="active" pulse size="sm" />
+                    <span className="font-mono text-xs text-cream-200">
+                      {agent.sessionId.slice(0, 12)}
+                    </span>
+                    {agent.pid && (
+                      <Badge variant="muted" size="sm">PID {agent.pid}</Badge>
+                    )}
+                    {agent.taskId && (
+                      <span className="text-[11px] text-cream-500 truncate flex-1 min-w-0">
+                        Task: {agent.taskId.slice(0, 8)}
+                      </span>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* MCP Integration */}
+        <section>
+          <SectionHeader title="MCP Integration" />
+          <Card className="mt-3 p-5">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                  Transport
+                </span>
+                <span className="text-sm text-cream-200">stdio</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                  Tools
+                </span>
+                <span className="text-sm text-cream-200">27 registered</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                  Config
+                </span>
+                <span className="font-mono text-[11px] text-cream-400">
+                  ~/.claude/settings.local.json
+                </span>
+              </div>
+            </div>
+          </Card>
+        </section>
+
+        {/* Database */}
+        <section>
+          <SectionHeader title="Database" />
+          <Card className="mt-3 p-5">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                  Engine
+                </span>
+                <span className="text-sm text-cream-200">PostgreSQL 16 + pgvector</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                  ORM
+                </span>
+                <span className="text-sm text-cream-200">Drizzle ORM</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                  Tables
+                </span>
+                <span className="text-sm text-cream-200">18</span>
+              </div>
+            </div>
+          </Card>
+        </section>
+
+        {/* Version */}
+        <section>
+          <Card className="p-5 text-center">
+            <p className="text-[11px] text-cream-500/40">
+              fennec v0.1.0
+            </p>
           </Card>
         </section>
       </div>
