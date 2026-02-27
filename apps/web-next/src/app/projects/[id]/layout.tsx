@@ -12,8 +12,10 @@ const TABS = [
   { href: "/ideas", label: "Ideas" },
   { href: "/proposals", label: "Proposals" },
   { href: "/decisions", label: "Decisions" },
+  { href: "/agents", label: "Agents" },
   { href: "/activity", label: "Activity" },
   { href: "/documents", label: "Docs" },
+  { href: "/settings", label: "Settings" },
 ] as const;
 
 export default function ProjectLayout({

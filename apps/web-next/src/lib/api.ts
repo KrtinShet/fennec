@@ -58,6 +58,8 @@ export const api = {
     get: (id: string) => request<Project>(`/projects/${id}`),
     create: (data: { name: string; path: string }) =>
       request<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Pick<Project, "name" | "description">>) =>
+      request<Project>(`/projects/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     scan: (id: string) =>
       request<Record<string, unknown>>(`/projects/${id}/scan`, { method: "POST" }),
   },

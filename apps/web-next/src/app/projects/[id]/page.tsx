@@ -2,6 +2,7 @@
 
 import { use, useCallback, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useProject, useTasks, useAgents, useIdeas, useProposals, useCostSummary, useDecisions } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
@@ -16,6 +17,7 @@ export default function ProjectOverviewPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { openPanel } = usePanelState();
   const { data: project } = useProject(id);
@@ -60,6 +62,22 @@ export default function ProjectOverviewPage({
   }, [id, queryClient]);
 
   const scanResult = project.config?.["scanResult"] as Record<string, unknown> | undefined;
+
+  const handleStageClick = useCallback((stage: string) => {
+    switch (stage) {
+      case "ideas":
+      case "elaborating":
+        router.push(`/projects/${id}/ideas`);
+        break;
+      case "proposals":
+        router.push(`/projects/${id}/proposals`);
+        break;
+      default:
+        // Task statuses → go to board
+        router.push(`/projects/${id}/board`);
+        break;
+    }
+  }, [id, router]);
 
   function formatUptime(startedAt: number): string {
     const seconds = Math.floor((Date.now() - startedAt) / 1000);
@@ -157,7 +175,7 @@ export default function ProjectOverviewPage({
               ideas={ideaList}
               proposals={proposalList}
               tasks={taskList}
-              onStageClick={() => {}}
+              onStageClick={handleStageClick}
             />
           </Card>
         </section>
@@ -174,7 +192,8 @@ export default function ProjectOverviewPage({
                 return (
                   <Card
                     key={handle.sessionId}
-                    className="flex items-center gap-3 px-4 py-3"
+                    className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-charcoal-200/80 transition-colors"
+                    onClick={() => openPanel("agent-theater", { sessionId: handle.sessionId })}
                   >
                     <StatusDot status="active" pulse />
                     <span className="font-mono text-xs text-cream-200 truncate">
@@ -191,7 +210,7 @@ export default function ProjectOverviewPage({
                     <Button
                       variant="danger"
                       size="sm"
-                      onClick={() => void api.agents.kill(handle.sessionId)}
+                      onClick={(e) => { e.stopPropagation(); void api.agents.kill(handle.sessionId); }}
                     >
                       Kill
                     </Button>
@@ -202,7 +221,7 @@ export default function ProjectOverviewPage({
           </section>
         )}
 
-        {/* 4. Recent Decisions */}
+        {/* 6. Recent Decisions */}
         <section>
           <SectionHeader title="Recent Decisions" count={recentDecisions.length} />
           <div className="mt-3 space-y-1.5">

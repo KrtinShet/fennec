@@ -1,0 +1,238 @@
+"use client";
+
+import { use, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useProject } from "@/hooks/use-queries";
+import { api } from "@/lib/api";
+import { relativeTime } from "@/lib/format";
+import { Button, Card, EmptyState, SectionHeader } from "@/components/ui";
+
+export default function ProjectSettingsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const queryClient = useQueryClient();
+  const { data: project, isLoading } = useProject(id);
+
+  const [name, setName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
+
+  if (isLoading || !project) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <EmptyState
+          title="Loading project..."
+          description="Fetching project settings from the daemon"
+        />
+      </div>
+    );
+  }
+
+  const editedName = name ?? project.name;
+  const nameChanged = editedName !== project.name;
+
+  const scanResult = project.config?.["scanResult"] as Record<string, unknown> | undefined;
+
+  async function handleSaveName() {
+    if (!nameChanged || !editedName.trim()) return;
+    setSaving(true);
+    try {
+      await api.projects.update(id, { name: editedName.trim() });
+      setName(null);
+      void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
+    } catch {
+      // silently handle
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleScan() {
+    setScanning(true);
+    try {
+      await api.projects.scan(id);
+      void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+    } catch {
+      // silently handle
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-4xl space-y-6 px-6 py-6">
+        <SectionHeader title="Project Settings" />
+
+        {/* General */}
+        <Card className="space-y-5 p-5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-cream-300">
+            General
+          </h3>
+
+          {/* Name */}
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              Project Name
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={editedName}
+                onChange={(e) => setName(e.target.value)}
+                className="flex-1 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50"
+              />
+              {nameChanged && (
+                <Button
+                  size="sm"
+                  onClick={() => void handleSaveName()}
+                  disabled={saving || !editedName.trim()}
+                >
+                  {saving ? "Saving..." : "Save"}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Repo Path */}
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              Repository Path
+            </label>
+            <p className="rounded-lg border border-charcoal-50/15 bg-charcoal-400 px-3 py-2 font-mono text-sm text-cream-300">
+              {project.repoPath}
+            </p>
+          </div>
+
+          {/* Project ID */}
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              Project ID
+            </label>
+            <p className="rounded-lg border border-charcoal-50/15 bg-charcoal-400 px-3 py-2 font-mono text-xs text-cream-500">
+              {project.id}
+            </p>
+          </div>
+        </Card>
+
+        {/* Scan Results */}
+        <Card className="space-y-5 p-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-cream-300">
+              Tech Stack
+            </h3>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleScan()}
+              disabled={scanning}
+            >
+              {scanning ? "Scanning..." : "Scan Project"}
+            </Button>
+          </div>
+
+          {scanResult ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {/* Language */}
+                {!!scanResult["language"] && (
+                  <Field label="Language" value={String(scanResult["language"])} />
+                )}
+
+                {/* Package Manager */}
+                {!!scanResult["packageManager"] && (
+                  <Field label="Package Manager" value={String(scanResult["packageManager"])} />
+                )}
+
+                {/* Test Framework */}
+                {!!scanResult["testFramework"] && (
+                  <Field label="Test Framework" value={String(scanResult["testFramework"])} />
+                )}
+
+                {/* Monorepo */}
+                <Field label="Monorepo" value={scanResult["monorepo"] ? "Yes" : "No"} />
+              </div>
+
+              {/* Build Tools */}
+              {Array.isArray(scanResult["buildTools"]) && (scanResult["buildTools"] as string[]).length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                    Build Tools
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(scanResult["buildTools"] as string[]).map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded-full bg-charcoal-50/30 px-2.5 py-0.5 text-[11px] font-medium text-cream-400"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Frameworks */}
+              {Array.isArray(scanResult["frameworks"]) && (scanResult["frameworks"] as string[]).length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                    Frameworks
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(scanResult["frameworks"] as string[]).map((fw) => (
+                      <span
+                        key={fw}
+                        className="rounded-full bg-teal-500/10 px-2.5 py-0.5 text-[11px] font-medium text-teal-400"
+                      >
+                        {fw}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Last scanned */}
+              {!!scanResult["scannedAt"] && (
+                <p className="text-[10px] text-cream-500/40">
+                  Last scanned {relativeTime(String(scanResult["scannedAt"]))}
+                </p>
+              )}
+            </div>
+          ) : (
+            <EmptyState
+              title="No scan results"
+              description="Run a scan to detect your project's tech stack, frameworks, and configuration"
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleScan()}
+                  disabled={scanning}
+                >
+                  {scanning ? "Scanning..." : "Scan Now"}
+                </Button>
+              }
+            />
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Helpers ──────────────────────────────────────────── */
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="space-y-1">
+      <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        {label}
+      </label>
+      <p className="text-sm text-cream-200">{value}</p>
+    </div>
+  );
+}
