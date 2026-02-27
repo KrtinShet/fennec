@@ -217,6 +217,20 @@ export const api = {
       create: (threadId: string, data: { role: ChatMessageRole; content: string; toolName?: string; toolCallId?: string; metadata?: Record<string, unknown> }) =>
         request<ChatMessage>(`/chat/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify(data) }),
     },
+    spawn: (threadId: string, workspacePath: string) =>
+      request<{ sessionId: string }>(`/chat/threads/${threadId}/spawn`, {
+        method: "POST",
+        body: JSON.stringify({ workspacePath }),
+      }),
+    send: (threadId: string, message: string) =>
+      request<{ ok: boolean }>(`/chat/threads/${threadId}/send`, {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }),
+    reconnect: (threadId: string) =>
+      request<{ sessionId: string; state: string }>(`/chat/threads/${threadId}/reconnect`),
+    streamUrl: (threadId: string) =>
+      `${BASE_URL}/api/chat/threads/${threadId}/stream`,
   },
 
   /* ─── Knowledge ──────────────────────────────────────── */

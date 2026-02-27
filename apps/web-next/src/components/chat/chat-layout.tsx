@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { ChatMessage } from "@/lib/types";
+import { useChatMessages, useChatThread } from "@/hooks/use-queries";
+import { useChatStream } from "@/hooks/use-chat-stream";
+import type { ChatMessage, ChatThread } from "@/lib/types";
 import { ThreadSidebar } from "./thread-sidebar";
 import { MessageArea } from "./message-area";
 import { ChatInput } from "./chat-input";
@@ -17,7 +19,23 @@ interface ChatLayoutProps {
 export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [sending, setSending] = useState(false);
+
+  const { data: thread } = useChatThread(threadId ?? "");
+  const { data: persistedMessages } = useChatMessages(threadId ?? "");
+  const { isStreaming, streamingMessages, error: streamError, startStream, stopStream } = useChatStream();
+
+  // Merge persisted messages with streaming messages
+  const allMessages: ChatMessage[] = useMemo(() => {
+    const base = persistedMessages ?? [];
+    if (streamingMessages.length === 0) return base;
+    return [
+      ...base,
+      ...streamingMessages.map((m) => ({
+        ...m,
+        threadId: threadId ?? "",
+      })),
+    ];
+  }, [persistedMessages, streamingMessages, threadId]);
 
   const handleThreadSelect = useCallback(
     (id: string) => {
@@ -30,33 +48,86 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
     [router, projectId],
   );
 
-  const sendMessage = useMutation({
+  // Create a new thread and send the first message
+  const createAndSend = useMutation({
+    mutationFn: async (content: string) => {
+      // Auto-title from first message
+      const title = content.length > 50 ? content.slice(0, 50) + "..." : content;
+      const newThread = await api.chat.threads.create({ title, projectId });
+
+      // Save the user message
+      await api.chat.messages.create(newThread.id, { role: "user", content });
+
+      return newThread;
+    },
+    onSuccess: (newThread: ChatThread) => {
+      void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
+      // Navigate to new thread
+      if (projectId) {
+        router.push(`/projects/${projectId}/chat/${newThread.id}`);
+      } else {
+        router.push(`/chat/${newThread.id}`);
+      }
+
+      // Spawn agent and start streaming
+      void spawnAndStream(newThread.id);
+    },
+  });
+
+  // Spawn agent for a thread
+  const spawnAndStream = useCallback(async (tId: string) => {
+    try {
+      const workspacePath = "/Users/krtinshet/Development/Fennec/fennec-v3"; // TODO: make configurable
+      await api.chat.spawn(tId, workspacePath);
+      startStream(tId);
+    } catch {
+      // Agent might not be available — still works for message history
+    }
+  }, [startStream]);
+
+  // Send message to existing thread
+  const sendToThread = useMutation({
     mutationFn: async (content: string) => {
       if (!threadId) return;
-      setSending(true);
-      return api.chat.messages.create(threadId, {
-        role: "user",
-        content,
-      });
-    },
-    onSuccess: (msg: ChatMessage | undefined) => {
-      if (msg) {
-        void queryClient.invalidateQueries({ queryKey: ["chat", "messages", threadId] });
-        void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
+
+      // Save user message first
+      await api.chat.messages.create(threadId, { role: "user", content });
+      void queryClient.invalidateQueries({ queryKey: ["chat", "messages", threadId] });
+
+      // Try to send to running agent, or spawn new one
+      try {
+        await api.chat.send(threadId, content);
+        if (!isStreaming) {
+          startStream(threadId);
+        }
+      } catch {
+        // Agent not running — spawn new one
+        void spawnAndStream(threadId);
       }
-      setSending(false);
-    },
-    onError: () => {
-      setSending(false);
     },
   });
 
   const handleSend = useCallback(
     (content: string) => {
-      sendMessage.mutate(content);
+      if (!threadId) {
+        // No thread selected — create new thread
+        createAndSend.mutate(content);
+      } else {
+        sendToThread.mutate(content);
+      }
     },
-    [sendMessage],
+    [threadId, createAndSend, sendToThread],
   );
+
+  const handleCancel = useCallback(() => {
+    stopStream();
+    // Invalidate to get final state from server
+    if (threadId) {
+      void queryClient.invalidateQueries({ queryKey: ["chat", "messages", threadId] });
+    }
+  }, [stopStream, queryClient, threadId]);
+
+  const isSending = createAndSend.isPending || sendToThread.isPending;
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -67,12 +138,92 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
       />
 
       <div className="flex flex-1 flex-col overflow-hidden bg-charcoal-400">
-        <MessageArea threadId={threadId ?? null} />
+        {/* Thread title header */}
+        {threadId && thread && (
+          <ThreadHeader thread={thread} />
+        )}
+
+        {/* Stream error banner */}
+        {streamError && (
+          <div className="border-b border-fennec-red-700/30 bg-fennec-red-900/20 px-4 py-2 text-xs text-fennec-red-300">
+            {streamError}
+          </div>
+        )}
+
+        <MessageArea
+          threadId={threadId ?? null}
+          messages={allMessages.length > 0 ? allMessages : undefined}
+        />
+
         <ChatInput
           onSend={handleSend}
-          disabled={!threadId || sending}
+          onCancel={isStreaming ? handleCancel : undefined}
+          disabled={isSending}
+          isStreaming={isStreaming}
         />
       </div>
+    </div>
+  );
+}
+
+/* ─── Thread Header with inline rename ─── */
+
+function ThreadHeader({ thread }: { thread: ChatThread }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(thread.title);
+
+  const rename = useMutation({
+    mutationFn: (newTitle: string) => api.chat.threads.update(thread.id, { title: newTitle }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
+      setEditing(false);
+    },
+  });
+
+  const handleSubmit = useCallback(() => {
+    const trimmed = title.trim();
+    if (trimmed && trimmed !== thread.title) {
+      rename.mutate(trimmed);
+    } else {
+      setTitle(thread.title);
+      setEditing(false);
+    }
+  }, [title, thread.title, rename]);
+
+  return (
+    <div className="flex items-center gap-2 border-b border-charcoal-50/15 px-4 py-2">
+      {editing ? (
+        <input
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={handleSubmit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleSubmit();
+            if (e.key === "Escape") { setTitle(thread.title); setEditing(false); }
+          }}
+          className="flex-1 rounded bg-charcoal-300 px-2 py-1 text-sm text-cream-100 outline-none border border-teal-500/30 focus:border-teal-500/60"
+        />
+      ) : (
+        <button
+          onClick={() => setEditing(true)}
+          className="flex-1 truncate text-left text-sm font-medium text-cream-200 hover:text-cream-100 transition-colors"
+          title="Click to rename"
+        >
+          {thread.title}
+        </button>
+      )}
+
+      <svg
+        width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+        className="shrink-0 text-cream-500/40 cursor-pointer hover:text-cream-300 transition-colors"
+        onClick={() => setEditing(true)}
+      >
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+      </svg>
     </div>
   );
 }
