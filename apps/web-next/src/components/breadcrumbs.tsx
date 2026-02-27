@@ -8,7 +8,21 @@ const ROUTE_LABELS: Record<string, string> = {
   "": "Mission Control",
   projects: "Projects",
   chat: "Chat",
+  terminal: "Terminal",
   costs: "Costs",
+  settings: "Settings",
+};
+
+const PROJECT_SUB_LABELS: Record<string, string> = {
+  board: "Board",
+  ideas: "Ideas",
+  proposals: "Proposals",
+  agents: "Agents",
+  documents: "Documents",
+  activity: "Activity",
+  decisions: "Decisions",
+  dag: "DAG",
+  chat: "Chat",
   settings: "Settings",
 };
 
@@ -65,9 +79,20 @@ export function Breadcrumbs() {
       {isProjectRoute && projectId && (
         <>
           <span className="text-[11px] text-cream-500/50">/</span>
-          <span className="text-[12px]">
+          <Link
+            href={`/projects/${projectId}`}
+            className="text-[12px] text-cream-500 hover:text-cream-300 transition-colors"
+          >
             <ProjectCrumb projectId={projectId} />
-          </span>
+          </Link>
+          {segments[2] && PROJECT_SUB_LABELS[segments[2]] && (
+            <>
+              <span className="text-[11px] text-cream-500/50">/</span>
+              <span className="text-[13px] font-semibold text-cream-200">
+                {PROJECT_SUB_LABELS[segments[2]]}
+              </span>
+            </>
+          )}
         </>
       )}
     </div>
