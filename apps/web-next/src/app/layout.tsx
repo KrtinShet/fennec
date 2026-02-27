@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { inter, jetbrainsMono } from "@/lib/fonts";
 import { QueryProvider } from "@/providers/query-provider";
 import { PanelProvider } from "@/providers/panel-provider";
+import { ToastProvider } from "@/providers/toast-provider";
 import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 
@@ -20,9 +21,11 @@ export default function RootLayout({
       <body>
         <QueryProvider>
           <PanelProvider>
-            <AppShell>
-              {children}
-            </AppShell>
+            <ToastProvider>
+              <AppShell>
+                {children}
+              </AppShell>
+            </ToastProvider>
           </PanelProvider>
         </QueryProvider>
       </body>

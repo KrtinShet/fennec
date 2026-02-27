@@ -11,3 +11,4 @@ export { Skeleton } from "./skeleton";
 export { SlidePanel } from "./slide-panel";
 export { StatusDot } from "./status-dot";
 export { Tabs } from "./tabs";
+export { Toaster } from "./toaster";

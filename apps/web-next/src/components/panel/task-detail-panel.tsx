@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useTask } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
+import { useToast } from "@/hooks/use-toast";
 import { Badge, Button, StatusDot } from "@/components/ui";
 import type { Task, TaskPriority, TaskStatus } from "@/lib/types";
 
@@ -52,6 +53,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
   const taskId = props.taskId as string | undefined;
   const queryClient = useQueryClient();
   const { closePanel } = usePanelState();
+  const toast = useToast();
 
   // Fetch task data from API
   const { data: fetchedTask, isLoading } = useTask(taskId ?? "");
@@ -108,9 +110,12 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] });
       setEditing(false);
       setSuccess("Task updated");
+      toast.success("Task updated");
       setTimeout(() => setSuccess(null), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      const msg = err instanceof Error ? err.message : "Failed to save";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -124,9 +129,12 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       await api.tasks.execute(taskId);
       void queryClient.invalidateQueries({ queryKey: ["tasks"] });
       setSuccess("Execution started");
+      toast.success("Execution started");
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to execute");
+      const msg = err instanceof Error ? err.message : "Failed to execute";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setExecuting(false);
     }
@@ -140,9 +148,12 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       await api.tasks.update(taskId, { status: "done" } as Partial<Task>);
       void queryClient.invalidateQueries({ queryKey: ["tasks"] });
       setSuccess("Marked as done");
+      toast.success("Marked as done");
       setTimeout(() => setSuccess(null), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update status");
+      const msg = err instanceof Error ? err.message : "Failed to update status";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setMarkingDone(false);
     }

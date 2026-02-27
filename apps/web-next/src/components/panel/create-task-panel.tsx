@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { usePanelState } from "@/hooks/use-panel";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui";
 
 const PRIORITIES = [
@@ -16,6 +17,7 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
   const projectId = props.projectId as string | undefined;
   const queryClient = useQueryClient();
   const { closePanel } = usePanelState();
+  const toast = useToast();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -37,9 +39,12 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
           priority,
         });
         void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        toast.success("Task created");
         closePanel();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to create task");
+        const msg = err instanceof Error ? err.message : "Failed to create task";
+        setError(msg);
+        toast.error(msg);
       } finally {
         setSaving(false);
       }
