@@ -22,6 +22,7 @@ const NAV_ROUTES: { href: string; label: string }[] = [
   { href: "/", label: "Mission Control" },
   { href: "/projects", label: "Projects" },
   { href: "/chat", label: "Chat" },
+  { href: "/terminal", label: "Terminal" },
   { href: "/costs", label: "Costs" },
   { href: "/settings", label: "Settings" },
 ];
@@ -246,7 +247,7 @@ export function useCommandBar() {
             label: task.title,
             description: `Task - ${task.status}`,
             action: () => {
-              router.push(`/projects/${task.projectId}`);
+              router.push(`/projects/${task.projectId}/board`);
               addRecent(input);
               setOpen(false);
             },

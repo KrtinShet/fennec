@@ -186,6 +186,26 @@ function ProjectCard({
           </p>
         )}
 
+        {/* Tech stack tags */}
+        {(() => {
+          const scan = project.config?.["scanResult"] as Record<string, unknown> | undefined;
+          if (!scan) return null;
+          const tags: string[] = [];
+          if (scan["language"]) tags.push(String(scan["language"]));
+          if (Array.isArray(scan["frameworks"])) tags.push(...(scan["frameworks"] as string[]));
+          if (scan["packageManager"]) tags.push(String(scan["packageManager"]));
+          if (tags.length === 0) return null;
+          return (
+            <div className="mb-3 flex flex-wrap gap-1">
+              {tags.slice(0, 5).map((tag) => (
+                <span key={tag} className="rounded-full bg-teal-500/10 px-2 py-0.5 text-[10px] font-medium text-teal-400">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          );
+        })()}
+
         <div className="mt-auto flex items-center gap-3 border-t border-charcoal-50/15 pt-3">
           <StatBadge label="Open" count={openCount} color="text-cream-300" />
           <StatBadge label="Active" count={activeCount} color="text-teal-400" />
