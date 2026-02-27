@@ -36,6 +36,7 @@ interface ActiveSession {
 }
 
 const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+const STALE_SESSION_TIMEOUT_MS = 5_000; // if process exits within 5s of resume, session is stale
 const MAX_CONTEXT_MESSAGES = 50;
 const MAX_CONTEXT_CHARS = 32_000;
 
@@ -75,8 +76,62 @@ export class ChatAgentManager {
     // Build context from thread history
     const context = await this.buildContext(threadId);
 
-    // Use existing claude session ID for resume, or generate new
-    const sessionId = opts.claudeSessionId ?? randomUUID();
+    // Try with --resume if we have a session ID
+    if (opts.claudeSessionId) {
+      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId);
+
+      // Wait briefly to detect stale session (quick exit = stale)
+      const isStale = await this.waitForStaleCheck(threadId);
+      if (isStale) {
+        this.cleanup(threadId);
+        // Fall back to fresh spawn without resume
+        return this.spawnProcess(threadId, context, opts.workspacePath, null);
+      }
+
+      return result;
+    }
+
+    // Fresh spawn (no resume)
+    return this.spawnProcess(threadId, context, opts.workspacePath, null);
+  }
+
+  /** Wait briefly after spawn to detect stale resume sessions */
+  private waitForStaleCheck(threadId: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const session = this.sessions.get(threadId);
+      if (!session) {
+        resolve(true);
+        return;
+      }
+      if (session.exited) {
+        resolve(session.exitCode !== 0);
+        return;
+      }
+
+      const timer = setTimeout(() => {
+        // Process is still running after timeout — not stale
+        session.proc.off("exit", onExit);
+        resolve(false);
+      }, STALE_SESSION_TIMEOUT_MS);
+
+      const onExit = (code: number | null) => {
+        clearTimeout(timer);
+        // Non-zero exit within timeout = stale session
+        resolve(code !== 0);
+      };
+
+      session.proc.once("exit", onExit);
+    });
+  }
+
+  /** Spawn the actual CLI process and wire up event handlers */
+  private async spawnProcess(
+    threadId: string,
+    context: string,
+    workspacePath: string,
+    resumeSessionId: string | null,
+  ): Promise<{ sessionId: string }> {
+    const sessionId = resumeSessionId ?? randomUUID();
 
     const args: string[] = [
       "--print",
@@ -87,15 +142,15 @@ export class ChatAgentManager {
     ];
 
     // Session continuity via --resume
-    if (opts.claudeSessionId) {
-      args.push("--resume", opts.claudeSessionId);
+    if (resumeSessionId) {
+      args.push("--resume", resumeSessionId);
     }
 
     // Append context as the prompt
     args.push(context);
 
     const proc = cpSpawn(this.cliBin, args, {
-      cwd: opts.workspacePath,
+      cwd: workspacePath,
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env },
     });
@@ -160,8 +215,8 @@ export class ChatAgentManager {
     await this.chatStore.createMessage({
       threadId,
       role: "system",
-      content: `Agent spawned (session: ${sessionId})`,
-      metadata: { sessionId, pid: proc.pid },
+      content: `Agent spawned (session: ${sessionId}${resumeSessionId ? ", resumed" : ""})`,
+      metadata: { sessionId, pid: proc.pid, resumed: !!resumeSessionId },
     });
 
     return { sessionId };
