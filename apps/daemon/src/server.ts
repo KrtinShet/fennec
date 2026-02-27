@@ -24,6 +24,7 @@ import {
   ideaRoutes,
   proposalRoutes,
   workflowRoutes,
+  chatRoutes,
   setupEventStreaming,
   createClientTracker,
 } from "./routes/index.js";
@@ -38,7 +39,8 @@ import type { EventStoreRoutes } from "./routes/event-api.js";
 import type { IdeaStore } from "./routes/ideas.js";
 import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore } from "./stores/index.js";
+import type { ChatStore } from "./routes/chat.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -53,6 +55,7 @@ export interface DaemonDeps {
   ideaStore?: IdeaStore;
   proposalStore?: ProposalStore;
   workflowStore?: WorkflowStore;
+  chatStore?: ChatStore;
   db?: DbType;
   agentPlugin?: AgentPlugin;
   pluginLoader?: PluginLoader;
@@ -82,6 +85,7 @@ export async function createDaemon(
   const proposalStore = deps?.proposalStore ?? (db ? new DrizzleProposalStore(db) : undefined);
   const elaborationStore = db ? new DrizzleElaborationStore(db) : undefined;
   const workflowStore = deps?.workflowStore ?? (db ? new DrizzleWorkflowStore(db) : undefined);
+  const chatStore = deps?.chatStore ?? (db ? new DrizzleChatStore(db) : undefined);
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // SDLC workflow engine
@@ -145,6 +149,7 @@ export async function createDaemon(
   if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore));
   if (proposalStore) app.route("", proposalRoutes(proposalStore));
   if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
+  if (chatStore) app.route("", chatRoutes(chatStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediation = deps?.pluginLoader

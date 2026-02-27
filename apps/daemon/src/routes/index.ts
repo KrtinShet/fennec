@@ -11,3 +11,4 @@ export { eventApiRoutes, type EventStoreRoutes, type EventRecord } from "./event
 export { ideaRoutes, type IdeaStore, type ElaborationStore, type ElaborationRound, type ElaborationQuestion } from "./ideas.js";
 export { proposalRoutes, type ProposalStore } from "./proposals.js";
 export { workflowRoutes, type WorkflowStore, type WorkflowInstanceRecord } from "./workflows.js";
+export { chatRoutes, type ChatStore } from "./chat.js";

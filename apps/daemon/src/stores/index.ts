@@ -10,3 +10,4 @@ export { DrizzleIdeaStore } from "./idea-store.js";
 export { DrizzleProposalStore } from "./proposal-store.js";
 export { DrizzleElaborationStore } from "./elaboration-store.js";
 export { DrizzleWorkflowStore } from "./workflow-store.js";
+export { DrizzleChatStore } from "./chat-store.js";
