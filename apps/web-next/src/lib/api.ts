@@ -226,10 +226,10 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ workspacePath, ...opts }),
       }),
-    send: (threadId: string, message: string) =>
-      request<{ ok: boolean }>(`/chat/threads/${threadId}/send`, {
+    send: (threadId: string, message: string, workspacePath?: string) =>
+      request<{ ok: boolean; sessionId?: string }>(`/chat/threads/${threadId}/send`, {
         method: "POST",
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, workspacePath }),
       }),
     reconnect: (threadId: string) =>
       request<AgentStatus>(`/chat/threads/${threadId}/reconnect`),

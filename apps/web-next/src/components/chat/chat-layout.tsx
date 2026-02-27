@@ -128,25 +128,23 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
     }
   }, [startStream]);
 
-  // Send message to existing thread
+  // Send message to existing thread — daemon auto-respawns agent
   const sendToThread = useMutation({
     mutationFn: async (content: string) => {
       if (!threadId) return;
 
-      // Save user message first
-      await api.chat.messages.create(threadId, { role: "user", content });
+      // Stop any existing stream — agent will be killed and respawned server-side
+      stopStream();
+
+      // Invalidate messages so we see the new user message
       void queryClient.invalidateQueries({ queryKey: ["chat", "messages", threadId] });
 
-      // Try to send to running agent, or spawn new one
-      try {
-        await api.chat.send(threadId, content);
-        if (!isStreaming) {
-          startStream(threadId);
-        }
-      } catch {
-        // Agent not running — spawn new one
-        void spawnAndStream(threadId);
-      }
+      // Send to daemon — this saves message, kills old agent, respawns new one
+      const workspacePath = "/Users/krtinshet/Development/Fennec/fennec-v3"; // TODO: make configurable
+      await api.chat.send(threadId, content, workspacePath);
+
+      // Start streaming from the newly spawned agent
+      startStream(threadId);
     },
   });
 

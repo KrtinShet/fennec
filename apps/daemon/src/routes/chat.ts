@@ -64,6 +64,7 @@ const spawnSchema = z.object({
 
 const sendMessageSchema = z.object({
   message: z.string().min(1, "message is required"),
+  workspacePath: z.string().optional(),
 });
 
 export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): Hono {
@@ -247,10 +248,10 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       });
     });
 
-    // POST /api/chat/threads/:id/send — forward user message to running agent
+    // POST /api/chat/threads/:id/send — send user message and respawn agent
     app.post("/api/chat/threads/:id/send", async (c) => {
       const threadId = c.req.param("id");
-      const thread = await store.getThread(threadId);
+      const thread = (await store.getThread(threadId)) as { id: string; mode?: string; metadata?: Record<string, unknown>; claudeSessionId?: string | null } | null;
       if (!thread) {
         return c.json({ error: "Thread not found" }, 404);
       }
@@ -268,12 +269,33 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
         content: parsed.data.message,
       });
 
+      // Kill existing agent if running (stdin is closed, can't write to it)
       try {
-        await agentManager.send(threadId, parsed.data.message);
-        return c.json({ ok: true });
+        await agentManager.kill(threadId);
+      } catch {
+        // No agent running — that's fine
+      }
+
+      // Respawn agent with updated context (includes the new user message)
+      const mode = (thread.mode ?? "planning") as ChatThreadMode;
+      const complexity = thread.metadata?.["complexity"] as ComplexityLevel | undefined;
+
+      // workspacePath comes from validated body or defaults to cwd
+      const workspacePath = parsed.data.workspacePath;
+
+      try {
+        // Pass claudeSessionId as null — skip --resume since we just killed the agent.
+        // This avoids the 5s stale session check delay.
+        const result = await agentManager.spawn(threadId, {
+          workspacePath: workspacePath ?? process.cwd(),
+          claudeSessionId: null,
+          mode,
+          complexity,
+        });
+        return c.json({ ok: true, sessionId: result.sessionId });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to send message";
-        return c.json({ error: msg }, 400);
+        const msg = err instanceof Error ? err.message : "Failed to respawn agent";
+        return c.json({ error: msg }, 500);
       }
     });
 
