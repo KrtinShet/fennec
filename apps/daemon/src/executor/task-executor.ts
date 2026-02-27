@@ -389,8 +389,13 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       ? await ext.spawnInteractive(session)
       : await agentPlugin.spawn(session);
 
-    execStatus.handle = handle;
-    agentRegistry?.register(handle);
+    // Enrich handle with taskId/startedAt so it appears in agent listings filtered by project.
+    // AgentHandle in core is minimal ({ sessionId, pid? }); widen via cast for daemon use.
+    const enriched = handle as AgentHandle & { taskId?: string; startedAt?: number };
+    enriched.taskId = taskId;
+    enriched.startedAt = Date.now();
+    execStatus.handle = enriched;
+    agentRegistry?.register(enriched);
 
     // Subscribe to real-time agent output for streaming
     let unsubscribe: (() => void) | undefined;

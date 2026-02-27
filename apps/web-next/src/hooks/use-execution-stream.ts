@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import type { ExecutionStage, ParsedMessage } from "@/lib/types";
 
 interface SSEAgentOutput {
-  type: "assistant" | "tool_use" | "tool_result" | "system";
+  type: "assistant" | "tool_use" | "tool_result" | "system" | "text_delta" | "result" | "unknown";
   content?: string;
   toolName?: string;
   toolInput?: Record<string, unknown>;
@@ -30,6 +30,8 @@ export function useExecutionStream(taskId: string | null): UseExecutionStreamRet
   const abortRef = useRef<AbortController | null>(null);
   const taskIdRef = useRef(taskId);
   taskIdRef.current = taskId;
+  // Track whether we're accumulating text_delta into an assistant message
+  const accumulatingRef = useRef(false);
 
   const connect = useCallback((id: string) => {
     abortRef.current?.abort();
@@ -42,6 +44,7 @@ export function useExecutionStream(taskId: string | null): UseExecutionStreamRet
     setIsDone(false);
     setError(null);
     setIsConnected(false);
+    accumulatingRef.current = false;
 
     const url = api.tasks.executionStreamUrl(id);
 
@@ -107,17 +110,47 @@ export function useExecutionStream(taskId: string | null): UseExecutionStreamRet
         switch (event) {
           case "agent_output": {
             const msg = parsed as unknown as SSEAgentOutput;
-            setMessages((prev) => [
-              ...prev,
-              {
-                type: msg.type ?? "unknown",
-                content: msg.content ?? "",
-                toolName: msg.toolName,
-                toolInput: msg.toolInput,
-                filePath: msg.filePath,
-                command: msg.command,
-              },
-            ]);
+            const msgType = msg.type ?? "unknown";
+
+            // Skip noise: result (cost summary) and unknown event types
+            if (msgType === "result") break;
+
+            if (msgType === "text_delta") {
+              // Accumulate text deltas into the last assistant message
+              const delta = msg.content ?? "";
+              if (!delta) break;
+              setMessages((prev) => {
+                if (accumulatingRef.current && prev.length > 0) {
+                  const last = prev[prev.length - 1]!;
+                  if (last.type === "assistant") {
+                    const updated = [...prev];
+                    updated[updated.length - 1] = { ...last, content: last.content + delta };
+                    return updated;
+                  }
+                }
+                // Start a new assistant message
+                accumulatingRef.current = true;
+                return [...prev, { type: "assistant", content: delta }];
+              });
+              break;
+            }
+
+            // Non-delta messages break the accumulation
+            accumulatingRef.current = false;
+
+            if (msgType === "tool_use" || msgType === "tool_result" || msgType === "assistant" || msgType === "system") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  type: msgType,
+                  content: msg.content ?? "",
+                  toolName: msg.toolName,
+                  toolInput: msg.toolInput,
+                  filePath: msg.filePath,
+                  command: msg.command,
+                },
+              ]);
+            }
             break;
           }
 
