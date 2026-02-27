@@ -1,0 +1,159 @@
+"use client";
+
+import { type ComponentPropsWithoutRef } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
+import type { ChatMessage } from "@/lib/types";
+import { CodeBlock } from "./code-block";
+import { MermaidBlock } from "./mermaid-block";
+
+function formatTime(dateStr: string): string {
+  return new Date(dateStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+interface ChatMessageBubbleProps {
+  message: ChatMessage;
+}
+
+export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
+  const isUser = message.role === "user";
+  const isSystem = message.role === "system";
+
+  if (isSystem) {
+    return (
+      <div className="flex justify-center py-2 animate-fade-in">
+        <span className="rounded-full bg-charcoal-200 px-3 py-1 text-[11px] text-cream-500">
+          {message.content}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex gap-3 py-2 animate-fade-in ${isUser ? "flex-row-reverse" : ""}`}>
+      {/* Avatar */}
+      <div className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+        isUser ? "bg-teal-500/20" : "bg-fennec-red-500/20"
+      }`}>
+        {isUser ? (
+          <span className="text-[10px] font-bold text-teal-400">U</span>
+        ) : (
+          <span className="text-[10px] font-bold text-fennec-red-400">F</span>
+        )}
+      </div>
+
+      {/* Bubble */}
+      <div className={`group ${isUser ? "max-w-[75%]" : "max-w-[85%]"}`}>
+        <div className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
+          isUser
+            ? "bg-teal-500/15 text-cream-100 border border-teal-500/20"
+            : "bg-charcoal-200 text-cream-200 border border-charcoal-50/20"
+        }`}>
+          <div className="chat-markdown">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeRaw]}
+              components={{
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                code({ className, children, ref: _ref, ...props }: ComponentPropsWithoutRef<"code"> & { ref?: unknown }) {
+                  const match = /language-(\w+)/.exec(className ?? "");
+                  const lang = match?.[1] ?? "";
+                  const codeStr = String(children).replace(/\n$/, "");
+
+                  // Inline code (no language class, short content)
+                  if (!match) {
+                    return (
+                      <code className="rounded bg-charcoal-500 px-1.5 py-0.5 text-xs font-mono text-teal-300" {...props}>
+                        {children}
+                      </code>
+                    );
+                  }
+
+                  // Mermaid diagrams
+                  if (lang === "mermaid") {
+                    return <MermaidBlock chart={codeStr} />;
+                  }
+
+                  // Syntax-highlighted code block
+                  return <CodeBlock code={codeStr} language={lang} />;
+                },
+                pre({ children }) {
+                  return <>{children}</>;
+                },
+                a({ href, children }) {
+                  return (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-teal-400 underline decoration-teal-400/30 hover:decoration-teal-400/60 transition-colors"
+                    >
+                      {children}
+                    </a>
+                  );
+                },
+                table({ children }) {
+                  return (
+                    <div className="my-2 overflow-x-auto">
+                      <table className="w-full border-collapse text-xs">
+                        {children}
+                      </table>
+                    </div>
+                  );
+                },
+                th({ children }) {
+                  return (
+                    <th className="border border-charcoal-50/20 bg-charcoal-300 px-3 py-1.5 text-left font-medium text-cream-300">
+                      {children}
+                    </th>
+                  );
+                },
+                td({ children }) {
+                  return (
+                    <td className="border border-charcoal-50/20 px-3 py-1.5 text-cream-400">
+                      {children}
+                    </td>
+                  );
+                },
+                blockquote({ children }) {
+                  return (
+                    <blockquote className="my-2 border-l-2 border-teal-500/40 pl-3 text-cream-400 italic">
+                      {children}
+                    </blockquote>
+                  );
+                },
+                ul({ children }) {
+                  return <ul className="my-1 list-disc pl-4 space-y-0.5">{children}</ul>;
+                },
+                ol({ children }) {
+                  return <ol className="my-1 list-decimal pl-4 space-y-0.5">{children}</ol>;
+                },
+                h1({ children }) {
+                  return <h1 className="mt-3 mb-1 text-lg font-bold text-cream-100">{children}</h1>;
+                },
+                h2({ children }) {
+                  return <h2 className="mt-3 mb-1 text-base font-semibold text-cream-100">{children}</h2>;
+                },
+                h3({ children }) {
+                  return <h3 className="mt-2 mb-1 text-sm font-semibold text-cream-200">{children}</h3>;
+                },
+                hr() {
+                  return <hr className="my-3 border-charcoal-50/20" />;
+                },
+                p({ children }) {
+                  return <p className="my-1">{children}</p>;
+                },
+              }}
+            >
+              {message.content}
+            </ReactMarkdown>
+          </div>
+        </div>
+        <span className="mt-1 block text-[10px] text-cream-500/50 opacity-0 transition-opacity group-hover:opacity-100">
+          {formatTime(message.createdAt)}
+        </span>
+      </div>
+    </div>
+  );
+}

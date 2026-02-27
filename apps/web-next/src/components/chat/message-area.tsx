@@ -4,58 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useChatMessages } from "@/hooks/use-queries";
 import type { ChatMessage } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
-
-function formatTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function MessageBubble({ message }: { message: ChatMessage }) {
-  const isUser = message.role === "user";
-  const isSystem = message.role === "system";
-
-  if (isSystem) {
-    return (
-      <div className="flex justify-center py-2 animate-fade-in">
-        <span className="rounded-full bg-charcoal-200 px-3 py-1 text-[11px] text-cream-500">
-          {message.content}
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`flex gap-3 py-2 animate-fade-in ${isUser ? "flex-row-reverse" : ""}`}>
-      {/* Avatar */}
-      <div className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-        isUser
-          ? "bg-teal-500/20"
-          : "bg-fennec-red-500/20"
-      }`}>
-        {isUser ? (
-          <span className="text-[10px] font-bold text-teal-400">U</span>
-        ) : (
-          <span className="text-[10px] font-bold text-fennec-red-400">F</span>
-        )}
-      </div>
-
-      {/* Bubble */}
-      <div className={`group max-w-[75%] ${isUser ? "items-end" : "items-start"}`}>
-        <div className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
-          isUser
-            ? "bg-teal-500/15 text-cream-100 border border-teal-500/20"
-            : "bg-charcoal-200 text-cream-200 border border-charcoal-50/20"
-        }`}>
-          <div className="whitespace-pre-wrap break-words">
-            {message.content}
-          </div>
-        </div>
-        <span className="mt-1 block text-[10px] text-cream-500/50 opacity-0 transition-opacity group-hover:opacity-100">
-          {formatTime(message.createdAt)}
-        </span>
-      </div>
-    </div>
-  );
-}
+import { ChatMessageBubble } from "./chat-message-bubble";
 
 interface MessageAreaProps {
   threadId: string | null;
@@ -135,7 +84,7 @@ export function MessageArea({ threadId, messages: externalMessages }: MessageAre
         ) : (
           <div className="space-y-1">
             {messages.map((msg) => (
-              <MessageBubble key={msg.id} message={msg} />
+              <ChatMessageBubble key={msg.id} message={msg} />
             ))}
           </div>
         )}
