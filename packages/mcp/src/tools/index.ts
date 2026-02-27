@@ -1,6 +1,6 @@
 import type { ToolDefinition } from "../types.js";
 import { ping } from "./ping.js";
-import { listProjects, getProject, scanProject } from "./projects.js";
+import { listProjects, getProject, scanProject, onboardProject } from "./projects.js";
 import { createTask, listTasks, updateTask, getDependencies } from "./tasks.js";
 import { executeTask, getAgentStatus, sendToAgent, killAgent } from "./agents.js";
 import { searchKnowledge, logDecision, getDecisions } from "./knowledge.js";
@@ -27,6 +27,7 @@ export const allTools: ToolDefinition[] = [
   listProjects,
   getProject,
   scanProject,
+  onboardProject,
   createTask,
   listTasks,
   updateTask,

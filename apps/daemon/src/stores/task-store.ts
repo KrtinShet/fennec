@@ -103,6 +103,7 @@ export class DrizzleTaskStore implements TaskStoreRoutes, TaskStore, ImportTaskS
       id: t.id,
       projectId: t.projectId,
       status: t.status,
+      priority: t.priority,
       deps: depsByTask.get(t.id) ?? [],
     }));
   }

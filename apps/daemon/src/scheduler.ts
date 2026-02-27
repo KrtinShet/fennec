@@ -6,6 +6,7 @@ export interface TaskRecord {
   id: string;
   projectId: string;
   status: string;
+  priority: string;
   deps: string[];
 }
 
@@ -79,7 +80,26 @@ export class Scheduler {
       const pending = await this.store.listPendingTasks();
       const schedulable = await this.filterReady(pending);
 
-      const toSchedule = schedulable.slice(0, available);
+      // Sort by priority (high > medium > low), then creation order
+      const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
+      const sorted = schedulable.sort((a, b) => {
+        const aPrio = priorityOrder[a.priority] ?? 1;
+        const bPrio = priorityOrder[b.priority] ?? 1;
+        return aPrio - bPrio;
+      });
+
+      // Fair-share: cap each project to prevent monopolization
+      const maxPerProject = Math.max(2, Math.ceil(available / 2));
+      const perProject = new Map<string, number>();
+      const toSchedule: TaskRecord[] = [];
+
+      for (const task of sorted) {
+        if (toSchedule.length >= available) break;
+        const count = perProject.get(task.projectId) ?? 0;
+        if (count >= maxPerProject) continue;
+        perProject.set(task.projectId, count + 1);
+        toSchedule.push(task);
+      }
 
       for (const task of toSchedule) {
         try {
@@ -92,7 +112,7 @@ export class Scheduler {
           });
 
           this.log.info(
-            { taskId: task.id, sessionId },
+            { taskId: task.id, sessionId, priority: task.priority },
             "Task assigned to agent",
           );
         } catch (err) {
