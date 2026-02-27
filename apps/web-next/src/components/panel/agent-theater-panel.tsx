@@ -133,7 +133,7 @@ function AssistantMarkdown({ content }: { content: string }) {
 
 /* ─── Tool call rendering ─────────────────────────────────── */
 
-function ToolUseCard({ msg, isLast }: { msg: ParsedMessage; isLast: boolean }) {
+function ToolUseCard({ msg }: { msg: ParsedMessage }) {
   const toolName = msg.toolName ?? "Tool";
   const input = msg.toolInput ?? {};
   const lowerName = toolName.toLowerCase();
@@ -191,7 +191,7 @@ function ToolUseCard({ msg, isLast }: { msg: ParsedMessage; isLast: boolean }) {
       toolName={toolName}
       summary={summary}
       icon={icon}
-      defaultOpen={isLast}
+      defaultOpen={false}
     >
       {Object.keys(input).length > 0 && (
         <pre className="max-h-60 overflow-auto bg-charcoal-500 p-3 text-xs font-mono text-cream-400 whitespace-pre-wrap">
@@ -333,7 +333,7 @@ function StreamingView({
                     </div>
                   );
                 case "tool_use":
-                  return <ToolUseCard key={i} msg={msg} isLast={i === messages.length - 1} />;
+                  return <ToolUseCard key={i} msg={msg} />;
                 case "tool_result":
                   return <ToolResultCard key={i} msg={msg} />;
                 case "system":
