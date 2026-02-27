@@ -89,6 +89,8 @@ export const api = {
       }),
     removeDependency: (taskId: string, depId: number) =>
       request<{ deleted: boolean }>(`/tasks/${taskId}/dependencies/${depId}`, { method: "DELETE" }),
+    listEdges: (projectId: string) =>
+      request<{ taskId: string; dependsOnTaskId: string }[]>(`/tasks/edges?projectId=${projectId}`),
     import: (data: { projectId: string; format: string; content: string }) =>
       request<{ imported: number; tasks: Task[] }>("/tasks/import", { method: "POST", body: JSON.stringify(data) }),
   },
@@ -143,6 +145,10 @@ export const api = {
       request<{ ok: boolean }>(`/ideas/${id}`, { method: "DELETE" }),
     elaborate: (id: string, data: { depth: string; questions: unknown[] }) =>
       request<unknown>(`/ideas/${id}/elaborate`, { method: "POST", body: JSON.stringify(data) }),
+    elaborateAI: (id: string) =>
+      request<{ round: unknown; summary: string }>(`/ideas/${id}/elaborate-ai`, { method: "POST" }),
+    synthesize: (id: string) =>
+      request<{ proposal: Proposal }>(`/ideas/${id}/synthesize`, { method: "POST" }),
     getElaboration: (id: string) =>
       request<ElaborationData>(`/ideas/${id}/elaboration`),
     answerElaboration: (ideaId: string, roundId: string, answers: unknown[]) =>

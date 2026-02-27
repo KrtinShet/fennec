@@ -1,12 +1,30 @@
 "use client";
 
-import { use, useMemo, useRef, useCallback, useState } from "react";
-import { useTasks } from "@/hooks/use-queries";
+import { use, useMemo, useCallback, memo, useState, useEffect } from "react";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  Handle,
+  Position,
+  BackgroundVariant,
+  MarkerType,
+  type Node,
+  type Edge,
+  type NodeProps,
+  type OnNodesChange,
+  type OnEdgesChange,
+  applyNodeChanges,
+  applyEdgeChanges,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { useTasks, useTaskEdges } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
-import { Card, EmptyState, SectionHeader, StatusDot, Pill } from "@/components/ui";
-import type { Task, TaskStatus } from "@/lib/types";
+import { EmptyState, SectionHeader } from "@/components/ui";
+import type { Task, TaskStatus, TaskPriority } from "@/lib/types";
 
-/* ─── Constants ────────────────────────────────────────────── */
+/* ─── Status theme ────────────────────────────────────────── */
 
 const STATUS_ORDER: TaskStatus[] = ["open", "assigned", "in_progress", "review", "done"];
 
@@ -19,379 +37,266 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
   closed: "Closed",
 };
 
-const STATUS_TO_DOT: Record<TaskStatus, "pending" | "active" | "completed" | "idle" | "default"> = {
-  open: "pending",
-  assigned: "idle",
-  in_progress: "active",
-  review: "active",
-  done: "completed",
-  closed: "default",
+const STATUS_THEME: Record<TaskStatus, {
+  stripe: string;
+  bg: string;
+  border: string;
+  text: string;
+  badgeBg: string;
+  badgeText: string;
+}> = {
+  open: {
+    stripe: "#64748b",
+    bg: "#1e2330",
+    border: "#334155",
+    text: "#94a3b8",
+    badgeBg: "#334155",
+    badgeText: "#94a3b8",
+  },
+  assigned: {
+    stripe: "#a78bfa",
+    bg: "#1e1b2e",
+    border: "#4c3d8f",
+    text: "#c4b5fd",
+    badgeBg: "#3b2d6e",
+    badgeText: "#c4b5fd",
+  },
+  in_progress: {
+    stripe: "#2dd4bf",
+    bg: "#0f2a2a",
+    border: "#1a5c52",
+    text: "#5eead4",
+    badgeBg: "#134e45",
+    badgeText: "#5eead4",
+  },
+  review: {
+    stripe: "#f59e0b",
+    bg: "#2a2010",
+    border: "#78560a",
+    text: "#fbbf24",
+    badgeBg: "#5c420a",
+    badgeText: "#fcd34d",
+  },
+  done: {
+    stripe: "#22c55e",
+    bg: "#0f2a1a",
+    border: "#166534",
+    text: "#4ade80",
+    badgeBg: "#14532d",
+    badgeText: "#4ade80",
+  },
+  closed: {
+    stripe: "#4b5563",
+    bg: "#1a1a1e",
+    border: "#374151",
+    text: "#6b7280",
+    badgeBg: "#1f2937",
+    badgeText: "#6b7280",
+  },
 };
 
-const PRIORITY_COLORS: Record<string, string> = {
-  high: "bg-fennec-red-400",
-  medium: "bg-cream-400",
-  low: "bg-cream-500/40",
+const PRIORITY_COLORS: Record<TaskPriority, { dot: string; bg: string; text: string; label: string }> = {
+  high: { dot: "#ef4444", bg: "#451215", text: "#fca5a5", label: "HIGH" },
+  medium: { dot: "#f59e0b", bg: "#45320a", text: "#fcd34d", label: "MED" },
+  low: { dot: "#64748b", bg: "#1e293b", text: "#94a3b8", label: "LOW" },
 };
 
-const NODE_W = 200;
-const NODE_H = 72;
-const NODE_GAP_X = 32;
-const NODE_GAP_Y = 24;
-const COL_HEADER_H = 40;
-const ARROW_HEAD_SIZE = 6;
+const NODE_WIDTH = 280;
+const COL_GAP = 360;
+const ROW_GAP = 120;
 
-type ViewMode = "pipeline" | "grid";
+/* ─── Helpers ──────────────────────────────────────────────── */
 
-/* ─── Pipeline Layout Helpers ──────────────────────────────── */
-
-interface NodePosition {
-  task: Task;
-  x: number;
-  y: number;
-  colIndex: number;
+/** Strip [SEVERITY] prefix and finding ID prefix from titles */
+function cleanTitle(title: string): string {
+  return title
+    .replace(/^\[(CRITICAL|HIGH|MEDIUM|LOW|INFO|INFORMATIONAL)\]\s*/i, "")
+    .replace(/^[A-Z]+-[A-Z0-9]+\d+:\s*/, "");
 }
 
-function computePipelineLayout(tasks: Task[]): {
-  nodes: NodePosition[];
-  columns: { status: TaskStatus; label: string; x: number; count: number }[];
-  totalWidth: number;
-  totalHeight: number;
-} {
-  // Group tasks by status in pipeline order
+/* ─── Custom Task Node ─────────────────────────────────────── */
+
+type TaskNodeData = {
+  task: Task;
+  depCount: number;
+  onTaskClick: (taskId: string) => void;
+};
+
+type TaskFlowNode = Node<TaskNodeData, "task">;
+
+const TaskNode = memo(function TaskNode({ data }: NodeProps<TaskFlowNode>) {
+  const { task, depCount, onTaskClick } = data;
+  const theme = STATUS_THEME[task.status];
+  const priority = PRIORITY_COLORS[task.priority] ?? PRIORITY_COLORS.low;
+  const title = cleanTitle(task.title);
+
+  return (
+    <div
+      onClick={() => onTaskClick(task.id)}
+      className="cursor-pointer rounded-lg overflow-hidden transition-all duration-150 hover:brightness-125 hover:shadow-2xl hover:shadow-black/40"
+      style={{
+        width: NODE_WIDTH,
+        backgroundColor: theme.bg,
+        border: `1px solid ${theme.border}`,
+      }}
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{
+          background: theme.stripe,
+          border: "none",
+          width: 7,
+          height: 7,
+        }}
+      />
+
+      <div className="px-3 py-2.5">
+        {/* Status + Priority row */}
+        <div className="flex items-center justify-between mb-2">
+          <span
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest"
+            style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}
+          >
+            {STATUS_LABELS[task.status]}
+          </span>
+          <span
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider"
+            style={{ backgroundColor: priority.bg, color: priority.text }}
+          >
+            <span
+              className="inline-block h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: priority.dot }}
+            />
+            {priority.label}
+          </span>
+        </div>
+
+        {/* Title */}
+        <p
+          className="text-[11px] font-medium leading-snug line-clamp-2 mb-2"
+          style={{ color: "#e2ddd5" }}
+        >
+          {title}
+        </p>
+
+        {/* Footer: ID + deps */}
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[9px]" style={{ color: theme.text, opacity: 0.5 }}>
+            {task.id.slice(0, 8)}
+          </span>
+          <div className="flex items-center gap-2">
+            {task.assignedTo && (
+              <span className="text-[9px] truncate max-w-[60px]" style={{ color: theme.text, opacity: 0.6 }}>
+                {task.assignedTo}
+              </span>
+            )}
+            {depCount > 0 && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-mono"
+                style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}
+              >
+                {depCount} dep{depCount > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Handle
+        type="source"
+        position={Position.Right}
+        style={{
+          background: theme.stripe,
+          border: "none",
+          width: 7,
+          height: 7,
+        }}
+      />
+    </div>
+  );
+});
+
+const nodeTypes = { task: TaskNode };
+
+/* ─── Layout ───────────────────────────────────────────────── */
+
+function computeLayout(
+  tasks: Task[],
+  edges: { taskId: string; dependsOnTaskId: string }[],
+  onTaskClick: (taskId: string) => void,
+): { nodes: TaskFlowNode[]; edges: Edge[] } {
+  const depCounts = new Map<string, number>();
+  for (const e of edges) {
+    depCounts.set(e.taskId, (depCounts.get(e.taskId) ?? 0) + 1);
+  }
+
   const grouped: Partial<Record<TaskStatus, Task[]>> = {};
   for (const t of tasks) {
     const list = grouped[t.status];
-    if (list) {
-      list.push(t);
-    } else {
-      grouped[t.status] = [t];
-    }
+    if (list) list.push(t);
+    else grouped[t.status] = [t];
   }
 
-  // Only show columns that have tasks or are in the standard pipeline
-  const activeStatuses = STATUS_ORDER.filter((s) => {
-    const list = grouped[s];
-    return list && list.length > 0;
-  });
-
-  if (activeStatuses.length === 0) {
-    return { nodes: [], columns: [], totalWidth: 0, totalHeight: 0 };
-  }
-
-  const colWidth = NODE_W + NODE_GAP_X;
-  const nodes: NodePosition[] = [];
-  const columns: { status: TaskStatus; label: string; x: number; count: number }[] = [];
-
-  let maxRows = 0;
-  for (const status of activeStatuses) {
-    const list = grouped[status] ?? [];
-    if (list.length > maxRows) maxRows = list.length;
-  }
+  const activeStatuses = STATUS_ORDER.filter((s) => grouped[s]?.length);
+  const flowNodes: TaskFlowNode[] = [];
 
   for (let colIdx = 0; colIdx < activeStatuses.length; colIdx++) {
     const status = activeStatuses[colIdx]!;
     const list = grouped[status] ?? [];
-    const colX = colIdx * colWidth;
-
-    columns.push({
-      status,
-      label: STATUS_LABELS[status],
-      x: colX,
-      count: list.length,
-    });
 
     for (let rowIdx = 0; rowIdx < list.length; rowIdx++) {
       const task = list[rowIdx]!;
-      nodes.push({
-        task,
-        x: colX,
-        y: COL_HEADER_H + rowIdx * (NODE_H + NODE_GAP_Y),
-        colIndex: colIdx,
+      flowNodes.push({
+        id: task.id,
+        type: "task",
+        position: {
+          x: colIdx * COL_GAP,
+          y: rowIdx * ROW_GAP,
+        },
+        data: {
+          task,
+          depCount: depCounts.get(task.id) ?? 0,
+          onTaskClick,
+        },
       });
     }
   }
 
-  const totalWidth = activeStatuses.length * colWidth - NODE_GAP_X;
-  const totalHeight = COL_HEADER_H + maxRows * (NODE_H + NODE_GAP_Y) - NODE_GAP_Y;
+  const flowEdges: Edge[] = edges.map((e) => {
+    const targetTask = tasks.find((t) => t.id === e.taskId);
+    const edgeColor = targetTask
+      ? STATUS_THEME[targetTask.status].stripe
+      : "#2dd4bf";
 
-  return { nodes, columns, totalWidth, totalHeight };
-}
-
-/* ─── SVG Arrow Helpers ────────────────────────────────────── */
-
-function ColumnArrow({ x1, x2, y }: { x1: number; x2: number; y: number }) {
-  const startX = x1 + NODE_W + 4;
-  const endX = x2 - 4;
-  const midY = y;
-
-  if (endX <= startX) return null;
-
-  const d = `M ${startX} ${midY} L ${endX - ARROW_HEAD_SIZE} ${midY}`;
-
-  return (
-    <g>
-      <path d={d} stroke="currentColor" strokeWidth={1.5} fill="none" className="text-cream-500/20" />
-      <polygon
-        points={`${endX},${midY} ${endX - ARROW_HEAD_SIZE},${midY - ARROW_HEAD_SIZE / 2} ${endX - ARROW_HEAD_SIZE},${midY + ARROW_HEAD_SIZE / 2}`}
-        className="fill-cream-500/20"
-      />
-    </g>
-  );
-}
-
-/* ─── Task Node Component ──────────────────────────────────── */
-
-function TaskNode({
-  task,
-  x,
-  y,
-  onClick,
-}: {
-  task: Task;
-  x: number;
-  y: number;
-  onClick: () => void;
-}) {
-  return (
-    <div
-      className="absolute cursor-pointer rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-3 py-2.5 transition-all duration-150 hover:border-charcoal-50/60 hover:bg-charcoal-100 hover:shadow-lg hover:shadow-black/20"
-      style={{
-        left: x,
-        top: y,
-        width: NODE_W,
-        height: NODE_H,
-      }}
-      onClick={onClick}
-    >
-      <div className="flex items-start gap-2">
-        <div className="mt-1 shrink-0">
-          <StatusDot status={STATUS_TO_DOT[task.status]} pulse={task.status === "in_progress"} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-cream-200 leading-tight">
-            {task.title}
-          </p>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="text-[10px] text-cream-500">
-              {STATUS_LABELS[task.status]}
-            </span>
-            <span className={`inline-block h-1.5 w-1.5 rounded-full ${PRIORITY_COLORS[task.priority] ?? "bg-cream-500/40"}`} />
-            <span className="text-[10px] text-cream-500/60">
-              {task.priority}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Grid View Component ──────────────────────────────────── */
-
-function GridView({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick: (taskId: string) => void }) {
-  const grouped = useMemo(() => {
-    const map: Partial<Record<TaskStatus, Task[]>> = {};
-    for (const t of tasks) {
-      const list = map[t.status];
-      if (list) {
-        list.push(t);
-      } else {
-        map[t.status] = [t];
-      }
-    }
-    return map;
-  }, [tasks]);
-
-  const activeStatuses = STATUS_ORDER.filter((s) => {
-    const list = grouped[s];
-    return list && list.length > 0;
+    return {
+      id: `${e.dependsOnTaskId}->${e.taskId}`,
+      source: e.dependsOnTaskId,
+      target: e.taskId,
+      animated: true,
+      type: "smoothstep",
+      style: { stroke: edgeColor, strokeWidth: 2, opacity: 0.6 },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: edgeColor,
+        width: 14,
+        height: 14,
+      },
+    };
   });
 
-  if (activeStatuses.length === 0) {
-    return (
-      <EmptyState
-        title="No tasks"
-        description="Create tasks to see them visualized here"
-      />
-    );
-  }
-
-  return (
-    <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${activeStatuses.length}, minmax(180px, 1fr))` }}>
-      {activeStatuses.map((status) => {
-        const list = grouped[status] ?? [];
-        return (
-          <div key={status}>
-            <div className="mb-2 flex items-center gap-2">
-              <StatusDot status={STATUS_TO_DOT[status]} />
-              <span className="text-xs font-medium text-cream-300">
-                {STATUS_LABELS[status]}
-              </span>
-              <span className="text-[10px] text-cream-500/50 tabular-nums">
-                {list.length}
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {list.map((task) => (
-                <Card
-                  key={task.id}
-                  hover
-                  className="px-3 py-2.5"
-                  onClick={() => onTaskClick(task.id)}
-                >
-                  <div className="flex items-start gap-2">
-                    <span className={`mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full ${PRIORITY_COLORS[task.priority] ?? "bg-cream-500/40"}`} />
-                    <p className="text-xs text-cream-200 leading-tight line-clamp-2">
-                      {task.title}
-                    </p>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  return { nodes: flowNodes, edges: flowEdges };
 }
 
-/* ─── Pipeline View (SVG + positioned divs) ────────────────── */
+/* ─── MiniMap ──────────────────────────────────────────────── */
 
-function PipelineView({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick: (taskId: string) => void }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [scrollStart, setScrollStart] = useState({ x: 0, y: 0 });
-
-  const { nodes, columns, totalWidth, totalHeight } = useMemo(
-    () => computePipelineLayout(tasks),
-    [tasks],
-  );
-
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    // Only start drag on the background, not on task nodes
-    if ((e.target as HTMLElement).closest("[data-task-node]")) return;
-    setIsDragging(true);
-    setDragStart({ x: e.clientX, y: e.clientY });
-    const container = containerRef.current;
-    if (container) {
-      setScrollStart({ x: container.scrollLeft, y: container.scrollTop });
-    }
-  }, []);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging) return;
-    const container = containerRef.current;
-    if (!container) return;
-    const dx = e.clientX - dragStart.x;
-    const dy = e.clientY - dragStart.y;
-    container.scrollLeft = scrollStart.x - dx;
-    container.scrollTop = scrollStart.y - dy;
-  }, [isDragging, dragStart, scrollStart]);
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  if (nodes.length === 0) {
-    return (
-      <EmptyState
-        title="No tasks to visualize"
-        description="Create tasks to see the dependency pipeline"
-      />
-    );
-  }
-
-  const padding = 40;
-  const canvasW = totalWidth + padding * 2;
-  const canvasH = totalHeight + padding * 2;
-
-  // Arrow Y position: middle of the header area
-  const arrowY = COL_HEADER_H / 2;
-
-  return (
-    <div
-      ref={containerRef}
-      className={`flex-1 overflow-auto ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-    >
-      <div
-        className="relative"
-        style={{
-          width: canvasW,
-          height: canvasH,
-          minWidth: "100%",
-          minHeight: "100%",
-        }}
-      >
-        {/* SVG layer for arrows */}
-        <svg
-          className="pointer-events-none absolute inset-0"
-          width={canvasW}
-          height={canvasH}
-          style={{ left: 0, top: 0 }}
-        >
-          <g transform={`translate(${padding}, ${padding})`}>
-            {/* Column flow arrows */}
-            {columns.map((col, i) => {
-              const next = columns[i + 1];
-              if (!next) return null;
-              return (
-                <ColumnArrow
-                  key={`arrow-${col.status}`}
-                  x1={col.x}
-                  x2={next.x}
-                  y={arrowY}
-                />
-              );
-            })}
-          </g>
-        </svg>
-
-        {/* Node layer */}
-        <div
-          className="absolute"
-          style={{ left: padding, top: padding, width: totalWidth, height: totalHeight }}
-        >
-          {/* Column headers */}
-          {columns.map((col) => (
-            <div
-              key={`header-${col.status}`}
-              className="absolute flex items-center gap-2"
-              style={{ left: col.x, top: 0, width: NODE_W, height: COL_HEADER_H }}
-            >
-              <StatusDot status={STATUS_TO_DOT[col.status]} size="md" />
-              <span className="text-xs font-semibold text-cream-300">
-                {col.label}
-              </span>
-              <span className="text-[10px] text-cream-500/50 tabular-nums">
-                {col.count}
-              </span>
-            </div>
-          ))}
-
-          {/* Task nodes */}
-          {nodes.map((node) => (
-            <div key={node.task.id} data-task-node>
-              <TaskNode
-                task={node.task}
-                x={node.x}
-                y={node.y}
-                onClick={() => onTaskClick(node.task.id)}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+function minimapNodeColor(node: Node): string {
+  const data = node.data as TaskNodeData | undefined;
+  if (!data?.task) return "#374151";
+  return STATUS_THEME[data.task.status]?.stripe ?? "#374151";
 }
 
-/* ─── Page Component ───────────────────────────────────────── */
+/* ─── Page ─────────────────────────────────────────────────── */
 
 export default function DagPage({
   params,
@@ -400,14 +305,8 @@ export default function DagPage({
 }) {
   const { id } = use(params);
   const { openPanel } = usePanelState();
-  const { data: tasks, isLoading } = useTasks({ projectId: id });
-  const [view, setView] = useState<ViewMode>("pipeline");
-
-  const taskList = useMemo(() => {
-    if (!tasks) return [];
-    // Filter out closed tasks for visualization
-    return tasks.filter((t) => t.status !== "closed");
-  }, [tasks]);
+  const { data: tasks, isLoading: tasksLoading } = useTasks({ projectId: id });
+  const { data: edgesData } = useTaskEdges(id);
 
   const handleTaskClick = useCallback(
     (taskId: string) => {
@@ -416,35 +315,67 @@ export default function DagPage({
     [openPanel],
   );
 
+  const taskList = useMemo(() => {
+    if (!tasks) return [];
+    return tasks.filter((t) => t.status !== "closed");
+  }, [tasks]);
+
+  const layout = useMemo(
+    () => computeLayout(taskList, edgesData ?? [], handleTaskClick),
+    [taskList, edgesData, handleTaskClick],
+  );
+
+  const [nodes, setNodes] = useState<TaskFlowNode[]>([]);
+  const [flowEdges, setFlowEdges] = useState<Edge[]>([]);
+
+  useEffect(() => {
+    setNodes(layout.nodes);
+    setFlowEdges(layout.edges);
+  }, [layout]);
+
+  const onNodesChange: OnNodesChange<TaskFlowNode> = useCallback(
+    (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
+    [],
+  );
+  const onEdgesChange: OnEdgesChange = useCallback(
+    (changes) => setFlowEdges((eds) => applyEdgeChanges(changes, eds)),
+    [],
+  );
+
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      {/* Header bar */}
+    <div className="flex h-full flex-col overflow-hidden">
+      {/* Header */}
       <div className="flex items-center justify-between border-b border-charcoal-50/10 px-5 py-2">
-        <div className="flex items-center gap-3">
-          <SectionHeader title="Task DAG" count={taskList.length} />
-          <div className="flex items-center gap-1 ml-2">
-            <Pill active={view === "pipeline"} onClick={() => setView("pipeline")}>
-              Pipeline
-            </Pill>
-            <Pill active={view === "grid"} onClick={() => setView("grid")}>
-              Grid
-            </Pill>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[10px] text-cream-500/40">
-            Dependencies will be visualized when tasks have linked dependencies
-          </span>
+        <SectionHeader title="Task DAG" count={taskList.length} />
+        <div className="flex items-center gap-4">
+          {STATUS_ORDER.map((s) => {
+            const count = taskList.filter((t) => t.status === s).length;
+            if (count === 0) return null;
+            const theme = STATUS_THEME[s];
+            return (
+              <div key={s} className="flex items-center gap-1.5">
+                <span
+                  className="inline-block h-3 w-1 rounded-sm"
+                  style={{ backgroundColor: theme.stripe }}
+                />
+                <span className="text-[10px]" style={{ color: theme.text }}>
+                  {STATUS_LABELS[s]}
+                </span>
+                <span className="text-[10px] font-mono font-medium" style={{ color: theme.text, opacity: 0.6 }}>
+                  {count}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
       {/* Content */}
-      {isLoading ? (
+      {tasksLoading ? (
         <div className="flex-1 flex items-center justify-center">
-          <div className="space-y-3 w-80">
-            {[1, 2, 3].map((i) => (
-              <Card key={i} className="h-16 animate-shimmer">{" "}</Card>
-            ))}
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-1.5 w-1.5 rounded-full bg-cream-500/40 animate-pulse-dot" />
+            <span className="text-xs text-cream-500/60">Loading graph...</span>
           </div>
         </div>
       ) : taskList.length === 0 ? (
@@ -454,11 +385,44 @@ export default function DagPage({
             description="Create tasks on the Board tab to see them visualized here"
           />
         </div>
-      ) : view === "pipeline" ? (
-        <PipelineView tasks={taskList} onTaskClick={handleTaskClick} />
       ) : (
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <GridView tasks={taskList} onTaskClick={handleTaskClick} />
+        <div style={{ width: "100%", height: "100%", flex: 1, minHeight: 0 }}>
+          <ReactFlow
+            nodes={nodes}
+            edges={flowEdges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={{ padding: 0.3 }}
+            proOptions={{ hideAttribution: true }}
+            colorMode="dark"
+            minZoom={0.05}
+            maxZoom={2.5}
+            defaultEdgeOptions={{
+              type: "smoothstep",
+              animated: true,
+            }}
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={24}
+              size={1}
+              color="#ffffff06"
+            />
+            <Controls
+              showInteractive={false}
+              className="!bg-charcoal-300 !border-charcoal-50/20 !shadow-lg [&>button]:!bg-charcoal-200 [&>button]:!border-charcoal-50/20 [&>button]:!text-cream-400 [&>button:hover]:!bg-charcoal-100"
+            />
+            <MiniMap
+              nodeColor={minimapNodeColor}
+              nodeStrokeWidth={0}
+              maskColor="rgba(0, 0, 0, 0.6)"
+              className="!bg-charcoal-400 !border-charcoal-50/20"
+              pannable
+              zoomable
+            />
+          </ReactFlow>
         </div>
       )}
     </div>

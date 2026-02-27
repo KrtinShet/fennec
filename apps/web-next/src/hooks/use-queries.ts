@@ -45,6 +45,14 @@ export function useTaskDependencies(taskId: string) {
   });
 }
 
+export function useTaskEdges(projectId: string) {
+  return useQuery({
+    queryKey: ["tasks", "edges", projectId],
+    queryFn: () => api.tasks.listEdges(projectId),
+    enabled: !!projectId,
+  });
+}
+
 /* ─── Agents ────────────────────────────────────────────── */
 
 export function useAgents() {

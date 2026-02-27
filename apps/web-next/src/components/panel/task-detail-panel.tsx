@@ -7,6 +7,7 @@ import { useTask, useTaskDependencies } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
 import { Badge, Button, StatusDot } from "@/components/ui";
+import { MarkdownRenderer } from "@/components/artifacts/markdown-renderer";
 import type { Task, TaskPriority, TaskStatus } from "@/lib/types";
 
 const PRIORITIES: { value: TaskPriority; label: string }[] = [
@@ -315,10 +316,12 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
             placeholder="Task description..."
             className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-xs text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors leading-relaxed"
           />
+        ) : task.description ? (
+          <div className="text-xs">
+            <MarkdownRenderer content={task.description} />
+          </div>
         ) : (
-          <p className="text-xs text-cream-400 leading-relaxed whitespace-pre-wrap">
-            {task.description || "No description"}
-          </p>
+          <p className="text-xs text-cream-500 italic">No description</p>
         )}
       </div>
 
@@ -335,10 +338,12 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
             placeholder="Define when this task is complete..."
             className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-xs text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors leading-relaxed"
           />
+        ) : task.acceptanceCriteria ? (
+          <div className="text-xs">
+            <MarkdownRenderer content={task.acceptanceCriteria} />
+          </div>
         ) : (
-          <p className="text-xs text-cream-400 leading-relaxed whitespace-pre-wrap">
-            {task.acceptanceCriteria || "None defined"}
-          </p>
+          <p className="text-xs text-cream-500 italic">None defined</p>
         )}
       </div>
 

@@ -16,6 +16,7 @@ export {
 
 export {
   createTaskExecutor,
+  detectDefaultBranch,
   AgentStuckError,
   type TaskExecutor,
   type TaskExecutorDeps,

@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
 
           {/* Content */}
-          <div className="flex-1 overflow-auto bg-charcoal-400">
+          <div className="flex flex-1 flex-col overflow-hidden bg-charcoal-400">
             {children}
           </div>
         </main>

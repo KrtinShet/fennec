@@ -32,6 +32,29 @@ interface ProjectData {
 
 const execFileAsync = promisify(execFile);
 
+/** Detect the default branch of a git repo (main, master, etc.) */
+export async function detectDefaultBranch(repoPath: string): Promise<string> {
+  try {
+    // Try symbolic-ref of origin/HEAD first
+    const { stdout } = await execFileAsync("git", [
+      "symbolic-ref", "refs/remotes/origin/HEAD", "--short",
+    ], { cwd: repoPath });
+    // Returns "origin/master" or "origin/main" — strip the "origin/" prefix
+    const ref = stdout.trim();
+    return ref.replace(/^origin\//, "");
+  } catch {
+    // Fallback: check if HEAD is on a branch
+    try {
+      const { stdout } = await execFileAsync("git", [
+        "rev-parse", "--abbrev-ref", "HEAD",
+      ], { cwd: repoPath });
+      return stdout.trim();
+    } catch {
+      return "HEAD";
+    }
+  }
+}
+
 // --- Public types ---
 
 export interface ExecutionResult {
@@ -467,10 +490,11 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
         // 3. Create worktree
         setStage(taskId, "creating_workspace");
+        const baseBranch = await detectDefaultBranch(project.repoPath);
         workspace = await workspacePlugin.create({
           repoPath: project.repoPath,
           taskId,
-          baseBranch: "main",
+          baseBranch,
         });
         status.workspace = workspace;
         const worktreePath = workspacePlugin.getPath(workspace);

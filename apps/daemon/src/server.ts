@@ -8,7 +8,7 @@ import type { PRMonitor } from "./monitors/pr-monitor.js";
 import type { SemanticSearch } from "@fennec/knowledge";
 import type { KnowledgeIndexerService } from "./services/knowledge-indexer.js";
 import { WorkflowEngine } from "@fennec/sdlc";
-import { createTaskExecutor, createContextBuilder, type TaskExecutor } from "./executor/index.js";
+import { createTaskExecutor, createContextBuilder, detectDefaultBranch, type TaskExecutor } from "./executor/index.js";
 import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { Lifecycle } from "./lifecycle.js";
@@ -208,7 +208,7 @@ export async function createDaemon(
   }
   if (knowledgeSearchStore) app.route("", knowledgeRoutes(knowledgeSearchStore));
   if (eventStore) app.route("", eventApiRoutes(eventStore));
-  if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore));
+  if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore, proposalStore));
   if (proposalStore) app.route("", proposalRoutes(proposalStore));
   if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
   // Chat routes with optional agent bridge
@@ -234,10 +234,11 @@ export async function createDaemon(
       });
 
       if (match) {
+        const base = await detectDefaultBranch(match.repoPath);
         const ws = await workspacePlugin.create({
           repoPath: match.repoPath,
           taskId: `remediation-${pr.owner}-${pr.repo}-${String(pr.id)}`,
-          baseBranch: "main",
+          baseBranch: base,
         });
         return workspacePlugin.getPath(ws);
       }
@@ -303,7 +304,7 @@ export async function createDaemon(
 
       remediation?.start();
       prMonitor?.start();
-      scheduler.start();
+      // scheduler.start(); — disabled: tasks stay in 'open' until manually moved
 
       const server = serve(
         { fetch: app.fetch, port: config.port },

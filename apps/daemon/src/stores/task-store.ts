@@ -85,6 +85,22 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
 
   // --- DependencyStoreRoutes ---
 
+  async listAllEdges(projectId: string): Promise<{ taskId: string; dependsOnTaskId: string }[]> {
+    const projectTasks = await this.db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(eq(tasks.projectId, projectId));
+
+    const taskIds = new Set(projectTasks.map((t) => t.id));
+    if (taskIds.size === 0) return [];
+
+    const allDeps = await this.db
+      .select({ taskId: taskDependencies.taskId, dependsOnTaskId: taskDependencies.dependsOnTaskId })
+      .from(taskDependencies);
+
+    return allDeps.filter((d) => taskIds.has(d.taskId) && taskIds.has(d.dependsOnTaskId));
+  }
+
   async createDependency(taskId: string, dependsOnTaskId: string): Promise<{ id: number; taskId: string; dependsOnTaskId: string }> {
     const rows = await this.db
       .insert(taskDependencies)

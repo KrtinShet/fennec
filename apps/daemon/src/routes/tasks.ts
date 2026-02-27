@@ -11,6 +11,7 @@ export interface TaskStoreRoutes {
 
 export interface DependencyStoreRoutes {
   getDependencies(taskId: string): Promise<{ dependsOn: unknown[]; blockedBy: unknown[] }>;
+  listAllEdges(projectId: string): Promise<{ taskId: string; dependsOnTaskId: string }[]>;
   createDependency(taskId: string, dependsOnTaskId: string): Promise<{ id: number; taskId: string; dependsOnTaskId: string }>;
   removeDependency(depId: number): Promise<boolean>;
 }
@@ -43,6 +44,18 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
     const tasks = await store.listTasks({ projectId, status, priority });
     return c.json(tasks);
   });
+
+  // Bulk edges route — must be before :id to avoid matching "edges" as a UUID
+  if (hasDependencySupport(store)) {
+    app.get("/api/tasks/edges", async (c) => {
+      const projectId = c.req.query("projectId");
+      if (!projectId) {
+        return c.json({ error: "projectId query parameter is required" }, 400);
+      }
+      const edges = await (store as DependencyStoreRoutes & TaskStoreRoutes).listAllEdges(projectId);
+      return c.json(edges);
+    });
+  }
 
   app.get("/api/tasks/:id", async (c) => {
     const task = await store.getTask(c.req.param("id"));

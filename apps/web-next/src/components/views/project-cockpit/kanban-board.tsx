@@ -15,7 +15,9 @@ import { relativeTime } from "@/lib/format";
 import { useTasks, useAgents } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
-import { Pill, EmptyState, StatusDot, Badge, Button } from "@/components/ui";
+import { Pill, EmptyState, StatusDot, Button } from "@/components/ui";
+
+/* ─── Design tokens (Chorus-inspired, dark mode) ─────────── */
 
 type PriorityFilter = "all" | TaskPriority;
 
@@ -26,17 +28,68 @@ const PRIORITY_FILTERS: { value: PriorityFilter; label: string }[] = [
   { value: "low", label: "Low" },
 ];
 
-const PRIORITY_INDICATOR: Record<string, string> = {
-  high: "text-fennec-red-400",
-  medium: "text-cream-400",
-  low: "text-charcoal-50",
+const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
+  open: { bg: "#3b2a1a", text: "#f59e0b" },
+  assigned: { bg: "#1e2440", text: "#818cf8" },
+  in_progress: { bg: "#0f2a2a", text: "#2dd4bf" },
+  review: { bg: "#2d1f3d", text: "#c084fc" },
+  done: { bg: "#0f2a1a", text: "#4ade80" },
+  closed: { bg: "#1f1f23", text: "#6b7280" },
 };
 
-const PRIORITY_ICON: Record<string, string> = {
-  high: "!!!",
-  medium: "!!",
-  low: "!",
+const PRIORITY_BADGE: Record<string, { bg: string; text: string; dot: string; label: string }> = {
+  high: { bg: "#3b1a1a", text: "#fca5a5", dot: "#ef4444", label: "High" },
+  medium: { bg: "#3b2a1a", text: "#fcd34d", dot: "#f59e0b", label: "Med" },
+  low: { bg: "#1e2230", text: "#94a3b8", dot: "#64748b", label: "Low" },
 };
+
+const COLUMN_STYLE: Record<string, { accent: string; bg: string; dragBg: string }> = {
+  open: { accent: "#f59e0b", bg: "#1a1814", dragBg: "#221e16" },
+  assigned: { accent: "#818cf8", bg: "#17171e", dragBg: "#1e1e28" },
+  in_progress: { accent: "#2dd4bf", bg: "#141a1a", dragBg: "#1a2222" },
+  review: { accent: "#c084fc", bg: "#1a1520", dragBg: "#221a2a" },
+  done: { accent: "#4ade80", bg: "#141a16", dragBg: "#1a221c" },
+};
+
+/* ─── Helpers ──────────────────────────────────────────────── */
+
+function stripMarkdown(md: string): string {
+  return md
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/_(.+?)_/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^[-*]\s+/gm, "")
+    .replace(/^\d+\.\s+/gm, "")
+    .replace(/^>\s+/gm, "")
+    .replace(/\n{2,}/g, " ")
+    .replace(/\n/g, " ")
+    .trim();
+}
+
+function extractPreview(description: string): string {
+  const lines = description.split("\n");
+  let contentStart = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (line === "" || line.startsWith("**") && line.includes(":**")) {
+      contentStart = i + 1;
+      continue;
+    }
+    if (line.startsWith("#")) {
+      contentStart = i + 1;
+      continue;
+    }
+    break;
+  }
+  const meaningful = lines.slice(contentStart).join("\n").trim();
+  return stripMarkdown(meaningful || description);
+}
+
+/* ─── Board ────────────────────────────────────────────────── */
 
 interface KanbanBoardProps {
   projectId: string;
@@ -66,7 +119,6 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
       .filter((t) => priorityFilter === "all" || t.priority === priorityFilter);
   }, [tasks, priorityFilter, optimisticMoves]);
 
-  // Detect column changes for animation
   useEffect(() => {
     if (!filteredTasks.length) return;
 
@@ -120,7 +172,6 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
       const task = filteredTasks.find((t) => t.id === draggableId);
       if (!task || task.status === newStatus) return;
 
-      // Optimistic update
       setOptimisticMoves((prev) => new Map(prev).set(draggableId, newStatus));
 
       try {
@@ -178,7 +229,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-charcoal-400">
+    <div className="flex flex-1 flex-col">
       {/* Filter bar */}
       <div className="flex items-center gap-4 border-b border-charcoal-50/10 px-5 py-2.5">
         <div className="flex items-center gap-1">
@@ -209,75 +260,93 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         </Button>
       </div>
 
-      {/* Columns with drag-drop */}
+      {/* Columns */}
       <DragDropContext onDragEnd={(r) => void handleDragEnd(r)}>
-        <div className="flex-1 overflow-x-auto p-4">
-          <div className="grid grid-cols-5 gap-px min-w-[900px] bg-charcoal-50/8 rounded-lg overflow-hidden">
-            {KANBAN_COLUMNS.map((col) => {
-              const items = grouped.get(col.id) ?? [];
+        <div className="flex flex-1 gap-3 overflow-x-auto p-4">
+          {KANBAN_COLUMNS.map((col) => {
+            const items = grouped.get(col.id) ?? [];
+            const colStyle = COLUMN_STYLE[col.id] ?? COLUMN_STYLE.open;
 
-              return (
-                <Droppable key={col.id} droppableId={col.id}>
+            return (
+              <div
+                key={col.id}
+                className="flex w-[300px] flex-shrink-0 flex-col rounded-xl p-3"
+                style={{ backgroundColor: colStyle.bg }}
+              >
+                {/* Column header — Chorus style */}
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="inline-block h-2 w-2 rounded-full"
+                      style={{ backgroundColor: colStyle.accent }}
+                    />
+                    <h3 className="text-sm font-medium text-cream-200">
+                      {col.label}
+                    </h3>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-xs font-medium"
+                      style={{
+                        backgroundColor: "rgba(255,255,255,0.06)",
+                        color: "rgba(255,255,255,0.4)",
+                      }}
+                    >
+                      {items.length}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Droppable area */}
+                <Droppable droppableId={col.id}>
                   {(provided, snapshot) => (
                     <div
                       ref={provided.innerRef}
                       {...provided.droppableProps}
-                      className={`flex flex-col bg-charcoal-400 min-h-[400px] transition-colors ${
-                        snapshot.isDraggingOver ? "bg-charcoal-300/50" : ""
-                      }`}
+                      className="flex flex-1 flex-col gap-3 overflow-y-auto min-h-[100px] rounded-lg transition-colors"
+                      style={{
+                        backgroundColor: snapshot.isDraggingOver ? colStyle.dragBg : "transparent",
+                      }}
                     >
-                      {/* Column header */}
-                      <div className="flex items-center gap-2 px-3 py-3">
-                        <h3 className="text-[11px] font-medium uppercase tracking-widest text-cream-500/50">
-                          {col.label}
-                        </h3>
-                        <span className="font-mono text-[10px] text-cream-500/30 tabular-nums">
-                          {items.length}
-                        </span>
-                      </div>
-
-                      {/* Cards */}
-                      <div className="flex flex-1 flex-col gap-1 px-1.5 pb-2">
-                        {items.length === 0 && !snapshot.isDraggingOver ? (
-                          <div className="flex flex-1 items-center justify-center min-h-[60px]">
-                            <span className="text-[10px] text-cream-500/20">--</span>
-                          </div>
-                        ) : (
-                          items.map((task, index) => (
-                            <Draggable key={task.id} draggableId={task.id} index={index}>
-                              {(dragProvided, dragSnapshot) => (
-                                <div
-                                  ref={dragProvided.innerRef}
-                                  {...dragProvided.draggableProps}
-                                  {...dragProvided.dragHandleProps}
-                                >
-                                  <KanbanCard
-                                    task={task}
-                                    agent={agentByTaskId.get(task.id)}
-                                    isMoved={movedTaskIds.has(task.id)}
-                                    isDragging={dragSnapshot.isDragging}
-                                    projectId={projectId}
-                                  />
-                                </div>
-                              )}
-                            </Draggable>
-                          ))
-                        )}
-                        {provided.placeholder}
-                      </div>
+                      {items.length === 0 && !snapshot.isDraggingOver ? (
+                        <div className="flex h-24 items-center justify-center rounded-lg border border-dashed text-sm"
+                          style={{ borderColor: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.15)" }}
+                        >
+                          No tasks
+                        </div>
+                      ) : (
+                        items.map((task, index) => (
+                          <Draggable key={task.id} draggableId={task.id} index={index}>
+                            {(dragProvided, dragSnapshot) => (
+                              <div
+                                ref={dragProvided.innerRef}
+                                {...dragProvided.draggableProps}
+                                {...dragProvided.dragHandleProps}
+                              >
+                                <KanbanCard
+                                  task={task}
+                                  agent={agentByTaskId.get(task.id)}
+                                  isMoved={movedTaskIds.has(task.id)}
+                                  isDragging={dragSnapshot.isDragging}
+                                  projectId={projectId}
+                                />
+                              </div>
+                            )}
+                          </Draggable>
+                        ))
+                      )}
+                      {provided.placeholder}
                     </div>
                   )}
                 </Droppable>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       </DragDropContext>
     </div>
   );
 }
 
-/* ─── Kanban Card ────────────────────────────────────────── */
+/* ─── Kanban Card (Chorus-inspired) ──────────────────────── */
 
 function KanbanCard({
   task,
@@ -292,9 +361,13 @@ function KanbanCard({
   isDragging: boolean;
   projectId: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [executing, setExecuting] = useState(false);
   const queryClient = useQueryClient();
+  const { openPanel } = usePanelState();
+
+  const statusBadge = STATUS_BADGE[task.status] ?? STATUS_BADGE.open;
+  const priorityBadge = PRIORITY_BADGE[task.priority] ?? PRIORITY_BADGE.low;
+  const statusLabel = KANBAN_COLUMNS.find((c) => c.id === task.status)?.label ?? task.status;
 
   async function handleExecute(e: React.MouseEvent) {
     e.stopPropagation();
@@ -322,77 +395,86 @@ function KanbanCard({
 
   return (
     <div
-      onClick={() => setExpanded((e) => !e)}
+      onClick={() => openPanel("task-detail", { taskId: task.id })}
       className={`
-        group cursor-pointer rounded-md px-3 py-2.5
+        group cursor-pointer rounded-xl p-4
         transition-all duration-200
-        bg-charcoal-200/60 hover:bg-charcoal-200
+        hover:bg-white/[0.03]
         ${agent ? "ring-1 ring-teal-500/20" : ""}
         ${isMoved ? "animate-fade-in" : ""}
-        ${isDragging ? "shadow-lg shadow-black/40 ring-1 ring-teal-500/30 rotate-1" : ""}
+        ${isDragging ? "shadow-xl shadow-black/50 bg-[#1e1e22] rotate-2" : ""}
       `}
     >
-      {/* Row 1: priority indicator + title */}
-      <div className="flex items-start gap-2">
-        <span className={`mt-0.5 font-mono text-[10px] font-bold leading-none select-none ${PRIORITY_INDICATOR[task.priority] ?? "text-charcoal-50"}`}>
-          {PRIORITY_ICON[task.priority] ?? "!"}
+      {/* Row 1: Status badge + Priority */}
+      <div className="mb-3 flex items-center justify-between">
+        <span
+          className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium"
+          style={{ backgroundColor: statusBadge.bg, color: statusBadge.text }}
+        >
+          {statusLabel}
         </span>
-        <p className="flex-1 text-[13px] leading-snug font-medium text-cream-100 line-clamp-2">
-          {task.title}
-        </p>
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-medium"
+          style={{ backgroundColor: priorityBadge.bg, color: priorityBadge.text }}
+        >
+          <span
+            className="inline-block h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: priorityBadge.dot }}
+          />
+          {priorityBadge.label}
+        </span>
       </div>
 
+      {/* Title */}
+      <h4 className="mb-1.5 text-[13px] font-medium leading-snug text-cream-100 line-clamp-2">
+        {task.title}
+      </h4>
+
       {/* Description preview */}
-      {task.description && !expanded && (
-        <p className="mt-1 ml-5 text-xs text-cream-500/70 line-clamp-1">{task.description}</p>
+      {task.description && (
+        <p className="mb-3 text-xs leading-relaxed text-cream-500/50 line-clamp-2">
+          {extractPreview(task.description)}
+        </p>
       )}
 
-      {/* Expanded details */}
-      {expanded && (
-        <div className="mt-2 ml-5 space-y-2 border-t border-charcoal-50/15 pt-2">
-          {task.description && (
-            <p className="text-xs text-cream-400 whitespace-pre-wrap">{task.description}</p>
-          )}
-          {task.acceptanceCriteria && (
-            <div>
-              <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
-                Acceptance Criteria
-              </span>
-              <p className="mt-0.5 text-xs text-cream-400 whitespace-pre-wrap">
-                {task.acceptanceCriteria}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Inline agent progress */}
+      {/* Agent indicator */}
       {agent && (
-        <div className="mt-1.5 ml-5 flex items-center gap-1.5">
+        <div className="mb-2 flex items-center gap-1.5">
           <StatusDot status="active" pulse size="sm" />
           <span className="font-mono text-[10px] text-teal-400">{agent.sessionId.slice(0, 8)}</span>
         </div>
       )}
 
-      {/* Row 3: metadata + quick actions */}
-      <div className="mt-1.5 ml-5 flex items-center gap-3">
-        <Badge variant="muted" size="sm">{task.workflowType}</Badge>
-        <span className="font-mono text-[10px] text-cream-500/40">{relativeTime(task.createdAt)}</span>
+      {/* Footer: metadata + actions */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-cream-500/30">
+            {task.workflowType}
+          </span>
+          <span className="text-cream-500/15">|</span>
+          <span className="flex items-center gap-1 text-[10px] text-cream-500/30">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+            {relativeTime(task.createdAt)}
+          </span>
+        </div>
 
-        <div className="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           {task.status === "open" && (
             <button
               onClick={handleExecute}
               disabled={executing}
-              className="rounded px-1.5 py-0.5 text-[10px] font-medium text-teal-400 bg-teal-500/10 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
+              className="rounded-md px-2 py-0.5 text-[10px] font-medium text-teal-400 bg-teal-500/10 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
             >
-              {executing ? "..." : "Execute"}
+              {executing ? "..." : "Run"}
             </button>
           )}
           {task.status === "review" && (
             <button
               onClick={(e) => void handleApprove(e)}
-              className="rounded px-1.5 py-0.5 text-[10px] font-medium text-teal-400 bg-teal-500/10 hover:bg-teal-500/20 transition-colors"
+              className="rounded-md px-2 py-0.5 text-[10px] font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors"
             >
               Approve
             </button>
