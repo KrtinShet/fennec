@@ -70,7 +70,14 @@ describe("taskRoutes", () => {
       const store = makeStore();
       const app = taskRoutes(store);
       await app.request("/api/tasks?projectId=p1&status=open");
-      expect(store.listTasks).toHaveBeenCalledWith({ projectId: "p1", status: "open" });
+      expect(store.listTasks).toHaveBeenCalledWith({ projectId: "p1", status: "open", priority: undefined });
+    });
+
+    it("passes priority filter to store", async () => {
+      const store = makeStore();
+      const app = taskRoutes(store);
+      await app.request("/api/tasks?priority=high");
+      expect(store.listTasks).toHaveBeenCalledWith({ projectId: undefined, status: undefined, priority: "high" });
     });
 
     it("rejects invalid status with 400", async () => {
@@ -82,11 +89,20 @@ describe("taskRoutes", () => {
       expect(body.error).toContain("Invalid status");
     });
 
+    it("rejects invalid priority with 400", async () => {
+      const store = makeStore();
+      const app = taskRoutes(store);
+      const res = await app.request("/api/tasks?priority=critical");
+      expect(res.status).toBe(400);
+      const body = await res.json() as { error: string };
+      expect(body.error).toContain("Invalid priority");
+    });
+
     it("passes undefined for missing filters", async () => {
       const store = makeStore();
       const app = taskRoutes(store);
       await app.request("/api/tasks");
-      expect(store.listTasks).toHaveBeenCalledWith({ projectId: undefined, status: undefined });
+      expect(store.listTasks).toHaveBeenCalledWith({ projectId: undefined, status: undefined, priority: undefined });
     });
   });
 

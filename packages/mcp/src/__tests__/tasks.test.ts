@@ -116,6 +116,15 @@ describe("fennec_list_tasks", () => {
     expect(client.get).toHaveBeenCalledWith("/api/tasks?status=done");
   });
 
+  it("applies priority filter", async () => {
+    const client = mockClient({
+      get: vi.fn().mockResolvedValue([]),
+    });
+
+    await listTasks.handler({ priority: "high" }, client);
+    expect(client.get).toHaveBeenCalledWith("/api/tasks?priority=high");
+  });
+
   it("applies multiple filters", async () => {
     const client = mockClient({
       get: vi.fn().mockResolvedValue([]),

@@ -3,7 +3,7 @@ import { importTasks, type ImportTaskStore } from "../import/index.js";
 import type { TaskExecutor } from "../executor/task-executor.js";
 
 export interface TaskStoreRoutes {
-  listTasks(filter?: { projectId?: string; status?: string }): Promise<unknown[]>;
+  listTasks(filter?: { projectId?: string; status?: string; priority?: string }): Promise<unknown[]>;
   getTask(id: string): Promise<unknown | null>;
   createTask(data: Record<string, unknown>): Promise<unknown>;
   updateTask(id: string, data: Record<string, unknown>): Promise<unknown | null>;
@@ -28,13 +28,19 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
 
   const VALID_STATUSES = ["open", "assigned", "in_progress", "review", "done", "closed"];
 
+  const VALID_PRIORITIES = ["low", "medium", "high"];
+
   app.get("/api/tasks", async (c) => {
     const projectId = c.req.query("projectId");
     const status = c.req.query("status");
+    const priority = c.req.query("priority");
     if (status && !VALID_STATUSES.includes(status)) {
       return c.json({ error: `Invalid status '${status}'. Valid: ${VALID_STATUSES.join(", ")}` }, 400);
     }
-    const tasks = await store.listTasks({ projectId, status });
+    if (priority && !VALID_PRIORITIES.includes(priority)) {
+      return c.json({ error: `Invalid priority '${priority}'. Valid: ${VALID_PRIORITIES.join(", ")}` }, 400);
+    }
+    const tasks = await store.listTasks({ projectId, status, priority });
     return c.json(tasks);
   });
 

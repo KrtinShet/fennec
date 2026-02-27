@@ -51,7 +51,7 @@ export const listTasks: ToolDefinition = {
       .describe("Filter by priority"),
   },
   async handler(args, client) {
-    const { projectId, status } = args as {
+    const { projectId, status, priority } = args as {
       projectId?: string;
       status?: string;
       priority?: string;
@@ -60,6 +60,7 @@ export const listTasks: ToolDefinition = {
     const params = new URLSearchParams();
     if (projectId) params.set("projectId", projectId);
     if (status) params.set("status", status);
+    if (priority) params.set("priority", priority);
 
     const query = params.toString();
     const path = query ? `/api/tasks?${query}` : "/api/tasks";

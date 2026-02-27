@@ -9,13 +9,16 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
 
   // --- TaskStoreRoutes (HTTP API) ---
 
-  async listTasks(filter?: { projectId?: string; status?: string }) {
+  async listTasks(filter?: { projectId?: string; status?: string; priority?: string }) {
     const conditions = [];
     if (filter?.projectId) {
       conditions.push(eq(tasks.projectId, filter.projectId));
     }
     if (filter?.status) {
       conditions.push(eq(tasks.status, filter.status as typeof tasks.status.enumValues[number]));
+    }
+    if (filter?.priority) {
+      conditions.push(eq(tasks.priority, filter.priority as typeof tasks.priority.enumValues[number]));
     }
 
     if (conditions.length === 0) {
