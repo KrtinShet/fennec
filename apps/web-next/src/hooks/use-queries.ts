@@ -135,6 +135,31 @@ export function useWorkflow(id: string) {
   });
 }
 
+/* ─── Chat ──────────────────────────────────────────────── */
+
+export function useChatThreads(projectId?: string) {
+  return useQuery({
+    queryKey: ["chat", "threads", projectId],
+    queryFn: () => api.chat.threads.list(projectId),
+  });
+}
+
+export function useChatThread(id: string) {
+  return useQuery({
+    queryKey: ["chat", "threads", id],
+    queryFn: () => api.chat.threads.get(id),
+    enabled: !!id,
+  });
+}
+
+export function useChatMessages(threadId: string) {
+  return useQuery({
+    queryKey: ["chat", "messages", threadId],
+    queryFn: () => api.chat.messages.list(threadId),
+    enabled: !!threadId,
+  });
+}
+
 /* ─── Health ────────────────────────────────────────────── */
 
 export function useHealth() {

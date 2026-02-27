@@ -1,5 +1,8 @@
 import type {
   AgentHandle,
+  ChatMessage,
+  ChatMessageRole,
+  ChatThread,
   CostBreakdownItem,
   CostSummary,
   Decision,
@@ -192,6 +195,28 @@ export const api = {
       })}`),
     create: (data: { type: string; payload: Record<string, unknown> }) =>
       request<EventRecord>("/events", { method: "POST", body: JSON.stringify(data) }),
+  },
+
+  /* ─── Chat ──────────────────────────────────────────── */
+
+  chat: {
+    threads: {
+      list: (projectId?: string) =>
+        request<ChatThread[]>(`/chat/threads${qs({ projectId })}`),
+      get: (id: string) => request<ChatThread>(`/chat/threads/${id}`),
+      create: (data: { title: string; projectId?: string; metadata?: Record<string, unknown> }) =>
+        request<ChatThread>("/chat/threads", { method: "POST", body: JSON.stringify(data) }),
+      update: (id: string, data: { title?: string; projectId?: string | null; claudeSessionId?: string | null; metadata?: Record<string, unknown> }) =>
+        request<ChatThread>(`/chat/threads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+      delete: (id: string) =>
+        request<{ ok: boolean }>(`/chat/threads/${id}`, { method: "DELETE" }),
+    },
+    messages: {
+      list: (threadId: string, limit?: number, offset?: number) =>
+        request<ChatMessage[]>(`/chat/threads/${threadId}/messages${qs({ limit, offset })}`),
+      create: (threadId: string, data: { role: ChatMessageRole; content: string; toolName?: string; toolCallId?: string; metadata?: Record<string, unknown> }) =>
+        request<ChatMessage>(`/chat/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify(data) }),
+    },
   },
 
   /* ─── Knowledge ──────────────────────────────────────── */

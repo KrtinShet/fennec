@@ -225,6 +225,31 @@ export interface ExecutionStatus {
   startedAt?: string;
 }
 
+/* ─── Chat ──────────────────────────────────────────────── */
+
+export type ChatMessageRole = "user" | "assistant" | "system" | "tool_use" | "tool_result";
+
+export interface ChatThread {
+  id: string;
+  projectId: string | null;
+  title: string;
+  claudeSessionId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  threadId: string;
+  role: ChatMessageRole;
+  content: string;
+  toolName: string | null;
+  toolCallId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
 /* ─── Constants ─────────────────────────────────────────── */
 
 export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
