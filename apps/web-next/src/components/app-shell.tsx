@@ -39,6 +39,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
+          {/* Disconnection banner */}
+          {!connected && (
+            <div className="flex items-center gap-2 bg-fennec-red-500/15 border-b border-fennec-red-500/20 px-5 py-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-fennec-red-400" />
+              <span className="text-[11px] text-fennec-red-300">
+                Daemon disconnected — real-time updates paused
+              </span>
+            </div>
+          )}
+
           {/* Content */}
           <div className="flex-1 overflow-auto bg-charcoal-400">
             {children}
