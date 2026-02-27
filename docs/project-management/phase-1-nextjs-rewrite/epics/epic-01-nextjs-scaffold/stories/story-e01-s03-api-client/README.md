@@ -31,3 +31,10 @@ Create the API client layer and real-time event hooks for communicating with the
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `apps/web-next/src/lib/api.ts`, `apps/web-next/src/lib/queries.ts`, `apps/web-next/src/hooks/use-daemon-events.ts`, `apps/web-next/src/hooks/use-polling.ts`, `apps/web-next/src/providers/query-provider.tsx`
+- Build: `pnpm build --filter @fennec/web-next` (0 errors)
+- Commit: 5cfdfd7
+- Acceptance: all criteria verified

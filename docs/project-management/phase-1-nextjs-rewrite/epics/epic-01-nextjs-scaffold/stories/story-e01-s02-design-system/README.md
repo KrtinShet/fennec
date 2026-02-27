@@ -31,3 +31,10 @@ Port the design system and UI primitives from the current Vite app to Next.js.
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `apps/web-next/src/components/ui/index.tsx`, `apps/web-next/src/app/globals.css`
+- Build: `pnpm build --filter @fennec/web-next` (0 errors)
+- Commit: ac54ce9
+- Acceptance: all criteria verified

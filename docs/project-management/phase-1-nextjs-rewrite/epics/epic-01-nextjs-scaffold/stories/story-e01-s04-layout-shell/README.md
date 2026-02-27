@@ -34,3 +34,10 @@ Build the three-column layout shell with sidebar navigation, breadcrumbs, and co
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `apps/web-next/src/app/layout.tsx`, `apps/web-next/src/components/layout/sidebar.tsx`, `apps/web-next/src/components/layout/breadcrumbs.tsx`, `apps/web-next/src/components/layout/command-bar.tsx`, `apps/web-next/src/components/layout/status-bar.tsx`
+- Build: `pnpm build --filter @fennec/web-next` (0 errors)
+- Commit: 3f62cfd
+- Acceptance: all criteria verified

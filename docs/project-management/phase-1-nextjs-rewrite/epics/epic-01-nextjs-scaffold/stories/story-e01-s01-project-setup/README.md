@@ -32,3 +32,10 @@ Create the Next.js 15 app in `apps/web-next/` integrated with the pnpm/Turborepo
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `apps/web-next/package.json`, `apps/web-next/next.config.ts`, `apps/web-next/tsconfig.json`, `apps/web-next/src/app/layout.tsx`, `apps/web-next/src/app/globals.css`
+- Build: `pnpm build --filter @fennec/web-next` (0 errors)
+- Commit: 7ce5359
+- Acceptance: all criteria verified

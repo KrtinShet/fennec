@@ -30,3 +30,10 @@ Add `chat_threads` and `chat_messages` tables to the PostgreSQL schema via Drizz
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `packages/db/src/schema.ts`, `packages/db/src/index.ts`
+- Build: `pnpm build --filter @fennec/db` (0 errors)
+- Commit: f65c095
+- Acceptance: all criteria verified

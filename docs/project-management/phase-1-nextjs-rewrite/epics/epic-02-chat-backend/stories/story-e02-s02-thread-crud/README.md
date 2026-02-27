@@ -30,3 +30,11 @@ Add REST routes for chat thread and message CRUD to the Hono daemon.
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `apps/daemon/src/stores/chat-store.ts`, `apps/daemon/src/routes/chat.ts`, `apps/daemon/src/server.ts`
+- Build: `pnpm build --filter @fennec/daemon` (0 errors)
+- Tests: `pnpm test --filter @fennec/daemon` (234 passing)
+- Commit: 85bc187
+- Acceptance: all criteria verified
