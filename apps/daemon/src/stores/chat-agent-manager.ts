@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { parseLine, type ParsedMessage } from "@fennec/plugin-agent-claude-code";
 import type { ActivityState } from "@fennec/core";
+import type { AgentRegistry } from "../executor/task-executor.js";
 import type { ChatStore, ChatThreadMode } from "../routes/chat.js";
 import { getDepthPrompt, type ComplexityLevel } from "../classifier.js";
 
@@ -80,6 +81,7 @@ export class ChatAgentManager {
   constructor(
     private chatStore: ChatStore,
     config?: ChatAgentManagerConfig,
+    private agentRegistry?: AgentRegistry,
   ) {
     this.cliBin = config?.cliBin ?? "claude";
     this.extraArgs = config?.extraArgs ?? [];
@@ -230,6 +232,9 @@ export class ChatAgentManager {
     };
 
     this.sessions.set(threadId, session);
+
+    // Register with global agent registry for /api/agents visibility
+    this.agentRegistry?.register({ sessionId, pid: proc.pid });
 
     // Stream stdout — parse JSONL and emit SSE events
     proc.stdout?.on("data", (chunk: Buffer) => {
@@ -571,6 +576,7 @@ export class ChatAgentManager {
     const session = this.sessions.get(threadId);
     if (!session) return;
 
+    this.agentRegistry?.unregister(session.sessionId);
     session.emitter.removeAllListeners();
     this.sessions.delete(threadId);
   }

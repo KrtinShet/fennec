@@ -4,7 +4,7 @@ import type { ToolDefinition } from "../types.js";
 export const executeTask: ToolDefinition = {
   name: "fennec_execute_task",
   description:
-    "Trigger execution of a task by spawning an agent to work on it. Returns execution result or status. Will return a 409 error if the task is already being executed.",
+    "Trigger execution of a task by spawning an agent to work on it. Returns immediately with status and stream URLs (non-blocking). Use the statusUrl to poll progress or streamUrl for real-time SSE output. Will return a 409 error if the task is already being executed.",
   inputSchema: {
     taskId: z.string().describe("ID of the task to execute"),
   },

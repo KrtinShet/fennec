@@ -168,7 +168,7 @@ describe("TaskExecutor", () => {
       expect(deps.workspacePlugin.create).toHaveBeenCalledWith({
         repoPath: "/tmp/test-repo",
         taskId: "task-001",
-        baseBranch: "main",
+        baseBranch: expect.any(String),
       });
     });
 

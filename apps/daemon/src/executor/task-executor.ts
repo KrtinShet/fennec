@@ -7,9 +7,11 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { EventEmitter } from "node:events";
 import type {
   EventBus,
   AgentPlugin,
+  AgentSession,
   WorkspacePlugin,
   ScmPlugin,
   WorkspaceHandle,
@@ -88,6 +90,8 @@ export interface ExecutionStatus {
   workspace?: WorkspaceHandle;
   /** @internal */
   abort?: AbortController;
+  /** @internal EventEmitter for SSE streaming — emits "output", "stage", "done", "fail" */
+  emitter?: EventEmitter;
 }
 
 // --- Store interfaces (minimal surface needed by executor) ---
@@ -153,6 +157,10 @@ export interface TaskExecutor {
   cancel(taskId: string): Promise<void>;
   getStatus(taskId: string): ExecutionStatus | undefined;
   activeCount(): number;
+  /** Send a message to the running agent for a task. Requires interactive spawn. */
+  sendToAgent(taskId: string, message: string): Promise<void>;
+  /** Get the per-execution EventEmitter for SSE streaming. */
+  getEmitter(taskId: string): EventEmitter | undefined;
 }
 
 export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
@@ -176,6 +184,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     const status = executions.get(taskId);
     if (status) {
       status.stage = stage;
+      status.emitter?.emit("stage", stage);
     }
     void eventBus.emit("task.executing", { taskId, stage });
   }
@@ -345,6 +354,13 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     });
   }
 
+  // Duck-typed extended plugin interface (avoids modifying core types.ts)
+  type InteractivePlugin = AgentPlugin & {
+    spawnInteractive?: (session: AgentSession) => Promise<AgentHandle>;
+    onEvent?: (sessionId: string, callback: (msg: unknown) => void) => () => void;
+    closeStdin?: (handle: AgentHandle) => void;
+  };
+
   /** Run agent in worktree: spawn, monitor, collect output. Returns parsed output on success. */
   async function runAgent(
     taskId: string,
@@ -358,29 +374,50 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     const sessionId = execStatus.attempt === 1
       ? taskId
       : `${taskId}-retry-${execStatus.attempt}`;
-    const handle = await agentPlugin.spawn({
+
+    const session: AgentSession = {
       sessionId,
       taskId,
       workspacePath: worktreePath,
       context: contextPrompt,
       rules: rules?.join("\n"),
-    });
+    };
+
+    // Use interactive spawn if available (keeps stdin open for send())
+    const ext = agentPlugin as InteractivePlugin;
+    const handle = ext.spawnInteractive
+      ? await ext.spawnInteractive(session)
+      : await agentPlugin.spawn(session);
+
     execStatus.handle = handle;
     agentRegistry?.register(handle);
 
-    void eventBus.emit("agent.spawned", {
-      session: {
-        sessionId,
-        taskId,
-        workspacePath: worktreePath,
-        context: contextPrompt,
-        rules: rules?.join("\n"),
-      },
-      handle,
-    });
+    // Subscribe to real-time agent output for streaming
+    let unsubscribe: (() => void) | undefined;
+    if (ext.onEvent) {
+      unsubscribe = ext.onEvent(sessionId, (msg: unknown) => {
+        // Bridge to EventBus for WebSocket/dashboard consumers
+        void eventBus.emit("agent.message", {
+          handle,
+          message: typeof msg === "string" ? msg : JSON.stringify(msg),
+        });
+        // Bridge to per-task emitter for SSE streaming
+        execStatus.emitter?.emit("output", msg);
+      });
+    }
+
+    void eventBus.emit("agent.spawned", { session, handle });
 
     setStage(taskId, "running");
-    await waitForAgent(handle, taskId, signal);
+
+    try {
+      await waitForAgent(handle, taskId, signal);
+    } finally {
+      // Clean up event subscription
+      unsubscribe?.();
+      // Close stdin if we used interactive spawn
+      ext.closeStdin?.(handle);
+    }
 
     const rawOutput = await collectAgentOutput(handle);
     return parseAgentOutput(rawOutput);
@@ -473,12 +510,14 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
       const startedAt = Date.now();
       const abortController = new AbortController();
+      const emitter = new EventEmitter();
       const status: ExecutionStatus = {
         taskId,
         stage: "queued",
         startedAt,
         attempt: 1,
         abort: abortController,
+        emitter,
       };
       executions.set(taskId, status);
 
@@ -603,6 +642,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
           void eventBus.emit("task.failed", result);
 
+          // Signal SSE subscribers
+          emitter.emit("fail", result);
+          emitter.removeAllListeners();
+
           // Cleanup workspace on final failure
           if (workspace) {
             try {
@@ -662,6 +705,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         void eventBus.emit("task.completed", result);
         void eventBus.emit("agent.completed", { handle: status.handle!, taskId });
 
+        // Signal SSE subscribers that execution is complete
+        emitter.emit("done", result);
+        emitter.removeAllListeners();
+
         return result;
       } catch (err) {
         const duration = Date.now() - startedAt;
@@ -679,6 +726,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         };
 
         void eventBus.emit("task.failed", result);
+
+        // Signal SSE subscribers that execution failed
+        emitter.emit("fail", result);
+        emitter.removeAllListeners();
 
         // Try to update task status
         try {
@@ -741,14 +792,17 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // Best-effort
       }
 
-      void eventBus.emit("task.failed", {
+      const cancelResult = {
         taskId,
-        status: "failed",
+        status: "failed" as const,
         filesChanged: [],
         cost: { inputTokens: 0, outputTokens: 0, totalUsd: 0 },
         duration: Date.now() - status.startedAt,
         error: "Cancelled by user",
-      });
+      };
+      void eventBus.emit("task.failed", cancelResult);
+      status.emitter?.emit("fail", cancelResult);
+      status.emitter?.removeAllListeners();
     },
 
     getStatus(taskId: string): ExecutionStatus | undefined {
@@ -757,6 +811,18 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
     activeCount(): number {
       return executions.size;
+    },
+
+    async sendToAgent(taskId: string, message: string): Promise<void> {
+      const status = executions.get(taskId);
+      if (!status?.handle) {
+        throw new Error(`No active agent for task ${taskId}`);
+      }
+      await agentPlugin.send(status.handle, message);
+    },
+
+    getEmitter(taskId: string): EventEmitter | undefined {
+      return executions.get(taskId)?.emitter;
     },
   };
 

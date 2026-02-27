@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { importTasks, type ImportTaskStore } from "../import/index.js";
 import type { TaskExecutor } from "../executor/task-executor.js";
 
@@ -80,8 +81,9 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
     return c.json(task);
   });
 
-  // POST /api/tasks/:id/execute — trigger task execution
+  // Task execution endpoints — fire-and-forget with streaming
   if (taskExecutor) {
+    // POST /api/tasks/:id/execute — trigger task execution (non-blocking)
     app.post("/api/tasks/:id/execute", async (c) => {
       const taskId = c.req.param("id");
       const task = await store.getTask(taskId);
@@ -95,15 +97,21 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
         return c.json({ error: "Task is already being executed", status: existing }, 409);
       }
 
-      try {
-        const result = await taskExecutor.execute(taskId);
-        return c.json(result);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        return c.json({ error: message }, 500);
-      }
+      // Fire-and-forget — execution continues in background
+      void taskExecutor.execute(taskId).catch(() => {
+        // Errors are emitted as task.failed events and on the per-task emitter
+      });
+
+      // Return immediately with status/stream URLs
+      return c.json({
+        taskId,
+        status: "queued",
+        statusUrl: `/api/tasks/${taskId}/execute/status`,
+        streamUrl: `/api/tasks/${taskId}/execute/stream`,
+      }, 202);
     });
 
+    // DELETE /api/tasks/:id/execute — cancel execution
     app.delete("/api/tasks/:id/execute", async (c) => {
       const taskId = c.req.param("id");
       const status = taskExecutor.getStatus(taskId);
@@ -120,13 +128,126 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
       }
     });
 
-    app.get("/api/tasks/:id/execute/status", async (c) => {
+    // GET /api/tasks/:id/execute/status — poll execution status
+    app.get("/api/tasks/:id/execute/status", (c) => {
       const taskId = c.req.param("id");
       const status = taskExecutor.getStatus(taskId);
       if (!status) {
         return c.json({ error: "No active execution for this task" }, 404);
       }
-      return c.json(status);
+      return c.json({
+        taskId: status.taskId,
+        stage: status.stage,
+        startedAt: status.startedAt,
+        attempt: status.attempt,
+        handle: status.handle,
+      });
+    });
+
+    // GET /api/tasks/:id/execute/stream — SSE stream of agent output
+    app.get("/api/tasks/:id/execute/stream", async (c) => {
+      const taskId = c.req.param("id");
+      const status = taskExecutor.getStatus(taskId);
+      if (!status) {
+        return c.json({ error: "No active execution for this task" }, 404);
+      }
+
+      const maybeEmitter = taskExecutor.getEmitter(taskId);
+      if (!maybeEmitter) {
+        return c.json({ error: "No event emitter for this execution" }, 404);
+      }
+      // Local const narrowed past the null check for use in closures
+      const emitter = maybeEmitter;
+
+      return streamSSE(c, async (stream) => {
+        let closed = false;
+
+        // Send current status
+        void stream.writeSSE({
+          event: "stage",
+          data: JSON.stringify({ stage: status.stage, attempt: status.attempt }),
+        });
+
+        await new Promise<void>((resolve) => {
+          const onOutput = (msg: unknown) => {
+            if (closed) return;
+            void stream.writeSSE({
+              event: "agent_output",
+              data: JSON.stringify(msg),
+            });
+          };
+
+          const onStage = (stage: string) => {
+            if (closed) return;
+            void stream.writeSSE({
+              event: "stage",
+              data: JSON.stringify({ stage }),
+            });
+          };
+
+          const onDone = (result: unknown) => {
+            if (closed) return;
+            closed = true;
+            void stream.writeSSE({
+              event: "done",
+              data: JSON.stringify(result),
+            });
+            cleanup();
+            resolve();
+          };
+
+          const onError = (error: unknown) => {
+            if (closed) return;
+            closed = true;
+            void stream.writeSSE({
+              event: "error",
+              data: JSON.stringify(error),
+            });
+            cleanup();
+            resolve();
+          };
+
+          function cleanup() {
+            emitter.off("output", onOutput);
+            emitter.off("stage", onStage);
+            emitter.off("done", onDone);
+            emitter.off("fail", onError);
+          }
+
+          emitter.on("output", onOutput);
+          emitter.on("stage", onStage);
+          emitter.on("done", onDone);
+          emitter.on("fail", onError);
+
+          stream.onAbort(() => {
+            closed = true;
+            cleanup();
+            resolve();
+          });
+        });
+      });
+    });
+
+    // POST /api/tasks/:id/execute/send — send message to running agent
+    app.post("/api/tasks/:id/execute/send", async (c) => {
+      const taskId = c.req.param("id");
+      const execStatus = taskExecutor.getStatus(taskId);
+      if (!execStatus?.handle) {
+        return c.json({ error: "No active agent for this task" }, 404);
+      }
+
+      const body = await c.req.json<{ message?: string }>();
+      if (!body.message || typeof body.message !== "string") {
+        return c.json({ error: "message is required" }, 400);
+      }
+
+      try {
+        await taskExecutor.sendToAgent(taskId, body.message);
+        return c.json({ ok: true });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return c.json({ error: message }, 500);
+      }
     });
   }
 

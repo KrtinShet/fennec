@@ -50,6 +50,9 @@ function makeExecutor(overrides?: Partial<TaskExecutor>): TaskExecutor {
     execute: vi.fn().mockResolvedValue({ success: true }),
     cancel: vi.fn().mockResolvedValue(undefined),
     getStatus: vi.fn().mockReturnValue(null),
+    activeCount: vi.fn().mockReturnValue(0),
+    sendToAgent: vi.fn().mockResolvedValue(undefined),
+    getEmitter: vi.fn().mockReturnValue(undefined),
     ...overrides,
   } as unknown as TaskExecutor;
 }
@@ -164,13 +167,17 @@ describe("taskRoutes", () => {
   });
 
   describe("POST /api/tasks/:id/execute", () => {
-    it("executes task", async () => {
+    it("executes task and returns 202 with status URLs", async () => {
       const store = makeStore();
       const executor = makeExecutor();
       const app = taskRoutes(store, executor);
       const res = await app.request("/api/tasks/t1/execute", { method: "POST" });
-      expect(res.status).toBe(200);
-      expect(executor.execute).toHaveBeenCalledWith("t1");
+      expect(res.status).toBe(202);
+      const body = await res.json();
+      expect(body.taskId).toBe("t1");
+      expect(body.status).toBe("queued");
+      expect(body.statusUrl).toBe("/api/tasks/t1/execute/status");
+      expect(body.streamUrl).toBe("/api/tasks/t1/execute/stream");
     });
 
     it("returns 404 if task not found", async () => {
@@ -189,14 +196,16 @@ describe("taskRoutes", () => {
       expect(res.status).toBe(409);
     });
 
-    it("returns 500 on execution error", async () => {
+    it("returns 202 even if execute will fail (fire-and-forget)", async () => {
       const store = makeStore();
       const executor = makeExecutor({ execute: vi.fn().mockRejectedValue(new Error("agent crashed")) });
       const app = taskRoutes(store, executor);
       const res = await app.request("/api/tasks/t1/execute", { method: "POST" });
-      expect(res.status).toBe(500);
+      // Fire-and-forget: always returns 202 immediately; errors go through emitter/EventBus
+      expect(res.status).toBe(202);
       const body = await res.json();
-      expect(body.error).toBe("agent crashed");
+      expect(body.taskId).toBe("t1");
+      expect(body.status).toBe("queued");
     });
   });
 
@@ -222,12 +231,22 @@ describe("taskRoutes", () => {
   describe("GET /api/tasks/:id/execute/status", () => {
     it("returns execution status", async () => {
       const store = makeStore();
-      const executor = makeExecutor({ getStatus: vi.fn().mockReturnValue({ status: "running", progress: 50 }) });
+      const executor = makeExecutor({
+        getStatus: vi.fn().mockReturnValue({
+          taskId: "t1",
+          stage: "running",
+          startedAt: 1700000000000,
+          attempt: 1,
+          handle: { sessionId: "t1", pid: 12345 },
+        }),
+      });
       const app = taskRoutes(store, executor);
       const res = await app.request("/api/tasks/t1/execute/status");
       expect(res.status).toBe(200);
       const body = await res.json();
-      expect(body.status).toBe("running");
+      expect(body.taskId).toBe("t1");
+      expect(body.stage).toBe("running");
+      expect(body.attempt).toBe(1);
     });
 
     it("returns 404 if no active execution", async () => {

@@ -214,8 +214,11 @@ export async function createDaemon(
   if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore, proposalStore));
   if (proposalStore) app.route("", proposalRoutes(proposalStore));
   if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
-  // Chat routes with optional agent bridge
-  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore) : undefined;
+  // Chat routes with optional agent bridge — pass agent registry for unified /api/agents visibility
+  const chatAgentRegistry = agentManager && "register" in agentManager
+    ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
+    : undefined;
+  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore, undefined, chatAgentRegistry) : undefined;
   if (chatStore) app.route("", chatRoutes(chatStore, chatAgentManager));
 
   // Auto-remediation engine — listens for ci.failed and review.commented

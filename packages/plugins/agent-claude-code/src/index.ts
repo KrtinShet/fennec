@@ -59,6 +59,13 @@ export type ClaudeCodePlugin = AgentPlugin & {
    * Returns an unsubscribe function.
    */
   onEvent(sessionId: string, callback: (msg: ParsedMessage) => void): () => void;
+  /**
+   * Spawn with stdin kept open for multi-turn interaction via send().
+   * Call closeStdin() when done to let the process exit.
+   */
+  spawnInteractive(session: AgentSession): Promise<AgentHandle>;
+  /** Explicitly close stdin for a session (signals "no more input"). */
+  closeStdin(handle: AgentHandle): void;
 };
 
 // --- Clean env builder ---
@@ -99,6 +106,93 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
     }
   }
 
+  // Shared spawn logic — closeStdinAfterPrompt controls single-turn vs interactive
+  function doSpawn(session: AgentSession, closeStdinAfterPrompt: boolean): AgentHandle {
+    const args: string[] = [
+      "--print",
+      "--output-format", "stream-json",
+      "--input-format", "stream-json",
+      "--verbose",
+      "--include-partial-messages",
+      "--dangerously-skip-permissions",
+      ...extraArgs,
+    ];
+
+    const proc = cpSpawn(cliBin, args, {
+      cwd: session.workspacePath,
+      stdio: ["pipe", "pipe", "pipe"],
+      env: buildCleanEnv(),
+    });
+
+    const state: ProcessState = {
+      proc,
+      sessionId: session.sessionId,
+      lastOutputAt: Date.now(),
+      exited: false,
+      exitCode: null,
+      buffer: "",
+      messages: [],
+      emitter: new EventEmitter(),
+    };
+
+    processes.set(session.sessionId, state);
+
+    // Send initial prompt via stdin (required for --input-format stream-json)
+    const initMsg = JSON.stringify({
+      type: "user",
+      message: { role: "user", content: session.context },
+    });
+    proc.stdin?.write(initMsg + "\n");
+
+    if (closeStdinAfterPrompt) {
+      // Single-turn: close stdin so the process exits after responding.
+      proc.stdin?.end();
+    }
+    // Interactive: stdin stays open for send() calls. Call closeStdin() when done.
+
+    // Stream stdout — parse NDJSON
+    proc.stdout?.on("data", (chunk: Buffer) => {
+      state.lastOutputAt = Date.now();
+      state.buffer += chunk.toString();
+      processBuffer(state);
+    });
+
+    // Stream stderr — treat as system messages
+    proc.stderr?.on("data", (chunk: Buffer) => {
+      state.lastOutputAt = Date.now();
+      const text = chunk.toString().trim();
+      if (text) {
+        const msg: ParsedMessage = { type: "system", content: text, raw: text };
+        state.messages.push(msg);
+        state.emitter.emit("message", msg);
+      }
+    });
+
+    proc.on("exit", (code) => {
+      state.exited = true;
+      state.exitCode = code;
+      // Flush remaining buffer
+      if (state.buffer.trim()) {
+        state.buffer += "\n";
+        processBuffer(state);
+      }
+    });
+
+    proc.on("error", (err) => {
+      state.exited = true;
+      state.exitCode = -1;
+      const msg: ParsedMessage = {
+        type: "system",
+        content: `Process error: ${err.message}`,
+        raw: err.message,
+      };
+      state.messages.push(msg);
+      state.emitter.emit("message", msg);
+    });
+
+    return { sessionId: session.sessionId, pid: proc.pid };
+  }
+
   const plugin: ClaudeCodePlugin = {
     getMessages(sessionId: string): ParsedMessage[] {
       const state = processes.get(sessionId);
@@ -115,87 +209,18 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
     },
 
     async spawn(session: AgentSession): Promise<AgentHandle> {
-      const args: string[] = [
-        "--print",
-        "--output-format", "stream-json",
-        "--input-format", "stream-json",
-        "--verbose",
-        "--include-partial-messages",
-        "--dangerously-skip-permissions",
-        ...extraArgs,
-      ];
+      return doSpawn(session, true);
+    },
 
-      const proc = cpSpawn(cliBin, args, {
-        cwd: session.workspacePath,
-        stdio: ["pipe", "pipe", "pipe"],
-        env: buildCleanEnv(),
-      });
+    async spawnInteractive(session: AgentSession): Promise<AgentHandle> {
+      return doSpawn(session, false);
+    },
 
-      const state: ProcessState = {
-        proc,
-        sessionId: session.sessionId,
-        lastOutputAt: Date.now(),
-        exited: false,
-        exitCode: null,
-        buffer: "",
-        messages: [],
-        emitter: new EventEmitter(),
-      };
-
-      processes.set(session.sessionId, state);
-
-      // Send initial prompt via stdin (required for --input-format stream-json)
-      const initMsg = JSON.stringify({
-        type: "user",
-        message: { role: "user", content: session.context },
-      });
-      proc.stdin?.write(initMsg + "\n");
-
-      // Close stdin — single-turn execution. The process will finish the
-      // current turn and exit. For multi-turn, use send() before closing.
-      proc.stdin?.end();
-
-      // Stream stdout — parse NDJSON
-      proc.stdout?.on("data", (chunk: Buffer) => {
-        state.lastOutputAt = Date.now();
-        state.buffer += chunk.toString();
-        processBuffer(state);
-      });
-
-      // Stream stderr — treat as system messages
-      proc.stderr?.on("data", (chunk: Buffer) => {
-        state.lastOutputAt = Date.now();
-        const text = chunk.toString().trim();
-        if (text) {
-          const msg: ParsedMessage = { type: "system", content: text, raw: text };
-          state.messages.push(msg);
-          state.emitter.emit("message", msg);
-        }
-      });
-
-      proc.on("exit", (code) => {
-        state.exited = true;
-        state.exitCode = code;
-        // Flush remaining buffer
-        if (state.buffer.trim()) {
-          state.buffer += "\n";
-          processBuffer(state);
-        }
-      });
-
-      proc.on("error", (err) => {
-        state.exited = true;
-        state.exitCode = -1;
-        const msg: ParsedMessage = {
-          type: "system",
-          content: `Process error: ${err.message}`,
-          raw: err.message,
-        };
-        state.messages.push(msg);
-        state.emitter.emit("message", msg);
-      });
-
-      return { sessionId: session.sessionId, pid: proc.pid };
+    closeStdin(handle: AgentHandle): void {
+      const state = processes.get(handle.sessionId);
+      if (state && !state.exited && state.proc.stdin?.writable) {
+        state.proc.stdin.end();
+      }
     },
 
     async send(handle: AgentHandle, message: string): Promise<void> {
