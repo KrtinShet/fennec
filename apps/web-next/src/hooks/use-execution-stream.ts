@@ -135,6 +135,12 @@ export function useExecutionStream(taskId: string | null): UseExecutionStreamRet
               break;
             }
 
+            // Consolidated assistant message after text_delta stream — skip (duplicate)
+            if (msgType === "assistant" && accumulatingRef.current) {
+              accumulatingRef.current = false;
+              break;
+            }
+
             // Non-delta messages break the accumulation
             accumulatingRef.current = false;
 

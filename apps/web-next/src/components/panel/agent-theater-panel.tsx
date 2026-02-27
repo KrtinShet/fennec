@@ -1,13 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { api } from "@/lib/api";
 import { useAgents } from "@/hooks/use-queries";
 import { useExecutionStream } from "@/hooks/use-execution-stream";
 import { useDaemonEvents } from "@/hooks/use-daemon-events";
 import { usePanelState } from "@/hooks/use-panel";
-import { Button, Badge, CollapsibleBlock, StatusDot } from "@/components/ui";
+import { Button, Badge, StatusDot } from "@/components/ui";
+import { ToolCallCard } from "@/components/chat/tools/tool-call-card";
+import { CodeBlock } from "@/components/chat/code-block";
 import type { DaemonEvent, ExecutionStage, ParsedMessage } from "@/lib/types";
 
 /* ─── Helpers ─────────────────────────────────────────────── */
@@ -63,7 +67,164 @@ const STAGE_COLORS: Record<string, string> = {
   failed: "bg-fennec-red-500/20 text-fennec-red-300",
 };
 
-/* ─── EventBus fallback types (for sessionId-only mode) ── */
+/* ─── Markdown for assistant messages ─────────────────────── */
+
+function AssistantMarkdown({ content }: { content: string }) {
+  return (
+    <div className="chat-markdown text-[13px] leading-relaxed text-cream-200">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          code({ className, children, ref: _ref, ...props }: ComponentPropsWithoutRef<"code"> & { ref?: unknown }) {
+            const match = /language-(\w+)/.exec(className ?? "");
+            const lang = match?.[1] ?? "";
+            const codeStr = String(children).replace(/\n$/, "");
+            if (!match) {
+              return (
+                <code className="rounded bg-charcoal-500 px-1.5 py-0.5 text-xs font-mono text-teal-300" {...props}>
+                  {children}
+                </code>
+              );
+            }
+            return <CodeBlock code={codeStr} language={lang} />;
+          },
+          pre({ children }) {
+            return <>{children}</>;
+          },
+          a({ href, children }) {
+            return (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="text-teal-400 underline decoration-teal-400/30 hover:decoration-teal-400/60 transition-colors">
+                {children}
+              </a>
+            );
+          },
+          ul({ children }) {
+            return <ul className="my-1 list-disc pl-4 space-y-0.5">{children}</ul>;
+          },
+          ol({ children }) {
+            return <ol className="my-1 list-decimal pl-4 space-y-0.5">{children}</ol>;
+          },
+          h1({ children }) {
+            return <h1 className="mt-3 mb-1 text-base font-bold text-cream-100">{children}</h1>;
+          },
+          h2({ children }) {
+            return <h2 className="mt-2 mb-1 text-sm font-semibold text-cream-100">{children}</h2>;
+          },
+          h3({ children }) {
+            return <h3 className="mt-2 mb-0.5 text-sm font-semibold text-cream-200">{children}</h3>;
+          },
+          blockquote({ children }) {
+            return <blockquote className="my-1 border-l-2 border-teal-500/40 pl-3 text-cream-400 italic">{children}</blockquote>;
+          },
+          p({ children }) {
+            return <p className="my-1">{children}</p>;
+          },
+          hr() {
+            return <hr className="my-2 border-charcoal-50/20" />;
+          },
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+/* ─── Tool call rendering ─────────────────────────────────── */
+
+function ToolUseCard({ msg, isLast }: { msg: ParsedMessage; isLast: boolean }) {
+  const toolName = msg.toolName ?? "Tool";
+  const input = msg.toolInput ?? {};
+  const lowerName = toolName.toLowerCase();
+
+  // Build summary line like Claude Code does
+  let summary: React.ReactNode;
+  if (lowerName === "bash" || lowerName === "execute_command") {
+    const cmd = (input["command"] ?? msg.command ?? "") as string;
+    summary = <span className="font-mono truncate">$ {cmd}</span>;
+  } else if (lowerName === "read" || lowerName === "read_file") {
+    const path = (input["file_path"] ?? msg.filePath ?? "") as string;
+    summary = <span className="font-mono truncate">{path}</span>;
+  } else if (lowerName === "edit" || lowerName === "edit_file") {
+    const path = (input["file_path"] ?? msg.filePath ?? "") as string;
+    summary = <span className="font-mono truncate">{path}</span>;
+  } else if (lowerName === "write" || lowerName === "write_file" || lowerName === "create_file") {
+    const path = (input["file_path"] ?? msg.filePath ?? "") as string;
+    summary = <span className="font-mono truncate">{path}</span>;
+  } else if (lowerName === "glob" || lowerName === "grep" || lowerName === "search") {
+    const pattern = (input["pattern"] ?? input["query"] ?? "") as string;
+    summary = <span className="font-mono truncate">{pattern}</span>;
+  } else {
+    const keys = Object.keys(input);
+    const first = keys[0];
+    summary = first
+      ? <span className="font-mono truncate">{first}: {String(input[first]).slice(0, 60)}</span>
+      : <span className="text-cream-500/40">no input</span>;
+  }
+
+  // Icon based on tool type
+  let icon: React.ReactNode = null;
+  if (lowerName === "bash" || lowerName === "execute_command") {
+    icon = (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" />
+      </svg>
+    );
+  } else if (lowerName === "read" || lowerName === "read_file" || lowerName === "glob" || lowerName === "grep") {
+    icon = (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+    );
+  } else if (lowerName === "edit" || lowerName === "edit_file" || lowerName === "write" || lowerName === "write_file" || lowerName === "create_file") {
+    icon = (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+      </svg>
+    );
+  }
+
+  return (
+    <ToolCallCard
+      toolName={toolName}
+      summary={summary}
+      icon={icon}
+      defaultOpen={isLast}
+    >
+      {Object.keys(input).length > 0 && (
+        <pre className="max-h-60 overflow-auto bg-charcoal-500 p-3 text-xs font-mono text-cream-400 whitespace-pre-wrap">
+          {JSON.stringify(input, null, 2)}
+        </pre>
+      )}
+    </ToolCallCard>
+  );
+}
+
+function ToolResultCard({ msg }: { msg: ParsedMessage }) {
+  const content = msg.content;
+  if (!content || content.length < 3) return null;
+
+  const lines = content.split("\n");
+  const preview = lines.length > 3
+    ? `${lines.length} lines of output`
+    : content.slice(0, 80);
+
+  return (
+    <ToolCallCard
+      toolName="Result"
+      summary={<span className="text-cream-500/50 truncate">{preview}</span>}
+      defaultOpen={false}
+    >
+      <pre className="max-h-60 overflow-auto bg-charcoal-500 p-3 text-xs font-mono text-cream-400/70 whitespace-pre-wrap break-all">
+        {content}
+      </pre>
+    </ToolCallCard>
+  );
+}
+
+/* ─── EventBus fallback types (for sessionId-only mode) ───── */
 
 interface EventLogEntry {
   id: number;
@@ -78,144 +239,32 @@ let entryIdCounter = 0;
 function eventToLogEntry(event: DaemonEvent): EventLogEntry | null {
   const data = event.data;
   const type = event.event;
-
   switch (type) {
     case "task.executing":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: typeof data["stage"] === "string" ? data["stage"] : "Executing...",
-        ts: event.ts,
-        variant: "info",
-      };
+      return { id: ++entryIdCounter, type, message: typeof data["stage"] === "string" ? data["stage"] : "Executing...", ts: event.ts, variant: "info" };
     case "agent.spawned":
       return { id: ++entryIdCounter, type, message: "Agent spawned", ts: event.ts, variant: "info" };
     case "agent.stuck":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: typeof data["reason"] === "string" ? data["reason"] : "Agent appears stuck",
-        ts: event.ts,
-        variant: "warning",
-      };
+      return { id: ++entryIdCounter, type, message: typeof data["reason"] === "string" ? data["reason"] : "Agent appears stuck", ts: event.ts, variant: "warning" };
     case "task.retrying":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: `Retrying (attempt ${String(data["attempt"] ?? "?")})`,
-        ts: event.ts,
-        variant: "warning",
-      };
+      return { id: ++entryIdCounter, type, message: `Retrying (attempt ${String(data["attempt"] ?? "?")})`, ts: event.ts, variant: "warning" };
     case "agent.completed":
       return { id: ++entryIdCounter, type, message: "Agent completed", ts: event.ts, variant: "success" };
     case "task.completed":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: `Task completed${data["prUrl"] ? ` — PR: ${String(data["prUrl"])}` : ""}`,
-        ts: event.ts,
-        variant: "success",
-      };
+      return { id: ++entryIdCounter, type, message: `Task completed${data["prUrl"] ? ` — PR: ${String(data["prUrl"])}` : ""}`, ts: event.ts, variant: "success" };
     case "task.failed":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: typeof data["error"] === "string" ? data["error"] : "Task failed",
-        ts: event.ts,
-        variant: "error",
-      };
+      return { id: ++entryIdCounter, type, message: typeof data["error"] === "string" ? data["error"] : "Task failed", ts: event.ts, variant: "error" };
     default:
       return null;
   }
 }
 
 const LOG_VARIANT_STYLES: Record<EventLogEntry["variant"], string> = {
-  info: "text-cream-400",
-  warning: "text-yellow-400",
-  success: "text-teal-400",
-  error: "text-fennec-red-400",
+  info: "text-cream-400", warning: "text-yellow-400", success: "text-teal-400", error: "text-fennec-red-400",
 };
-
 const LOG_VARIANT_DOT: Record<EventLogEntry["variant"], string> = {
-  info: "bg-cream-500/40",
-  warning: "bg-yellow-400",
-  success: "bg-teal-400",
-  error: "bg-fennec-red-400",
+  info: "bg-cream-500/40", warning: "bg-yellow-400", success: "bg-teal-400", error: "bg-fennec-red-400",
 };
-
-/* ─── Message Renderers ───────────────────────────────────── */
-
-function AssistantMessage({ msg }: { msg: ParsedMessage }) {
-  return (
-    <div className="rounded-lg bg-charcoal-300/60 px-3 py-2.5">
-      <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-cream-200">
-        {msg.content}
-      </pre>
-    </div>
-  );
-}
-
-function ToolUseMessage({ msg }: { msg: ParsedMessage }) {
-  const preview = msg.filePath ?? msg.command ?? (msg.toolInput ? truncateInput(msg.toolInput) : "");
-
-  return (
-    <CollapsibleBlock
-      title={preview}
-      badge={
-        <span className="shrink-0 rounded-md bg-teal-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-teal-400">
-          {msg.toolName ?? "tool"}
-        </span>
-      }
-      defaultOpen={false}
-    >
-      {msg.toolInput && (
-        <pre className="whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-cream-500">
-          {JSON.stringify(msg.toolInput, null, 2)}
-        </pre>
-      )}
-    </CollapsibleBlock>
-  );
-}
-
-function ToolResultMessage({ msg }: { msg: ParsedMessage }) {
-  const content = msg.content;
-  if (!content) return null;
-
-  return (
-    <CollapsibleBlock
-      title="Result"
-      badge={
-        <span className="shrink-0 text-[9px] text-cream-500/40">
-          {content.length > 200 ? `${Math.ceil(content.length / 1000)}k chars` : ""}
-        </span>
-      }
-      defaultOpen={false}
-      className="border-charcoal-50/10"
-    >
-      <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-cream-500/70">
-        {content}
-      </pre>
-    </CollapsibleBlock>
-  );
-}
-
-function SystemMessage({ msg }: { msg: ParsedMessage }) {
-  return (
-    <div className="flex items-center gap-1.5 px-1 py-0.5">
-      <span className="h-1 w-1 shrink-0 rounded-full bg-cream-500/20" />
-      <span className="text-[10px] text-cream-500/40">{msg.content}</span>
-    </div>
-  );
-}
-
-function truncateInput(input: Record<string, unknown>): string {
-  const keys = Object.keys(input);
-  if (keys.length === 0) return "";
-  const first = keys[0]!;
-  const val = String(input[first] ?? "");
-  const trimmed = val.length > 60 ? val.slice(0, 60) + "..." : val;
-  return `${first}: ${trimmed}`;
-}
 
 /* ─── Streaming View ──────────────────────────────────────── */
 
@@ -238,26 +287,27 @@ function StreamingView({
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
+  // Group consecutive tool_use + tool_result into a tool group
+  const toolGroupCount = messages.filter((m) => m.type === "tool_use").length;
+
   return (
     <div className="flex flex-1 min-h-0 flex-col">
       {/* Stage Badge */}
       {stage && (
         <div className="mb-2 flex items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STAGE_COLORS[stage] ?? "bg-cream-500/20 text-cream-400"}`}
-          >
-            {!isDone && (
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
-            )}
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STAGE_COLORS[stage] ?? "bg-cream-500/20 text-cream-400"}`}>
+            {!isDone && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}
             {STAGE_LABELS[stage] ?? stage}
           </span>
           {isConnected && !isDone && (
             <span className="text-[9px] text-cream-500/30">streaming</span>
           )}
+          {toolGroupCount > 0 && (
+            <span className="text-[9px] text-cream-500/30">{toolGroupCount} tool calls</span>
+          )}
         </div>
       )}
 
-      {/* Stream Error */}
       {streamError && (
         <div className="mb-2 rounded-lg border border-fennec-red-500/20 bg-fennec-red-500/5 px-3 py-2 text-xs text-fennec-red-400">
           {streamError}
@@ -265,7 +315,7 @@ function StreamingView({
       )}
 
       {/* Messages */}
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-2">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-3">
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <span className="text-[11px] text-cream-500/30">
@@ -277,19 +327,27 @@ function StreamingView({
             {messages.map((msg, i) => {
               switch (msg.type) {
                 case "assistant":
-                  return <AssistantMessage key={i} msg={msg} />;
-                case "tool_use":
-                  return <ToolUseMessage key={i} msg={msg} />;
-                case "tool_result":
-                  return <ToolResultMessage key={i} msg={msg} />;
-                case "system":
-                  return <SystemMessage key={i} msg={msg} />;
-                default:
                   return (
-                    <div key={i} className="px-1 text-[10px] text-cream-500/40">
-                      {msg.content}
+                    <div key={i} className="rounded-lg bg-charcoal-300/50 px-3.5 py-2.5">
+                      <AssistantMarkdown content={msg.content} />
                     </div>
                   );
+                case "tool_use":
+                  return <ToolUseCard key={i} msg={msg} isLast={i === messages.length - 1} />;
+                case "tool_result":
+                  return <ToolResultCard key={i} msg={msg} />;
+                case "system":
+                  // Hide noisy init messages, show meaningful ones
+                  if (msg.content.startsWith("init:") || msg.content.startsWith("{")) return null;
+                  return (
+                    <div key={i} className="flex justify-center py-1">
+                      <span className="rounded-full bg-charcoal-300 px-3 py-0.5 text-[10px] text-cream-500/50">
+                        {msg.content}
+                      </span>
+                    </div>
+                  );
+                default:
+                  return null;
               }
             })}
             <div ref={scrollRef} />
@@ -321,13 +379,9 @@ function EventLogView({
         (typeof data["handle"] === "object" && data["handle"] !== null && (data["handle"] as Record<string, unknown>)["sessionId"] === sessionId) ||
         data["agentSessionId"] === sessionId;
       const matchesTask = agentTaskId && data["taskId"] === agentTaskId;
-
       if (!matchesSession && !matchesTask) return;
-
       const entry = eventToLogEntry(event);
-      if (entry) {
-        setEventLog((prev) => [...prev.slice(-99), entry]);
-      }
+      if (entry) setEventLog((prev) => [...prev.slice(-99), entry]);
     },
     [sessionId, agentTaskId],
   );
@@ -341,16 +395,9 @@ function EventLogView({
   return (
     <div className="flex flex-1 min-h-0 flex-col">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
-          Live Activity
-        </span>
+        <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">Live Activity</span>
         {eventLog.length > 0 && (
-          <button
-            onClick={() => setEventLog([])}
-            className="text-[10px] text-cream-500/40 hover:text-cream-500/60 transition-colors"
-          >
-            Clear
-          </button>
+          <button onClick={() => setEventLog([])} className="text-[10px] text-cream-500/40 hover:text-cream-500/60 transition-colors">Clear</button>
         )}
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-2">
@@ -363,11 +410,7 @@ function EventLogView({
             {eventLog.map((entry) => (
               <div key={entry.id} className="flex items-start gap-2 py-0.5">
                 <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${LOG_VARIANT_DOT[entry.variant]}`} />
-                <div className="min-w-0 flex-1">
-                  <span className={`text-[11px] font-mono ${LOG_VARIANT_STYLES[entry.variant]}`}>
-                    {entry.message}
-                  </span>
-                </div>
+                <span className={`flex-1 min-w-0 text-[11px] font-mono ${LOG_VARIANT_STYLES[entry.variant]}`}>{entry.message}</span>
                 <span className="shrink-0 text-[9px] font-mono text-cream-500/30 tabular-nums">
                   {new Date(entry.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                 </span>
@@ -396,7 +439,6 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState("");
 
-  // Use SSE stream when taskId is provided
   const { messages: streamMessages, stage, isDone, error: streamError, isConnected } =
     useExecutionStream(taskId ?? null);
 
@@ -407,7 +449,6 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
     [agents, sessionId],
   );
 
-  // Update elapsed time every second
   useEffect(() => {
     if (!agent?.startedAt) return;
     setElapsed(formatElapsed(agent.startedAt));
@@ -466,71 +507,42 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4 p-5">
+    <div className="flex h-full flex-col gap-3 p-5">
       {/* Header */}
-      <div>
-        <h3 className="text-sm font-semibold text-cream-100">Agent Theater</h3>
-        <span className="text-[10px] text-cream-500 font-mono">
-          {sessionId ? `Session: ${truncateId(sessionId)}` : `Task: ${truncateId(taskId!)}`}
-        </span>
-      </div>
-
-      {/* Agent Metadata */}
-      <div className="rounded-lg border border-charcoal-50/30 bg-charcoal-300 p-3">
-        <div className="flex items-center gap-2 mb-3">
-          <StatusDot
-            status={isDone ? "default" : agentStatusToDot(agent?.status)}
-            pulse={!isDone && agent?.status === "running"}
-          />
-          <span className="text-xs font-medium text-cream-200">
-            {isDone ? "done" : (agent?.status ?? "unknown")}
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-sm font-semibold text-cream-100">Agent Theater</h3>
+          <span className="text-[10px] text-cream-500 font-mono">
+            {sessionId ? `Session: ${truncateId(sessionId)}` : `Task: ${truncateId(taskId!)}`}
           </span>
-          {agent?.pid && (
-            <Badge variant="muted" size="sm">PID {agent.pid}</Badge>
-          )}
-          {isConnected && (
-            <Badge variant="default" size="sm">SSE</Badge>
-          )}
         </div>
-
-        <div className="space-y-1.5 text-[11px]">
-          {(taskId ?? agent?.taskId) && (
-            <div className="flex items-center justify-between">
-              <span className="text-cream-500">Task</span>
-              <span className="font-mono text-cream-300">{truncateId(taskId ?? agent?.taskId ?? "")}</span>
-            </div>
-          )}
-          <div className="flex items-center justify-between">
-            <span className="text-cream-500">Elapsed</span>
-            <span className="font-mono text-cream-300">{elapsed || "--"}</span>
-          </div>
-          {sessionId && (
-            <div className="flex items-center justify-between">
-              <span className="text-cream-500">Session</span>
-              <span className="font-mono text-cream-300">{truncateId(sessionId, 12)}</span>
-            </div>
-          )}
+        <div className="flex items-center gap-2">
+          {isConnected && <Badge variant="default" size="sm">SSE</Badge>}
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => void handleKill()}
+            disabled={killing || isDone}
+          >
+            {killing ? "Killing..." : isDone ? "Done" : "Kill"}
+          </Button>
         </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center gap-2">
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => void handleKill()}
-          disabled={killing || isDone}
-        >
-          {killing ? "Killing..." : isDone ? "Done" : "Kill Agent"}
-        </Button>
+      {/* Compact agent info */}
+      <div className="flex items-center gap-3 rounded-lg border border-charcoal-50/20 bg-charcoal-300 px-3 py-2 text-[11px]">
+        <StatusDot
+          status={isDone ? "default" : agentStatusToDot(agent?.status)}
+          pulse={!isDone && agent?.status === "running"}
+        />
+        <span className="text-cream-300">{isDone ? "done" : (agent?.status ?? "running")}</span>
+        {agent?.pid && <span className="text-cream-500/40">PID {agent.pid}</span>}
+        <span className="ml-auto font-mono text-cream-500/40 tabular-nums">{elapsed || "--"}</span>
       </div>
 
-      {/* Error */}
-      {error && (
-        <p className="text-xs text-fennec-red-400">{error}</p>
-      )}
+      {error && <p className="text-xs text-fennec-red-400">{error}</p>}
 
-      {/* Main Content: Stream or EventLog */}
+      {/* Main Content */}
       {useStreamMode ? (
         <StreamingView
           messages={streamMessages}
@@ -540,10 +552,7 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
           isConnected={isConnected}
         />
       ) : (
-        <EventLogView
-          sessionId={sessionId!}
-          agentTaskId={agent?.taskId}
-        />
+        <EventLogView sessionId={sessionId!} agentTaskId={agent?.taskId} />
       )}
 
       {/* Message Input */}
