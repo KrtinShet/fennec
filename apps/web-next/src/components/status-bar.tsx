@@ -1,7 +1,8 @@
 "use client";
 
-import { useHealth, useAgents } from "@/hooks/use-queries";
+import { useHealth, useAgents, useTasks, useCostSummary } from "@/hooks/use-queries";
 import { StatusDot } from "@/components/ui/status-dot";
+import { formatUsd } from "@/lib/format";
 
 function formatUptimeSeconds(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
@@ -12,8 +13,13 @@ function formatUptimeSeconds(seconds: number): string {
 export function StatusBar({ connected }: { connected: boolean }) {
   const { data: health } = useHealth();
   const { data: agents } = useAgents();
+  const { data: tasks } = useTasks();
+  const { data: costSummary } = useCostSummary();
 
   const agentList = agents ?? [];
+  const pendingCount = (tasks ?? []).filter(
+    (t) => t.status === "open" || t.status === "assigned",
+  ).length;
 
   return (
     <div className="flex h-7 items-center gap-3 border-t border-charcoal-50/15 bg-charcoal-500 px-3 text-[11px]">
@@ -60,6 +66,32 @@ export function StatusBar({ connected }: { connected: boolean }) {
 
       <span className="h-3 w-px bg-charcoal-50/30" />
 
+      {/* Pending tasks */}
+      <span className="flex items-center gap-1.5 text-cream-500">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 11l3 3L22 4" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+        <span className="tabular-nums font-mono">
+          {pendingCount} pending
+        </span>
+      </span>
+
+      <span className="h-3 w-px bg-charcoal-50/30" />
+
+      {/* Total cost */}
+      <span className="flex items-center gap-1.5 text-cream-500">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+        <span className="tabular-nums font-mono">
+          {formatUsd(costSummary?.totalCost ?? 0)}
+        </span>
+      </span>
+
+      <span className="h-3 w-px bg-charcoal-50/30" />
+
       {/* Uptime */}
       {health && (
         <span className="text-cream-500/60 tabular-nums">
@@ -67,8 +99,13 @@ export function StatusBar({ connected }: { connected: boolean }) {
         </span>
       )}
 
-      {/* Version */}
-      <span className="ml-auto text-cream-500/40 font-mono">fennec v0.1.0</span>
+      {/* Right side: Cmd+K hint + version */}
+      <div className="ml-auto flex items-center gap-3">
+        <kbd className="flex items-center gap-0.5 rounded bg-charcoal-300 px-1.5 py-0.5 font-mono text-[10px] text-cream-500/60 border border-charcoal-50/20">
+          <span className="text-[10px]">&#8984;</span>K
+        </kbd>
+        <span className="text-cream-500/40 font-mono">fennec v0.1.0</span>
+      </div>
     </div>
   );
 }
