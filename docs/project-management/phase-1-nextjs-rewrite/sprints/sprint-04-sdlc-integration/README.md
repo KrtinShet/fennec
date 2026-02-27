@@ -1,6 +1,6 @@
 # Sprint 4 - SDLC Integration
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -20,12 +20,12 @@
 
 ## Exit Criteria
 
-- [ ] Ideas, proposals, and elaboration pages fully functional in Next.js
-- [ ] Decisions, activity, costs, and settings pages ported
-- [ ] Chat agent operates in planning mode by default (cannot create tasks)
-- [ ] User can switch to execution mode ("build this") to allow task creation
-- [ ] Chat can create ideas, proposals, tasks through conversation
-- [ ] Conductor classification routes simple requests to direct tasks, complex to full lifecycle
+- [x] Ideas, proposals, and elaboration pages fully functional in Next.js
+- [x] Decisions, activity, costs, and settings pages ported
+- [x] Chat agent operates in planning mode by default (cannot create tasks)
+- [x] User can switch to execution mode ("build this") to allow task creation
+- [x] Chat can create ideas, proposals, tasks through conversation
+- [x] Conductor classification routes simple requests to direct tasks, complex to full lifecycle
 
 ## Detailed Plan
 
