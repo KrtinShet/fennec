@@ -1,0 +1,370 @@
+/**
+ * ChatAgentManager — manages agent processes for chat threads.
+ *
+ * Spawns Claude Code CLI directly (rather than going through the agent plugin)
+ * so we have direct access to stdout for real-time SSE streaming.
+ * Uses the same CLI binary and args as the agent-claude-code plugin.
+ */
+
+import { spawn as cpSpawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { parseLine, type ParsedMessage } from "@fennec/plugin-agent-claude-code";
+import type { ActivityState } from "@fennec/core";
+import type { ChatStore } from "../routes/chat.js";
+
+// SSE event types emitted to the client
+export type ChatSSEEvent =
+  | { type: "text_delta"; content: string; raw?: unknown }
+  | { type: "tool_use_start"; toolName: string; toolCallId?: string; toolInput?: Record<string, unknown>; raw?: unknown }
+  | { type: "tool_result"; content: string; toolCallId?: string; raw?: unknown }
+  | { type: "status"; state: ActivityState }
+  | { type: "done"; sessionId: string }
+  | { type: "error"; message: string };
+
+interface ActiveSession {
+  threadId: string;
+  sessionId: string;
+  pid: number | undefined;
+  proc: ChildProcess;
+  emitter: EventEmitter;
+  buffer: string;
+  exited: boolean;
+  exitCode: number | null;
+  lastOutputAt: number;
+  assistantContent: string[]; // accumulate assistant text for final save
+}
+
+const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+const MAX_CONTEXT_MESSAGES = 50;
+const MAX_CONTEXT_CHARS = 32_000;
+
+export interface ChatAgentManagerConfig {
+  cliBin?: string;
+  extraArgs?: string[];
+}
+
+export class ChatAgentManager {
+  private sessions = new Map<string, ActiveSession>(); // threadId -> session
+  private cliBin: string;
+  private extraArgs: string[];
+
+  constructor(
+    private chatStore: ChatStore,
+    config?: ChatAgentManagerConfig,
+  ) {
+    this.cliBin = config?.cliBin ?? "claude";
+    this.extraArgs = config?.extraArgs ?? [];
+  }
+
+  /** Spawn an agent for a chat thread */
+  async spawn(
+    threadId: string,
+    opts: { workspacePath: string; claudeSessionId?: string | null },
+  ): Promise<{ sessionId: string }> {
+    // Check if there's already an active agent for this thread
+    const existing = this.sessions.get(threadId);
+    if (existing && !existing.exited) {
+      return { sessionId: existing.sessionId };
+    }
+    // Clean up exited session if any
+    if (existing) {
+      this.cleanup(threadId);
+    }
+
+    // Build context from thread history
+    const context = await this.buildContext(threadId);
+
+    // Use existing claude session ID for resume, or generate new
+    const sessionId = opts.claudeSessionId ?? randomUUID();
+
+    const args: string[] = [
+      "--print",
+      "--output-format",
+      "json",
+      "--verbose",
+      ...this.extraArgs,
+    ];
+
+    // Session continuity via --resume
+    if (opts.claudeSessionId) {
+      args.push("--resume", opts.claudeSessionId);
+    }
+
+    // Append context as the prompt
+    args.push(context);
+
+    const proc = cpSpawn(this.cliBin, args, {
+      cwd: opts.workspacePath,
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env },
+    });
+
+    const emitter = new EventEmitter();
+    const session: ActiveSession = {
+      threadId,
+      sessionId,
+      pid: proc.pid,
+      proc,
+      emitter,
+      buffer: "",
+      exited: false,
+      exitCode: null,
+      lastOutputAt: Date.now(),
+      assistantContent: [],
+    };
+
+    this.sessions.set(threadId, session);
+
+    // Stream stdout — parse JSONL and emit SSE events
+    proc.stdout?.on("data", (chunk: Buffer) => {
+      session.lastOutputAt = Date.now();
+      session.buffer += chunk.toString();
+      this.processBuffer(session);
+    });
+
+    // Stream stderr — emit as system/error events
+    proc.stderr?.on("data", (chunk: Buffer) => {
+      session.lastOutputAt = Date.now();
+      const text = chunk.toString().trim();
+      if (text) {
+        session.emitter.emit("event", {
+          type: "status",
+          state: "active" as ActivityState,
+        } satisfies ChatSSEEvent);
+      }
+    });
+
+    proc.on("exit", (code) => {
+      session.exited = true;
+      session.exitCode = code;
+      // Flush remaining buffer
+      if (session.buffer.trim()) {
+        session.buffer += "\n";
+        this.processBuffer(session);
+      }
+      void this.onAgentExit(threadId);
+    });
+
+    proc.on("error", (err) => {
+      session.exited = true;
+      session.exitCode = -1;
+      session.emitter.emit("event", {
+        type: "error",
+        message: `Process error: ${err.message}`,
+      } satisfies ChatSSEEvent);
+      void this.onAgentExit(threadId);
+    });
+
+    // Save spawn event as system message
+    await this.chatStore.createMessage({
+      threadId,
+      role: "system",
+      content: `Agent spawned (session: ${sessionId})`,
+      metadata: { sessionId, pid: proc.pid },
+    });
+
+    return { sessionId };
+  }
+
+  /** Subscribe to SSE events for a thread */
+  subscribe(threadId: string, callback: (event: ChatSSEEvent) => void): () => void {
+    const session = this.sessions.get(threadId);
+    if (!session) {
+      callback({ type: "error", message: "No active agent for this thread" });
+      return () => {};
+    }
+
+    const listener = (event: ChatSSEEvent) => callback(event);
+    session.emitter.on("event", listener);
+
+    return () => {
+      session.emitter.off("event", listener);
+    };
+  }
+
+  /** Send a user message to the running agent */
+  async send(threadId: string, message: string): Promise<void> {
+    const session = this.sessions.get(threadId);
+    if (!session) {
+      throw new Error("No active agent for this thread");
+    }
+    if (session.exited) {
+      this.cleanup(threadId);
+      throw new Error("Agent has exited");
+    }
+    if (!session.proc.stdin?.writable) {
+      throw new Error("Agent stdin not writable");
+    }
+
+    session.proc.stdin.write(message + "\n");
+  }
+
+  /** Check if a thread has an active agent */
+  getActiveSession(threadId: string): { sessionId: string; state: ActivityState } | null {
+    const session = this.sessions.get(threadId);
+    if (!session) return null;
+
+    if (session.exited) {
+      this.cleanup(threadId);
+      return null;
+    }
+
+    const elapsed = Date.now() - session.lastOutputAt;
+    let state: ActivityState;
+    if (elapsed > STUCK_TIMEOUT_MS) {
+      state = "stuck";
+    } else if (elapsed < 30_000) {
+      state = "active";
+    } else {
+      state = "idle";
+    }
+
+    return { sessionId: session.sessionId, state };
+  }
+
+  /** Kill the agent for a thread */
+  async kill(threadId: string): Promise<void> {
+    const session = this.sessions.get(threadId);
+    if (!session || session.exited) {
+      if (session) this.cleanup(threadId);
+      return;
+    }
+    session.proc.kill("SIGTERM");
+    // Give it 10 seconds, then SIGKILL
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        if (!session.exited) {
+          session.proc.kill("SIGKILL");
+        }
+        resolve();
+      }, 10_000);
+
+      if (session.exited) {
+        clearTimeout(timer);
+        resolve();
+      } else {
+        session.proc.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      }
+    });
+    this.cleanup(threadId);
+  }
+
+  // --- Private methods ---
+
+  private processBuffer(session: ActiveSession): void {
+    const lines = session.buffer.split("\n");
+    // Last element might be incomplete
+    session.buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const parsed = parseLine(line);
+      if (!parsed) continue;
+      this.emitParsedMessage(session, parsed);
+    }
+  }
+
+  private emitParsedMessage(session: ActiveSession, msg: ParsedMessage): void {
+    let event: ChatSSEEvent;
+
+    switch (msg.type) {
+      case "assistant":
+        session.assistantContent.push(msg.content);
+        event = { type: "text_delta", content: msg.content, raw: msg.raw };
+        break;
+
+      case "tool_use":
+        event = {
+          type: "tool_use_start",
+          toolName: msg.toolName ?? "unknown",
+          toolInput: msg.toolInput,
+          raw: msg.raw,
+        };
+        break;
+
+      case "tool_result":
+        event = { type: "tool_result", content: msg.content, raw: msg.raw };
+        break;
+
+      case "system":
+        event = { type: "status", state: "active" };
+        break;
+
+      default:
+        // Unknown type — skip
+        return;
+    }
+
+    session.emitter.emit("event", event);
+  }
+
+  private async buildContext(threadId: string): Promise<string> {
+    const messages = await this.chatStore.listMessages(threadId, MAX_CONTEXT_MESSAGES);
+
+    // Filter to user/assistant messages for context
+    const relevant = (messages as Array<{ role: string; content: string }>).filter(
+      (m) => m.role === "user" || m.role === "assistant",
+    );
+
+    // Build context string, respecting char limit
+    const parts: string[] = [];
+    let totalChars = 0;
+
+    // Work backwards from most recent
+    for (let i = relevant.length - 1; i >= 0; i--) {
+      const msg = relevant[i]!;
+      const line = `${msg.role === "user" ? "User" : "Assistant"}: ${msg.content}`;
+      if (totalChars + line.length > MAX_CONTEXT_CHARS) break;
+      parts.unshift(line);
+      totalChars += line.length;
+    }
+
+    if (parts.length === 0) {
+      return "Start a new conversation. The user has initiated a chat thread.";
+    }
+
+    return `Continue the following conversation:\n\n${parts.join("\n\n")}`;
+  }
+
+  private async onAgentExit(threadId: string): Promise<void> {
+    const session = this.sessions.get(threadId);
+    if (!session) return;
+
+    // Save accumulated assistant content as a message
+    if (session.assistantContent.length > 0) {
+      const fullContent = session.assistantContent.join("");
+      if (fullContent.trim()) {
+        await this.chatStore.createMessage({
+          threadId,
+          role: "assistant",
+          content: fullContent,
+          metadata: { sessionId: session.sessionId },
+        });
+      }
+    }
+
+    // Update thread with claude session ID for resume
+    await this.chatStore.updateThread(threadId, {
+      claudeSessionId: session.sessionId,
+    });
+
+    // Emit done event
+    session.emitter.emit("event", {
+      type: "done",
+      sessionId: session.sessionId,
+    } satisfies ChatSSEEvent);
+
+    this.cleanup(threadId);
+  }
+
+  private cleanup(threadId: string): void {
+    const session = this.sessions.get(threadId);
+    if (!session) return;
+
+    session.emitter.removeAllListeners();
+    this.sessions.delete(threadId);
+  }
+}

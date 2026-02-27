@@ -1,5 +1,7 @@
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import type { ChatAgentManager, ChatSSEEvent } from "../stores/chat-agent-manager.js";
 
 export interface ChatStore {
   createThread(data: { projectId?: string; title: string; metadata?: Record<string, unknown> }): Promise<unknown>;
@@ -41,7 +43,15 @@ const createMessageSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-export function chatRoutes(store: ChatStore): Hono {
+const spawnSchema = z.object({
+  workspacePath: z.string().min(1, "workspacePath is required"),
+});
+
+const sendMessageSchema = z.object({
+  message: z.string().min(1, "message is required"),
+});
+
+export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): Hono {
   const app = new Hono();
 
   // GET /api/chat/threads
@@ -138,6 +148,137 @@ export function chatRoutes(store: ChatStore): Hono {
     });
     return c.json(message, 201);
   });
+
+  // --- Agent Bridge Routes (require ChatAgentManager) ---
+
+  if (agentManager) {
+    // POST /api/chat/threads/:id/spawn — spawn agent for chat thread
+    app.post("/api/chat/threads/:id/spawn", async (c) => {
+      const threadId = c.req.param("id");
+      const thread = (await store.getThread(threadId)) as { id: string; claudeSessionId?: string | null } | null;
+      if (!thread) {
+        return c.json({ error: "Thread not found" }, 404);
+      }
+
+      const body = await c.req.json();
+      const parsed = spawnSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+      }
+
+      try {
+        const result = await agentManager.spawn(threadId, {
+          workspacePath: parsed.data.workspacePath,
+          claudeSessionId: thread.claudeSessionId,
+        });
+        return c.json(result, 201);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to spawn agent";
+        return c.json({ error: msg }, 500);
+      }
+    });
+
+    // GET /api/chat/threads/:id/stream — SSE stream of agent output
+    app.get("/api/chat/threads/:id/stream", async (c) => {
+      const threadId = c.req.param("id");
+      const thread = await store.getThread(threadId);
+      if (!thread) {
+        return c.json({ error: "Thread not found" }, 404);
+      }
+
+      const activeSession = agentManager.getActiveSession(threadId);
+      if (!activeSession) {
+        return c.json({ error: "No active agent for this thread" }, 404);
+      }
+
+      return streamSSE(c, async (stream) => {
+        let closed = false;
+
+        const unsubscribe = agentManager.subscribe(threadId, (event: ChatSSEEvent) => {
+          if (closed) return;
+          void stream.writeSSE({
+            event: event.type,
+            data: JSON.stringify(event),
+          });
+        });
+
+        // Send initial status
+        await stream.writeSSE({
+          event: "status",
+          data: JSON.stringify({ type: "status", state: activeSession.state }),
+        });
+
+        // Keep connection open until agent exits or client disconnects
+        await new Promise<void>((resolve) => {
+          const checkDone = (event: ChatSSEEvent) => {
+            if (event.type === "done" || event.type === "error") {
+              resolve();
+            }
+          };
+
+          const innerUnsub = agentManager.subscribe(threadId, checkDone);
+
+          stream.onAbort(() => {
+            closed = true;
+            innerUnsub();
+            unsubscribe();
+            resolve();
+          });
+        });
+
+        unsubscribe();
+      });
+    });
+
+    // POST /api/chat/threads/:id/send — forward user message to running agent
+    app.post("/api/chat/threads/:id/send", async (c) => {
+      const threadId = c.req.param("id");
+      const thread = await store.getThread(threadId);
+      if (!thread) {
+        return c.json({ error: "Thread not found" }, 404);
+      }
+
+      const body = await c.req.json();
+      const parsed = sendMessageSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+      }
+
+      // Save user message to chat_messages
+      await store.createMessage({
+        threadId,
+        role: "user",
+        content: parsed.data.message,
+      });
+
+      try {
+        await agentManager.send(threadId, parsed.data.message);
+        return c.json({ ok: true });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to send message";
+        return c.json({ error: msg }, 400);
+      }
+    });
+
+    // GET /api/chat/threads/:id/reconnect — reconnect to active agent SSE
+    app.get("/api/chat/threads/:id/reconnect", async (c) => {
+      const threadId = c.req.param("id");
+      const thread = await store.getThread(threadId);
+      if (!thread) {
+        return c.json({ error: "Thread not found" }, 404);
+      }
+
+      const activeSession = agentManager.getActiveSession(threadId);
+      if (!activeSession) {
+        return c.json({ error: "No active agent for this thread" }, 404);
+      }
+
+      return c.json({
+        sessionId: activeSession.sessionId,
+        state: activeSession.state,
+      });
+    });
+  }
 
   return app;
 }

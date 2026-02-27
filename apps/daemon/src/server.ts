@@ -40,7 +40,7 @@ import type { IdeaStore } from "./routes/ideas.js";
 import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -149,7 +149,9 @@ export async function createDaemon(
   if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore));
   if (proposalStore) app.route("", proposalRoutes(proposalStore));
   if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
-  if (chatStore) app.route("", chatRoutes(chatStore));
+  // Chat routes with optional agent bridge
+  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore) : undefined;
+  if (chatStore) app.route("", chatRoutes(chatStore, chatAgentManager));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediation = deps?.pluginLoader
