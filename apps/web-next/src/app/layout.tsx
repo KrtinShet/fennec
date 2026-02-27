@@ -7,8 +7,14 @@ import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fennec",
+  title: {
+    default: "Fennec",
+    template: "%s | Fennec",
+  },
   description: "Autonomous AI development orchestrator",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({
