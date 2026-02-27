@@ -13,7 +13,8 @@ import { KANBAN_COLUMNS } from "@/lib/types";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useTasks, useAgents } from "@/hooks/use-queries";
-import { Pill, EmptyState, StatusDot, Badge } from "@/components/ui";
+import { usePanelState } from "@/hooks/use-panel";
+import { Pill, EmptyState, StatusDot, Badge, Button } from "@/components/ui";
 
 type PriorityFilter = "all" | TaskPriority;
 
@@ -42,6 +43,7 @@ interface KanbanBoardProps {
 
 export function KanbanBoard({ projectId }: KanbanBoardProps) {
   const queryClient = useQueryClient();
+  const { openPanel } = usePanelState();
   const { data: tasks, isLoading, error } = useTasks({ projectId });
   const { data: agents } = useAgents();
 
@@ -166,6 +168,12 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         <span className="ml-auto font-mono text-[11px] text-cream-500/40 tabular-nums">
           {filteredTasks.length}
         </span>
+        <Button
+          size="sm"
+          onClick={() => openPanel("create-task", { projectId })}
+        >
+          + Task
+        </Button>
       </div>
 
       {/* Columns with drag-drop */}

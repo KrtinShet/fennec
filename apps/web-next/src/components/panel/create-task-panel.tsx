@@ -1,19 +1,132 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { usePanelState } from "@/hooks/use-panel";
+import { Button } from "@/components/ui";
+
+const PRIORITIES = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+] as const;
+
 export function CreateTaskPanel(props: Record<string, unknown>) {
   const projectId = props.projectId as string | undefined;
+  const queryClient = useQueryClient();
+  const { closePanel } = usePanelState();
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<"low" | "medium" | "high">("medium");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!projectId || !title.trim()) return;
+      setSaving(true);
+      setError(null);
+      try {
+        await api.tasks.create({
+          projectId,
+          title: title.trim(),
+          description: description.trim() || undefined,
+          priority,
+        });
+        void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        closePanel();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to create task");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [projectId, title, description, priority, queryClient, closePanel],
+  );
+
+  if (!projectId) {
+    return (
+      <div className="flex items-center justify-center p-8 text-sm text-cream-500">
+        No project context
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-4 p-5">
+    <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4 p-5">
+      {/* Title */}
       <div>
-        <h3 className="text-sm font-semibold text-cream-100">Create Task</h3>
-        {projectId && (
-          <span className="text-[10px] text-cream-500 font-mono">Project: {projectId}</span>
-        )}
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+          Title
+        </label>
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="What needs to be done?"
+          autoFocus
+          className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+        />
       </div>
-      <div className="flex items-center justify-center py-12 text-sm text-cream-500">
-        Task creation form coming soon
+
+      {/* Description */}
+      <div>
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+          Description
+        </label>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Details, acceptance criteria, context..."
+          rows={4}
+          className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+        />
       </div>
-    </div>
+
+      {/* Priority */}
+      <div>
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+          Priority
+        </label>
+        <div className="flex items-center gap-1.5">
+          {PRIORITIES.map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => setPriority(p.value)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                priority === p.value
+                  ? p.value === "high"
+                    ? "bg-fennec-red-500/20 text-fennec-red-300 border border-fennec-red-500/30"
+                    : p.value === "medium"
+                      ? "bg-cream-400/15 text-cream-300 border border-cream-400/30"
+                      : "bg-charcoal-50/30 text-cream-400 border border-charcoal-50/40"
+                  : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20 border border-transparent"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Error */}
+      {error && (
+        <p className="text-xs text-fennec-red-400">{error}</p>
+      )}
+
+      {/* Submit */}
+      <div className="flex items-center gap-2 pt-2">
+        <Button type="submit" size="sm" disabled={saving || !title.trim()}>
+          {saving ? "Creating..." : "Create Task"}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={closePanel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

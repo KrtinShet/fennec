@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { AttentionItem, DaemonEvent } from "@/lib/types";
 import { useProjects, useTasks, useAgents, useProposals, useCostSummary } from "@/hooks/use-queries";
 import { useDaemonEvents } from "@/hooks/use-daemon-events";
+import { usePanelState } from "@/hooks/use-panel";
 import { AttentionQueue } from "@/components/views/mission-control/attention-queue";
 import { LiveWorkStream } from "@/components/views/mission-control/live-work-stream";
 import { SystemPulse } from "@/components/views/mission-control/system-pulse";
@@ -93,30 +94,34 @@ export default function DashboardPage() {
     return items;
   }, [agentList, taskList, proposalList]);
 
+  /* ─── Panel ───────────────────────────────────────── */
+
+  const { openPanel } = usePanelState();
+
   /* ─── Handlers ─────────────────────────────────────── */
 
   function handleAttentionClick(item: AttentionItem) {
     switch (item.type) {
       case "stuck-agent":
-        // TODO: open agent-theater panel when panel infra is ready
+        openPanel("agent-theater", { sessionId: item.entityId });
         break;
       case "pending-review":
       case "ci-failed":
       case "blocked-task":
-        // TODO: open task-detail panel when panel infra is ready
+        openPanel("task-detail", { taskId: item.entityId });
         break;
       case "proposal-review":
-        // TODO: open idea-wizard panel when panel infra is ready
+        openPanel("idea-wizard", { ideaId: item.entityId });
         break;
     }
   }
 
-  function handleAgentClick(_sessionId: string) {
-    // TODO: open agent-theater panel when panel infra is ready
+  function handleAgentClick(sessionId: string) {
+    openPanel("agent-theater", { sessionId });
   }
 
-  function handleTaskClick(_taskId: string) {
-    // TODO: open task-detail panel when panel infra is ready
+  function handleTaskClick(taskId: string) {
+    openPanel("task-detail", { taskId });
   }
 
   /* ─── Render ───────────────────────────────────────── */

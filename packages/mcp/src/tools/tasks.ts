@@ -44,7 +44,7 @@ export const listTasks: ToolDefinition = {
     "List tasks in Fennec. Optionally filter by projectId, status, or priority.",
   inputSchema: {
     projectId: z.string().optional().describe("Filter by project ID"),
-    status: z.string().optional().describe("Filter by status (e.g. pending, running, done, failed)"),
+    status: z.enum(["open", "assigned", "in_progress", "review", "done", "closed"]).optional().describe("Filter by status (open, assigned, in_progress, review, done, closed)"),
     priority: z
       .enum(["low", "medium", "high"])
       .optional()
@@ -75,7 +75,7 @@ export const updateTask: ToolDefinition = {
     "Update an existing task. Can change status, description, priority, or acceptance criteria.",
   inputSchema: {
     taskId: z.string().describe("ID of the task to update"),
-    status: z.string().optional().describe("New status"),
+    status: z.enum(["open", "assigned", "in_progress", "review", "done", "closed"]).optional().describe("New status (open, assigned, in_progress, review, done, closed)"),
     description: z.string().optional().describe("New description"),
     priority: z
       .enum(["low", "medium", "high"])

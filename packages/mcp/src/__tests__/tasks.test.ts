@@ -121,9 +121,9 @@ describe("fennec_list_tasks", () => {
       get: vi.fn().mockResolvedValue([]),
     });
 
-    await listTasks.handler({ projectId: "p1", status: "pending" }, client);
+    await listTasks.handler({ projectId: "p1", status: "open" }, client);
     expect(client.get).toHaveBeenCalledWith(
-      "/api/tasks?projectId=p1&status=pending",
+      "/api/tasks?projectId=p1&status=open",
     );
   });
 });

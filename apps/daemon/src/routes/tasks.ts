@@ -16,9 +16,14 @@ function hasImportSupport(store: TaskStoreRoutes): store is TaskStoreRoutes & Im
 export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor): Hono {
   const app = new Hono();
 
+  const VALID_STATUSES = ["open", "assigned", "in_progress", "review", "done", "closed"];
+
   app.get("/api/tasks", async (c) => {
     const projectId = c.req.query("projectId");
     const status = c.req.query("status");
+    if (status && !VALID_STATUSES.includes(status)) {
+      return c.json({ error: `Invalid status '${status}'. Valid: ${VALID_STATUSES.join(", ")}` }, 400);
+    }
     const tasks = await store.listTasks({ projectId, status });
     return c.json(tasks);
   });

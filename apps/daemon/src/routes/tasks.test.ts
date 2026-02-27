@@ -44,8 +44,17 @@ describe("taskRoutes", () => {
     it("passes query filters to store", async () => {
       const store = makeStore();
       const app = taskRoutes(store);
-      await app.request("/api/tasks?projectId=p1&status=pending");
-      expect(store.listTasks).toHaveBeenCalledWith({ projectId: "p1", status: "pending" });
+      await app.request("/api/tasks?projectId=p1&status=open");
+      expect(store.listTasks).toHaveBeenCalledWith({ projectId: "p1", status: "open" });
+    });
+
+    it("rejects invalid status with 400", async () => {
+      const store = makeStore();
+      const app = taskRoutes(store);
+      const res = await app.request("/api/tasks?status=pending");
+      expect(res.status).toBe(400);
+      const body = await res.json() as { error: string };
+      expect(body.error).toContain("Invalid status");
     });
 
     it("passes undefined for missing filters", async () => {
