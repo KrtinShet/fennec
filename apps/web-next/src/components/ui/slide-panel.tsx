@@ -41,6 +41,7 @@ export function SlidePanel({ open, onClose, title, width = "w-[480px]", children
             <h2 className="text-sm font-semibold text-cream-100">{title}</h2>
             <button
               onClick={onClose}
+              aria-label="Close panel"
               className="rounded-lg p-1.5 text-cream-500 hover:text-cream-200 hover:bg-charcoal-50/30 transition-colors"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -54,6 +55,7 @@ export function SlidePanel({ open, onClose, title, width = "w-[480px]", children
           <div className="absolute top-3 right-3 z-10">
             <button
               onClick={onClose}
+              aria-label="Close panel"
               className="rounded-lg p-1.5 text-cream-500 hover:text-cream-200 hover:bg-charcoal-50/30 transition-colors"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

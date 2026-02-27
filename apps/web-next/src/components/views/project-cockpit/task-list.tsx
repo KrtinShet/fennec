@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Pill, StatusDot, EmptyState } from "@/components/ui";
 import { useTasks, useAgents } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
+import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import type { Task, TaskStatus, TaskPriority } from "@/lib/types";
@@ -83,6 +84,7 @@ export function TaskList({ projectId }: { projectId: string }) {
   const { data: agents = [] } = useAgents();
   const { openPanel } = usePanelState();
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [sortKey, setSortKey] = useState<SortKey>("createdAt");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -111,6 +113,9 @@ export function TaskList({ projectId }: { projectId: string }) {
       await api.tasks.execute(taskId);
       await queryClient.invalidateQueries({ queryKey: ["tasks"] });
       await queryClient.invalidateQueries({ queryKey: ["agents"] });
+      toast.success("Execution started");
+    } catch {
+      toast.error("Failed to start execution");
     } finally {
       setExecutingIds((prev) => {
         const next = new Set(prev);
@@ -143,7 +148,7 @@ export function TaskList({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Priority filter pills */}
+      {/* Priority filter pills + actions */}
       <div className="flex items-center gap-1.5">
         {FILTER_OPTIONS.map((opt) => (
           <Pill
@@ -154,6 +159,12 @@ export function TaskList({ projectId }: { projectId: string }) {
             {opt.label}
           </Pill>
         ))}
+        <span className="ml-auto font-mono text-[11px] text-cream-500/40 tabular-nums">
+          {sorted.length}
+        </span>
+        <Button size="sm" onClick={() => openPanel("create-task", { projectId })}>
+          + Task
+        </Button>
       </div>
 
       {/* Table */}
