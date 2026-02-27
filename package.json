@@ -12,7 +12,8 @@
     "lint": "turbo run lint",
     "dev": "turbo run dev",
     "clean": "turbo run clean",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "postinstall": "chmod +x node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/darwin-arm64/spawn-helper 2>/dev/null || true"
   },
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild", "node-pty"]

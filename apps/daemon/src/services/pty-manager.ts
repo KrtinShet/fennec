@@ -37,12 +37,18 @@ export class PtyManager {
     const rows = opts.rows ?? 24;
     const cwd = opts.cwd ?? process.env["HOME"] ?? "/tmp";
 
+    // Filter out undefined env values — node-pty requires Record<string, string>
+    const cleanEnv: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v !== undefined) cleanEnv[k] = v;
+    }
+
     const proc = pty.spawn(shell, [], {
       name: "xterm-256color",
       cols,
       rows,
       cwd,
-      env: process.env as Record<string, string>,
+      env: cleanEnv,
     });
 
     const session: PtySession = {
