@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useProjects } from "@/hooks/use-queries";
 
 /* ─── Nav config ────────────────────────────────────────── */
@@ -83,6 +83,7 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
 export function Sidebar() {
   const [expanded, setExpanded] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const { data: projects } = useProjects();
 
   const isProjectRoute = pathname.startsWith("/projects/");
@@ -136,23 +137,24 @@ export function Sidebar() {
         </div>
       )}
 
-      {/* Project quick-switcher */}
+      {/* Recent projects */}
       {!isProjectRoute && expanded && projectList.length > 0 && (
         <div className="mx-2 mb-2">
-          <select
-            onChange={(e) => {
-              if (e.target.value) {
-                window.location.href = `/projects/${e.target.value}`;
-              }
-            }}
-            value=""
-            className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-2 py-1.5 text-[11px] text-cream-400 outline-none hover:border-charcoal-50/50 transition-colors"
-          >
-            <option value="" disabled>Jump to project...</option>
-            {projectList.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+          <p className="px-3 pb-1 text-[9px] font-medium uppercase tracking-widest text-cream-500/40">
+            Projects
+          </p>
+          <div className="space-y-0.5">
+            {projectList.slice(0, 5).map((p) => (
+              <button
+                key={p.id}
+                onClick={() => router.push(`/projects/${p.id}`)}
+                className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[11px] text-cream-400 transition-colors hover:bg-charcoal-300 hover:text-cream-200 truncate"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500/40" />
+                <span className="truncate">{p.name}</span>
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       )}
 
