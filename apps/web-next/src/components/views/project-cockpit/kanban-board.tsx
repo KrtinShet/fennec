@@ -127,7 +127,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         await api.tasks.update(draggableId, { status: newStatus });
         void queryClient.invalidateQueries({ queryKey: ["tasks"] });
       } catch {
-        // Revert optimistic update
+        toast.error("Failed to move task");
       }
       setOptimisticMoves((prev) => {
         const next = new Map(prev);

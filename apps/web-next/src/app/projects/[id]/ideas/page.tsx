@@ -1,9 +1,10 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIdeas } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
+import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Pill, SectionHeader } from "@/components/ui";
@@ -39,6 +40,23 @@ export default function IdeasPage({
   const [creating, setCreating] = useState(false);
   const queryClient = useQueryClient();
   const { openPanel } = usePanelState();
+  const toast = useToast();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDelete = useCallback(async (ideaId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm("Delete this idea? This cannot be undone.")) return;
+    setDeletingId(ideaId);
+    try {
+      await api.ideas.delete(ideaId);
+      void queryClient.invalidateQueries({ queryKey: ["ideas"] });
+      toast.success("Idea deleted");
+    } catch {
+      toast.error("Failed to delete idea");
+    } finally {
+      setDeletingId(null);
+    }
+  }, [queryClient, toast]);
 
   const { data: ideas, isLoading } = useIdeas({
     projectId: id,
@@ -163,6 +181,17 @@ export default function IdeasPage({
                       <span className="font-mono text-[10px] text-cream-500/40 tabular-nums">
                         {relativeTime(idea.createdAt)}
                       </span>
+                      <button
+                        onClick={(e) => void handleDelete(idea.id, e)}
+                        disabled={deletingId === idea.id}
+                        className="rounded p-1 text-cream-500/30 hover:text-fennec-red-400 hover:bg-fennec-red-500/10 transition-colors"
+                        title="Delete idea"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="3 6 5 6 21 6" />
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        </svg>
+                      </button>
                     </div>
                   </div>
                 </Card>

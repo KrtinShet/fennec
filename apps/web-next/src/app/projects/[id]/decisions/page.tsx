@@ -20,8 +20,18 @@ export default function DecisionsPage({
   const [rationale, setRationale] = useState("");
   const [context, setContext] = useState("");
   const [creating, setCreating] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
   const decisionList = decisions ?? [];
+
+  function toggleExpand(decisionId: string) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(decisionId)) next.delete(decisionId);
+      else next.add(decisionId);
+      return next;
+    });
+  }
 
   async function handleCreate() {
     if (!title.trim()) return;
@@ -119,28 +129,73 @@ export default function DecisionsPage({
           />
         ) : (
           <div className="space-y-1.5">
-            {decisionList.map((decision) => (
-              <Card key={decision.id} className="px-4 py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-cream-200">{decision.title}</p>
-                    {decision.rationale && (
-                      <p className="mt-1 text-xs text-cream-400 leading-relaxed line-clamp-2">
-                        {decision.rationale}
-                      </p>
-                    )}
-                    {decision.context && (
-                      <p className="mt-1 text-xs text-cream-500 line-clamp-1">
-                        {decision.context}
-                      </p>
-                    )}
+            {decisionList.map((decision) => {
+              const isExpanded = expandedIds.has(decision.id);
+              const hasDetails = !!decision.rationale || !!decision.context;
+
+              return (
+                <Card
+                  key={decision.id}
+                  className={`px-4 py-3 transition-colors ${hasDetails ? "cursor-pointer hover:bg-charcoal-200/50" : ""}`}
+                  onClick={() => { if (hasDetails) toggleExpand(decision.id); }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {hasDetails && (
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className={`shrink-0 text-cream-500/40 transition-transform ${isExpanded ? "rotate-90" : ""}`}
+                          >
+                            <polyline points="9 18 15 12 9 6" />
+                          </svg>
+                        )}
+                        <p className="text-sm font-medium text-cream-200">{decision.title}</p>
+                      </div>
+                      {!isExpanded && decision.rationale && (
+                        <p className="mt-1 text-xs text-cream-500 line-clamp-1 pl-5">
+                          {decision.rationale}
+                        </p>
+                      )}
+                      {isExpanded && (
+                        <div className="mt-2 pl-5 space-y-2">
+                          {decision.rationale && (
+                            <div>
+                              <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
+                                Rationale
+                              </span>
+                              <p className="mt-0.5 text-xs text-cream-400 leading-relaxed whitespace-pre-wrap">
+                                {decision.rationale}
+                              </p>
+                            </div>
+                          )}
+                          {decision.context && (
+                            <div>
+                              <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
+                                Context
+                              </span>
+                              <p className="mt-0.5 text-xs text-cream-400 leading-relaxed whitespace-pre-wrap">
+                                {decision.context}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+                      {relativeTime(decision.createdAt)}
+                    </span>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
-                    {relativeTime(decision.createdAt)}
-                  </span>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>
