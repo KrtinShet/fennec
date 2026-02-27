@@ -111,6 +111,13 @@ export interface ExecutorCostStore {
   }): Promise<unknown>;
 }
 
+// --- Agent registry (optional — for /api/agents visibility) ---
+
+export interface AgentRegistry {
+  register(handle: AgentHandle): void;
+  unregister(sessionId: string): void;
+}
+
 // --- Deps ---
 
 export interface TaskExecutorDeps {
@@ -122,6 +129,7 @@ export interface TaskExecutorDeps {
   taskStore: ExecutorTaskStore;
   costStore?: ExecutorCostStore;
   contextBuilder: ContextBuilder;
+  agentRegistry?: AgentRegistry;
   maxConcurrency?: number;
   pollIntervalMs?: number;
 }
@@ -157,6 +165,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     taskStore,
     costStore,
     contextBuilder,
+    agentRegistry,
     maxConcurrency = MAX_CONCURRENCY,
     pollIntervalMs = POLL_INTERVAL_MS,
   } = deps;
@@ -357,6 +366,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       rules: rules?.join("\n"),
     });
     execStatus.handle = handle;
+    agentRegistry?.register(handle);
 
     void eventBus.emit("agent.spawned", {
       session: {
@@ -550,6 +560,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
             // Kill the stuck/failed agent before retrying or failing
             if (status.handle) {
+              agentRegistry?.unregister(status.handle.sessionId);
               try {
                 await agentPlugin.kill(status.handle);
               } catch {
@@ -647,6 +658,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         await taskStore.updateTask(taskId, { status: "done" });
         setStage(taskId, "completed");
 
+        if (status.handle) agentRegistry?.unregister(status.handle.sessionId);
         void eventBus.emit("task.completed", result);
         void eventBus.emit("agent.completed", { handle: status.handle!, taskId });
 
@@ -686,6 +698,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
         // Kill agent if running
         if (status.handle) {
+          agentRegistry?.unregister(status.handle.sessionId);
           try {
             await agentPlugin.kill(status.handle);
           } catch {
@@ -710,6 +723,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
       // Kill agent if running
       if (status.handle) {
+        agentRegistry?.unregister(status.handle.sessionId);
         await agentPlugin.kill(status.handle);
       }
 

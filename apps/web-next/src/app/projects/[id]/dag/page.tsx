@@ -3,6 +3,8 @@
 import { use, useMemo, useCallback, memo, useState, useEffect } from "react";
 import {
   ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
   Background,
   Controls,
   MiniMap,
@@ -296,42 +298,26 @@ function minimapNodeColor(node: Node): string {
   return STATUS_THEME[data.task.status]?.stripe ?? "#374151";
 }
 
-/* ─── Page ─────────────────────────────────────────────────── */
+/* ─── Inner Flow (needs ReactFlowProvider ancestor) ────────── */
 
-export default function DagPage({
-  params,
+function DagFlow({
+  initialNodes,
+  initialEdges,
 }: {
-  params: Promise<{ id: string }>;
+  initialNodes: TaskFlowNode[];
+  initialEdges: Edge[];
 }) {
-  const { id } = use(params);
-  const { openPanel } = usePanelState();
-  const { data: tasks, isLoading: tasksLoading } = useTasks({ projectId: id });
-  const { data: edgesData } = useTaskEdges(id);
-
-  const handleTaskClick = useCallback(
-    (taskId: string) => {
-      openPanel("task-detail", { taskId });
-    },
-    [openPanel],
-  );
-
-  const taskList = useMemo(() => {
-    if (!tasks) return [];
-    return tasks.filter((t) => t.status !== "closed");
-  }, [tasks]);
-
-  const layout = useMemo(
-    () => computeLayout(taskList, edgesData ?? [], handleTaskClick),
-    [taskList, edgesData, handleTaskClick],
-  );
-
-  const [nodes, setNodes] = useState<TaskFlowNode[]>([]);
-  const [flowEdges, setFlowEdges] = useState<Edge[]>([]);
+  const { fitView } = useReactFlow();
+  const [nodes, setNodes] = useState<TaskFlowNode[]>(initialNodes);
+  const [flowEdges, setFlowEdges] = useState<Edge[]>(initialEdges);
 
   useEffect(() => {
-    setNodes(layout.nodes);
-    setFlowEdges(layout.edges);
-  }, [layout]);
+    setNodes(initialNodes);
+    setFlowEdges(initialEdges);
+    // Re-fit after nodes update from search filtering
+    const timer = setTimeout(() => { void fitView({ padding: 0.3, duration: 300 }); }, 50);
+    return () => clearTimeout(timer);
+  }, [initialNodes, initialEdges, fitView]);
 
   const onNodesChange: OnNodesChange<TaskFlowNode> = useCallback(
     (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
@@ -343,10 +329,110 @@ export default function DagPage({
   );
 
   return (
+    <ReactFlow
+      nodes={nodes}
+      edges={flowEdges}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      nodeTypes={nodeTypes}
+      fitView
+      fitViewOptions={{ padding: 0.3 }}
+      proOptions={{ hideAttribution: true }}
+      colorMode="dark"
+      minZoom={0.05}
+      maxZoom={2.5}
+      defaultEdgeOptions={{
+        type: "smoothstep",
+        animated: true,
+      }}
+    >
+      <Background
+        variant={BackgroundVariant.Dots}
+        gap={24}
+        size={1}
+        color="#ffffff06"
+      />
+      <Controls
+        showInteractive={false}
+        className="!bg-charcoal-300 !border-charcoal-50/20 !shadow-lg [&>button]:!bg-charcoal-200 [&>button]:!border-charcoal-50/20 [&>button]:!text-cream-400 [&>button:hover]:!bg-charcoal-100"
+      />
+      <MiniMap
+        nodeColor={minimapNodeColor}
+        nodeStrokeWidth={0}
+        maskColor="rgba(0, 0, 0, 0.6)"
+        className="!bg-charcoal-400 !border-charcoal-50/20"
+        pannable
+        zoomable
+      />
+    </ReactFlow>
+  );
+}
+
+/* ─── Page ─────────────────────────────────────────────────── */
+
+export default function DagPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const { openPanel } = usePanelState();
+  const { data: tasks, isLoading: tasksLoading } = useTasks({ projectId: id });
+  const { data: edgesData } = useTaskEdges(id);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const handleTaskClick = useCallback(
+    (taskId: string) => {
+      openPanel("task-detail", { taskId });
+    },
+    [openPanel],
+  );
+
+  const taskList = useMemo(() => {
+    if (!tasks) return [];
+    let filtered = tasks.filter((t) => t.status !== "closed");
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      filtered = filtered.filter((t) =>
+        t.title.toLowerCase().includes(q) ||
+        (t.description?.toLowerCase().includes(q) ?? false)
+      );
+    }
+    return filtered;
+  }, [tasks, searchQuery]);
+
+  const layout = useMemo(
+    () => computeLayout(taskList, edgesData ?? [], handleTaskClick),
+    [taskList, edgesData, handleTaskClick],
+  );
+
+  return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-charcoal-50/10 px-5 py-2">
-        <SectionHeader title="Task DAG" count={taskList.length} />
+        <div className="flex items-center gap-4">
+          <SectionHeader title="Task DAG" count={taskList.length} />
+          <div className="flex items-center gap-1.5 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-cream-500/40 shrink-0">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search tasks..."
+              className="w-40 bg-transparent text-xs text-cream-100 placeholder-cream-500/30 outline-none"
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery("")} className="text-cream-500/40 hover:text-cream-300 transition-colors">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
         <div className="flex items-center gap-4">
           {STATUS_ORDER.map((s) => {
             const count = taskList.filter((t) => t.status === s).length;
@@ -387,42 +473,9 @@ export default function DagPage({
         </div>
       ) : (
         <div style={{ width: "100%", height: "100%", flex: 1, minHeight: 0 }}>
-          <ReactFlow
-            nodes={nodes}
-            edges={flowEdges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.3 }}
-            proOptions={{ hideAttribution: true }}
-            colorMode="dark"
-            minZoom={0.05}
-            maxZoom={2.5}
-            defaultEdgeOptions={{
-              type: "smoothstep",
-              animated: true,
-            }}
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={24}
-              size={1}
-              color="#ffffff06"
-            />
-            <Controls
-              showInteractive={false}
-              className="!bg-charcoal-300 !border-charcoal-50/20 !shadow-lg [&>button]:!bg-charcoal-200 [&>button]:!border-charcoal-50/20 [&>button]:!text-cream-400 [&>button:hover]:!bg-charcoal-100"
-            />
-            <MiniMap
-              nodeColor={minimapNodeColor}
-              nodeStrokeWidth={0}
-              maskColor="rgba(0, 0, 0, 0.6)"
-              className="!bg-charcoal-400 !border-charcoal-50/20"
-              pannable
-              zoomable
-            />
-          </ReactFlow>
+          <ReactFlowProvider>
+            <DagFlow initialNodes={layout.nodes} initialEdges={layout.edges} />
+          </ReactFlowProvider>
         </div>
       )}
     </div>

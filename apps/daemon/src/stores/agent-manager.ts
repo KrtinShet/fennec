@@ -11,6 +11,16 @@ export class PluginAgentManager implements AgentManager {
     return [...this.handles.values()];
   }
 
+  /** Register an externally-spawned agent handle so it appears in listAgents(). */
+  register(handle: AgentHandle): void {
+    this.handles.set(handle.sessionId, handle);
+  }
+
+  /** Remove a handle from the tracked set. */
+  unregister(sessionId: string): void {
+    this.handles.delete(sessionId);
+  }
+
   async spawn(config: {
     taskId: string;
     workspacePath: string;

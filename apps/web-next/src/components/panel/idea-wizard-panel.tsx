@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { api } from "@/lib/api";
-import { Badge, Button, Pill } from "@/components/ui";
-import type { Idea, IdeaStatus, ElaborationRound, ElaborationQuestion, Proposal } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
+import { Badge, Button } from "@/components/ui";
+import type { Idea, IdeaStatus, ElaborationRound, Proposal } from "@/lib/types";
 
 /* ─── Step definitions ──────────────────────────────────────── */
 
@@ -12,7 +14,7 @@ const STEPS = ["create", "elaborate", "propose", "review"] as const;
 type WizardStep = (typeof STEPS)[number];
 
 const STEP_LABELS: Record<WizardStep, string> = {
-  create: "Create",
+  create: "Describe",
   elaborate: "Elaborate",
   propose: "Propose",
   review: "Review",
@@ -38,6 +40,7 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
   const ideaId = props.ideaId as string | undefined;
   const projectId = props.projectId as string | undefined;
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [idea, setIdea] = useState<Idea | null>(null);
   const [step, setStep] = useState<WizardStep>("create");
@@ -122,14 +125,14 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
           return (
             <div key={s} className="flex items-center">
               {i > 0 && (
-                <div className={`h-px w-6 ${isPast ? "bg-teal-500/60" : "bg-charcoal-50/30"}`} />
+                <div className={`h-px w-5 ${isPast ? "bg-teal-500/60" : "bg-charcoal-50/30"}`} />
               )}
               <button
                 onClick={() => {
                   if (i <= stepIndex) setStep(s);
                 }}
                 disabled={i > stepIndex}
-                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   isActive
                     ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
                     : isPast
@@ -152,13 +155,13 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
       {/* Step content */}
       <div className="flex-1 overflow-y-auto px-5 pb-5">
         {step === "create" && idea && (
-          <CreateStep idea={idea} onRefresh={refreshIdea} />
+          <DescribeStep idea={idea} onRefresh={refreshIdea} onNext={() => setStep("elaborate")} toast={toast} />
         )}
         {step === "elaborate" && idea && (
-          <ElaborateStep idea={idea} onRefresh={refreshIdea} onNext={() => setStep("propose")} />
+          <ElaborateStep idea={idea} onRefresh={refreshIdea} onNext={() => setStep("propose")} toast={toast} />
         )}
         {step === "propose" && idea && projectId && (
-          <ProposeStep idea={idea} projectId={projectId} onRefresh={refreshIdea} />
+          <ProposeStep idea={idea} projectId={projectId} onRefresh={refreshIdea} toast={toast} />
         )}
         {step === "review" && idea && (
           <ReviewStep idea={idea} />
@@ -168,9 +171,19 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
   );
 }
 
-/* ─── Create Step ───────────────────────────────────────────── */
+/* ─── Describe Step ─────────────────────────────────────────── */
 
-function CreateStep({ idea, onRefresh }: { idea: Idea; onRefresh: () => Promise<void> }) {
+function DescribeStep({
+  idea,
+  onRefresh,
+  onNext,
+  toast,
+}: {
+  idea: Idea;
+  onRefresh: () => Promise<void>;
+  onNext: () => void;
+  toast: ReturnType<typeof useToast>;
+}) {
   const [title, setTitle] = useState(idea.title);
   const [content, setContent] = useState(idea.content ?? "");
   const [saving, setSaving] = useState(false);
@@ -180,54 +193,24 @@ function CreateStep({ idea, onRefresh }: { idea: Idea; onRefresh: () => Promise<
     try {
       await api.ideas.update(idea.id, { title, content: content || null } as Partial<Idea>);
       await onRefresh();
+      toast.success("Idea saved");
     } catch {
-      // ignore
+      toast.error("Failed to save idea");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleStartElaboration() {
+  async function handleStartElaborationAI() {
     setSaving(true);
     try {
-      // Save first
+      // Save current edits first
       await api.ideas.update(idea.id, { title, content: content || null } as Partial<Idea>);
-      // Start a standard elaboration round with default questions
-      await api.ideas.elaborate(idea.id, {
-        depth: "standard",
-        questions: [
-          {
-            text: "What is the primary goal of this feature?",
-            category: "functional",
-            options: [
-              { id: "new_capability", label: "New capability" },
-              { id: "improvement", label: "Improvement to existing" },
-              { id: "bug_fix", label: "Bug fix" },
-            ],
-          },
-          {
-            text: "What is the expected scope?",
-            category: "scope",
-            options: [
-              { id: "small", label: "Small (1-2 files)" },
-              { id: "medium", label: "Medium (3-5 files)" },
-              { id: "large", label: "Large (6+ files)" },
-            ],
-          },
-          {
-            text: "Who is the target user?",
-            category: "user_scenario",
-            options: [
-              { id: "developer", label: "Developer" },
-              { id: "operator", label: "Operator/Admin" },
-              { id: "end_user", label: "End user" },
-            ],
-          },
-        ],
-      });
       await onRefresh();
+      // Navigate to elaborate step — it will trigger AI there
+      onNext();
     } catch {
-      // ignore
+      toast.error("Failed to save idea");
     } finally {
       setSaving(false);
     }
@@ -235,6 +218,9 @@ function CreateStep({ idea, onRefresh }: { idea: Idea; onRefresh: () => Promise<
 
   return (
     <div className="space-y-4">
+      <p className="text-[11px] text-cream-500/70 leading-relaxed">
+        Describe your idea. The more detail you provide, the better Claude can elaborate and plan it.
+      </p>
       <div>
         <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 mb-1.5 block">
           Title
@@ -253,102 +239,73 @@ function CreateStep({ idea, onRefresh }: { idea: Idea; onRefresh: () => Promise<
         <textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          rows={5}
+          rows={6}
           className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none resize-none"
-          placeholder="Describe the idea in detail..."
+          placeholder="Describe the idea in detail — what problem does it solve? What's the expected outcome? Any technical constraints?"
         />
       </div>
       <div className="flex items-center gap-2">
         <Button size="sm" variant="ghost" onClick={() => void handleSave()} disabled={saving}>
           Save
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => void handleStartElaboration()} disabled={saving}>
-          {saving ? "Starting..." : "Start Elaboration"}
+        <Button size="sm" variant="secondary" onClick={() => void handleStartElaborationAI()} disabled={saving || !title.trim()}>
+          {saving ? "Saving..." : "Elaborate with AI \u2192"}
         </Button>
       </div>
     </div>
   );
 }
 
-/* ─── Elaborate Step ────────────────────────────────────────── */
+/* ─── Elaborate Step ─────────────────────────────────────────── */
 
 function ElaborateStep({
   idea,
   onRefresh,
   onNext,
+  toast,
 }: {
   idea: Idea;
   onRefresh: () => Promise<void>;
   onNext: () => void;
+  toast: ReturnType<typeof useToast>;
 }) {
   const [rounds, setRounds] = useState<ElaborationRound[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [answers, setAnswers] = useState<Record<string, { selectedOption?: string; customText?: string }>>({});
+  const [summary, setSummary] = useState<string | null>(null);
+  const [loadingRounds, setLoadingRounds] = useState(true);
+  const [elaborating, setElaborating] = useState(false);
 
+  // Load existing elaboration rounds
   useEffect(() => {
-    setLoading(true);
+    setLoadingRounds(true);
     api.ideas
       .getElaboration(idea.id)
       .then((data) => {
         setRounds(data.rounds ?? []);
-        // Pre-populate answers from already-answered questions
-        const existing: Record<string, { selectedOption?: string; customText?: string }> = {};
-        for (const round of data.rounds ?? []) {
-          for (const q of round.questions) {
-            if (q.answer) {
-              existing[q.id] = {
-                selectedOption: q.answer.selectedOption ?? undefined,
-                customText: q.answer.customText ?? undefined,
-              };
-            }
-          }
-        }
-        setAnswers(existing);
       })
-      .catch(() => {
-        // no elaboration data yet
-      })
-      .finally(() => setLoading(false));
+      .catch(() => {})
+      .finally(() => setLoadingRounds(false));
   }, [idea.id]);
 
-  function selectOption(questionId: string, optionId: string) {
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: { ...prev[questionId], selectedOption: optionId },
-    }));
-  }
-
-  function setCustomText(questionId: string, text: string) {
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: { ...prev[questionId], customText: text },
-    }));
-  }
-
-  async function handleSubmitAnswers(round: ElaborationRound) {
-    setSubmitting(true);
+  async function handleElaborateAI() {
+    setElaborating(true);
     try {
-      const answerPayload = round.questions.map((q) => ({
-        questionId: q.id,
-        selectedOption: answers[q.id]?.selectedOption ?? null,
-        customText: answers[q.id]?.customText ?? null,
-      }));
-      await api.ideas.answerElaboration(idea.id, round.id, answerPayload);
+      const result = await api.ideas.elaborateAI(idea.id);
+      setSummary(result.summary);
       await onRefresh();
       // Reload rounds
       const data = await api.ideas.getElaboration(idea.id);
       setRounds(data.rounds ?? []);
-    } catch {
-      // ignore
+      toast.success("AI elaboration complete");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "AI elaboration failed");
     } finally {
-      setSubmitting(false);
+      setElaborating(false);
     }
   }
 
-  if (loading) {
+  if (loadingRounds) {
     return (
-      <div className="space-y-3 animate-fade-in">
+      <div className="space-y-3">
         {[1, 2, 3].map((i) => (
           <div key={i} className="h-20 rounded-lg bg-charcoal-50/10 animate-shimmer" />
         ))}
@@ -356,138 +313,116 @@ function ElaborateStep({
     );
   }
 
-  if (rounds.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-8">
-        <span className="text-sm text-cream-500">No elaboration rounds yet</span>
-        <span className="text-xs text-cream-500/60">Go back to the Create step to start elaboration</span>
-      </div>
-    );
-  }
-
-  const activeRound = rounds.find((r) => r.status === "active") ?? rounds[rounds.length - 1];
-  const allAnswered = activeRound
-    ? activeRound.questions.every((q) => !q.required || answers[q.id]?.selectedOption)
-    : false;
+  const answeredRounds = rounds.filter((r) => r.status === "answered" || r.status === "validated" || r.status === "resolved");
+  const hasAnswers = answeredRounds.length > 0;
 
   return (
     <div className="space-y-4">
-      {/* Round info */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-cream-500">
-          Round {rounds.indexOf(activeRound!) + 1} of {rounds.length}
-        </span>
-        <Badge variant="outline">{activeRound?.status ?? "unknown"}</Badge>
-      </div>
-
-      {/* Questions */}
-      {activeRound?.questions.map((q: ElaborationQuestion) => (
-        <QuestionCard
-          key={q.id}
-          question={q}
-          selectedOption={answers[q.id]?.selectedOption}
-          customText={answers[q.id]?.customText ?? ""}
-          onSelectOption={(optionId) => selectOption(q.id, optionId)}
-          onCustomText={(text) => setCustomText(q.id, text)}
-          disabled={activeRound.status !== "active"}
-        />
-      ))}
-
-      {/* Actions */}
-      {activeRound?.status === "active" && (
-        <div className="flex items-center gap-2 pt-2">
+      {!hasAnswers ? (
+        /* No elaboration yet — show AI button */
+        <div className="flex flex-col items-center gap-4 py-6 text-center">
+          <div className="rounded-full bg-teal-500/10 p-4">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" className="text-teal-400">
+              <path d="M12 2L13.09 8.26L19 7L15.45 11.9L21 14L15.45 16.1L19 21L13.09 15.74L12 22L10.91 15.74L5 21L8.55 16.1L3 14L8.55 11.9L5 7L10.91 8.26L12 2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-cream-200">Let Claude elaborate this idea</p>
+            <p className="text-xs text-cream-500 mt-1 leading-relaxed max-w-[240px]">
+              Claude will analyze your description, generate targeted questions, answer them, and prepare a summary — automatically.
+            </p>
+          </div>
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => void handleSubmitAnswers(activeRound)}
-            disabled={submitting || !allAnswered}
+            onClick={() => void handleElaborateAI()}
+            disabled={elaborating}
           >
-            {submitting ? "Submitting..." : "Submit Answers"}
+            {elaborating ? (
+              <span className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full border-2 border-teal-400 border-t-transparent animate-spin" />
+                Claude is thinking...
+              </span>
+            ) : (
+              "Elaborate with Claude"
+            )}
           </Button>
         </div>
-      )}
+      ) : (
+        /* Show completed elaboration */
+        <div className="space-y-4">
+          {summary && (
+            <div className="rounded-lg border border-teal-500/20 bg-teal-500/5 p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-teal-400 mb-2">AI Summary</p>
+              <p className="text-xs text-cream-300 leading-relaxed">{summary}</p>
+            </div>
+          )}
 
-      {activeRound?.status !== "active" && (
-        <div className="flex items-center gap-2 pt-2">
-          <Button size="sm" variant="secondary" onClick={onNext}>
-            Continue to Propose
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ─── Question Card ─────────────────────────────────────────── */
-
-function QuestionCard({
-  question,
-  selectedOption,
-  customText,
-  onSelectOption,
-  onCustomText,
-  disabled,
-}: {
-  question: ElaborationQuestion;
-  selectedOption?: string;
-  customText: string;
-  onSelectOption: (id: string) => void;
-  onCustomText: (text: string) => void;
-  disabled: boolean;
-}) {
-  return (
-    <div className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-4 space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-cream-200">{question.text}</p>
-        <Badge variant="muted">{question.category}</Badge>
-      </div>
-
-      {/* Option pills */}
-      {question.options && question.options.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {question.options.map((opt) => (
-            <Pill
-              key={opt.id}
-              active={selectedOption === opt.id}
-              onClick={() => {
-                if (!disabled) onSelectOption(opt.id);
-              }}
-            >
-              {opt.label}
-            </Pill>
+          {answeredRounds.map((round) => (
+            <div key={round.id} className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-cream-500">Elaboration round</span>
+                <Badge variant="teal">{round.status}</Badge>
+              </div>
+              {round.questions.map((q) => (
+                <div key={q.id} className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-3 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs text-cream-300">{q.text}</p>
+                    <span className="shrink-0 text-[10px] text-cream-500/50 bg-charcoal-50/20 px-1.5 py-0.5 rounded">{q.category}</span>
+                  </div>
+                  {q.answer && (
+                    <div className="pt-1 border-t border-charcoal-50/15">
+                      {q.answer.selectedOption && (
+                        <p className="text-[11px] text-teal-300">
+                          Selected: <span className="font-medium">
+                            {q.options?.find((o) => o.id === q.answer?.selectedOption)?.label ?? q.answer.selectedOption}
+                          </span>
+                        </p>
+                      )}
+                      {q.answer.customText && (
+                        <p className="text-[11px] text-cream-400 leading-relaxed mt-0.5">{q.answer.customText}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           ))}
+
+          <div className="flex items-center gap-2 pt-2">
+            <Button size="sm" variant="secondary" onClick={onNext}>
+              Synthesize Proposal \u2192
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void handleElaborateAI()}
+              disabled={elaborating}
+            >
+              {elaborating ? "Re-elaborating..." : "Re-elaborate"}
+            </Button>
+          </div>
         </div>
       )}
-
-      {/* Free text */}
-      <textarea
-        value={customText}
-        onChange={(e) => onCustomText(e.target.value)}
-        placeholder="Additional notes (optional)..."
-        rows={2}
-        disabled={disabled}
-        className="w-full rounded-lg border border-charcoal-50/20 bg-charcoal-300/50 px-3 py-1.5 text-xs text-cream-300 placeholder:text-cream-500/40 focus:border-teal-500/40 focus:outline-none resize-none disabled:opacity-50"
-      />
     </div>
   );
 }
 
-/* ─── Propose Step ──────────────────────────────────────────── */
+/* ─── Propose Step ───────────────────────────────────────────── */
 
 function ProposeStep({
   idea,
-  projectId,
   onRefresh,
+  toast,
 }: {
   idea: Idea;
   projectId: string;
   onRefresh: () => Promise<void>;
+  toast: ReturnType<typeof useToast>;
 }) {
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState(`Proposal for: ${idea.title}`);
-  const [description, setDescription] = useState("");
+  const [synthesizing, setSynthesizing] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -498,21 +433,17 @@ function ProposeStep({
       .finally(() => setLoading(false));
   }, [idea.id]);
 
-  async function handleCreate() {
-    setCreating(true);
+  async function handleSynthesize() {
+    setSynthesizing(true);
     try {
-      const proposal = await api.proposals.create({
-        projectId,
-        title,
-        ideaId: idea.id,
-        description: description || undefined,
-      });
-      setProposals((prev) => [proposal, ...prev]);
+      const result = await api.ideas.synthesize(idea.id);
+      setProposals((prev) => [result.proposal, ...prev]);
       await onRefresh();
-    } catch {
-      // ignore
+      toast.success("Proposal synthesized by Claude");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Synthesis failed");
     } finally {
-      setCreating(false);
+      setSynthesizing(false);
     }
   }
 
@@ -520,50 +451,68 @@ function ProposeStep({
     return <div className="h-20 rounded-lg bg-charcoal-50/10 animate-shimmer" />;
   }
 
-  return (
-    <div className="space-y-4">
-      {proposals.length > 0 ? (
-        <div className="space-y-2">
-          <span className="text-xs text-cream-500">Linked proposals</span>
-          {proposals.map((p) => (
-            <div key={p.id} className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-cream-200 truncate">{p.title}</span>
-                <Badge variant="outline">{p.status}</Badge>
-              </div>
-              {p.description && (
-                <p className="mt-1 text-xs text-cream-500 line-clamp-2">{p.description}</p>
-              )}
+  if (proposals.length > 0) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 text-xs text-cream-500">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          <span>Proposal ready for review</span>
+        </div>
+        {proposals.map((p) => (
+          <div key={p.id} className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-cream-200">{p.title}</span>
+              <Badge variant={p.status === "approved" ? "teal" : p.status === "rejected" ? "red" : "outline"}>{p.status}</Badge>
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <span className="text-xs text-cream-500">Create a proposal for this idea</span>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 focus:border-teal-500/50 focus:outline-none"
-            placeholder="Proposal title..."
-          />
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={4}
-            className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none resize-none"
-            placeholder="Proposal description..."
-          />
-          <Button size="sm" variant="secondary" onClick={() => void handleCreate()} disabled={creating || !title.trim()}>
-            {creating ? "Creating..." : "Create Proposal"}
-          </Button>
-        </div>
-      )}
+            {p.description && (
+              <p className="text-xs text-cream-400 leading-relaxed line-clamp-4">{p.description}</p>
+            )}
+            <Link
+              href={`/projects/${idea.projectId}/proposals/${p.id}`}
+              className="inline-flex items-center gap-1 text-[11px] text-teal-400 hover:text-teal-300 transition-colors"
+            >
+              Review &amp; approve
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5h6M5 2l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </Link>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-4 py-6 text-center">
+      <div className="rounded-full bg-teal-500/10 p-4">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" className="text-teal-400">
+          <path d="M9 12h6M9 16h6M7 8h10M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <p className="text-sm font-medium text-cream-200">Synthesize a proposal</p>
+        <p className="text-xs text-cream-500 mt-1 leading-relaxed max-w-[240px]">
+          Claude will read the elaboration answers and write a formal implementation proposal with title, scope, and acceptance criteria.
+        </p>
+      </div>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => void handleSynthesize()}
+        disabled={synthesizing}
+      >
+        {synthesizing ? (
+          <span className="flex items-center gap-2">
+            <span className="inline-block h-3 w-3 rounded-full border-2 border-teal-400 border-t-transparent animate-spin" />
+            Claude is writing...
+          </span>
+        ) : (
+          "Synthesize with Claude"
+        )}
+      </Button>
     </div>
   );
 }
 
-/* ─── Review Step ───────────────────────────────────────────── */
+/* ─── Review Step ────────────────────────────────────────────── */
 
 function ReviewStep({ idea }: { idea: Idea }) {
   return (

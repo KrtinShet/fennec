@@ -177,6 +177,9 @@ export async function createDaemon(
         ? costStore as typeof costStore & { createCostEvent: (data: { sessionId: string; inputTokens: number; outputTokens: number; cost: string; model: string }) => Promise<unknown> }
         : undefined,
       contextBuilder: createContextBuilder(semanticSearch),
+      agentRegistry: agentManager && "register" in agentManager
+        ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
+        : undefined,
     });
   }
 

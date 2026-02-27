@@ -76,13 +76,9 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
         "--output-format",
         "json",
         "--verbose",
+        "--dangerously-skip-permissions",
         ...extraArgs,
       ];
-
-      // Session continuity via --resume
-      if (session.sessionId) {
-        args.push("--resume", session.sessionId);
-      }
 
       // Append context as the prompt
       args.push(session.context);

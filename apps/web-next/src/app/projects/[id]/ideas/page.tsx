@@ -69,13 +69,16 @@ export default function IdeasPage({
     if (!title.trim()) return;
     setCreating(true);
     try {
-      await api.ideas.create({ projectId: id, title: title.trim(), content: content.trim() || undefined });
+      const idea = await api.ideas.create({ projectId: id, title: title.trim(), content: content.trim() || undefined });
       setTitle("");
       setContent("");
       setShowForm(false);
       void queryClient.invalidateQueries({ queryKey: ["ideas"] });
+      toast.success("Idea created — opening wizard");
+      // Open wizard immediately so user can kick off AI elaboration
+      openPanel("idea-wizard", { ideaId: idea.id, title: idea.title, projectId: id });
     } catch {
-      // error handled silently
+      toast.error("Failed to create idea");
     } finally {
       setCreating(false);
     }

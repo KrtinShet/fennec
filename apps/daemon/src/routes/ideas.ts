@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { elaborateIdeaWithAI, synthesizeProposalWithAI } from "../services/idea-ai.js";
 
 export interface ElaborationQuestion {
   id: string;
@@ -46,7 +47,11 @@ export interface ElaborationStore {
   updateRoundStatus(roundId: string, status: "active" | "answered" | "validated" | "resolved"): Promise<unknown | null>;
 }
 
-export function ideaRoutes(store: IdeaStore, elaborationStore: ElaborationStore): Hono {
+export interface ProposalCreateStore {
+  create(data: { projectId: string; title: string; ideaId?: string; description?: string }): Promise<unknown>;
+}
+
+export function ideaRoutes(store: IdeaStore, elaborationStore: ElaborationStore, proposalStore?: ProposalCreateStore): Hono {
   const app = new Hono();
 
   app.get("/api/ideas", async (c) => {
@@ -164,6 +169,115 @@ export function ideaRoutes(store: IdeaStore, elaborationStore: ElaborationStore)
 
     const updated = await elaborationStore.getRound(roundId);
     return c.json(updated);
+  });
+
+  // --- AI-driven elaboration ---
+
+  // POST /api/ideas/:id/elaborate-ai
+  // Uses Claude to generate tailored questions + auto-answer them based on idea content.
+  app.post("/api/ideas/:id/elaborate-ai", async (c) => {
+    const ideaId = c.req.param("id");
+    const idea = await store.get(ideaId) as { id: string; title: string; content?: string | null; projectId?: string } | null;
+    if (!idea) {
+      return c.json({ error: "Idea not found" }, 404);
+    }
+
+    try {
+      const result = await elaborateIdeaWithAI(idea.title, idea.content ?? null);
+
+      // Store as an elaboration round
+      const roundQuestions = result.questions.map((q, i) => ({
+        text: q.text,
+        category: q.category,
+        required: true,
+        options: q.options,
+        sortOrder: i,
+      }));
+
+      const round = await elaborationStore.createRound(ideaId, "standard", roundQuestions);
+
+      // Auto-answer each question
+      for (let i = 0; i < result.questions.length; i++) {
+        const q = result.questions[i]!;
+        const storedQ = round.questions[i];
+        if (storedQ) {
+          await elaborationStore.answerQuestion(
+            storedQ.id,
+            q.selectedOption,
+            q.answer,
+          );
+        }
+      }
+
+      // Mark round as answered
+      await elaborationStore.updateRoundStatus(round.id, "answered");
+
+      // Update idea status to elaborating
+      await store.update(ideaId, { status: "elaborating" });
+
+      // Return the completed round with answers + AI summary
+      const completed = await elaborationStore.getRound(round.id);
+      return c.json({ round: completed, summary: result.summary }, 201);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "AI elaboration failed";
+      return c.json({ error: msg }, 500);
+    }
+  });
+
+  // POST /api/ideas/:id/synthesize
+  // Uses Claude to read elaboration answers and auto-create a proposal.
+  app.post("/api/ideas/:id/synthesize", async (c) => {
+    const ideaId = c.req.param("id");
+    const idea = await store.get(ideaId) as { id: string; title: string; content?: string | null; projectId?: string } | null;
+    if (!idea) {
+      return c.json({ error: "Idea not found" }, 404);
+    }
+
+    if (!proposalStore) {
+      return c.json({ error: "Proposal store not available" }, 503);
+    }
+
+    const projectId = idea.projectId;
+    if (!projectId) {
+      return c.json({ error: "Idea has no project" }, 400);
+    }
+
+    try {
+      const rounds = await elaborationStore.getRoundsForIdea(ideaId);
+      if (rounds.length === 0) {
+        return c.json({ error: "No elaboration rounds found — run elaborate-ai first" }, 400);
+      }
+
+      // Collect all answered questions
+      const allQuestions: Array<{ text: string; answer: string | null; customText: string | null }> = [];
+      for (const round of rounds) {
+        for (const q of round.questions) {
+          allQuestions.push({
+            text: q.text,
+            answer: q.answer?.selectedOption ?? null,
+            customText: q.answer?.customText ?? null,
+          });
+        }
+      }
+
+      const synthesis = await synthesizeProposalWithAI(idea.title, idea.content ?? null, allQuestions);
+
+      // Create the proposal
+      const proposal = await proposalStore.create({
+        projectId,
+        title: synthesis.title,
+        ideaId,
+        description: synthesis.description,
+      });
+
+      // Update idea status to proposal_created
+      await store.update(ideaId, { status: "proposal_created" });
+
+      return c.json({ proposal }, 201);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "AI synthesis failed";
+      return c.json({ error: msg }, 500);
+    }
   });
 
   return app;
