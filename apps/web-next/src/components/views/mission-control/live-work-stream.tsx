@@ -1,0 +1,246 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import type { DaemonEvent } from "@/lib/types";
+import { formatTimestamp, relativeTime } from "@/lib/format";
+import { Badge, EmptyState, SectionHeader, StatusDot } from "@/components/ui";
+
+const MAX_EVENTS = 100;
+
+/* ─── Event renderers ──────────────────────────────────── */
+
+function TaskStatusChanged({ data }: { data: Record<string, unknown> }) {
+  const taskId = String(data["taskId"] ?? "").slice(0, 8);
+  const title = String(data["title"] ?? taskId);
+  const from = String(data["from"] ?? "?").replace("_", " ");
+  const to = String(data["to"] ?? "?").replace("_", " ");
+
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs text-cream-300 truncate">{title}</span>
+      <div className="flex items-center gap-1.5">
+        <Badge variant="muted" size="sm">{from}</Badge>
+        <span className="text-cream-500/40 text-[10px]">&rarr;</span>
+        <Badge variant="teal" size="sm">{to}</Badge>
+      </div>
+    </div>
+  );
+}
+
+function TaskCreated({ data }: { data: Record<string, unknown> }) {
+  const title = String(data["title"] ?? data["taskId"] ?? "unknown");
+  return (
+    <div className="animate-fade-in">
+      <span className="text-xs text-cream-300">New task: </span>
+      <span className="text-xs font-medium text-cream-100">{title}</span>
+    </div>
+  );
+}
+
+function AgentSpawned({ data, onAgentClick }: { data: Record<string, unknown>; onAgentClick: (sid: string) => void }) {
+  const handle = data["handle"] as Record<string, unknown> | undefined;
+  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "");
+  const taskId = String(data["taskId"] ?? handle?.["taskId"] ?? "");
+
+  return (
+    <div className="flex items-center gap-3 rounded-md bg-teal-900/20 border border-teal-700/20 px-3 py-2">
+      <StatusDot status="active" pulse />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-xs text-teal-300">{sessionId.slice(0, 8)}</span>
+          {taskId && <span className="text-[10px] text-cream-500 truncate">task {taskId.slice(0, 8)}</span>}
+        </div>
+      </div>
+      <button
+        onClick={(e) => { e.stopPropagation(); onAgentClick(sessionId); }}
+        className="text-[10px] font-medium text-teal-400 hover:text-teal-300 transition-colors whitespace-nowrap"
+      >
+        View Agent &rarr;
+      </button>
+    </div>
+  );
+}
+
+function AgentCompleted({ data }: { data: Record<string, unknown> }) {
+  const handle = data["handle"] as Record<string, unknown> | undefined;
+  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "").slice(0, 8);
+  const duration = data["duration"] as number | undefined;
+
+  return (
+    <div className="flex items-center gap-3 rounded-md bg-charcoal-100 border border-charcoal-50/20 px-3 py-2">
+      <StatusDot status="completed" />
+      <span className="font-mono text-xs text-cream-300">{sessionId}</span>
+      <span className="text-[10px] text-cream-500">completed</span>
+      {duration !== undefined && (
+        <span className="font-mono text-[10px] text-cream-500/50">{Math.round(duration / 1000)}s</span>
+      )}
+    </div>
+  );
+}
+
+function AgentStuck({ data }: { data: Record<string, unknown> }) {
+  const handle = data["handle"] as Record<string, unknown> | undefined;
+  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "").slice(0, 8);
+  const reason = String(data["reason"] ?? "");
+
+  return (
+    <div className="flex items-center gap-3 rounded-md bg-fennec-red-900/20 border border-fennec-red-700/20 px-3 py-2">
+      <StatusDot status="stuck" pulse />
+      <span className="font-mono text-xs text-fennec-red-300">{sessionId}</span>
+      <span className="text-[10px] text-fennec-red-400 truncate">{reason || "Agent stuck"}</span>
+    </div>
+  );
+}
+
+function AgentMessage({ data }: { data: Record<string, unknown> }) {
+  const [expanded, setExpanded] = useState(false);
+  const message = String(data["message"] ?? "");
+  const short = message.length > 60 ? message.slice(0, 60) + "..." : message;
+
+  return (
+    <div
+      onClick={() => setExpanded((e) => !e)}
+      className="cursor-pointer rounded-md bg-charcoal-200/60 px-3 py-1.5"
+    >
+      <span className="font-mono text-[11px] text-cream-400">
+        {expanded ? message : short}
+      </span>
+    </div>
+  );
+}
+
+function CiStatus({ passed }: { passed: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className={passed ? "text-teal-400" : "text-fennec-red-400"}>
+        {passed ? "\u2713" : "\u2717"}
+      </span>
+      <span className="text-xs text-cream-300">
+        {passed ? "CI passed" : "CI failed"}
+      </span>
+    </div>
+  );
+}
+
+function PrEvent({ data, type }: { data: Record<string, unknown>; type: "created" | "merged" }) {
+  const taskId = String(data["taskId"] ?? "").slice(0, 8);
+  return (
+    <div className="flex items-center gap-2">
+      <Badge variant={type === "merged" ? "teal" : "outline"} size="sm">
+        PR {type}
+      </Badge>
+      {taskId && <span className="font-mono text-[10px] text-cream-500">task {taskId}</span>}
+    </div>
+  );
+}
+
+function GenericEvent({ event }: { event: DaemonEvent }) {
+  return (
+    <span className="font-mono text-[11px] text-cream-500">
+      {event.event}
+    </span>
+  );
+}
+
+/* ─── Renderer dispatch ────────────────────────────────── */
+
+function EventRow({
+  event,
+  onAgentClick,
+  onTaskClick,
+}: {
+  event: DaemonEvent;
+  onAgentClick: (sessionId: string) => void;
+  onTaskClick: (taskId: string) => void;
+}) {
+  const { event: name, data, ts } = event;
+  const taskId = String(data["taskId"] ?? "");
+
+  let content: ReactNode;
+  switch (name) {
+    case "task.status_changed":
+      content = (
+        <div onClick={() => { if (taskId) onTaskClick(taskId); }} className={taskId ? "cursor-pointer" : ""}>
+          <TaskStatusChanged data={data} />
+        </div>
+      );
+      break;
+    case "task.created":
+      content = (
+        <div onClick={() => { if (taskId) onTaskClick(taskId); }} className={taskId ? "cursor-pointer" : ""}>
+          <TaskCreated data={data} />
+        </div>
+      );
+      break;
+    case "agent.spawned":
+      content = <AgentSpawned data={data} onAgentClick={onAgentClick} />;
+      break;
+    case "agent.completed":
+      content = <AgentCompleted data={data} />;
+      break;
+    case "agent.stuck":
+      content = <AgentStuck data={data} />;
+      break;
+    case "agent.message":
+      content = <AgentMessage data={data} />;
+      break;
+    case "ci.passed":
+      content = <CiStatus passed />;
+      break;
+    case "ci.failed":
+      content = <CiStatus passed={false} />;
+      break;
+    case "pr.created":
+      content = <PrEvent data={data} type="created" />;
+      break;
+    case "pr.merged":
+      content = <PrEvent data={data} type="merged" />;
+      break;
+    default:
+      content = <GenericEvent event={event} />;
+  }
+
+  return (
+    <div className="flex items-start gap-3 py-2.5">
+      <span className="mt-0.5 shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+        {formatTimestamp(ts)}
+      </span>
+      <div className="min-w-0 flex-1">{content}</div>
+      <span className="mt-0.5 shrink-0 text-[10px] text-cream-500/30">{relativeTime(ts)}</span>
+    </div>
+  );
+}
+
+/* ─── LiveWorkStream ───────────────────────────────────── */
+
+interface LiveWorkStreamProps {
+  events: DaemonEvent[];
+  onAgentClick: (sessionId: string) => void;
+  onTaskClick: (taskId: string) => void;
+}
+
+export function LiveWorkStream({ events, onAgentClick, onTaskClick }: LiveWorkStreamProps) {
+  const displayEvents = events.slice(0, MAX_EVENTS);
+
+  return (
+    <div className="flex flex-col">
+      <SectionHeader title="Live Work Stream" count={displayEvents.length} />
+      <div className="mt-3 flex-1 overflow-y-auto max-h-[calc(100vh-260px)]">
+        {displayEvents.length === 0 ? (
+          <EmptyState title="Waiting for events..." description="Activity will appear here as agents work" />
+        ) : (
+          <div className="divide-y divide-charcoal-50/10">
+            {displayEvents.map((event, i) => (
+              <EventRow
+                key={`${event.ts}-${i}`}
+                event={event}
+                onAgentClick={onAgentClick}
+                onTaskClick={onTaskClick}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

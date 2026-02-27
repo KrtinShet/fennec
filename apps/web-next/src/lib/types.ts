@@ -250,6 +250,18 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+/* ─── Attention ─────────────────────────────────────────── */
+
+export interface AttentionItem {
+  id: string;
+  type: "stuck-agent" | "pending-review" | "proposal-review" | "ci-failed" | "blocked-task";
+  urgency: "critical" | "high" | "medium";
+  title: string;
+  subtitle: string;
+  entityId: string;
+  timestamp: number;
+}
+
 /* ─── Constants ─────────────────────────────────────────── */
 
 export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [

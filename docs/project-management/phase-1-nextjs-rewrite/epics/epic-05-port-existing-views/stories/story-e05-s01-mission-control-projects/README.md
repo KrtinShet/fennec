@@ -7,7 +7,7 @@
 | Epic | E05 - Port Existing Views |
 | Sprint | Sprint 3 |
 | Planned Window | Week 5 Day 3-5 |
-| Status | Planned |
+| Status | Done |
 
 ## Goal
 
