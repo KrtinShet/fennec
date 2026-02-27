@@ -1,6 +1,6 @@
 # Sprint 3 - Artifacts + Port
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -20,11 +20,11 @@
 
 ## Exit Criteria
 
-- [ ] Universal context panel slides open from the right with context-aware content
-- [ ] Mermaid diagrams render in the artifact panel from chat-generated content
-- [ ] Documents persist to DB and can be edited inline
-- [ ] Mission Control page renders with attention queue, live work stream, system pulse
-- [ ] Kanban board renders with drag-drop (ported from existing Vite app)
+- [x] Universal context panel slides open from the right with context-aware content
+- [x] Mermaid diagrams render in the artifact panel from chat-generated content
+- [x] Documents persist to DB and can be edited inline
+- [x] Mission Control page renders with attention queue, live work stream, system pulse
+- [x] Kanban board renders with drag-drop (ported from existing Vite app)
 
 ## Detailed Plan
 

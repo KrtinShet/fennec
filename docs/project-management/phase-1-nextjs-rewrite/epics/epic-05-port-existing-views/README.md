@@ -19,15 +19,15 @@ MEDIUM - Existing functionality must be preserved, but new features (chat) take 
 
 | Story ID | Story | Sprint | Planned Window | Status |
 |----------|-------|--------|----------------|--------|
-| E05-S01 | [Mission Control + Projects](./stories/story-e05-s01-mission-control-projects/README.md) | Sprint 3 | Week 5 Day 3-5 | Planned |
-| E05-S02 | [Project Cockpit + Kanban](./stories/story-e05-s02-project-cockpit-kanban/README.md) | Sprint 3 | Week 6 Day 1-5 | Planned |
+| E05-S01 | [Mission Control + Projects](./stories/story-e05-s01-mission-control-projects/README.md) | Sprint 3 | Week 5 Day 3-5 | Done |
+| E05-S02 | [Project Cockpit + Kanban](./stories/story-e05-s02-project-cockpit-kanban/README.md) | Sprint 3 | Week 6 Day 1-5 | Done |
 | E05-S03 | [Ideas + Proposals + Elaboration](./stories/story-e05-s03-ideas-proposals/README.md) | Sprint 4 | Week 7 Day 1-3 | Planned |
 | E05-S04 | [Decisions, Activity, Settings](./stories/story-e05-s04-decisions-activity-settings/README.md) | Sprint 4 | Week 7 Day 3-5 | Planned |
 
 ## Progress Snapshot (2026-02-27)
 
-- [ ] E05-S01 Mission Control + Projects
-- [ ] E05-S02 Project Cockpit + Kanban
+- [x] E05-S01 Mission Control + Projects
+- [x] E05-S02 Project Cockpit + Kanban
 - [ ] E05-S03 Ideas + Proposals + Elaboration
 - [ ] E05-S04 Decisions, Activity, Settings
 
