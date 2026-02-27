@@ -3,7 +3,7 @@
 import { use, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useProject, useTasks, useAgents } from "@/hooks/use-queries";
+import { useProject, useTasks, useAgents, useIdeas, useProposals } from "@/hooks/use-queries";
 
 const TABS = [
   { href: "", label: "Overview" },
@@ -31,11 +31,22 @@ export default function ProjectLayout({
   const { data: project } = useProject(id);
   const { data: tasks } = useTasks({ projectId: id });
   const { data: agents } = useAgents();
+  const { data: ideas } = useIdeas({ projectId: id });
+  const { data: proposals } = useProposals({ projectId: id });
 
   const taskCount = tasks?.length ?? 0;
+  const openIdeaCount = (ideas ?? []).filter((i) => i.status === "open" || i.status === "elaborating").length;
+  const pendingProposalCount = (proposals ?? []).filter((p) => p.status === "pending" || p.status === "draft").length;
   const projectAgents = (agents ?? []).filter(
     (a) => a.taskId && tasks?.some((t) => t.id === a.taskId),
   );
+
+  const tabCounts: Record<string, number> = {
+    "/board": taskCount,
+    "/ideas": openIdeaCount,
+    "/proposals": pendingProposalCount,
+    "/agents": projectAgents.length,
+  };
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -78,18 +89,26 @@ export default function ProjectLayout({
             const isActive = tab.href === ""
               ? pathname === `/projects/${id}`
               : pathname.startsWith(href);
+            const count = tabCounts[tab.href];
 
             return (
               <Link
                 key={tab.href}
                 href={href}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   isActive
                     ? "bg-charcoal-50/40 text-cream-100"
                     : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20"
                 }`}
               >
                 {tab.label}
+                {count != null && count > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-mono tabular-nums leading-none ${
+                    isActive ? "bg-cream-500/20 text-cream-300" : "bg-charcoal-50/20 text-cream-500/60"
+                  }`}>
+                    {count}
+                  </span>
+                )}
               </Link>
             );
           })}
