@@ -7,6 +7,7 @@ import rehypeRaw from "rehype-raw";
 import type { ChatMessage } from "@/lib/types";
 import { CodeBlock } from "./code-block";
 import { MermaidBlock } from "./mermaid-block";
+import { ToolRenderer } from "./tools/tool-renderer";
 
 function formatTime(dateStr: string): string {
   return new Date(dateStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -14,11 +15,19 @@ function formatTime(dateStr: string): string {
 
 interface ChatMessageBubbleProps {
   message: ChatMessage;
+  isLastTool?: boolean;
 }
 
-export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
+export function ChatMessageBubble({ message, isLastTool = false }: ChatMessageBubbleProps) {
   const isUser = message.role === "user";
   const isSystem = message.role === "system";
+  const isToolUse = message.role === "tool_use";
+  const isToolResult = message.role === "tool_result";
+
+  // Tool messages rendered via ToolRenderer
+  if (isToolUse || isToolResult) {
+    return <ToolRenderer message={message} defaultOpen={isLastTool} />;
+  }
 
   if (isSystem) {
     return (

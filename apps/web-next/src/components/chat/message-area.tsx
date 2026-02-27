@@ -1,10 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChatMessages } from "@/hooks/use-queries";
 import type { ChatMessage } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessageBubble } from "./chat-message-bubble";
+import { ToolGroup } from "./tools/tool-group";
+
+type GroupedItem =
+  | { type: "message"; message: ChatMessage }
+  | { type: "tool_group"; messages: ChatMessage[] };
+
+function groupMessages(messages: ChatMessage[]): GroupedItem[] {
+  const result: GroupedItem[] = [];
+  let toolBuffer: ChatMessage[] = [];
+
+  function flushToolBuffer() {
+    if (toolBuffer.length > 0) {
+      result.push({ type: "tool_group", messages: [...toolBuffer] });
+      toolBuffer = [];
+    }
+  }
+
+  for (const msg of messages) {
+    if (msg.role === "tool_use" || msg.role === "tool_result") {
+      toolBuffer.push(msg);
+    } else {
+      flushToolBuffer();
+      result.push({ type: "message", message: msg });
+    }
+  }
+  flushToolBuffer();
+
+  return result;
+}
 
 interface MessageAreaProps {
   threadId: string | null;
@@ -17,6 +46,8 @@ export function MessageArea({ threadId, messages: externalMessages }: MessageAre
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
+
+  const grouped = useMemo(() => groupMessages(messages), [messages]);
 
   const scrollToBottom = useCallback(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -83,9 +114,12 @@ export function MessageArea({ threadId, messages: externalMessages }: MessageAre
           </div>
         ) : (
           <div className="space-y-1">
-            {messages.map((msg) => (
-              <ChatMessageBubble key={msg.id} message={msg} />
-            ))}
+            {grouped.map((item, i) => {
+              if (item.type === "tool_group") {
+                return <ToolGroup key={`tg-${i}`} messages={item.messages} />;
+              }
+              return <ChatMessageBubble key={item.message.id} message={item.message} />;
+            })}
           </div>
         )}
         <div ref={bottomRef} />
