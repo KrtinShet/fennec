@@ -41,7 +41,11 @@ interface ProcessState {
 
 // --- Plugin Implementation ---
 
-function createPlugin(config: ClaudeCodeConfig = {}): AgentPlugin {
+type AgentPluginWithMessages = AgentPlugin & {
+  getMessages(sessionId: string): ParsedMessage[];
+};
+
+function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
   const cliBin = config.cliBin ?? "claude";
   const stuckTimeout = config.stuckTimeout ?? DEFAULT_STUCK_TIMEOUT;
   const killGracePeriod = config.killGracePeriod ?? DEFAULT_KILL_GRACE;
@@ -59,7 +63,13 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPlugin {
     return state;
   }
 
-  const plugin: AgentPlugin = {
+  const plugin: AgentPluginWithMessages = {
+    getMessages(sessionId: string): ParsedMessage[] {
+      const state = processes.get(sessionId);
+      if (!state) return [];
+      return [...state.messages];
+    },
+
     async spawn(session: AgentSession): Promise<AgentHandle> {
       const args: string[] = [
         "--print",
@@ -80,9 +90,11 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPlugin {
       const proc = cpSpawn(cliBin, args, {
         cwd: session.workspacePath,
         stdio: ["pipe", "pipe", "pipe"],
-        env: {
-          ...process.env,
-        },
+        env: Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([k]) => !k.startsWith("CLAUDECODE") && !k.startsWith("CLAUDE_CODE_")
+          )
+        ),
       });
 
       const now = Date.now();
@@ -97,6 +109,9 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPlugin {
       };
 
       processes.set(session.sessionId, state);
+
+      // Close stdin for non-interactive sessions to prevent blocking
+      proc.stdin?.end();
 
       // Stream stdout — parse JSONL
       proc.stdout?.on("data", (chunk: Buffer) => {
@@ -223,7 +238,7 @@ export const manifest: PluginManifest = {
   version: "0.1.0",
 };
 
-export function create(config: unknown): AgentPlugin {
+export function create(config: unknown): AgentPluginWithMessages {
   return createPlugin(config as ClaudeCodeConfig | undefined);
 }
 

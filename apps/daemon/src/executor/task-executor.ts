@@ -157,19 +157,19 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
   async function collectAgentOutput(
     handle: AgentHandle,
   ): Promise<string> {
-    // The agent plugin streams JSONL via stdout. After exit, we reconstruct
-    // by reading from the agent's messages buffer. For now we get
-    // the raw output from the process-level interface.
-    // The agent-claude-code plugin stores messages internally as ParsedMessage[].
-    // We access the raw JSONL by reconstructing from the handle's process state.
-    // Since we don't have direct access to internal state, we rely on
-    // the agent exiting and returning output via stdout pipe.
-    //
-    // For the MVP, we collect output by re-reading the worktree's .claude
-    // session file or by capturing stdout during the run.
-    // The simplest approach: return empty string and let parseAgentOutput handle it.
-    // In practice, the caller should pass accumulated stdout.
-    void handle;
+    const pluginWithMessages = agentPlugin as AgentPlugin & {
+      getMessages?: (sessionId: string) => Array<{ raw: unknown }>;
+    };
+    if (pluginWithMessages.getMessages) {
+      const messages = pluginWithMessages.getMessages(handle.sessionId);
+      return messages
+        .map((m) => {
+          if (typeof m.raw === "string") return m.raw;
+          try { return JSON.stringify(m.raw); } catch { return ""; }
+        })
+        .filter(Boolean)
+        .join("\n");
+    }
     return "";
   }
 
