@@ -1,7 +1,10 @@
 "use client";
 
-import { use } from "react";
+import { use, useCallback, useState } from "react";
+import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { useProject, useTasks, useAgents, useIdeas, useProposals, useCostSummary, useDecisions } from "@/hooks/use-queries";
+import { usePanelState } from "@/hooks/use-panel";
 import { api } from "@/lib/api";
 import { formatUsd, relativeTime } from "@/lib/format";
 import { Card, Metric, SectionHeader, EmptyState, StatusDot, Button } from "@/components/ui";
@@ -13,6 +16,8 @@ export default function ProjectOverviewPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const queryClient = useQueryClient();
+  const { openPanel } = usePanelState();
   const { data: project } = useProject(id);
   const { data: tasks } = useTasks({ projectId: id });
   const { data: agents } = useAgents();
@@ -20,6 +25,7 @@ export default function ProjectOverviewPage({
   const { data: proposals } = useProposals({ projectId: id });
   const { data: costSummary } = useCostSummary(id);
   const { data: decisions } = useDecisions(id);
+  const [scanning, setScanning] = useState(false);
 
   if (!project) {
     return (
@@ -41,9 +47,19 @@ export default function ProjectOverviewPage({
   const decisionList = decisions ?? [];
   const recentDecisions = decisionList.slice(0, 5);
 
-  function handleStageClick(_stage: string) {
-    // TODO: filter kanban or navigate when panel infra is ready
-  }
+  const handleScan = useCallback(async () => {
+    setScanning(true);
+    try {
+      await api.projects.scan(id);
+      void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+    } catch {
+      // scan failed silently
+    } finally {
+      setScanning(false);
+    }
+  }, [id, queryClient]);
+
+  const scanResult = project.config?.["scanResult"] as Record<string, unknown> | undefined;
 
   function formatUptime(startedAt: number): string {
     const seconds = Math.floor((Date.now() - startedAt) / 1000);
@@ -74,7 +90,66 @@ export default function ProjectOverviewPage({
           </div>
         </section>
 
-        {/* 2. SDLC Pipeline */}
+        {/* 2. Quick Actions */}
+        <section>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link href={`/projects/${id}/chat`}>
+              <Button size="sm">Open Chat</Button>
+            </Link>
+            <Link href={`/projects/${id}/board`}>
+              <Button size="sm" variant="ghost">Board</Button>
+            </Link>
+            <Button size="sm" variant="ghost" onClick={() => openPanel("create-task", { projectId: id })}>
+              + Task
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void handleScan()} disabled={scanning}>
+              {scanning ? "Scanning..." : "Scan Project"}
+            </Button>
+          </div>
+        </section>
+
+        {/* 3. Tech Stack */}
+        {scanResult && (
+          <section>
+            <SectionHeader title="Tech Stack" />
+            <Card className="mt-3 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {!!scanResult["packageManager"] && (
+                  <span className="rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-medium text-teal-300">
+                    {String(scanResult["packageManager"])}
+                  </span>
+                )}
+                {!!scanResult["testFramework"] && (
+                  <span className="rounded-full bg-cream-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cream-300">
+                    {String(scanResult["testFramework"])}
+                  </span>
+                )}
+                {Array.isArray(scanResult["buildTools"]) && (scanResult["buildTools"] as string[]).map((tool) => (
+                  <span key={tool} className="rounded-full bg-charcoal-50/30 px-2.5 py-0.5 text-[11px] font-medium text-cream-400">
+                    {tool}
+                  </span>
+                ))}
+                {Array.isArray(scanResult["frameworks"]) && (scanResult["frameworks"] as string[]).map((fw) => (
+                  <span key={fw} className="rounded-full bg-teal-500/10 px-2.5 py-0.5 text-[11px] font-medium text-teal-400">
+                    {fw}
+                  </span>
+                ))}
+                {!!scanResult["monorepo"] && (
+                  <span className="rounded-full bg-cream-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cream-400">
+                    monorepo
+                  </span>
+                )}
+              </div>
+              {!!scanResult["scannedAt"] && (
+                <p className="mt-2 text-[10px] text-cream-500/40">
+                  Last scanned {relativeTime(String(scanResult["scannedAt"]))}
+                </p>
+              )}
+            </Card>
+          </section>
+        )}
+
+        {/* 4. SDLC Pipeline */}
         <section>
           <SectionHeader title="SDLC Pipeline" />
           <Card className="mt-3 px-4 py-3 overflow-x-auto">
@@ -82,12 +157,12 @@ export default function ProjectOverviewPage({
               ideas={ideaList}
               proposals={proposalList}
               tasks={taskList}
-              onStageClick={handleStageClick}
+              onStageClick={() => {}}
             />
           </Card>
         </section>
 
-        {/* 3. Active Agents */}
+        {/* 5. Active Agents */}
         {agentList.length > 0 && (
           <section>
             <SectionHeader title="Active Agents" count={agentList.length} />
