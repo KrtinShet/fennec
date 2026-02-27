@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAgents } from "@/hooks/use-queries";
+import { useExecutionStream } from "@/hooks/use-execution-stream";
 import { useDaemonEvents } from "@/hooks/use-daemon-events";
 import { usePanelState } from "@/hooks/use-panel";
-import { Button, Badge, StatusDot } from "@/components/ui";
-import type { DaemonEvent } from "@/lib/types";
+import { Button, Badge, CollapsibleBlock, StatusDot } from "@/components/ui";
+import type { DaemonEvent, ExecutionStage, ParsedMessage } from "@/lib/types";
+
+/* ─── Helpers ─────────────────────────────────────────────── */
 
 function truncateId(id: string, len = 8): string {
   return id.length > len ? `${id.slice(0, len)}...` : id;
@@ -34,6 +37,34 @@ function agentStatusToDot(status: string | undefined): "active" | "idle" | "stuc
   }
 }
 
+const STAGE_LABELS: Record<string, string> = {
+  queued: "Queued",
+  creating_workspace: "Creating Workspace",
+  building_context: "Building Context",
+  spawning_agent: "Spawning Agent",
+  running: "Running",
+  verifying: "Verifying",
+  committing: "Committing",
+  creating_pr: "Creating PR",
+  completed: "Completed",
+  failed: "Failed",
+};
+
+const STAGE_COLORS: Record<string, string> = {
+  queued: "bg-cream-500/20 text-cream-400",
+  creating_workspace: "bg-indigo-500/20 text-indigo-300",
+  building_context: "bg-indigo-500/20 text-indigo-300",
+  spawning_agent: "bg-yellow-500/20 text-yellow-300",
+  running: "bg-teal-500/20 text-teal-300",
+  verifying: "bg-purple-500/20 text-purple-300",
+  committing: "bg-purple-500/20 text-purple-300",
+  creating_pr: "bg-purple-500/20 text-purple-300",
+  completed: "bg-teal-500/20 text-teal-300",
+  failed: "bg-fennec-red-500/20 text-fennec-red-300",
+};
+
+/* ─── EventBus fallback types (for sessionId-only mode) ── */
+
 interface EventLogEntry {
   id: number;
   type: string;
@@ -58,13 +89,7 @@ function eventToLogEntry(event: DaemonEvent): EventLogEntry | null {
         variant: "info",
       };
     case "agent.spawned":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: "Agent spawned",
-        ts: event.ts,
-        variant: "info",
-      };
+      return { id: ++entryIdCounter, type, message: "Agent spawned", ts: event.ts, variant: "info" };
     case "agent.stuck":
       return {
         id: ++entryIdCounter,
@@ -82,13 +107,7 @@ function eventToLogEntry(event: DaemonEvent): EventLogEntry | null {
         variant: "warning",
       };
     case "agent.completed":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: "Agent completed",
-        ts: event.ts,
-        variant: "success",
-      };
+      return { id: ++entryIdCounter, type, message: "Agent completed", ts: event.ts, variant: "success" };
     case "task.completed":
       return {
         id: ++entryIdCounter,
@@ -104,22 +123,6 @@ function eventToLogEntry(event: DaemonEvent): EventLogEntry | null {
         message: typeof data["error"] === "string" ? data["error"] : "Task failed",
         ts: event.ts,
         variant: "error",
-      };
-    case "task.assigned":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: "Task assigned to agent",
-        ts: event.ts,
-        variant: "info",
-      };
-    case "pr.created":
-      return {
-        id: ++entryIdCounter,
-        type,
-        message: `PR created${typeof data["pr"] === "object" && data["pr"] && "url" in data["pr"] ? `: ${String((data["pr"] as Record<string, unknown>)["url"])}` : ""}`,
-        ts: event.ts,
-        variant: "success",
       };
     default:
       return null;
@@ -140,8 +143,249 @@ const LOG_VARIANT_DOT: Record<EventLogEntry["variant"], string> = {
   error: "bg-fennec-red-400",
 };
 
+/* ─── Message Renderers ───────────────────────────────────── */
+
+function AssistantMessage({ msg }: { msg: ParsedMessage }) {
+  return (
+    <div className="rounded-lg bg-charcoal-300/60 px-3 py-2.5">
+      <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-cream-200">
+        {msg.content}
+      </pre>
+    </div>
+  );
+}
+
+function ToolUseMessage({ msg }: { msg: ParsedMessage }) {
+  const preview = msg.filePath ?? msg.command ?? (msg.toolInput ? truncateInput(msg.toolInput) : "");
+
+  return (
+    <CollapsibleBlock
+      title={preview}
+      badge={
+        <span className="shrink-0 rounded-md bg-teal-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-teal-400">
+          {msg.toolName ?? "tool"}
+        </span>
+      }
+      defaultOpen={false}
+    >
+      {msg.toolInput && (
+        <pre className="whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-cream-500">
+          {JSON.stringify(msg.toolInput, null, 2)}
+        </pre>
+      )}
+    </CollapsibleBlock>
+  );
+}
+
+function ToolResultMessage({ msg }: { msg: ParsedMessage }) {
+  const content = msg.content;
+  if (!content) return null;
+
+  return (
+    <CollapsibleBlock
+      title="Result"
+      badge={
+        <span className="shrink-0 text-[9px] text-cream-500/40">
+          {content.length > 200 ? `${Math.ceil(content.length / 1000)}k chars` : ""}
+        </span>
+      }
+      defaultOpen={false}
+      className="border-charcoal-50/10"
+    >
+      <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-cream-500/70">
+        {content}
+      </pre>
+    </CollapsibleBlock>
+  );
+}
+
+function SystemMessage({ msg }: { msg: ParsedMessage }) {
+  return (
+    <div className="flex items-center gap-1.5 px-1 py-0.5">
+      <span className="h-1 w-1 shrink-0 rounded-full bg-cream-500/20" />
+      <span className="text-[10px] text-cream-500/40">{msg.content}</span>
+    </div>
+  );
+}
+
+function truncateInput(input: Record<string, unknown>): string {
+  const keys = Object.keys(input);
+  if (keys.length === 0) return "";
+  const first = keys[0]!;
+  const val = String(input[first] ?? "");
+  const trimmed = val.length > 60 ? val.slice(0, 60) + "..." : val;
+  return `${first}: ${trimmed}`;
+}
+
+/* ─── Streaming View ──────────────────────────────────────── */
+
+function StreamingView({
+  messages,
+  stage,
+  isDone,
+  streamError,
+  isConnected,
+}: {
+  messages: ParsedMessage[];
+  stage: ExecutionStage | null;
+  isDone: boolean;
+  streamError: string | null;
+  isConnected: boolean;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
+  return (
+    <div className="flex flex-1 min-h-0 flex-col">
+      {/* Stage Badge */}
+      {stage && (
+        <div className="mb-2 flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STAGE_COLORS[stage] ?? "bg-cream-500/20 text-cream-400"}`}
+          >
+            {!isDone && (
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+            )}
+            {STAGE_LABELS[stage] ?? stage}
+          </span>
+          {isConnected && !isDone && (
+            <span className="text-[9px] text-cream-500/30">streaming</span>
+          )}
+        </div>
+      )}
+
+      {/* Stream Error */}
+      {streamError && (
+        <div className="mb-2 rounded-lg border border-fennec-red-500/20 bg-fennec-red-500/5 px-3 py-2 text-xs text-fennec-red-400">
+          {streamError}
+        </div>
+      )}
+
+      {/* Messages */}
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-2">
+        {messages.length === 0 ? (
+          <div className="flex items-center justify-center h-full">
+            <span className="text-[11px] text-cream-500/30">
+              {isConnected ? "Waiting for agent output..." : "Connecting..."}
+            </span>
+          </div>
+        ) : (
+          <>
+            {messages.map((msg, i) => {
+              switch (msg.type) {
+                case "assistant":
+                  return <AssistantMessage key={i} msg={msg} />;
+                case "tool_use":
+                  return <ToolUseMessage key={i} msg={msg} />;
+                case "tool_result":
+                  return <ToolResultMessage key={i} msg={msg} />;
+                case "system":
+                  return <SystemMessage key={i} msg={msg} />;
+                default:
+                  return (
+                    <div key={i} className="px-1 text-[10px] text-cream-500/40">
+                      {msg.content}
+                    </div>
+                  );
+              }
+            })}
+            <div ref={scrollRef} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ─── EventBus Fallback View ──────────────────────────────── */
+
+function EventLogView({
+  sessionId,
+  agentTaskId,
+}: {
+  sessionId: string;
+  agentTaskId: string | undefined;
+}) {
+  const [eventLog, setEventLog] = useState<EventLogEntry[]>([]);
+  const logEndRef = useRef<HTMLDivElement>(null);
+
+  const handleEvent = useCallback(
+    (event: DaemonEvent) => {
+      const data = event.data;
+      const matchesSession =
+        data["sessionId"] === sessionId ||
+        (typeof data["session"] === "object" && data["session"] !== null && (data["session"] as Record<string, unknown>)["sessionId"] === sessionId) ||
+        (typeof data["handle"] === "object" && data["handle"] !== null && (data["handle"] as Record<string, unknown>)["sessionId"] === sessionId) ||
+        data["agentSessionId"] === sessionId;
+      const matchesTask = agentTaskId && data["taskId"] === agentTaskId;
+
+      if (!matchesSession && !matchesTask) return;
+
+      const entry = eventToLogEntry(event);
+      if (entry) {
+        setEventLog((prev) => [...prev.slice(-99), entry]);
+      }
+    },
+    [sessionId, agentTaskId],
+  );
+
+  useDaemonEvents(handleEvent);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [eventLog.length]);
+
+  return (
+    <div className="flex flex-1 min-h-0 flex-col">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
+          Live Activity
+        </span>
+        {eventLog.length > 0 && (
+          <button
+            onClick={() => setEventLog([])}
+            className="text-[10px] text-cream-500/40 hover:text-cream-500/60 transition-colors"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-2">
+        {eventLog.length === 0 ? (
+          <div className="flex items-center justify-center h-full">
+            <span className="text-[11px] text-cream-500/30">Waiting for events...</span>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {eventLog.map((entry) => (
+              <div key={entry.id} className="flex items-start gap-2 py-0.5">
+                <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${LOG_VARIANT_DOT[entry.variant]}`} />
+                <div className="min-w-0 flex-1">
+                  <span className={`text-[11px] font-mono ${LOG_VARIANT_STYLES[entry.variant]}`}>
+                    {entry.message}
+                  </span>
+                </div>
+                <span className="shrink-0 text-[9px] font-mono text-cream-500/30 tabular-nums">
+                  {new Date(entry.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                </span>
+              </div>
+            ))}
+            <div ref={logEndRef} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ─── Main Panel ──────────────────────────────────────────── */
+
 export function AgentTheaterPanel(props: Record<string, unknown>) {
   const sessionId = props.sessionId as string | undefined;
+  const taskId = props.taskId as string | undefined;
   const queryClient = useQueryClient();
   const { closePanel } = usePanelState();
   const { data: agents } = useAgents();
@@ -151,48 +395,17 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
   const [killing, setKilling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState("");
-  const [eventLog, setEventLog] = useState<EventLogEntry[]>([]);
-  const logEndRef = useRef<HTMLDivElement>(null);
+
+  // Use SSE stream when taskId is provided
+  const { messages: streamMessages, stage, isDone, error: streamError, isConnected } =
+    useExecutionStream(taskId ?? null);
+
+  const useStreamMode = Boolean(taskId);
 
   const agent = useMemo(
     () => agents?.find((a) => a.sessionId === sessionId),
     [agents, sessionId],
   );
-
-  // Subscribe to live events filtered by this agent's session/task
-  const handleEvent = useCallback(
-    (event: DaemonEvent) => {
-      if (!sessionId) return;
-      const data = event.data;
-
-      // Match events related to this agent by sessionId or taskId
-      const matchesSession =
-        data["sessionId"] === sessionId ||
-        (typeof data["session"] === "object" && data["session"] !== null && (data["session"] as Record<string, unknown>)["sessionId"] === sessionId) ||
-        (typeof data["handle"] === "object" && data["handle"] !== null && (data["handle"] as Record<string, unknown>)["sessionId"] === sessionId) ||
-        data["agentSessionId"] === sessionId;
-
-      // Also match by taskId if the agent has one
-      const agentTaskId = agent?.taskId;
-      const matchesTask =
-        agentTaskId && (data["taskId"] === agentTaskId);
-
-      if (!matchesSession && !matchesTask) return;
-
-      const entry = eventToLogEntry(event);
-      if (entry) {
-        setEventLog((prev) => [...prev.slice(-99), entry]);
-      }
-    },
-    [sessionId, agent?.taskId],
-  );
-
-  useDaemonEvents(handleEvent);
-
-  // Auto-scroll log to bottom
-  useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [eventLog.length]);
 
   // Update elapsed time every second
   useEffect(() => {
@@ -207,11 +420,15 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
   const handleSend = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!sessionId || !message.trim()) return;
+      if (!message.trim()) return;
       setSending(true);
       setError(null);
       try {
-        await api.agents.send(sessionId, message.trim());
+        if (taskId) {
+          await api.tasks.sendToAgent(taskId, message.trim());
+        } else if (sessionId) {
+          await api.agents.send(sessionId, message.trim());
+        }
         setMessage("");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to send message");
@@ -219,15 +436,18 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
         setSending(false);
       }
     },
-    [sessionId, message],
+    [sessionId, taskId, message],
   );
 
   const handleKill = useCallback(async () => {
-    if (!sessionId) return;
     setKilling(true);
     setError(null);
     try {
-      await api.agents.kill(sessionId);
+      if (taskId) {
+        await api.tasks.cancelExecution(taskId);
+      } else if (sessionId) {
+        await api.agents.kill(sessionId);
+      }
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
       closePanel();
     } catch (err) {
@@ -235,9 +455,9 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
     } finally {
       setKilling(false);
     }
-  }, [sessionId, queryClient, closePanel]);
+  }, [sessionId, taskId, queryClient, closePanel]);
 
-  if (!sessionId) {
+  if (!sessionId && !taskId) {
     return (
       <div className="flex items-center justify-center p-8 text-sm text-cream-500">
         No agent selected
@@ -251,7 +471,7 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
       <div>
         <h3 className="text-sm font-semibold text-cream-100">Agent Theater</h3>
         <span className="text-[10px] text-cream-500 font-mono">
-          Session: {truncateId(sessionId)}
+          {sessionId ? `Session: ${truncateId(sessionId)}` : `Task: ${truncateId(taskId!)}`}
         </span>
       </div>
 
@@ -259,32 +479,37 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
       <div className="rounded-lg border border-charcoal-50/30 bg-charcoal-300 p-3">
         <div className="flex items-center gap-2 mb-3">
           <StatusDot
-            status={agentStatusToDot(agent?.status)}
-            pulse={agent?.status === "running"}
+            status={isDone ? "default" : agentStatusToDot(agent?.status)}
+            pulse={!isDone && agent?.status === "running"}
           />
           <span className="text-xs font-medium text-cream-200">
-            {agent?.status ?? "unknown"}
+            {isDone ? "done" : (agent?.status ?? "unknown")}
           </span>
           {agent?.pid && (
             <Badge variant="muted" size="sm">PID {agent.pid}</Badge>
           )}
+          {isConnected && (
+            <Badge variant="default" size="sm">SSE</Badge>
+          )}
         </div>
 
         <div className="space-y-1.5 text-[11px]">
-          {agent?.taskId && (
+          {(taskId ?? agent?.taskId) && (
             <div className="flex items-center justify-between">
               <span className="text-cream-500">Task</span>
-              <span className="font-mono text-cream-300">{truncateId(agent.taskId)}</span>
+              <span className="font-mono text-cream-300">{truncateId(taskId ?? agent?.taskId ?? "")}</span>
             </div>
           )}
           <div className="flex items-center justify-between">
             <span className="text-cream-500">Elapsed</span>
             <span className="font-mono text-cream-300">{elapsed || "--"}</span>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-cream-500">Session</span>
-            <span className="font-mono text-cream-300">{truncateId(sessionId, 12)}</span>
-          </div>
+          {sessionId && (
+            <div className="flex items-center justify-between">
+              <span className="text-cream-500">Session</span>
+              <span className="font-mono text-cream-300">{truncateId(sessionId, 12)}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -294,9 +519,9 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
           variant="danger"
           size="sm"
           onClick={() => void handleKill()}
-          disabled={killing}
+          disabled={killing || isDone}
         >
-          {killing ? "Killing..." : "Kill Agent"}
+          {killing ? "Killing..." : isDone ? "Done" : "Kill Agent"}
         </Button>
       </div>
 
@@ -305,51 +530,21 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
         <p className="text-xs text-fennec-red-400">{error}</p>
       )}
 
-      {/* Live Event Log */}
-      <div className="flex-1 min-h-0 flex flex-col">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
-            Live Activity
-          </span>
-          {eventLog.length > 0 && (
-            <button
-              onClick={() => setEventLog([])}
-              className="text-[10px] text-cream-500/40 hover:text-cream-500/60 transition-colors"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        <div className="flex-1 min-h-0 overflow-y-auto rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-2">
-          {eventLog.length === 0 ? (
-            <div className="flex items-center justify-center h-full">
-              <span className="text-[11px] text-cream-500/30">
-                Waiting for events...
-              </span>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {eventLog.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex items-start gap-2 py-0.5"
-                >
-                  <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${LOG_VARIANT_DOT[entry.variant]}`} />
-                  <div className="min-w-0 flex-1">
-                    <span className={`text-[11px] font-mono ${LOG_VARIANT_STYLES[entry.variant]}`}>
-                      {entry.message}
-                    </span>
-                  </div>
-                  <span className="shrink-0 text-[9px] font-mono text-cream-500/30 tabular-nums">
-                    {new Date(entry.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-                  </span>
-                </div>
-              ))}
-              <div ref={logEndRef} />
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Main Content: Stream or EventLog */}
+      {useStreamMode ? (
+        <StreamingView
+          messages={streamMessages}
+          stage={stage}
+          isDone={isDone}
+          streamError={streamError}
+          isConnected={isConnected}
+        />
+      ) : (
+        <EventLogView
+          sessionId={sessionId!}
+          agentTaskId={agent?.taskId}
+        />
+      )}
 
       {/* Message Input */}
       <form onSubmit={(e) => void handleSend(e)} className="flex items-center gap-2">
@@ -358,9 +553,10 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Send message to agent..."
-          className="flex-1 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+          disabled={isDone}
+          className="flex-1 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors disabled:opacity-40"
         />
-        <Button type="submit" size="sm" variant="secondary" disabled={sending || !message.trim()}>
+        <Button type="submit" size="sm" variant="secondary" disabled={sending || !message.trim() || isDone}>
           {sending ? "..." : "Send"}
         </Button>
       </form>

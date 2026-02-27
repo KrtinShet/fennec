@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAgents, useTasks } from "@/hooks/use-queries";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { usePanelState } from "@/hooks/use-panel";
 import {
   Button,
   Card,
@@ -77,10 +78,12 @@ function AgentCard({
   agent,
   taskTitle,
   elapsed,
+  onOpenPanel,
 }: {
   agent: AgentHandle;
   taskTitle: string | undefined;
   elapsed: string;
+  onOpenPanel: () => void;
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -101,7 +104,10 @@ function AgentCard({
   }
 
   return (
-    <Card className="px-5 py-4">
+    <Card
+      className="px-5 py-4 cursor-pointer hover:border-cream-500/20 transition-colors"
+      onClick={onOpenPanel}
+    >
       <div className="flex items-start gap-3">
         {/* Status indicator */}
         <div className="mt-1">
@@ -144,7 +150,7 @@ function AgentCard({
         </div>
 
         {/* Actions */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <Button
             size="sm"
             variant="ghost"
@@ -176,6 +182,7 @@ export default function AgentsPage({
   const { id } = use(params);
   const { data: allAgents, isLoading: agentsLoading } = useAgents();
   const { data: tasks } = useTasks({ projectId: id });
+  const { openPanel } = usePanelState();
   const [, setTick] = useState(0);
 
   // Build a set of task IDs for this project
@@ -236,6 +243,12 @@ export default function AgentsPage({
                     : undefined
                 }
                 elapsed={formatElapsed(agent.startedAt)}
+                onOpenPanel={() =>
+                  openPanel("agent-theater", {
+                    taskId: agent.taskId,
+                    sessionId: agent.sessionId,
+                  })
+                }
               />
             ))}
           </div>

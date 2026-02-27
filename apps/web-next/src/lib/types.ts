@@ -223,6 +223,28 @@ export interface ExecutionStatus {
   status: string;
   sessionId?: string;
   startedAt?: string;
+  streamUrl?: string;
+}
+
+export type ExecutionStage =
+  | "queued"
+  | "creating_workspace"
+  | "building_context"
+  | "spawning_agent"
+  | "running"
+  | "verifying"
+  | "committing"
+  | "creating_pr"
+  | "completed"
+  | "failed";
+
+export interface ParsedMessage {
+  type: "assistant" | "tool_use" | "tool_result" | "system" | "unknown";
+  content: string;
+  toolName?: string;
+  toolInput?: Record<string, unknown>;
+  filePath?: string;
+  command?: string;
 }
 
 export type ActivityState = "active" | "idle" | "stuck" | "exited";

@@ -80,6 +80,13 @@ export const api = {
       request<{ ok: boolean }>(`/tasks/${id}/execute`, { method: "DELETE" }),
     getExecutionStatus: (id: string) =>
       request<ExecutionStatus>(`/tasks/${id}/execute/status`),
+    executionStreamUrl: (id: string) =>
+      `${BASE_URL}/api/tasks/${id}/execute/stream`,
+    sendToAgent: (id: string, message: string) =>
+      request<{ ok: boolean }>(`/tasks/${id}/execute/send`, {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }),
     getDependencies: (id: string) =>
       request<{ dependsOn: Task[]; blockedBy: Task[] }>(`/tasks/${id}/dependencies`),
     createDependency: (id: string, dependsOnTaskId: string) =>
