@@ -6,6 +6,7 @@ import { EditTool } from "./edit-tool";
 import { BashTool } from "./bash-tool";
 import { ReadTool } from "./read-tool";
 import { WriteTool } from "./write-tool";
+import { EntityCard, parseEntityCreation } from "./entity-card";
 
 interface ToolRendererProps {
   message: ChatMessage;
@@ -30,6 +31,36 @@ function parseToolData(message: ChatMessage) {
 
 export function ToolRenderer({ message, defaultOpen = false }: ToolRendererProps) {
   const { toolName, input, output } = parseToolData(message);
+
+  // Check for Fennec entity creation tool results
+  if (message.role === "tool_result" && message.toolName) {
+    const entity = parseEntityCreation(message.toolName, message.content);
+    if (entity) {
+      return (
+        <EntityCard
+          entityType={entity.entityType}
+          title={entity.title}
+          entityId={entity.entityId}
+          projectId={entity.projectId}
+        />
+      );
+    }
+  }
+
+  // Check for fennec tool_use calls — render with fennec-specific styling
+  if (message.role === "tool_use" && toolName.startsWith("fennec_")) {
+    return (
+      <ToolCallCard
+        toolName={message.toolName ?? "Fennec"}
+        summary={<span className="font-mono truncate text-amber-400/70">{formatFennecToolSummary(toolName, input)}</span>}
+        defaultOpen={defaultOpen}
+      >
+        <pre className="max-h-60 overflow-auto p-3 text-xs font-mono text-cream-400 whitespace-pre-wrap">
+          {message.content}
+        </pre>
+      </ToolCallCard>
+    );
+  }
 
   switch (toolName) {
     case "edit":
@@ -62,4 +93,12 @@ export function ToolRenderer({ message, defaultOpen = false }: ToolRendererProps
         </ToolCallCard>
       );
   }
+}
+
+function formatFennecToolSummary(toolName: string, input: Record<string, unknown>): string {
+  const title = input["title"] as string | undefined;
+  if (title) return title;
+  const query = input["query"] as string | undefined;
+  if (query) return query;
+  return toolName.replace(/^fennec_/, "").replace(/_/g, " ");
 }

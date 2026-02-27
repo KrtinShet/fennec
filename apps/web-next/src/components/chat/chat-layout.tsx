@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useChatMessages, useChatThread } from "@/hooks/use-queries";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import type { ChatMessage, ChatThread } from "@/lib/types";
+import { parseEntityCreation } from "./tools/entity-card";
 import { ThreadSidebar } from "./thread-sidebar";
 import { MessageArea } from "./message-area";
 import { ChatInput } from "./chat-input";
@@ -129,6 +130,20 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
 
   const isSending = createAndSend.isPending || sendToThread.isPending;
 
+  // Track entities created from this conversation
+  const createdEntities = useMemo(() => {
+    const entities: Array<{ type: "idea" | "proposal" | "task"; title: string; id: string }> = [];
+    for (const msg of allMessages) {
+      if (msg.role === "tool_result" && msg.toolName) {
+        const entity = parseEntityCreation(msg.toolName, msg.content);
+        if (entity) {
+          entities.push({ type: entity.entityType, title: entity.title, id: entity.entityId });
+        }
+      }
+    }
+    return entities;
+  }, [allMessages]);
+
   return (
     <div className="flex h-full overflow-hidden">
       <ThreadSidebar
@@ -140,7 +155,7 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
       <div className="flex flex-1 flex-col overflow-hidden bg-charcoal-400">
         {/* Thread title header */}
         {threadId && thread && (
-          <ThreadHeader thread={thread} />
+          <ThreadHeader thread={thread} createdEntities={createdEntities} />
         )}
 
         {/* Stream error banner */}
@@ -168,7 +183,10 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
 
 /* ─── Thread Header with inline rename + mode toggle ─── */
 
-function ThreadHeader({ thread }: { thread: ChatThread }) {
+function ThreadHeader({ thread, createdEntities = [] }: {
+  thread: ChatThread;
+  createdEntities?: Array<{ type: "idea" | "proposal" | "task"; title: string; id: string }>;
+}) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(thread.title);
@@ -264,6 +282,29 @@ function ThreadHeader({ thread }: { thread: ChatThread }) {
           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
         </svg>
       </div>
+
+      {/* Entity breadcrumb */}
+      {createdEntities.length > 0 && (
+        <div className="flex items-center gap-1.5 border-b border-charcoal-50/10 px-4 py-1.5 overflow-x-auto">
+          <span className="shrink-0 text-[10px] text-cream-500">Created:</span>
+          {createdEntities.map((entity) => {
+            const colors = {
+              idea: "bg-amber-500/15 text-amber-300",
+              proposal: "bg-violet-500/15 text-violet-300",
+              task: "bg-teal-500/15 text-teal-300",
+            };
+            return (
+              <span
+                key={entity.id}
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${colors[entity.type]}`}
+                title={`${entity.type}: ${entity.title}`}
+              >
+                {entity.type}: {entity.title.length > 30 ? entity.title.slice(0, 30) + "..." : entity.title}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* Execution mode confirmation dialog */}
       {showModeConfirm && (

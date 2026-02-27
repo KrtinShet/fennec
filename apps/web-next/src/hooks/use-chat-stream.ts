@@ -44,6 +44,7 @@ export function useChatStream(): UseChatStreamReturn {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const currentAssistantRef = useRef<string | null>(null);
+  const lastToolNameRef = useRef<string | null>(null);
 
   const stopStream = useCallback(() => {
     abortRef.current?.abort();
@@ -59,6 +60,7 @@ export function useChatStream(): UseChatStreamReturn {
     setError(null);
     setIsStreaming(true);
     currentAssistantRef.current = null;
+    lastToolNameRef.current = null;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -168,6 +170,7 @@ export function useChatStream(): UseChatStreamReturn {
         case "tool_use_start": {
           // New tool call — stop building assistant message
           currentAssistantRef.current = null;
+          lastToolNameRef.current = event.toolName ?? null;
           const id = tempId();
           setStreamingMessages((prev) => [
             ...prev,
@@ -193,13 +196,14 @@ export function useChatStream(): UseChatStreamReturn {
               id,
               role: "tool_result" as const,
               content: event.content ?? "",
-              toolName: null,
+              toolName: lastToolNameRef.current,
               toolCallId: event.toolCallId ?? null,
               threadId: tId,
               metadata: {},
               createdAt: new Date().toISOString(),
             },
           ]);
+          lastToolNameRef.current = null;
           break;
         }
 
