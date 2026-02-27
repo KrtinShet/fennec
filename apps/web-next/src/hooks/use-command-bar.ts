@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Project, Task } from "@/lib/types";
 import { api } from "@/lib/api";
 
-export type CommandType = "search" | "navigate" | "create-task" | "execute-task" | "kill-agent";
+export type CommandType = "search" | "navigate" | "create-task" | "execute-task" | "kill-agent" | "knowledge";
 
 export interface CommandResult {
   id: string;
@@ -72,6 +72,8 @@ export function useCommandBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const tasksCache = useRef<Task[]>([]);
   const projectsCache = useRef<Project[]>([]);
+  const [knowledgeResults, setKnowledgeResults] = useState<CommandResult[]>([]);
+  const knowledgeDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Fetch data for search when command bar opens
   useEffect(() => {
@@ -111,6 +113,32 @@ export function useCommandBar() {
       return next;
     });
   }, []);
+
+  // Debounced knowledge search
+  useEffect(() => {
+    if (knowledgeDebounce.current) clearTimeout(knowledgeDebounce.current);
+    const query = input.trim();
+    if (query.length < 4 || parseCommand(input).type !== "search") {
+      setKnowledgeResults([]);
+      return;
+    }
+    knowledgeDebounce.current = setTimeout(() => {
+      void api.knowledge.search(query, undefined, 3).then((hits) => {
+        setKnowledgeResults(hits.map((hit) => ({
+          id: `knowledge-${hit.id}`,
+          type: "knowledge" as CommandType,
+          label: hit.content.slice(0, 80),
+          description: `${hit.type} — ${hit.projectId.slice(0, 8)}`,
+          action: () => {
+            router.push(`/projects/${hit.projectId}`);
+            addRecent(input);
+            setOpen(false);
+          },
+        })));
+      }).catch(() => setKnowledgeResults([]));
+    }, 300);
+    return () => { if (knowledgeDebounce.current) clearTimeout(knowledgeDebounce.current); };
+  }, [input, router, addRecent]);
 
   // Build results when input changes
   useEffect(() => {
@@ -260,9 +288,14 @@ export function useCommandBar() {
       }
     }
 
+    // Append knowledge results
+    for (const kr of knowledgeResults) {
+      items.push(kr);
+    }
+
     setResults(items.slice(0, 12));
     setSelectedIndex(0);
-  }, [input, recentCommands, addRecent, router]);
+  }, [input, recentCommands, addRecent, router, knowledgeResults]);
 
   const executeSelected = useCallback(() => {
     const item = results[selectedIndex];
