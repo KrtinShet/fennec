@@ -50,6 +50,7 @@ export type ExecutionStage =
   | "building_context"
   | "spawning_agent"
   | "running"
+  | "verifying"
   | "committing"
   | "creating_pr"
   | "completed"
@@ -352,6 +353,77 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     return parseAgentOutput(rawOutput);
   }
 
+  function inferBuildCommand(
+    scanResult: Record<string, unknown> | undefined,
+  ): string | null {
+    if (!scanResult) return null;
+    const pm = scanResult["packageManager"] as string | undefined;
+    const buildTools = scanResult["buildTools"] as string[] | undefined;
+    if (!pm) return null;
+
+    if (buildTools?.includes("turbo")) {
+      return `${pm} exec turbo run build`;
+    }
+    if (buildTools?.includes("tsc")) {
+      return `${pm} run build`;
+    }
+    return null;
+  }
+
+  function inferTestCommand(
+    scanResult: Record<string, unknown> | undefined,
+  ): string | null {
+    if (!scanResult) return null;
+    const pm = scanResult["packageManager"] as string | undefined;
+    const testFramework = scanResult["testFramework"] as string | undefined;
+    if (!pm || !testFramework) return null;
+    return `${pm} test`;
+  }
+
+  async function verifyInWorktree(
+    worktreePath: string,
+    project: ProjectData,
+  ): Promise<string | null> {
+    const config = project.config ?? {};
+    const scanResult = config["scanResult"] as Record<string, unknown> | undefined;
+
+    const buildCmd = (config["buildCommand"] as string | undefined)
+      ?? inferBuildCommand(scanResult);
+
+    const testCmd = (config["testCommand"] as string | undefined)
+      ?? inferTestCommand(scanResult);
+
+    const errors: string[] = [];
+
+    if (buildCmd) {
+      try {
+        await execFileAsync("sh", ["-c", buildCmd], {
+          cwd: worktreePath,
+          timeout: 120_000,
+          env: { ...process.env, CI: "true" },
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`Build failed: ${msg}`);
+      }
+    }
+
+    if (testCmd) {
+      try {
+        await execFileAsync("sh", ["-c", testCmd], {
+          cwd: worktreePath,
+          timeout: 180_000,
+          env: { ...process.env, CI: "true" },
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`Tests failed: ${msg}`);
+      }
+    }
+
+    return errors.length > 0 ? errors.join("\n") : null;
+  }
+
   const executor: TaskExecutor = {
     async execute(taskId: string): Promise<ExecutionResult> {
       // Check concurrency limit
@@ -506,6 +578,16 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           }
 
           return result;
+        }
+
+        // 6. Verify — run build/test commands if available
+        setStage(taskId, "verifying");
+        const verificationError = await verifyInWorktree(worktreePath, project);
+        if (verificationError) {
+          void eventBus.emit("task.executing", {
+            taskId,
+            stage: `verification_warning: ${verificationError.slice(0, 200)}`,
+          });
         }
 
         // 7. Commit changes in worktree

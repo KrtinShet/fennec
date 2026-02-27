@@ -47,7 +47,36 @@ export function projectRoutes(store: ProjectStore): Hono {
     }
 
     const scanResult = await scanProject(project.repoPath);
-    const updatedConfig = { ...(project.config ?? {}), scanResult };
+
+    // Extract useful config from scan results
+    const derivedConfig: Record<string, unknown> = {};
+    if (scanResult.packageManager) {
+      derivedConfig["packageManager"] = scanResult.packageManager;
+    }
+    if (scanResult.typescript) {
+      derivedConfig["language"] = "typescript";
+    }
+    if (scanResult.testFramework && scanResult.packageManager) {
+      derivedConfig["testCommand"] = `${scanResult.packageManager} test`;
+    }
+    if (scanResult.packageManager) {
+      if (scanResult.buildTools.includes("turbo")) {
+        derivedConfig["buildCommand"] = `${scanResult.packageManager} exec turbo run build`;
+      } else if (scanResult.buildTools.includes("tsc") || scanResult.buildTools.includes("vite")) {
+        derivedConfig["buildCommand"] = `${scanResult.packageManager} run build`;
+      }
+    }
+    if (scanResult.gitRemote) {
+      derivedConfig["githubOwner"] = scanResult.gitRemote.owner;
+      derivedConfig["githubRepo"] = scanResult.gitRemote.repo;
+    }
+
+    // Merge: explicit config > derived config > scan result
+    const updatedConfig = {
+      ...derivedConfig,
+      ...(project.config ?? {}),
+      scanResult,
+    };
     const updated = await store.updateProjectConfig(project.id, updatedConfig);
 
     return c.json({ scanResult, project: updated });
