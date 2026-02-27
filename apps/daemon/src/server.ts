@@ -96,6 +96,16 @@ export async function createDaemon(
     scheduler.setStore(taskStore as DrizzleTaskStore);
   }
 
+  // Persist all EventBus events to the events table for audit trail
+  if (eventStore) {
+    eventBus.on("*", (event, data) => {
+      void eventStore.createEvent({
+        type: event,
+        payload: (data && typeof data === "object" ? data : { value: data }) as Record<string, unknown>,
+      });
+    });
+  }
+
   const app = new Hono();
   const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
 
@@ -135,6 +145,12 @@ export async function createDaemon(
         : undefined,
       contextBuilder: createContextBuilder(),
     });
+  }
+
+  // Wire scheduler to task executor so pending tasks auto-execute
+  if (taskExecutor) {
+    const { ExecutorPool } = await import("./executor/executor-pool.js");
+    scheduler.setAgentPool(new ExecutorPool(taskExecutor));
   }
 
   // Data routes — mounted only when stores are available

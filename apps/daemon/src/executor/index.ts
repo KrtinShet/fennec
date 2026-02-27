@@ -25,3 +25,5 @@ export {
   type ExecutorTaskStore,
   type ExecutorCostStore,
 } from "./task-executor.js";
+
+export { ExecutorPool } from "./executor-pool.js";
