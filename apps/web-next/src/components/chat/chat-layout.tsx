@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useChatMessages, useChatThread } from "@/hooks/use-queries";
 import { useChatStream } from "@/hooks/use-chat-stream";
-import type { ChatMessage, ChatThread } from "@/lib/types";
+import type { ChatMessage, ChatThread, ComplexityLevel } from "@/lib/types";
 import { parseEntityCreation } from "./tools/entity-card";
+import { ComplexityBadge } from "./complexity-badge";
 import { ThreadSidebar } from "./thread-sidebar";
 import { MessageArea } from "./message-area";
 import { ChatInput } from "./chat-input";
@@ -58,6 +59,9 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
 
       // Save the user message
       await api.chat.messages.create(newThread.id, { role: "user", content });
+
+      // Auto-classify complexity (fire-and-forget)
+      void api.chat.classify(newThread.id, content).catch(() => {});
 
       return newThread;
     },
@@ -232,6 +236,7 @@ function ThreadHeader({ thread, createdEntities = [] }: {
   }, [thread.mode, toggleMode]);
 
   const isPlanning = (thread.mode ?? "planning") === "planning";
+  const complexity = thread.metadata?.["complexity"] as ComplexityLevel | undefined;
 
   return (
     <>
@@ -271,6 +276,15 @@ function ThreadHeader({ thread, createdEntities = [] }: {
         >
           {isPlanning ? "Planning" : "Execution"}
         </button>
+
+        {/* Complexity badge */}
+        {complexity && (
+          <ComplexityBadge
+            threadId={thread.id}
+            level={complexity}
+            confidence={thread.metadata?.["complexityConfidence"] as number | undefined}
+          />
+        )}
 
         <svg
           width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"

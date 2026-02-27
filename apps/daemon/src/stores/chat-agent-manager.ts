@@ -12,6 +12,7 @@ import { EventEmitter } from "node:events";
 import { parseLine, type ParsedMessage } from "@fennec/plugin-agent-claude-code";
 import type { ActivityState } from "@fennec/core";
 import type { ChatStore, ChatThreadMode } from "../routes/chat.js";
+import { getDepthPrompt, type ComplexityLevel } from "../classifier.js";
 
 // SSE event types emitted to the client
 export type ChatSSEEvent =
@@ -77,9 +78,10 @@ export class ChatAgentManager {
   /** Spawn an agent for a chat thread */
   async spawn(
     threadId: string,
-    opts: { workspacePath: string; claudeSessionId?: string | null; mode?: ChatThreadMode },
+    opts: { workspacePath: string; claudeSessionId?: string | null; mode?: ChatThreadMode; complexity?: ComplexityLevel },
   ): Promise<{ sessionId: string }> {
     const mode = opts.mode ?? "planning";
+    const complexity = opts.complexity;
 
     // Check if there's already an active agent for this thread
     const existing = this.sessions.get(threadId);
@@ -92,7 +94,7 @@ export class ChatAgentManager {
     }
 
     // Build context from thread history with mode-specific system prompt
-    const context = await this.buildContext(threadId, mode);
+    const context = await this.buildContext(threadId, mode, complexity);
 
     // Try with --resume if we have a session ID
     if (opts.claudeSessionId) {
@@ -388,7 +390,7 @@ export class ChatAgentManager {
     session.emitter.emit("event", event);
   }
 
-  private async buildContext(threadId: string, mode: ChatThreadMode): Promise<string> {
+  private async buildContext(threadId: string, mode: ChatThreadMode, complexity?: ComplexityLevel): Promise<string> {
     const messages = await this.chatStore.listMessages(threadId, MAX_CONTEXT_MESSAGES);
 
     // Filter to user/assistant messages for context
@@ -398,6 +400,9 @@ export class ChatAgentManager {
 
     // Mode-specific system prompt
     const modePrompt = mode === "execution" ? EXECUTION_MODE_PROMPT : PLANNING_MODE_PROMPT;
+
+    // Depth-specific prompt addition (only in execution mode)
+    const depthPrompt = mode === "execution" && complexity ? `\n\n${getDepthPrompt(complexity)}` : "";
 
     // Build context string, respecting char limit
     const parts: string[] = [];
@@ -413,10 +418,10 @@ export class ChatAgentManager {
     }
 
     if (parts.length === 0) {
-      return `${modePrompt}\n\nStart a new conversation. The user has initiated a chat thread.`;
+      return `${modePrompt}${depthPrompt}\n\nStart a new conversation. The user has initiated a chat thread.`;
     }
 
-    return `${modePrompt}\n\nContinue the following conversation:\n\n${parts.join("\n\n")}`;
+    return `${modePrompt}${depthPrompt}\n\nContinue the following conversation:\n\n${parts.join("\n\n")}`;
   }
 
   private async onAgentExit(threadId: string): Promise<void> {

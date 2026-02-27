@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { ChatAgentManager, ChatSSEEvent } from "../stores/chat-agent-manager.js";
+import { classifyComplexity, type ComplexityLevel } from "../classifier.js";
 
 export type ChatThreadMode = "planning" | "execution";
 
@@ -23,6 +24,7 @@ export interface ChatStore {
 }
 
 const chatThreadModes = ["planning", "execution"] as const;
+const complexityLevels = ["trivial", "simple", "standard", "critical"] as const;
 
 const createThreadSchema = z.object({
   projectId: z.string().uuid().optional(),
@@ -37,6 +39,11 @@ const updateThreadSchema = z.object({
   claudeSessionId: z.string().nullable().optional(),
   mode: z.enum(chatThreadModes).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+const classifySchema = z.object({
+  text: z.string().min(1, "text is required"),
+  override: z.enum(complexityLevels).optional(),
 });
 
 const validRoles = ["user", "assistant", "system", "tool_use", "tool_result"] as const;
@@ -161,7 +168,7 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
     // POST /api/chat/threads/:id/spawn — spawn agent for chat thread
     app.post("/api/chat/threads/:id/spawn", async (c) => {
       const threadId = c.req.param("id");
-      const thread = (await store.getThread(threadId)) as { id: string; mode?: string; claudeSessionId?: string | null } | null;
+      const thread = (await store.getThread(threadId)) as { id: string; mode?: string; metadata?: Record<string, unknown>; claudeSessionId?: string | null } | null;
       if (!thread) {
         return c.json({ error: "Thread not found" }, 404);
       }
@@ -173,12 +180,14 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       }
 
       const mode = (thread.mode ?? "planning") as ChatThreadMode;
+      const complexity = thread.metadata?.["complexity"] as ComplexityLevel | undefined;
 
       try {
         const result = await agentManager.spawn(threadId, {
           workspacePath: parsed.data.workspacePath,
           claudeSessionId: thread.claudeSessionId,
           mode,
+          complexity,
         });
         return c.json(result, 201);
       } catch (err) {
@@ -288,6 +297,49 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       });
     });
   }
+
+  // POST /api/chat/threads/:id/classify — classify thread complexity
+  app.post("/api/chat/threads/:id/classify", async (c) => {
+    const threadId = c.req.param("id");
+    const thread = (await store.getThread(threadId)) as { id: string; metadata?: Record<string, unknown> } | null;
+    if (!thread) {
+      return c.json({ error: "Thread not found" }, 404);
+    }
+
+    const body = await c.req.json();
+    const parsed = classifySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+    }
+
+    let level: ComplexityLevel;
+    let confidence: number;
+    let reason: string;
+
+    if (parsed.data.override) {
+      level = parsed.data.override;
+      confidence = 1.0;
+      reason = "User override";
+    } else {
+      const result = classifyComplexity({ text: parsed.data.text });
+      level = result.level;
+      confidence = result.confidence;
+      reason = result.reason;
+    }
+
+    // Store classification in thread metadata
+    const existingMeta = (thread.metadata ?? {}) as Record<string, unknown>;
+    await store.updateThread(threadId, {
+      metadata: {
+        ...existingMeta,
+        complexity: level,
+        complexityConfidence: confidence,
+        complexityReason: reason,
+      },
+    });
+
+    return c.json({ level, confidence, reason });
+  });
 
   return app;
 }

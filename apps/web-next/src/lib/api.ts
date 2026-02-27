@@ -4,6 +4,8 @@ import type {
   ChatMessageRole,
   ChatThread,
   ChatThreadMode,
+  ClassificationResult,
+  ComplexityLevel,
   CostBreakdownItem,
   CostSummary,
   Decision,
@@ -230,6 +232,11 @@ export const api = {
       }),
     reconnect: (threadId: string) =>
       request<{ sessionId: string; state: string }>(`/chat/threads/${threadId}/reconnect`),
+    classify: (threadId: string, text: string, override?: ComplexityLevel) =>
+      request<ClassificationResult>(`/chat/threads/${threadId}/classify`, {
+        method: "POST",
+        body: JSON.stringify({ text, override }),
+      }),
     streamUrl: (threadId: string) =>
       `${BASE_URL}/api/chat/threads/${threadId}/stream`,
   },

@@ -229,6 +229,13 @@ export interface ExecutionStatus {
 
 export type ChatMessageRole = "user" | "assistant" | "system" | "tool_use" | "tool_result";
 export type ChatThreadMode = "planning" | "execution";
+export type ComplexityLevel = "trivial" | "simple" | "standard" | "critical";
+
+export interface ClassificationResult {
+  level: ComplexityLevel;
+  confidence: number;
+  reason: string;
+}
 
 export interface ChatThread {
   id: string;
