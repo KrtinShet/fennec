@@ -216,39 +216,34 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       return streamSSE(c, async (stream) => {
         let closed = false;
 
-        const unsubscribe = agentManager.subscribe(threadId, (event: ChatSSEEvent) => {
-          if (closed) return;
-          void stream.writeSSE({
-            event: event.type,
-            data: JSON.stringify(event),
-          });
-        });
-
-        // Send initial status
-        await stream.writeSSE({
-          event: "status",
-          data: JSON.stringify({ type: "status", state: activeSession.state }),
-        });
-
-        // Keep connection open until agent exits or client disconnects
+        // Single subscription handles both streaming and done detection
         await new Promise<void>((resolve) => {
-          const checkDone = (event: ChatSSEEvent) => {
+          const unsubscribe = agentManager.subscribe(threadId, (event: ChatSSEEvent) => {
+            if (closed) return;
+            void stream.writeSSE({
+              event: event.type,
+              data: JSON.stringify(event),
+            });
+            // Resolve when agent is done or errored
             if (event.type === "done" || event.type === "error") {
+              closed = true;
+              unsubscribe();
               resolve();
             }
-          };
+          });
 
-          const innerUnsub = agentManager.subscribe(threadId, checkDone);
+          // Send initial status
+          void stream.writeSSE({
+            event: "status",
+            data: JSON.stringify({ type: "status", state: activeSession.state }),
+          });
 
           stream.onAbort(() => {
             closed = true;
-            innerUnsub();
             unsubscribe();
             resolve();
           });
         });
-
-        unsubscribe();
       });
     });
 

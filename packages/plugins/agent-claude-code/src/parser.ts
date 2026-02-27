@@ -45,12 +45,26 @@ export function parseLine(line: string): ParsedMessage | null {
 
   // Assistant text message
   if (msgType === "assistant" || msgType === "text") {
-    const content =
-      typeof obj.content === "string"
-        ? obj.content
-        : typeof obj.text === "string"
-          ? obj.text
-          : JSON.stringify(obj.content ?? obj);
+    let content: string;
+    if (typeof obj.content === "string") {
+      content = obj.content;
+    } else if (typeof obj.text === "string") {
+      content = obj.text;
+    } else {
+      // stream-json format: { type: "assistant", message: { content: [{ type: "text", text: "..." }] } }
+      const msg = obj.message as Record<string, unknown> | undefined;
+      const msgContent = msg?.content;
+      if (Array.isArray(msgContent)) {
+        content = (msgContent as Array<{ type: string; text?: string }>)
+          .filter((c) => c.type === "text" && typeof c.text === "string")
+          .map((c) => c.text!)
+          .join("");
+      } else if (typeof msg?.result === "string") {
+        content = msg.result;
+      } else {
+        content = JSON.stringify(obj.content ?? obj);
+      }
+    }
     return { type: "assistant", content, prUrl, raw: obj };
   }
 

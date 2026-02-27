@@ -48,6 +48,7 @@ interface ActiveSession {
 
 const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 const STALE_SESSION_TIMEOUT_MS = 5_000; // if process exits within 5s of resume, session is stale
+const CLEANUP_DELAY_MS = 10_000; // delay cleanup after exit to let SSE subscribers drain
 const MAX_CONTEXT_MESSAGES = 50;
 const MAX_CONTEXT_CHARS = 32_000;
 
@@ -176,7 +177,7 @@ export class ChatAgentManager {
     const args: string[] = [
       "--print",
       "--output-format",
-      "json",
+      "stream-json",
       "--verbose",
       ...this.extraArgs,
     ];
@@ -189,10 +190,14 @@ export class ChatAgentManager {
     // Append context as the prompt
     args.push(context);
 
+    // Strip CLAUDECODE env var to avoid nested session detection
+    const env = { ...process.env };
+    delete env["CLAUDECODE"];
+
     const proc = cpSpawn(this.cliBin, args, {
       cwd: workspacePath,
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env },
+      env,
     });
 
     const emitter = new EventEmitter();
@@ -306,7 +311,6 @@ export class ChatAgentManager {
       throw new Error("No active agent for this thread");
     }
     if (session.exited) {
-      this.cleanup(threadId);
       throw new Error("Agent has exited");
     }
     if (!session.proc.stdin?.writable) {
@@ -316,7 +320,7 @@ export class ChatAgentManager {
     session.proc.stdin.write(message + "\n");
   }
 
-  /** Check if a thread has an active agent */
+  /** Check if a thread has an active (or recently exited) session */
   getActiveSession(threadId: string): {
     sessionId: string;
     state: ActivityState;
@@ -330,14 +334,14 @@ export class ChatAgentManager {
     const session = this.sessions.get(threadId);
     if (!session) return null;
 
-    if (session.exited) {
-      this.cleanup(threadId);
-      return null;
-    }
+    // Don't clean up exited sessions here — let onAgentExit handle it with delay
+    // Just report the state
 
     const sinceLastOutput = Date.now() - session.lastOutputAt;
     let state: ActivityState;
-    if (sinceLastOutput > STUCK_TIMEOUT_MS) {
+    if (session.exited) {
+      state = "exited";
+    } else if (sinceLastOutput > STUCK_TIMEOUT_MS) {
       state = "stuck";
     } else if (sinceLastOutput < 30_000) {
       state = "active";
@@ -395,7 +399,26 @@ export class ChatAgentManager {
     session.buffer = lines.pop() ?? "";
 
     for (const line of lines) {
-      const parsed = parseLine(line);
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      // claude --print --output-format json may emit a JSON array on a single line
+      if (trimmed.startsWith("[")) {
+        try {
+          const arr = JSON.parse(trimmed) as unknown[];
+          for (const item of arr) {
+            if (item && typeof item === "object") {
+              const parsed = parseLine(JSON.stringify(item));
+              if (parsed) this.emitParsedMessage(session, parsed);
+            }
+          }
+          continue;
+        } catch {
+          // Not a valid array — fall through to single-line parse
+        }
+      }
+
+      const parsed = parseLine(trimmed);
       if (!parsed) continue;
       this.emitParsedMessage(session, parsed);
     }
@@ -524,13 +547,16 @@ export class ChatAgentManager {
       } satisfies ChatSSEEvent);
     }
 
-    // Emit done event
+    // Emit done event — SSE subscribers need this to close their connections
     session.emitter.emit("event", {
       type: "done",
       sessionId: session.sessionId,
     } satisfies ChatSSEEvent);
 
-    this.cleanup(threadId);
+    // Delay cleanup so SSE subscribers have time to receive the done event
+    setTimeout(() => {
+      this.cleanup(threadId);
+    }, CLEANUP_DELAY_MS);
   }
 
   private cleanup(threadId: string): void {
