@@ -30,7 +30,9 @@ import {
   chatRoutes,
   setupEventStreaming,
   createClientTracker,
+  createTerminalHandler,
 } from "./routes/index.js";
+import { PtyManager } from "./services/pty-manager.js";
 import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
 import type { AgentManager } from "./routes/agents.js";
@@ -261,6 +263,19 @@ export async function createDaemon(
     })),
   );
 
+  // Terminal PTY WebSocket
+  const ptyManager = new PtyManager();
+  const terminalHandler = createTerminalHandler(ptyManager, log);
+
+  app.get(
+    "/ws/terminal",
+    upgradeWebSocket(() => ({
+      onOpen: terminalHandler.onOpen,
+      onMessage: terminalHandler.onMessage,
+      onClose: terminalHandler.onClose,
+    })),
+  );
+
   return {
     app,
     config,
@@ -272,6 +287,7 @@ export async function createDaemon(
     prMonitor,
     taskExecutor,
     workflowEngine,
+    ptyManager,
     injectWebSocket,
 
     async start() {
@@ -282,6 +298,7 @@ export async function createDaemon(
         prMonitor?.stop();
         scheduler.stop();
         eventStream.shutdown();
+        ptyManager.shutdown();
       });
 
       remediation?.start();
