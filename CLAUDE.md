@@ -214,7 +214,44 @@ When running with `--dangerously-skip-permissions` or as a dispatched agent:
 4. Build: `pnpm build --filter='!@fennec/web'`
 5. Test: `pnpm test --filter @fennec/<affected-package>`
 6. Commit with conventional commit message
-7. Report completion
+7. **Verify it actually works** (see Last-Mile Delivery below)
+8. Report completion
+
+## Last-Mile Delivery
+
+**You own the full loop. Writing code is not done. It's done when it works.**
+
+After implementing any change — feature, bug fix, refactor — you MUST verify it works end-to-end before telling the user it's finished. Never hand the user a checklist of manual verification steps. That's your job.
+
+### Verification checklist (do all that apply)
+
+1. **Build passes** — `pnpm exec turbo run build --filter="!@fennec/web" --filter="!@fennec/web-next"`
+2. **Tests pass** — `pnpm test --filter @fennec/<affected-packages>`
+3. **Daemon restart if needed** — If you changed daemon source files:
+   - Check if daemon is running: `curl -s http://localhost:4567/api/health`
+   - Kill old process: `kill $(lsof -ti :4567 | head -1)` (wait for port release)
+   - Start fresh: `cd apps/daemon && node ../daemon/dist/server.js` (or ask user to restart their dev terminal)
+   - Verify health: `curl -s http://localhost:4567/api/health`
+4. **API smoke test** — If you changed routes, hit them with curl and verify responses
+5. **Streaming/SSE/WS** — If you changed real-time features, connect to the stream and verify events flow
+6. **Process spawning** — If you changed agent/process code, spawn one and verify it runs (check PID, stdout, exit)
+
+### Common gotchas to check proactively
+
+- **tsx doesn't hot-reload** — If the daemon runs via `tsx src/server.ts`, changes to source files are NOT picked up until restart
+- **CLAUDECODE env var** — Spawning `claude` CLI from within a Claude Code session fails unless `CLAUDECODE` is stripped from the child env
+- **Port conflicts** — Kill old processes before starting new ones: `lsof -ti :4567`
+- **Stale PID files** — `~/.fennec/daemon.pid` may have a dead PID
+- **Built dist vs source** — Know which the daemon is running from. `ps -p <pid> -o command` tells you
+- **pnpm turbo filter escaping** — Use `pnpm exec turbo run build --filter="!@fennec/web"` not `pnpm build --filter='!@fennec/web'` (shell escaping issues with `!`)
+
+### What "done" looks like
+
+- The code compiles
+- The tests pass
+- The running system reflects the change (daemon restarted if needed)
+- You've hit the affected endpoints/features and confirmed the output is correct
+- If something doesn't work, you fix it — you don't report it as a known issue for the user to deal with
 
 ## Agent Teams
 

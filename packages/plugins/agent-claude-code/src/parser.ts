@@ -43,6 +43,11 @@ export function parseLine(line: string): ParsedMessage | null {
   // Claude Code --output-format json emits objects with a "type" field
   const msgType = obj.type as string | undefined;
 
+  // Skip metadata events (init, rate limits) — not content
+  if (msgType === "rate_limit_event") {
+    return null;
+  }
+
   // Assistant text message
   if (msgType === "assistant" || msgType === "text") {
     let content: string;
@@ -110,15 +115,9 @@ export function parseLine(line: string): ParsedMessage | null {
     return { type: "system", content, prUrl, raw: obj };
   }
 
-  // Result message (final output from --print mode)
+  // Result message (final summary from --print mode — duplicates assistant content, skip)
   if (msgType === "result") {
-    const content =
-      typeof obj.result === "string"
-        ? obj.result
-        : typeof obj.content === "string"
-          ? obj.content
-          : JSON.stringify(obj.result ?? obj);
-    return { type: "assistant", content, prUrl, raw: obj };
+    return { type: "system", content: "completed", prUrl, raw: obj };
   }
 
   // Unknown structure — pass through

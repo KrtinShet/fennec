@@ -190,15 +190,23 @@ export class ChatAgentManager {
     // Append context as the prompt
     args.push(context);
 
-    // Strip CLAUDECODE env var to avoid nested session detection
+    // Strip all Claude Code env vars to avoid nested session detection
     const env = { ...process.env };
-    delete env["CLAUDECODE"];
+    for (const key of Object.keys(env)) {
+      if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) {
+        delete env[key];
+      }
+    }
 
     const proc = cpSpawn(this.cliBin, args, {
       cwd: workspacePath,
       stdio: ["pipe", "pipe", "pipe"],
       env,
     });
+
+    // Close stdin — Claude CLI blocks on open piped stdin.
+    // For --print mode the prompt is passed as an arg, stdin is unused.
+    proc.stdin?.end();
 
     const emitter = new EventEmitter();
     const session: ActiveSession = {
@@ -226,15 +234,18 @@ export class ChatAgentManager {
     // Stream stdout — parse JSONL and emit SSE events
     proc.stdout?.on("data", (chunk: Buffer) => {
       session.lastOutputAt = Date.now();
-      session.buffer += chunk.toString();
+      const text = chunk.toString();
+      console.error(`[chat-agent stdout] ${text.substring(0, 200)}`);
+      session.buffer += text;
       this.processBuffer(session);
     });
 
-    // Stream stderr — emit as system/error events
+    // Stream stderr — log for debugging and emit status
     proc.stderr?.on("data", (chunk: Buffer) => {
       session.lastOutputAt = Date.now();
       const text = chunk.toString().trim();
       if (text) {
+        console.error(`[chat-agent stderr] ${text}`);
         session.emitter.emit("event", {
           type: "status",
           state: "active" as ActivityState,
@@ -304,20 +315,21 @@ export class ChatAgentManager {
     };
   }
 
-  /** Send a user message to the running agent */
-  async send(threadId: string, message: string): Promise<void> {
+  /** Send a user message to the running agent.
+   *  Since --print mode closes stdin, this kills the current agent
+   *  and the caller should respawn with updated context.
+   */
+  async send(threadId: string, _message: string): Promise<void> {
     const session = this.sessions.get(threadId);
     if (!session) {
       throw new Error("No active agent for this thread");
     }
     if (session.exited) {
-      throw new Error("Agent has exited");
-    }
-    if (!session.proc.stdin?.writable) {
-      throw new Error("Agent stdin not writable");
+      throw new Error("Agent has exited — respawn to continue");
     }
 
-    session.proc.stdin.write(message + "\n");
+    // Kill current agent; caller should respawn to include new message in context
+    await this.kill(threadId);
   }
 
   /** Check if a thread has an active (or recently exited) session */
