@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useTasks, useAgents } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
+import { useToast } from "@/hooks/use-toast";
 import { Pill, EmptyState, StatusDot, Badge, Button } from "@/components/ui";
 
 type PriorityFilter = "all" | TaskPriority;
@@ -47,7 +48,9 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
   const { data: tasks, isLoading, error } = useTasks({ projectId });
   const { data: agents } = useAgents();
 
+  const toast = useToast();
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
+  const [batchExecuting, setBatchExecuting] = useState(false);
   const [optimisticMoves, setOptimisticMoves] = useState<Map<string, TaskStatus>>(new Map());
 
   const prevStatusMap = useRef<Map<string, string>>(new Map());
@@ -135,6 +138,26 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
     [filteredTasks, queryClient],
   );
 
+  const openTasks = filteredTasks.filter((t) => t.status === "open" || t.status === "assigned");
+
+  const handleBatchExecute = useCallback(async () => {
+    if (openTasks.length === 0) return;
+    setBatchExecuting(true);
+    let started = 0;
+    for (const task of openTasks) {
+      try {
+        await api.tasks.execute(task.id);
+        started++;
+      } catch {
+        // Some tasks may already be executing
+      }
+    }
+    void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    void queryClient.invalidateQueries({ queryKey: ["agents"] });
+    toast.success(`Started ${started} of ${openTasks.length} tasks`);
+    setBatchExecuting(false);
+  }, [openTasks, queryClient, toast]);
+
   if (isLoading && !tasks) {
     return (
       <div className="flex flex-1 items-center justify-center">
@@ -168,6 +191,16 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         <span className="ml-auto font-mono text-[11px] text-cream-500/40 tabular-nums">
           {filteredTasks.length}
         </span>
+        {openTasks.length > 0 && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={batchExecuting}
+            onClick={() => void handleBatchExecute()}
+          >
+            {batchExecuting ? "Starting..." : `Execute ${openTasks.length} Open`}
+          </Button>
+        )}
         <Button
           size="sm"
           onClick={() => openPanel("create-task", { projectId })}

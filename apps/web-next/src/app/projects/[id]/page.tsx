@@ -29,6 +29,33 @@ export default function ProjectOverviewPage({
   const { data: decisions } = useDecisions(id);
   const [scanning, setScanning] = useState(false);
 
+  const handleScan = useCallback(async () => {
+    setScanning(true);
+    try {
+      await api.projects.scan(id);
+      void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+    } catch {
+      // scan failed silently
+    } finally {
+      setScanning(false);
+    }
+  }, [id, queryClient]);
+
+  const handleStageClick = useCallback((stage: string) => {
+    switch (stage) {
+      case "ideas":
+      case "elaborating":
+        router.push(`/projects/${id}/ideas`);
+        break;
+      case "proposals":
+        router.push(`/projects/${id}/proposals`);
+        break;
+      default:
+        router.push(`/projects/${id}/board`);
+        break;
+    }
+  }, [id, router]);
+
   if (!project) {
     return (
       <div className="flex flex-1 items-center justify-center">
@@ -48,36 +75,7 @@ export default function ProjectOverviewPage({
   );
   const decisionList = decisions ?? [];
   const recentDecisions = decisionList.slice(0, 5);
-
-  const handleScan = useCallback(async () => {
-    setScanning(true);
-    try {
-      await api.projects.scan(id);
-      void queryClient.invalidateQueries({ queryKey: ["projects", id] });
-    } catch {
-      // scan failed silently
-    } finally {
-      setScanning(false);
-    }
-  }, [id, queryClient]);
-
   const scanResult = project.config?.["scanResult"] as Record<string, unknown> | undefined;
-
-  const handleStageClick = useCallback((stage: string) => {
-    switch (stage) {
-      case "ideas":
-      case "elaborating":
-        router.push(`/projects/${id}/ideas`);
-        break;
-      case "proposals":
-        router.push(`/projects/${id}/proposals`);
-        break;
-      default:
-        // Task statuses → go to board
-        router.push(`/projects/${id}/board`);
-        break;
-    }
-  }, [id, router]);
 
   function formatUptime(startedAt: number): string {
     const seconds = Math.floor((Date.now() - startedAt) / 1000);
