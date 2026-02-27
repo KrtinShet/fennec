@@ -18,7 +18,10 @@ export interface DecisionStore {
   ): Promise<DecisionRecord>;
 }
 
-export function decisionRoutes(store: DecisionStore): Hono {
+export function decisionRoutes(
+  store: DecisionStore,
+  onDecisionCreated?: (decision: DecisionRecord) => void,
+): Hono {
   const app = new Hono();
 
   app.get("/api/decisions", async (c) => {
@@ -49,6 +52,9 @@ export function decisionRoutes(store: DecisionStore): Hono {
       return c.json({ error: "title is required" }, 400);
     }
     const decision = await store.createDecision(body);
+    if (onDecisionCreated) {
+      onDecisionCreated(decision);
+    }
     return c.json(decision, 201);
   });
 

@@ -4,6 +4,7 @@ export {
   type ContextBuilder,
   type TaskInput,
   type ProjectRecord,
+  type KnowledgeSearchFn,
 } from "./context-builder.js";
 
 export {

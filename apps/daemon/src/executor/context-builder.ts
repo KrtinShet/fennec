@@ -193,13 +193,39 @@ function extractRules(claudeMd: string | null): string[] | undefined {
   return rules.length > 0 ? rules : undefined;
 }
 
-export function createContextBuilder(): ContextBuilder {
+export interface KnowledgeSearchFn {
+  search(query: string, options?: { projectId?: string; limit?: number }): Promise<Array<{ entry: { type: string; content: string }; score: number }>>;
+}
+
+export function createContextBuilder(knowledgeSearch?: KnowledgeSearchFn): ContextBuilder {
   return {
     async build(task: TaskInput, project: ProjectRecord): Promise<AgentContext> {
       const claudeMd = await readClaudeMd(project.repoPath);
 
+      // Query knowledge base for relevant past context
+      let knowledgeContext = "";
+      if (knowledgeSearch && task.description) {
+        try {
+          const results = await knowledgeSearch.search(
+            `${task.title} ${task.description ?? ""}`.trim(),
+            { projectId: project.id, limit: 5 },
+          );
+          if (results.length > 0) {
+            const items = results
+              .filter((r) => r.score > 0.3)
+              .map((r) => `- [${r.entry.type}] ${r.entry.content}`)
+              .join("\n");
+            if (items) {
+              knowledgeContext = "\n\n# Relevant Past Context\n\nThe following past work may be relevant:\n" + items;
+            }
+          }
+        } catch {
+          // Non-fatal — proceed without knowledge context
+        }
+      }
+
       return {
-        systemPrompt: buildSystemPrompt(project, claudeMd),
+        systemPrompt: buildSystemPrompt(project, claudeMd) + knowledgeContext,
         taskPrompt: buildTaskPrompt(task),
         workspacePath: project.repoPath,
         rules: extractRules(claudeMd),

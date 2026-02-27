@@ -5,6 +5,8 @@ import { createNodeWebSocket } from "@hono/node-ws";
 import { EventBus, PluginLoader, createRemediationEngine } from "@fennec/core";
 import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RemediationConfig, PRHandle } from "@fennec/core";
 import type { PRMonitor } from "./monitors/pr-monitor.js";
+import type { SemanticSearch } from "@fennec/knowledge";
+import type { KnowledgeIndexerService } from "./services/knowledge-indexer.js";
 import { WorkflowEngine } from "@fennec/sdlc";
 import { createTaskExecutor, createContextBuilder, type TaskExecutor } from "./executor/index.js";
 import { loadConfig, type DaemonConfig } from "./config.js";
@@ -97,6 +99,34 @@ export async function createDaemon(
     scheduler.setStore(taskStore as DrizzleTaskStore);
   }
 
+  // Knowledge indexer — indexes events into vector store for semantic search
+  let knowledgeIndexer: KnowledgeIndexerService | undefined;
+  let semanticSearch: SemanticSearch | undefined;
+
+  const openaiApiKey = process.env["OPENAI_API_KEY"];
+  if (openaiApiKey && config.databaseUrl) {
+    try {
+      const { OpenAIEmbeddingProvider, VectorStore, ContentIndexer, SemanticSearch: SemanticSearchClass } = await import("@fennec/knowledge");
+      const postgres = (await import("postgres")).default;
+      const sql = postgres(config.databaseUrl);
+
+      const embeddings = new OpenAIEmbeddingProvider({ apiKey: openaiApiKey });
+      const vectorStore = new VectorStore(sql);
+      await vectorStore.initialize();
+
+      const indexer = new ContentIndexer(embeddings, vectorStore);
+      semanticSearch = new SemanticSearchClass(embeddings, vectorStore);
+
+      const { KnowledgeIndexerService: KnowledgeIndexerClass } = await import("./services/knowledge-indexer.js");
+      knowledgeIndexer = new KnowledgeIndexerClass(eventBus, indexer, log);
+      knowledgeIndexer.start();
+
+      log.info("Knowledge indexer initialized with OpenAI embeddings");
+    } catch (err) {
+      log.warn({ err }, "Failed to initialize knowledge indexer — continuing without semantic search");
+    }
+  }
+
   // Persist all EventBus events to the events table for audit trail
   if (eventStore) {
     eventBus.on("*", (event, data) => {
@@ -144,7 +174,7 @@ export async function createDaemon(
       costStore: costStore && "createCostEvent" in costStore
         ? costStore as typeof costStore & { createCostEvent: (data: { sessionId: string; inputTokens: number; outputTokens: number; cost: string; model: string }) => Promise<unknown> }
         : undefined,
-      contextBuilder: createContextBuilder(),
+      contextBuilder: createContextBuilder(semanticSearch),
     });
   }
 
@@ -167,7 +197,13 @@ export async function createDaemon(
   if (agentManager) app.route("", agentRoutes(agentManager));
   if (diagramStore) app.route("", diagramRoutes(diagramStore));
   if (costStore) app.route("", costRoutes(costStore));
-  if (decisionStore) app.route("", decisionRoutes(decisionStore));
+  if (decisionStore) {
+    app.route("", decisionRoutes(decisionStore, (decision) => {
+      if (knowledgeIndexer) {
+        void knowledgeIndexer.indexDecision(decision);
+      }
+    }));
+  }
   if (knowledgeSearchStore) app.route("", knowledgeRoutes(knowledgeSearchStore));
   if (eventStore) app.route("", eventApiRoutes(eventStore));
   if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore));
