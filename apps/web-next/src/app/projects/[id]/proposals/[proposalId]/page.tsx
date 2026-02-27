@@ -1,0 +1,227 @@
+"use client";
+
+import { use, useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { api } from "@/lib/api";
+import { relativeTime } from "@/lib/format";
+import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import type { Proposal, ProposalStatus } from "@/lib/types";
+
+const STATUS_BADGE: Record<ProposalStatus, { variant: "teal" | "red" | "muted" | "default" | "outline" }> = {
+  draft: { variant: "muted" },
+  pending: { variant: "default" },
+  approved: { variant: "teal" },
+  rejected: { variant: "red" },
+};
+
+export default function ProposalDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string; proposalId: string }>;
+}) {
+  const { id, proposalId } = use(params);
+  const queryClient = useQueryClient();
+
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [acting, setActing] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [showRejectForm, setShowRejectForm] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    api.proposals
+      .get(proposalId)
+      .then(setProposal)
+      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load"))
+      .finally(() => setLoading(false));
+  }, [proposalId]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.proposals.get(proposalId);
+      setProposal(data);
+      void queryClient.invalidateQueries({ queryKey: ["proposals"] });
+    } catch {
+      // ignore
+    }
+  }, [proposalId, queryClient]);
+
+  async function handleSubmit() {
+    setActing(true);
+    try {
+      await api.proposals.submit(proposalId);
+      await refresh();
+    } catch {
+      setError("Failed to submit");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleApprove() {
+    setActing(true);
+    try {
+      await api.proposals.approve(proposalId);
+      await refresh();
+    } catch {
+      setError("Failed to approve");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleReject() {
+    if (!rejectReason.trim()) return;
+    setActing(true);
+    try {
+      await api.proposals.reject(proposalId, rejectReason.trim());
+      setShowRejectForm(false);
+      setRejectReason("");
+      await refresh();
+    } catch {
+      setError("Failed to reject");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl px-6 py-6 space-y-4">
+          <div className="h-6 w-1/3 rounded bg-charcoal-50/20 animate-shimmer" />
+          <div className="h-4 w-2/3 rounded bg-charcoal-50/10 animate-shimmer" />
+          <div className="h-40 w-full rounded bg-charcoal-50/10 animate-shimmer" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !proposal) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <EmptyState title="Error" description={error} />
+      </div>
+    );
+  }
+
+  if (!proposal) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <EmptyState title="Proposal not found" />
+      </div>
+    );
+  }
+
+  const badge = STATUS_BADGE[proposal.status];
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-3xl px-6 py-6 space-y-6">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-cream-500">
+          <Link href={`/projects/${id}/proposals`} className="hover:text-cream-300 transition-colors">
+            Proposals
+          </Link>
+          <span>/</span>
+          <span className="text-cream-400 truncate">{proposal.title}</span>
+        </div>
+
+        {/* Header */}
+        <div>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-lg font-semibold text-cream-100">{proposal.title}</h1>
+            <Badge variant={badge.variant}>{proposal.status}</Badge>
+          </div>
+          <div className="flex items-center gap-3 mt-1 text-xs text-cream-500">
+            <span className="font-mono">#{proposal.id.slice(0, 8)}</span>
+            <span>{relativeTime(proposal.createdAt)}</span>
+            {proposal.ideaId && (
+              <span>Idea: <span className="font-mono">{proposal.ideaId.slice(0, 8)}</span></span>
+            )}
+          </div>
+        </div>
+
+        {/* Content */}
+        <Card className="p-5">
+          {proposal.description ? (
+            <p className="text-sm text-cream-300 leading-relaxed whitespace-pre-wrap">
+              {proposal.description}
+            </p>
+          ) : (
+            <p className="text-sm text-cream-500 italic">No description provided</p>
+          )}
+        </Card>
+
+        {/* Review note */}
+        {proposal.reviewNote && (
+          <Card className="p-5 border-l-2 border-l-teal-500/50">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-cream-500 block mb-2">
+              Review Note
+            </span>
+            <p className="text-sm text-cream-300 leading-relaxed">{proposal.reviewNote}</p>
+          </Card>
+        )}
+
+        {/* Error */}
+        {error && (
+          <div className="rounded-lg border border-fennec-red-700/30 bg-fennec-red-900/20 px-4 py-2">
+            <span className="text-xs text-fennec-red-400">{error}</span>
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex items-center gap-3">
+          {proposal.status === "draft" && (
+            <Button size="sm" variant="secondary" onClick={() => void handleSubmit()} disabled={acting}>
+              {acting ? "Submitting..." : "Submit for Review"}
+            </Button>
+          )}
+
+          {proposal.status === "pending" && (
+            <>
+              <Button size="sm" variant="secondary" onClick={() => void handleApprove()} disabled={acting}>
+                {acting ? "Approving..." : "Approve"}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => setShowRejectForm(!showRejectForm)}
+                disabled={acting}
+              >
+                Reject
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* Reject form */}
+        {showRejectForm && (
+          <Card className="p-4 space-y-3">
+            <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 block">
+              Rejection Reason
+            </label>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-fennec-red-500/50 focus:outline-none resize-none"
+              placeholder="Explain why this proposal is being rejected..."
+            />
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="danger" onClick={() => void handleReject()} disabled={acting || !rejectReason.trim()}>
+                Confirm Rejection
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setShowRejectForm(false)}>
+                Cancel
+              </Button>
+            </div>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
