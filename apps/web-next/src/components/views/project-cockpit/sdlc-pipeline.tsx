@@ -43,25 +43,35 @@ function computeCount(
   }
 }
 
+function Arrow() {
+  return (
+    <svg width="20" height="12" viewBox="0 0 20 12" className="shrink-0 text-charcoal-50/30">
+      <line x1="0" y1="6" x2="14" y2="6" stroke="currentColor" strokeWidth="1.5" />
+      <polyline points="12,2 17,6 12,10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function SDLCPipeline({ ideas, proposals, tasks, onStageClick }: SDLCPipelineProps) {
+  const total = ideas.length + proposals.length + tasks.length;
+
   return (
     <div className="flex items-center gap-0 overflow-x-auto py-2">
       {STAGES.map((stage, i) => {
         const count = computeCount(stage.key, ideas, proposals, tasks);
         const isActive = count > 0 && stage.key !== "done";
         const isMuted = count === 0;
+        const pct = total > 0 ? Math.round((count / total) * 100) : 0;
 
         return (
           <div key={stage.key} className="flex items-center shrink-0">
-            {i > 0 && (
-              <div className="w-6 h-px bg-charcoal-50/30 shrink-0" />
-            )}
+            {i > 0 && <Arrow />}
 
             <button
-              onClick={() => onStageClick(stage.key)}
+              onClick={() => { if (count > 0) onStageClick(stage.key); }}
               className={`
                 flex flex-col items-center gap-1 rounded-lg border px-4 py-2.5
-                transition-all duration-200
+                transition-all duration-200 relative
                 ${isMuted
                   ? "border-charcoal-50/15 bg-transparent cursor-default"
                   : "border-charcoal-50/30 bg-charcoal-200/60 hover:bg-charcoal-100 hover:border-charcoal-50/50 cursor-pointer"
@@ -83,10 +93,15 @@ export function SDLCPipeline({ ideas, proposals, tasks, onStageClick }: SDLCPipe
                     : isActive
                       ? "text-teal-400"
                       : "text-cream-200"
-                } ${isActive ? "animate-pulse-dot" : ""}`}
+                }`}
               >
                 {count}
               </span>
+              {!isMuted && pct > 0 && (
+                <span className="text-[9px] font-mono text-cream-500/40 tabular-nums">
+                  {pct}%
+                </span>
+              )}
             </button>
           </div>
         );
