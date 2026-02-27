@@ -180,10 +180,41 @@ export default function ProjectOverviewPage({
           </Card>
         </section>
 
-        {/* 5. Active Agents */}
+        {/* 5. Recent Tasks */}
+        {taskList.length > 0 && (
+          <section>
+            <SectionHeader
+              title="Recent Tasks"
+              count={taskList.length}
+              action={<Link href={`/projects/${id}/board`} className="text-[11px] text-teal-400 hover:text-teal-300 transition-colors">View board</Link>}
+            />
+            <div className="mt-3 space-y-1">
+              {taskList.slice(0, 5).map((task) => (
+                <Card
+                  key={task.id}
+                  hover
+                  className="flex items-center gap-3 px-4 py-2.5"
+                  onClick={() => openPanel("task-detail", { taskId: task.id })}
+                >
+                  <StatusDot
+                    status={task.status === "in_progress" ? "active" : task.status === "done" ? "completed" : "pending"}
+                    pulse={task.status === "in_progress"}
+                    size="sm"
+                  />
+                  <span className="flex-1 min-w-0 text-sm text-cream-200 truncate">{task.title}</span>
+                  <span className="shrink-0 text-[10px] text-cream-500/40 font-mono tabular-nums">
+                    {relativeTime(task.createdAt)}
+                  </span>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 6. Active Agents */}
         {agentList.length > 0 && (
           <section>
-            <SectionHeader title="Active Agents" count={agentList.length} />
+            <SectionHeader title="Active Agents" count={agentList.length} action={<Link href={`/projects/${id}/agents`} className="text-[11px] text-teal-400 hover:text-teal-300 transition-colors">View all</Link>} />
             <div className="mt-3 space-y-1.5">
               {agentList.map((handle) => {
                 const elapsed = handle.startedAt ? formatUptime(handle.startedAt) : "--";
@@ -221,9 +252,9 @@ export default function ProjectOverviewPage({
           </section>
         )}
 
-        {/* 6. Recent Decisions */}
+        {/* 7. Recent Decisions */}
         <section>
-          <SectionHeader title="Recent Decisions" count={recentDecisions.length} />
+          <SectionHeader title="Recent Decisions" count={recentDecisions.length} action={<Link href={`/projects/${id}/decisions`} className="text-[11px] text-teal-400 hover:text-teal-300 transition-colors">View all</Link>} />
           <div className="mt-3 space-y-1.5">
             {recentDecisions.length === 0 ? (
               <Card className="px-4 py-8">
