@@ -1,0 +1,146 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+/* ─── Projects ──────────────────────────────────────────── */
+
+export function useProjects() {
+  return useQuery({
+    queryKey: ["projects"],
+    queryFn: () => api.projects.list(),
+  });
+}
+
+export function useProject(id: string) {
+  return useQuery({
+    queryKey: ["projects", id],
+    queryFn: () => api.projects.get(id),
+    enabled: !!id,
+  });
+}
+
+/* ─── Tasks ─────────────────────────────────────────────── */
+
+export function useTasks(params?: { projectId?: string; status?: string }) {
+  return useQuery({
+    queryKey: ["tasks", params],
+    queryFn: () => api.tasks.list(params),
+  });
+}
+
+export function useTask(id: string) {
+  return useQuery({
+    queryKey: ["tasks", id],
+    queryFn: () => api.tasks.get(id),
+    enabled: !!id,
+  });
+}
+
+/* ─── Agents ────────────────────────────────────────────── */
+
+export function useAgents() {
+  return useQuery({
+    queryKey: ["agents"],
+    queryFn: () => api.agents.list(),
+    refetchInterval: 5_000,
+  });
+}
+
+/* ─── Ideas ─────────────────────────────────────────────── */
+
+export function useIdeas(params?: { projectId?: string; status?: string }) {
+  return useQuery({
+    queryKey: ["ideas", params],
+    queryFn: () => api.ideas.list(params),
+  });
+}
+
+/* ─── Proposals ─────────────────────────────────────────── */
+
+export function useProposals(params?: { projectId?: string; ideaId?: string; status?: string }) {
+  return useQuery({
+    queryKey: ["proposals", params],
+    queryFn: () => api.proposals.list(params),
+  });
+}
+
+/* ─── Costs ─────────────────────────────────────────────── */
+
+export function useCostSummary(projectId?: string) {
+  return useQuery({
+    queryKey: ["costs", "summary", projectId],
+    queryFn: () => api.costs.summary(projectId),
+  });
+}
+
+export function useCostBreakdown(projectId?: string) {
+  return useQuery({
+    queryKey: ["costs", "breakdown", projectId],
+    queryFn: () => api.costs.breakdown(projectId),
+  });
+}
+
+/* ─── Decisions ─────────────────────────────────────────── */
+
+export function useDecisions(projectId?: string) {
+  return useQuery({
+    queryKey: ["decisions", projectId],
+    queryFn: () => api.decisions.list(projectId),
+  });
+}
+
+/* ─── Diagrams ──────────────────────────────────────────── */
+
+export function useDiagrams(projectId?: string) {
+  return useQuery({
+    queryKey: ["diagrams", projectId],
+    queryFn: () => api.diagrams.list(projectId),
+  });
+}
+
+/* ─── Knowledge ─────────────────────────────────────────── */
+
+export function useKnowledgeSearch(query: string, projectId?: string, limit?: number) {
+  return useQuery({
+    queryKey: ["knowledge", query, projectId, limit],
+    queryFn: () => api.knowledge.search(query, projectId, limit),
+    enabled: query.length > 0,
+  });
+}
+
+/* ─── Events ────────────────────────────────────────────── */
+
+export function useEvents(params?: { projectId?: string; type?: string; limit?: number }) {
+  return useQuery({
+    queryKey: ["events", params],
+    queryFn: () => api.events.list(params),
+  });
+}
+
+/* ─── Workflows ─────────────────────────────────────────── */
+
+export function useWorkflows() {
+  return useQuery({
+    queryKey: ["workflows"],
+    queryFn: () => api.workflows.list(),
+  });
+}
+
+export function useWorkflow(id: string) {
+  return useQuery({
+    queryKey: ["workflows", id],
+    queryFn: () => api.workflows.get(id),
+    enabled: !!id,
+  });
+}
+
+/* ─── Health ────────────────────────────────────────────── */
+
+export function useHealth() {
+  return useQuery({
+    queryKey: ["health"],
+    queryFn: () => api.health(),
+    refetchInterval: 10_000,
+  });
+}

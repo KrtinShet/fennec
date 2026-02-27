@@ -1,0 +1,203 @@
+import type {
+  AgentHandle,
+  CostBreakdownItem,
+  CostSummary,
+  Decision,
+  Diagram,
+  ElaborationData,
+  EventRecord,
+  ExecutionStatus,
+  HealthStatus,
+  Idea,
+  KnowledgeSearchResult,
+  Project,
+  Proposal,
+  Task,
+  WorkflowInstance,
+} from "./types";
+
+const BASE_URL = typeof window !== "undefined"
+  ? (process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567")
+  : (process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567");
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}/api${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`${res.status} ${res.statusText}: ${body}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+function qs(params: Record<string, string | number | undefined>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined) p.set(k, String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export const api = {
+  health: () => request<HealthStatus>("/health"),
+
+  /* ─── Projects ───────────────────────────────────────── */
+
+  projects: {
+    list: () => request<Project[]>("/projects"),
+    get: (id: string) => request<Project>(`/projects/${id}`),
+    create: (data: { name: string; path: string }) =>
+      request<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
+    scan: (id: string) =>
+      request<Record<string, unknown>>(`/projects/${id}/scan`, { method: "POST" }),
+  },
+
+  /* ─── Tasks ──────────────────────────────────────────── */
+
+  tasks: {
+    list: (params?: { projectId?: string; status?: string }) =>
+      request<Task[]>(`/tasks${qs({ projectId: params?.projectId, status: params?.status })}`),
+    get: (id: string) => request<Task>(`/tasks/${id}`),
+    create: (data: { projectId: string; title: string; description?: string; priority?: string }) =>
+      request<Task>("/tasks", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Task>) =>
+      request<Task>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    execute: (id: string) =>
+      request<ExecutionStatus>(`/tasks/${id}/execute`, { method: "POST" }),
+    cancelExecution: (id: string) =>
+      request<{ ok: boolean }>(`/tasks/${id}/execute`, { method: "DELETE" }),
+    getExecutionStatus: (id: string) =>
+      request<ExecutionStatus>(`/tasks/${id}/execute/status`),
+  },
+
+  /* ─── Agents ─────────────────────────────────────────── */
+
+  agents: {
+    list: () => request<AgentHandle[]>("/agents"),
+    kill: (sessionId: string) =>
+      request<{ ok: boolean }>(`/agents/${sessionId}`, { method: "DELETE" }),
+    send: (sessionId: string, message: string) =>
+      request<{ ok: boolean }>(`/agents/${sessionId}/send`, {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }),
+  },
+
+  /* ─── Diagrams ───────────────────────────────────────── */
+
+  diagrams: {
+    list: (projectId?: string) =>
+      request<Diagram[]>(`/diagrams${qs({ projectId })}`),
+    get: (id: string) => request<Diagram>(`/diagrams/${id}`),
+    create: (data: Omit<Diagram, "id" | "createdAt" | "updatedAt">) =>
+      request<Diagram>("/diagrams", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Pick<Diagram, "title" | "content" | "type">>) =>
+      request<Diagram>(`/diagrams/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    delete: (id: string) =>
+      request<{ ok: boolean }>(`/diagrams/${id}`, { method: "DELETE" }),
+  },
+
+  /* ─── Costs ──────────────────────────────────────────── */
+
+  costs: {
+    summary: (projectId?: string) =>
+      request<CostSummary>(`/costs/summary${qs({ projectId })}`),
+    breakdown: (projectId?: string) =>
+      request<CostBreakdownItem[]>(`/costs/breakdown${qs({ projectId })}`),
+  },
+
+  /* ─── Ideas ──────────────────────────────────────────── */
+
+  ideas: {
+    list: (params?: { projectId?: string; status?: string }) =>
+      request<Idea[]>(`/ideas${qs({ projectId: params?.projectId, status: params?.status })}`),
+    get: (id: string) => request<Idea>(`/ideas/${id}`),
+    create: (data: { projectId: string; title: string; content?: string }) =>
+      request<Idea>("/ideas", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Idea>) =>
+      request<Idea>(`/ideas/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    delete: (id: string) =>
+      request<{ ok: boolean }>(`/ideas/${id}`, { method: "DELETE" }),
+    elaborate: (id: string, data: { depth: string; questions: unknown[] }) =>
+      request<unknown>(`/ideas/${id}/elaborate`, { method: "POST", body: JSON.stringify(data) }),
+    getElaboration: (id: string) =>
+      request<ElaborationData>(`/ideas/${id}/elaboration`),
+    answerElaboration: (ideaId: string, roundId: string, answers: unknown[]) =>
+      request<unknown>(`/ideas/${ideaId}/elaboration/${roundId}/answer`, {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      }),
+  },
+
+  /* ─── Proposals ──────────────────────────────────────── */
+
+  proposals: {
+    list: (params?: { projectId?: string; ideaId?: string; status?: string }) =>
+      request<Proposal[]>(`/proposals${qs({
+        projectId: params?.projectId,
+        ideaId: params?.ideaId,
+        status: params?.status,
+      })}`),
+    get: (id: string) => request<Proposal>(`/proposals/${id}`),
+    create: (data: { projectId: string; title: string; ideaId?: string; description?: string }) =>
+      request<Proposal>("/proposals", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Proposal>) =>
+      request<Proposal>(`/proposals/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    submit: (id: string) =>
+      request<Proposal>(`/proposals/${id}/submit`, { method: "POST" }),
+    approve: (id: string, reviewNote?: string) =>
+      request<Proposal>(`/proposals/${id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ reviewNote }),
+      }),
+    reject: (id: string, reason: string) =>
+      request<Proposal>(`/proposals/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+  },
+
+  /* ─── Workflows ──────────────────────────────────────── */
+
+  workflows: {
+    list: () => request<WorkflowInstance[]>("/workflows"),
+    get: (id: string) => request<WorkflowInstance>(`/workflows/${id}`),
+    getByTask: (taskId: string) => request<WorkflowInstance>(`/workflows/task/${taskId}`),
+    completeStep: (id: string, step: string) =>
+      request<WorkflowInstance>(`/workflows/${id}/step/${step}/complete`, { method: "POST" }),
+    skipStep: (id: string, step: string) =>
+      request<WorkflowInstance>(`/workflows/${id}/step/${step}/skip`, { method: "POST" }),
+  },
+
+  /* ─── Decisions ──────────────────────────────────────── */
+
+  decisions: {
+    list: (projectId?: string) =>
+      request<Decision[]>(`/decisions${qs({ projectId })}`),
+    create: (data: { projectId: string; title: string; rationale?: string; context?: string }) =>
+      request<Decision>("/decisions", { method: "POST", body: JSON.stringify(data) }),
+  },
+
+  /* ─── Events ─────────────────────────────────────────── */
+
+  events: {
+    list: (params?: { projectId?: string; type?: string; limit?: number }) =>
+      request<EventRecord[]>(`/events${qs({
+        projectId: params?.projectId,
+        type: params?.type,
+        limit: params?.limit,
+      })}`),
+    create: (data: { type: string; payload: Record<string, unknown> }) =>
+      request<EventRecord>("/events", { method: "POST", body: JSON.stringify(data) }),
+  },
+
+  /* ─── Knowledge ──────────────────────────────────────── */
+
+  knowledge: {
+    search: (query: string, projectId?: string, limit?: number) =>
+      request<KnowledgeSearchResult[]>(`/knowledge/search${qs({ q: query, projectId, limit })}`),
+  },
+};
