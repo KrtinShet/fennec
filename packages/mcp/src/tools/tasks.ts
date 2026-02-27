@@ -122,18 +122,7 @@ export const getDependencies: ToolDefinition = {
   async handler(args, client) {
     const { taskId } = args as { taskId: string };
 
-    const task = (await client.get(`/api/tasks/${taskId}`)) as Record<
-      string,
-      unknown
-    >;
-
-    const result = {
-      taskId,
-      title: task.title,
-      dependsOn: task.dependsOn ?? [],
-      dependedBy: task.dependedBy ?? [],
-    };
-
-    return JSON.stringify(result, null, 2);
+    const deps = await client.get(`/api/tasks/${taskId}/dependencies`);
+    return JSON.stringify(deps, null, 2);
   },
 };

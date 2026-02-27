@@ -191,43 +191,41 @@ describe("fennec_get_dependencies", () => {
   });
 
   it("returns dependency info for a task", async () => {
-    const task = {
-      id: "t2",
-      title: "Build feature",
-      dependsOn: ["t1"],
-      dependedBy: ["t3"],
+    const deps = {
+      dependsOn: [{ id: "t1", title: "Setup" }],
+      blockedBy: [{ id: "t3", title: "Deploy" }],
     };
     const client = mockClient({
-      get: vi.fn().mockResolvedValue(task),
+      get: vi.fn().mockResolvedValue(deps),
     });
 
     const result = await getDependencies.handler({ taskId: "t2" }, client);
-    expect(client.get).toHaveBeenCalledWith("/api/tasks/t2");
+    expect(client.get).toHaveBeenCalledWith("/api/tasks/t2/dependencies");
 
     const parsed = JSON.parse(result) as {
-      taskId: string;
-      title: string;
-      dependsOn: string[];
-      dependedBy: string[];
+      dependsOn: { id: string; title: string }[];
+      blockedBy: { id: string; title: string }[];
     };
-    expect(parsed.taskId).toBe("t2");
-    expect(parsed.title).toBe("Build feature");
-    expect(parsed.dependsOn).toEqual(["t1"]);
-    expect(parsed.dependedBy).toEqual(["t3"]);
+    expect(parsed.dependsOn).toHaveLength(1);
+    expect(parsed.dependsOn[0]?.title).toBe("Setup");
+    expect(parsed.blockedBy).toHaveLength(1);
+    expect(parsed.blockedBy[0]?.title).toBe("Deploy");
   });
 
   it("returns empty arrays when no dependencies", async () => {
-    const task = { id: "t1", title: "Solo task" };
+    const deps = { dependsOn: [], blockedBy: [] };
     const client = mockClient({
-      get: vi.fn().mockResolvedValue(task),
+      get: vi.fn().mockResolvedValue(deps),
     });
 
     const result = await getDependencies.handler({ taskId: "t1" }, client);
+    expect(client.get).toHaveBeenCalledWith("/api/tasks/t1/dependencies");
+
     const parsed = JSON.parse(result) as {
       dependsOn: unknown[];
-      dependedBy: unknown[];
+      blockedBy: unknown[];
     };
     expect(parsed.dependsOn).toEqual([]);
-    expect(parsed.dependedBy).toEqual([]);
+    expect(parsed.blockedBy).toEqual([]);
   });
 });
