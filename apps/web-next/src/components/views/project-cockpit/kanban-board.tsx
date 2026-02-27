@@ -102,6 +102,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
   const { data: agents } = useAgents();
 
   const toast = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
   const [batchExecuting, setBatchExecuting] = useState(false);
   const [optimisticMoves, setOptimisticMoves] = useState<Map<string, TaskStatus>>(new Map());
@@ -116,8 +117,14 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         const optimisticStatus = optimisticMoves.get(t.id);
         return optimisticStatus ? { ...t, status: optimisticStatus } : t;
       })
-      .filter((t) => priorityFilter === "all" || t.priority === priorityFilter);
-  }, [tasks, priorityFilter, optimisticMoves]);
+      .filter((t) => priorityFilter === "all" || t.priority === priorityFilter)
+      .filter((t) => {
+        if (!searchQuery) return true;
+        const q = searchQuery.toLowerCase();
+        return t.title.toLowerCase().includes(q) ||
+          (t.description?.toLowerCase().includes(q) ?? false);
+      });
+  }, [tasks, priorityFilter, optimisticMoves, searchQuery]);
 
   useEffect(() => {
     if (!filteredTasks.length) return;
@@ -232,6 +239,26 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
     <div className="flex flex-1 flex-col">
       {/* Filter bar */}
       <div className="flex items-center gap-4 border-b border-charcoal-50/10 px-5 py-2.5">
+        <div className="flex items-center gap-1.5 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-cream-500/40 shrink-0">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search tasks..."
+            className="w-40 bg-transparent text-xs text-cream-100 placeholder-cream-500/30 outline-none"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery("")} className="text-cream-500/40 hover:text-cream-300 transition-colors">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           {PRIORITY_FILTERS.map((f) => (
             <Pill key={f.value} active={priorityFilter === f.value} onClick={() => setPriorityFilter(f.value)}>
@@ -265,7 +292,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         <div className="flex flex-1 gap-3 overflow-x-auto p-4">
           {KANBAN_COLUMNS.map((col) => {
             const items = grouped.get(col.id) ?? [];
-            const colStyle = COLUMN_STYLE[col.id] ?? COLUMN_STYLE.open;
+            const colStyle = COLUMN_STYLE[col.id] ?? { accent: "#f59e0b", bg: "#1a1814", dragBg: "#221e16" };
 
             return (
               <div
@@ -365,8 +392,8 @@ function KanbanCard({
   const queryClient = useQueryClient();
   const { openPanel } = usePanelState();
 
-  const statusBadge = STATUS_BADGE[task.status] ?? STATUS_BADGE.open;
-  const priorityBadge = PRIORITY_BADGE[task.priority] ?? PRIORITY_BADGE.low;
+  const statusBadge = STATUS_BADGE[task.status] ?? { bg: "#3b2a1a", text: "#f59e0b" };
+  const priorityBadge = PRIORITY_BADGE[task.priority] ?? { bg: "#1e2230", text: "#94a3b8", dot: "#64748b", label: "Low" };
   const statusLabel = KANBAN_COLUMNS.find((c) => c.id === task.status)?.label ?? task.status;
 
   async function handleExecute(e: React.MouseEvent) {
