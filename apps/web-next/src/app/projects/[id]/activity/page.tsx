@@ -1,7 +1,8 @@
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useEvents } from "@/hooks/use-queries";
+import { usePanelState } from "@/hooks/use-panel";
 import { relativeTime } from "@/lib/format";
 import { Button, Card, EmptyState, Pill, SectionHeader } from "@/components/ui";
 import type { EventRecord } from "@/lib/types";
@@ -36,11 +37,22 @@ export default function ActivityPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const { openPanel } = usePanelState();
   const [filter, setFilter] = useState("all");
   const [limit, setLimit] = useState(50);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [wsEvents, setWsEvents] = useState<EventRecord[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
+
+  const handleEventAction = useCallback((event: EventRecord) => {
+    const payload = event.payload;
+    const prefix = getTypePrefix(event.type);
+    if (prefix === "task" && payload["taskId"]) {
+      openPanel("task-detail", { taskId: String(payload["taskId"]) });
+    } else if (prefix === "agent" && payload["sessionId"]) {
+      openPanel("agent-theater", { sessionId: String(payload["sessionId"]) });
+    }
+  }, [openPanel]);
 
   const { data: events, isLoading } = useEvents({
     projectId: id,
@@ -147,6 +159,14 @@ export default function ActivityPage({
                     <span className="flex-1 min-w-0 text-xs text-cream-400 truncate">
                       {summarizePayload(event.payload)}
                     </span>
+                    {(("taskId" in event.payload) || ("sessionId" in event.payload)) && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleEventAction(event); }}
+                        className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-teal-400 bg-teal-500/10 hover:bg-teal-500/20 transition-colors"
+                      >
+                        Open
+                      </button>
+                    )}
                     <span className="shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
                       {relativeTime(event.timestamp)}
                     </span>
