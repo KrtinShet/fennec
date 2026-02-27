@@ -1,10 +1,10 @@
 import { eq, and } from "drizzle-orm";
 import { tasks, taskDependencies, type Database } from "@fennec/db";
-import type { TaskStoreRoutes } from "../routes/tasks.js";
+import type { TaskStoreRoutes, DependencyStoreRoutes } from "../routes/tasks.js";
 import type { TaskStore, TaskRecord } from "../scheduler.js";
 import type { ImportTaskStore } from "../import/index.js";
 
-export class DrizzleTaskStore implements TaskStoreRoutes, TaskStore, ImportTaskStore {
+export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes, TaskStore, ImportTaskStore {
   constructor(private db: Database) {}
 
   // --- TaskStoreRoutes (HTTP API) ---
@@ -78,6 +78,56 @@ export class DrizzleTaskStore implements TaskStoreRoutes, TaskStore, ImportTaskS
     await this.db
       .insert(taskDependencies)
       .values({ taskId, dependsOnTaskId });
+  }
+
+  // --- DependencyStoreRoutes ---
+
+  async createDependency(taskId: string, dependsOnTaskId: string): Promise<{ id: number; taskId: string; dependsOnTaskId: string }> {
+    const rows = await this.db
+      .insert(taskDependencies)
+      .values({ taskId, dependsOnTaskId })
+      .returning();
+    return rows[0]!;
+  }
+
+  async getDependencies(taskId: string): Promise<{ dependsOn: unknown[]; blockedBy: unknown[] }> {
+    // dependsOn: tasks that this task depends on (this task is taskId in deps table)
+    const dependsOnDeps = await this.db
+      .select()
+      .from(taskDependencies)
+      .where(eq(taskDependencies.taskId, taskId));
+
+    // blockedBy: tasks that depend on this task (this task is dependsOnTaskId in deps table)
+    const blockedByDeps = await this.db
+      .select()
+      .from(taskDependencies)
+      .where(eq(taskDependencies.dependsOnTaskId, taskId));
+
+    // Resolve full task objects for each
+    const dependsOnTaskIds = dependsOnDeps.map((d) => d.dependsOnTaskId);
+    const blockedByTaskIds = blockedByDeps.map((d) => d.taskId);
+
+    const dependsOn: unknown[] = [];
+    for (const id of dependsOnTaskIds) {
+      const rows = await this.db.select().from(tasks).where(eq(tasks.id, id));
+      if (rows[0]) dependsOn.push(rows[0]);
+    }
+
+    const blockedBy: unknown[] = [];
+    for (const id of blockedByTaskIds) {
+      const rows = await this.db.select().from(tasks).where(eq(tasks.id, id));
+      if (rows[0]) blockedBy.push(rows[0]);
+    }
+
+    return { dependsOn, blockedBy };
+  }
+
+  async removeDependency(depId: number): Promise<boolean> {
+    const rows = await this.db
+      .delete(taskDependencies)
+      .where(eq(taskDependencies.id, depId))
+      .returning();
+    return rows.length > 0;
   }
 
   // --- TaskStore (Scheduler) ---

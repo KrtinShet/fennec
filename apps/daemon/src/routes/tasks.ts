@@ -9,8 +9,18 @@ export interface TaskStoreRoutes {
   updateTask(id: string, data: Record<string, unknown>): Promise<unknown | null>;
 }
 
+export interface DependencyStoreRoutes {
+  getDependencies(taskId: string): Promise<{ dependsOn: unknown[]; blockedBy: unknown[] }>;
+  createDependency(taskId: string, dependsOnTaskId: string): Promise<{ id: number; taskId: string; dependsOnTaskId: string }>;
+  removeDependency(depId: number): Promise<boolean>;
+}
+
 function hasImportSupport(store: TaskStoreRoutes): store is TaskStoreRoutes & ImportTaskStore {
   return "addDependency" in store && typeof (store as Record<string, unknown>)["addDependency"] === "function";
+}
+
+function hasDependencySupport(store: TaskStoreRoutes): store is TaskStoreRoutes & DependencyStoreRoutes {
+  return "getDependencies" in store && typeof (store as Record<string, unknown>)["getDependencies"] === "function";
 }
 
 export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor): Hono {
@@ -120,6 +130,65 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor):
 
       const result = await importTasks(importStore, body.projectId, body.format, body.content);
       return c.json(result, 201);
+    });
+  }
+
+  // Dependency routes — available when store supports dependency operations
+  if (hasDependencySupport(store)) {
+    const depStore = store;
+
+    app.get("/api/tasks/:id/dependencies", async (c) => {
+      const taskId = c.req.param("id");
+      const task = await depStore.getTask(taskId);
+      if (!task) {
+        return c.json({ error: "Task not found" }, 404);
+      }
+      const deps = await depStore.getDependencies(taskId);
+      return c.json(deps);
+    });
+
+    app.post("/api/tasks/:id/dependencies", async (c) => {
+      const taskId = c.req.param("id");
+      const task = await depStore.getTask(taskId);
+      if (!task) {
+        return c.json({ error: "Task not found" }, 404);
+      }
+
+      const body = await c.req.json<{ dependsOnTaskId?: string }>();
+      if (!body.dependsOnTaskId || typeof body.dependsOnTaskId !== "string") {
+        return c.json({ error: "dependsOnTaskId is required" }, 400);
+      }
+
+      if (body.dependsOnTaskId === taskId) {
+        return c.json({ error: "A task cannot depend on itself" }, 400);
+      }
+
+      const depTask = await depStore.getTask(body.dependsOnTaskId);
+      if (!depTask) {
+        return c.json({ error: "Dependency target task not found" }, 404);
+      }
+
+      const dep = await depStore.createDependency(taskId, body.dependsOnTaskId);
+      return c.json(dep, 201);
+    });
+
+    app.delete("/api/tasks/:id/dependencies/:depId", async (c) => {
+      const taskId = c.req.param("id");
+      const task = await depStore.getTask(taskId);
+      if (!task) {
+        return c.json({ error: "Task not found" }, 404);
+      }
+
+      const depId = parseInt(c.req.param("depId"), 10);
+      if (isNaN(depId)) {
+        return c.json({ error: "Invalid dependency ID" }, 400);
+      }
+
+      const removed = await depStore.removeDependency(depId);
+      if (!removed) {
+        return c.json({ error: "Dependency not found" }, 404);
+      }
+      return c.json({ deleted: true });
     });
   }
 
