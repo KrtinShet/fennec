@@ -414,22 +414,6 @@ export class ChatAgentManager {
       const trimmed = line.trim();
       if (!trimmed) continue;
 
-      // claude --print --output-format json may emit a JSON array on a single line
-      if (trimmed.startsWith("[")) {
-        try {
-          const arr = JSON.parse(trimmed) as unknown[];
-          for (const item of arr) {
-            if (item && typeof item === "object") {
-              const parsed = parseLine(JSON.stringify(item));
-              if (parsed) this.emitParsedMessage(session, parsed);
-            }
-          }
-          continue;
-        } catch {
-          // Not a valid array — fall through to single-line parse
-        }
-      }
-
       const parsed = parseLine(trimmed);
       if (!parsed) continue;
       this.emitParsedMessage(session, parsed);
@@ -440,7 +424,13 @@ export class ChatAgentManager {
     let event: ChatSSEEvent;
 
     switch (msg.type) {
+      case "text_delta":
+        // Real-time streaming delta from stream_event content_block_delta
+        event = { type: "text_delta", content: msg.content, raw: msg.raw };
+        break;
+
       case "assistant":
+        // Consolidated assistant message — accumulate for final save
         session.assistantContent.push(msg.content);
         event = { type: "text_delta", content: msg.content, raw: msg.raw };
         break;
@@ -470,6 +460,7 @@ export class ChatAgentManager {
         event = {
           type: "tool_use_start",
           toolName,
+          toolCallId: msg.toolCallId,
           toolInput: msg.toolInput,
           raw: msg.raw,
         };
@@ -477,8 +468,13 @@ export class ChatAgentManager {
       }
 
       case "tool_result":
-        event = { type: "tool_result", content: msg.content, raw: msg.raw };
+        event = { type: "tool_result", content: msg.content, toolCallId: msg.toolCallId, raw: msg.raw };
         break;
+
+      case "result":
+        // Final result event with cost data — skip emitting to SSE
+        // (the "done" event handles session end signaling)
+        return;
 
       case "system":
         event = { type: "status", state: "active" };

@@ -1,4 +1,5 @@
 import { spawn as cpSpawn, type ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import type {
   AgentPlugin,
   AgentSession,
@@ -9,7 +10,14 @@ import type {
 } from "@fennec/core";
 import { parseChunk, type ParsedMessage } from "./parser.js";
 
-export { parseLine, parseChunk, type ParsedMessage } from "./parser.js";
+export {
+  parseLine,
+  parseChunk,
+  type ParsedMessage,
+  type ParsedMessageType,
+  type CostInfo,
+  type SessionInfo,
+} from "./parser.js";
 
 // --- Configuration ---
 
@@ -37,15 +45,36 @@ interface ProcessState {
   exitCode: number | null;
   buffer: string;
   messages: ParsedMessage[];
+  emitter: EventEmitter;
+}
+
+// --- Extended plugin interface ---
+
+export type ClaudeCodePlugin = AgentPlugin & {
+  /** Get all accumulated messages for a session. */
+  getMessages(sessionId: string): ParsedMessage[];
+  /**
+   * Subscribe to real-time parsed events for a session.
+   * Callback fires for each ParsedMessage as it arrives.
+   * Returns an unsubscribe function.
+   */
+  onEvent(sessionId: string, callback: (msg: ParsedMessage) => void): () => void;
+};
+
+// --- Clean env builder ---
+
+function buildCleanEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (k === "CLAUDECODE" || k.startsWith("CLAUDE_CODE_")) continue;
+    env[k] = v;
+  }
+  return env;
 }
 
 // --- Plugin Implementation ---
 
-type AgentPluginWithMessages = AgentPlugin & {
-  getMessages(sessionId: string): ParsedMessage[];
-};
-
-function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
+function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
   const cliBin = config.cliBin ?? "claude";
   const stuckTimeout = config.stuckTimeout ?? DEFAULT_STUCK_TIMEOUT;
   const killGracePeriod = config.killGracePeriod ?? DEFAULT_KILL_GRACE;
@@ -56,66 +85,81 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
   function getState(handle: AgentHandle): ProcessState {
     const state = processes.get(handle.sessionId);
     if (!state) {
-      throw new Error(
-        `No running process for session ${handle.sessionId}`,
-      );
+      throw new Error(`No running process for session ${handle.sessionId}`);
     }
     return state;
   }
 
-  const plugin: AgentPluginWithMessages = {
+  function processBuffer(state: ProcessState): void {
+    const { messages, remainder } = parseChunk(state.buffer);
+    state.buffer = remainder;
+    for (const msg of messages) {
+      state.messages.push(msg);
+      state.emitter.emit("message", msg);
+    }
+  }
+
+  const plugin: ClaudeCodePlugin = {
     getMessages(sessionId: string): ParsedMessage[] {
       const state = processes.get(sessionId);
       if (!state) return [];
       return [...state.messages];
     },
 
+    onEvent(sessionId: string, callback: (msg: ParsedMessage) => void): () => void {
+      const state = processes.get(sessionId);
+      if (!state) return () => {};
+      const listener = (msg: ParsedMessage) => callback(msg);
+      state.emitter.on("message", listener);
+      return () => { state.emitter.off("message", listener); };
+    },
+
     async spawn(session: AgentSession): Promise<AgentHandle> {
       const args: string[] = [
         "--print",
-        "--output-format",
-        "json",
+        "--output-format", "stream-json",
+        "--input-format", "stream-json",
         "--verbose",
+        "--include-partial-messages",
         "--dangerously-skip-permissions",
         ...extraArgs,
       ];
 
-      // Append context as the prompt
-      args.push(session.context);
-
       const proc = cpSpawn(cliBin, args, {
         cwd: session.workspacePath,
         stdio: ["pipe", "pipe", "pipe"],
-        env: Object.fromEntries(
-          Object.entries(process.env).filter(
-            ([k]) => !k.startsWith("CLAUDECODE") && !k.startsWith("CLAUDE_CODE_")
-          )
-        ),
+        env: buildCleanEnv(),
       });
 
-      const now = Date.now();
       const state: ProcessState = {
         proc,
         sessionId: session.sessionId,
-        lastOutputAt: now,
+        lastOutputAt: Date.now(),
         exited: false,
         exitCode: null,
         buffer: "",
         messages: [],
+        emitter: new EventEmitter(),
       };
 
       processes.set(session.sessionId, state);
 
-      // Close stdin for non-interactive sessions to prevent blocking
+      // Send initial prompt via stdin (required for --input-format stream-json)
+      const initMsg = JSON.stringify({
+        type: "user",
+        message: { role: "user", content: session.context },
+      });
+      proc.stdin?.write(initMsg + "\n");
+
+      // Close stdin — single-turn execution. The process will finish the
+      // current turn and exit. For multi-turn, use send() before closing.
       proc.stdin?.end();
 
-      // Stream stdout — parse JSONL
+      // Stream stdout — parse NDJSON
       proc.stdout?.on("data", (chunk: Buffer) => {
         state.lastOutputAt = Date.now();
         state.buffer += chunk.toString();
-        const { messages, remainder } = parseChunk(state.buffer);
-        state.buffer = remainder;
-        state.messages.push(...messages);
+        processBuffer(state);
       });
 
       // Stream stderr — treat as system messages
@@ -123,11 +167,9 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
         state.lastOutputAt = Date.now();
         const text = chunk.toString().trim();
         if (text) {
-          state.messages.push({
-            type: "system",
-            content: text,
-            raw: text,
-          });
+          const msg: ParsedMessage = { type: "system", content: text, raw: text };
+          state.messages.push(msg);
+          state.emitter.emit("message", msg);
         }
       });
 
@@ -136,43 +178,40 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
         state.exitCode = code;
         // Flush remaining buffer
         if (state.buffer.trim()) {
-          const { messages } = parseChunk(state.buffer + "\n");
-          state.messages.push(...messages);
-          state.buffer = "";
+          state.buffer += "\n";
+          processBuffer(state);
         }
       });
 
       proc.on("error", (err) => {
         state.exited = true;
         state.exitCode = -1;
-        state.messages.push({
+        const msg: ParsedMessage = {
           type: "system",
           content: `Process error: ${err.message}`,
           raw: err.message,
-        });
+        };
+        state.messages.push(msg);
+        state.emitter.emit("message", msg);
       });
 
-      const handle: AgentHandle = {
-        sessionId: session.sessionId,
-        pid: proc.pid,
-      };
-
-      return handle;
+      return { sessionId: session.sessionId, pid: proc.pid };
     },
 
     async send(handle: AgentHandle, message: string): Promise<void> {
       const state = getState(handle);
       if (state.exited) {
-        throw new Error(
-          `Process for session ${handle.sessionId} has already exited`,
-        );
+        throw new Error(`Process for session ${handle.sessionId} has already exited`);
       }
       if (!state.proc.stdin?.writable) {
-        throw new Error(
-          `stdin not writable for session ${handle.sessionId}`,
-        );
+        throw new Error(`stdin not writable for session ${handle.sessionId}`);
       }
-      state.proc.stdin.write(message + "\n");
+      // Format as stream-json user message
+      const msg = JSON.stringify({
+        type: "user",
+        message: { role: "user", content: message },
+      });
+      state.proc.stdin.write(msg + "\n");
     },
 
     async getActivity(handle: AgentHandle): Promise<ActivityState> {
@@ -182,7 +221,6 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
 
       const elapsed = Date.now() - state.lastOutputAt;
       if (elapsed > stuckTimeout) return "stuck";
-      // "active" if output in last 30s, otherwise "idle"
       if (elapsed < 30_000) return "active";
       return "idle";
     },
@@ -190,14 +228,15 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
     async kill(handle: AgentHandle): Promise<void> {
       const state = processes.get(handle.sessionId);
       if (!state || state.exited) {
-        processes.delete(handle.sessionId);
+        if (state) {
+          state.emitter.removeAllListeners();
+          processes.delete(handle.sessionId);
+        }
         return;
       }
 
-      // Send SIGTERM
       state.proc.kill("SIGTERM");
 
-      // Wait for graceful exit, then SIGKILL
       await new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
           if (!state.exited) {
@@ -206,19 +245,18 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
           resolve();
         }, killGracePeriod);
 
-        const onExit = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-
         if (state.exited) {
           clearTimeout(timer);
           resolve();
         } else {
-          state.proc.once("exit", onExit);
+          state.proc.once("exit", () => {
+            clearTimeout(timer);
+            resolve();
+          });
         }
       });
 
+      state.emitter.removeAllListeners();
       processes.delete(handle.sessionId);
     },
   };
@@ -231,13 +269,12 @@ function createPlugin(config: ClaudeCodeConfig = {}): AgentPluginWithMessages {
 export const manifest: PluginManifest = {
   name: "claude-code",
   slot: "agent",
-  version: "0.1.0",
+  version: "0.2.0",
 };
 
-export function create(config: unknown): AgentPluginWithMessages {
+export function create(config: unknown): ClaudeCodePlugin {
   return createPlugin(config as ClaudeCodeConfig | undefined);
 }
 
-// Default export for plugin loader compatibility
 const pluginModule: PluginModule<AgentPlugin> = { manifest, create };
 export default pluginModule;
