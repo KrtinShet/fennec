@@ -33,3 +33,11 @@ Bridge the chat frontend to the agent-claude-code plugin — spawn agents for ch
 ## Acceptance Criteria
 
 - [acceptance.md](./acceptance.md)
+
+## Verification Snapshot (2026-02-27)
+
+- Implemented in: `apps/daemon/src/routes/chat.ts`, `apps/daemon/src/services/chat-bridge.ts`
+- Build: `pnpm build` (0 errors, 14/14 packages)
+- Tests: 234 daemon tests passing
+- Commit: 1eee19e
+- Acceptance: all criteria verified
