@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { AttentionItem, DaemonEvent } from "@/lib/types";
 import { useProjects, useTasks, useAgents, useProposals, useCostSummary } from "@/hooks/use-queries";
 import { useDaemonEvents } from "@/hooks/use-daemon-events";
@@ -10,6 +11,7 @@ import { LiveWorkStream } from "@/components/views/mission-control/live-work-str
 import { SystemPulse } from "@/components/views/mission-control/system-pulse";
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { data: projects } = useProjects();
   const { data: costSummary } = useCostSummary();
   const { data: tasks } = useTasks();
@@ -110,9 +112,13 @@ export default function DashboardPage() {
       case "blocked-task":
         openPanel("task-detail", { taskId: item.entityId });
         break;
-      case "proposal-review":
-        openPanel("idea-wizard", { ideaId: item.entityId });
+      case "proposal-review": {
+        const proposal = proposalList.find((p) => p.id === item.entityId);
+        if (proposal) {
+          router.push(`/projects/${proposal.projectId}/proposals/${proposal.id}`);
+        }
         break;
+      }
     }
   }
 
