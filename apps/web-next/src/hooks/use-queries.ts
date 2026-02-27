@@ -37,6 +37,14 @@ export function useTask(id: string) {
   });
 }
 
+export function useTaskDependencies(taskId: string) {
+  return useQuery({
+    queryKey: ["tasks", taskId, "dependencies"],
+    queryFn: () => api.tasks.getDependencies(taskId),
+    enabled: !!taskId,
+  });
+}
+
 /* ─── Agents ────────────────────────────────────────────── */
 
 export function useAgents() {

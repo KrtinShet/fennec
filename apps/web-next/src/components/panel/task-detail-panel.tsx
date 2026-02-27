@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useTask } from "@/hooks/use-queries";
+import { useTask, useTaskDependencies } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
 import { Badge, Button, StatusDot } from "@/components/ui";
@@ -52,11 +52,12 @@ function formatDate(iso: string): string {
 export function TaskDetailPanel(props: Record<string, unknown>) {
   const taskId = props.taskId as string | undefined;
   const queryClient = useQueryClient();
-  const { closePanel } = usePanelState();
+  const { closePanel, openPanel } = usePanelState();
   const toast = useToast();
 
   // Fetch task data from API
   const { data: fetchedTask, isLoading } = useTask(taskId ?? "");
+  const { data: deps } = useTaskDependencies(taskId ?? "");
 
   // Merge props with fetched data (fetched takes precedence when available)
   const task: Partial<Task> | undefined = fetchedTask ?? (taskId ? undefined : {
@@ -320,6 +321,52 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
           </p>
         )}
       </div>
+
+      {/* Dependencies */}
+      {deps && (deps.dependsOn.length > 0 || deps.blockedBy.length > 0) && (
+        <div className="border-t border-charcoal-50/20 pt-3">
+          {deps.dependsOn.length > 0 && (
+            <div className="mb-2">
+              <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                Depends On
+              </label>
+              <div className="space-y-1">
+                {deps.dependsOn.map((dep) => (
+                  <button
+                    key={dep.id}
+                    type="button"
+                    onClick={() => { closePanel(); setTimeout(() => openPanel("task-detail", { taskId: dep.id }), 100); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-charcoal-50/20 transition-colors"
+                  >
+                    <StatusDot status={STATUS_DOT_MAP[dep.status]} size="sm" />
+                    <span className="text-xs text-cream-300 truncate">{dep.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {deps.blockedBy.length > 0 && (
+            <div>
+              <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                Blocks
+              </label>
+              <div className="space-y-1">
+                {deps.blockedBy.map((dep) => (
+                  <button
+                    key={dep.id}
+                    type="button"
+                    onClick={() => { closePanel(); setTimeout(() => openPanel("task-detail", { taskId: dep.id }), 100); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-charcoal-50/20 transition-colors"
+                  >
+                    <StatusDot status={STATUS_DOT_MAP[dep.status]} size="sm" />
+                    <span className="text-xs text-cream-300 truncate">{dep.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Timestamps */}
       {task.createdAt && (
