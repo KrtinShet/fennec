@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { useDaemonEvents } from "@/hooks/use-daemon-events";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { Sidebar } from "@/components/sidebar";
 import { StatusBar } from "@/components/status-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -9,7 +9,7 @@ import { CommandBar } from "@/components/command-bar";
 import { ContextPanel } from "@/components/panel/context-panel";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { connected } = useDaemonEvents();
+  const { connected } = useRealtimeSync();
 
   return (
     <div className="flex h-screen flex-col bg-charcoal-400">
