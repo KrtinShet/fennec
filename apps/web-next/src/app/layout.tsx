@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { inter, jetbrainsMono } from "@/lib/fonts";
 import { QueryProvider } from "@/providers/query-provider";
+import { PanelProvider } from "@/providers/panel-provider";
 import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 
@@ -18,9 +19,11 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
         <QueryProvider>
-          <AppShell>
-            {children}
-          </AppShell>
+          <PanelProvider>
+            <AppShell>
+              {children}
+            </AppShell>
+          </PanelProvider>
         </QueryProvider>
       </body>
     </html>

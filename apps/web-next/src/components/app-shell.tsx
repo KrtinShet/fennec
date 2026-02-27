@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/sidebar";
 import { StatusBar } from "@/components/status-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CommandBar } from "@/components/command-bar";
+import { ContextPanel } from "@/components/panel/context-panel";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { connected } = useDaemonEvents();
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
+      <ContextPanel />
       <StatusBar connected={connected} />
     </div>
   );
