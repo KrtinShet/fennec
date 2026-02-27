@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import type { ChatMessage } from "@/lib/types";
+import { usePanelState } from "@/hooks/use-panel";
 import { CodeBlock } from "./code-block";
 import { MermaidBlock } from "./mermaid-block";
 import { ToolRenderer } from "./tools/tool-renderer";
@@ -18,11 +19,16 @@ interface ChatMessageBubbleProps {
   isLastTool?: boolean;
 }
 
+const LONG_CONTENT_THRESHOLD = 50;
+
 export function ChatMessageBubble({ message, isLastTool = false }: ChatMessageBubbleProps) {
   const isUser = message.role === "user";
   const isSystem = message.role === "system";
   const isToolUse = message.role === "tool_use";
   const isToolResult = message.role === "tool_result";
+  const { openPanel } = usePanelState();
+
+  const isLongContent = !isUser && message.content.split("\n").length > LONG_CONTENT_THRESHOLD;
 
   // Tool messages rendered via ToolRenderer
   if (isToolUse || isToolResult) {
@@ -158,6 +164,22 @@ export function ChatMessageBubble({ message, isLastTool = false }: ChatMessageBu
               {message.content}
             </ReactMarkdown>
           </div>
+          {isLongContent && (
+            <button
+              onClick={() => openPanel("artifact", {
+                content: message.content,
+                type: "markdown",
+                panelTitle: "Document",
+              })}
+              className="mt-2 flex items-center gap-1 rounded-md border border-charcoal-50/30 bg-charcoal-400/60 px-2 py-1 text-[10px] text-cream-500 transition-colors hover:text-cream-200 hover:border-charcoal-50/50"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" />
+                <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+              </svg>
+              Open in panel
+            </button>
+          )}
         </div>
         <span className="mt-1 block text-[10px] text-cream-500/50 opacity-0 transition-opacity group-hover:opacity-100">
           {formatTime(message.createdAt)}
