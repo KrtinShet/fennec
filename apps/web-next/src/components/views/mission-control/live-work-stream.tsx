@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { DaemonEvent } from "@/lib/types";
 import { formatTimestamp, relativeTime } from "@/lib/format";
-import { Badge, EmptyState, SectionHeader, StatusDot } from "@/components/ui";
+import { Badge, EmptyState, Pill, SectionHeader, StatusDot } from "@/components/ui";
 
 const MAX_EVENTS = 100;
 
@@ -219,18 +219,39 @@ interface LiveWorkStreamProps {
   onTaskClick: (taskId: string) => void;
 }
 
+const STREAM_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "task", label: "Task" },
+  { id: "agent", label: "Agent" },
+  { id: "ci", label: "CI" },
+  { id: "pr", label: "PR" },
+] as const;
+
 export function LiveWorkStream({ events, onAgentClick, onTaskClick }: LiveWorkStreamProps) {
-  const displayEvents = events.slice(0, MAX_EVENTS);
+  const [filter, setFilter] = useState("all");
+
+  const filteredEvents = useMemo(() => {
+    const list = events.slice(0, MAX_EVENTS);
+    if (filter === "all") return list;
+    return list.filter((e) => e.event.startsWith(filter + "."));
+  }, [events, filter]);
 
   return (
     <div className="flex flex-col">
-      <SectionHeader title="Live Work Stream" count={displayEvents.length} />
-      <div className="mt-3 flex-1 overflow-y-auto max-h-[calc(100vh-260px)]">
-        {displayEvents.length === 0 ? (
-          <EmptyState title="Waiting for events..." description="Activity will appear here as agents work" />
+      <SectionHeader title="Live Work Stream" count={filteredEvents.length} />
+      <div className="mt-2 flex items-center gap-1">
+        {STREAM_FILTERS.map((f) => (
+          <Pill key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>
+            {f.label}
+          </Pill>
+        ))}
+      </div>
+      <div className="mt-3 flex-1 overflow-y-auto max-h-[calc(100vh-300px)]">
+        {filteredEvents.length === 0 ? (
+          <EmptyState title="Waiting for events..." description={filter === "all" ? "Activity will appear here as agents work" : `No "${filter}" events yet`} />
         ) : (
           <div className="divide-y divide-charcoal-50/10">
-            {displayEvents.map((event, i) => (
+            {filteredEvents.map((event, i) => (
               <EventRow
                 key={`${event.ts}-${i}`}
                 event={event}
