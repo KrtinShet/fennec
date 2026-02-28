@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { scanProject } from "../scanner/index.js";
-import type { TaskDecomposer, DecompositionPlan } from "../services/task-decomposer.js";
+import type { TaskDecomposer } from "../services/task-decomposer.js";
 
 export interface ProjectRecord {
   id: string;
@@ -25,17 +25,6 @@ const decomposeSchema = z.object({
   intent: z.string().min(1, "intent is required"),
   strategy: z.enum(["parallel", "sequential", "auto"]).optional(),
 });
-
-// In-memory plan cache with TTL
-const PLAN_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const planCache = new Map<string, { plan: DecompositionPlan; expiresAt: number }>();
-
-function cleanExpiredPlans(): void {
-  const now = Date.now();
-  for (const [key, entry] of planCache) {
-    if (entry.expiresAt < now) planCache.delete(key);
-  }
-}
 
 export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer): Hono {
   const app = new Hono();
@@ -104,7 +93,7 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
   // --- Decomposition endpoints (require TaskDecomposer) ---
 
   if (decomposer) {
-    // POST /api/projects/:id/decompose — spawn agent to decompose intent into tasks
+    // POST /api/projects/:id/decompose — start async decomposition, returns planId immediately
     app.post("/api/projects/:id/decompose", async (c) => {
       const projectId = c.req.param("id");
       const project = await store.getProject(projectId);
@@ -119,37 +108,128 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
       }
 
       try {
-        const plan = await decomposer.decompose({
+        const session = await decomposer.startDecompose({
           projectId,
           intent: parsed.data.intent,
           strategy: parsed.data.strategy,
         });
 
-        // Cache plan with TTL
-        cleanExpiredPlans();
-        const planId = randomUUID();
-        planCache.set(planId, { plan, expiresAt: Date.now() + PLAN_TTL_MS });
-
-        return c.json({ planId, plan });
+        return c.json({ planId: session.planId, status: "running" }, 202);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Decomposition failed";
+        const msg = err instanceof Error ? err.message : "Decomposition failed to start";
         return c.json({ error: msg }, 500);
       }
     });
 
-    // POST /api/projects/:id/decompose/:planId/approve — materialize cached plan
+    // GET /api/projects/:id/decompose/:planId/stream — SSE stream of agent exploration output
+    app.get("/api/projects/:id/decompose/:planId/stream", async (c) => {
+      const planId = c.req.param("planId");
+
+      // If plan already completed, return it directly
+      const cachedPlan = decomposer.getPlan(planId);
+      if (cachedPlan) {
+        return streamSSE(c, async (stream) => {
+          void stream.writeSSE({ event: "done", data: JSON.stringify({ planId, plan: cachedPlan }) });
+        });
+      }
+
+      const session = decomposer.getSession(planId);
+      if (!session) {
+        return c.json({ error: "Decomposition session not found" }, 404);
+      }
+
+      const emitter = session.emitter;
+
+      return streamSSE(c, async (stream) => {
+        let closed = false;
+
+        // Send initial status
+        void stream.writeSSE({
+          event: "stage",
+          data: JSON.stringify({ stage: "running", intent: session.intent }),
+        });
+
+        await new Promise<void>((resolve) => {
+          const onOutput = (msg: unknown) => {
+            if (closed) return;
+            void stream.writeSSE({ event: "agent_output", data: JSON.stringify(msg) });
+          };
+
+          const onStage = (stage: unknown) => {
+            if (closed) return;
+            void stream.writeSSE({ event: "stage", data: JSON.stringify(stage) });
+          };
+
+          const onDone = (result: unknown) => {
+            if (closed) return;
+            closed = true;
+            void stream.writeSSE({ event: "done", data: JSON.stringify(result) });
+            cleanup();
+            resolve();
+          };
+
+          const onError = (error: unknown) => {
+            if (closed) return;
+            closed = true;
+            void stream.writeSSE({ event: "error", data: JSON.stringify(error) });
+            cleanup();
+            resolve();
+          };
+
+          function cleanup() {
+            emitter.off("output", onOutput);
+            emitter.off("stage", onStage);
+            emitter.off("done", onDone);
+            emitter.off("error", onError);
+          }
+
+          emitter.on("output", onOutput);
+          emitter.on("stage", onStage);
+          emitter.on("done", onDone);
+          emitter.on("error", onError);
+
+          stream.onAbort(() => {
+            closed = true;
+            cleanup();
+            resolve();
+          });
+        });
+      });
+    });
+
+    // GET /api/projects/:id/decompose/:planId — get plan status or completed plan
+    app.get("/api/projects/:id/decompose/:planId", (c) => {
+      const planId = c.req.param("planId");
+
+      const plan = decomposer.getPlan(planId);
+      if (plan) {
+        return c.json({ planId, status: "completed", plan });
+      }
+
+      const session = decomposer.getSession(planId);
+      if (session) {
+        return c.json({ planId, status: "running", intent: session.intent });
+      }
+
+      return c.json({ error: "Plan not found or expired" }, 404);
+    });
+
+    // POST /api/projects/:id/decompose/:planId/approve — materialize completed plan
     app.post("/api/projects/:id/decompose/:planId/approve", async (c) => {
       const planId = c.req.param("planId");
 
-      cleanExpiredPlans();
-      const cached = planCache.get(planId);
-      if (!cached) {
+      const plan = decomposer.getPlan(planId);
+      if (!plan) {
+        // Check if still running
+        const session = decomposer.getSession(planId);
+        if (session) {
+          return c.json({ error: "Decomposition is still in progress" }, 409);
+        }
         return c.json({ error: "Plan not found or expired" }, 404);
       }
 
       try {
-        const result = await decomposer.approve(cached.plan);
-        planCache.delete(planId);
+        const result = await decomposer.approve(plan);
         return c.json(result);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Approval failed";

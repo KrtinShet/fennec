@@ -39,8 +39,10 @@ declare const fennec: {
     scan(id: string): Promise<ScanResult>;
     /** Register + scan in one step */
     onboard(data: { name: string; path: string }): Promise<{ project: Project; scanResult: ScanResult }>;
-    /** Spawn agent to explore codebase and decompose intent into parallelizable tasks (long-running, 1-5 min) */
-    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; plan: DecompositionPlan }>;
+    /** Start async decomposition — returns planId immediately. Use getDecomposition() to poll or stream via SSE at GET /api/projects/:id/decompose/:planId/stream */
+    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; status: string }>;
+    /** Poll decomposition status. Returns status "running" or "completed" with plan */
+    getDecomposition(id: string, planId: string): Promise<{ planId: string; status: string; plan?: DecompositionPlan }>;
     /** Approve decomposition plan — creates tasks, group, dependencies, and logs decision */
     approveDecomposition(id: string, planId: string): Promise<MaterializationResult>;
   };

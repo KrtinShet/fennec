@@ -38,6 +38,10 @@ const routes: Record<string, Record<string, RouteConfig>> = {
       path: (id: unknown) => `/api/projects/${id}/decompose`,
       body: (_id: unknown, data: unknown) => data,
     },
+    getDecomposition: {
+      method: "GET",
+      path: (id: unknown, planId: unknown) => `/api/projects/${id}/decompose/${planId}`,
+    },
     // onboard and approveDecomposition are composites — handled specially below
   },
 
@@ -314,8 +318,10 @@ export interface FennecProxy {
     create(data: { name: string; path: string }): Promise<unknown>;
     scan(id: string): Promise<unknown>;
     onboard(data: { name: string; path: string }): Promise<{ project: unknown; scanResult: unknown }>;
-    /** Spawn agent to explore codebase and decompose intent into tasks (long-running) */
-    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; plan: unknown }>;
+    /** Start async decomposition — returns planId immediately, stream via SSE for progress */
+    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; status: string }>;
+    /** Poll decomposition status. Returns { status: "running" | "completed", plan? } */
+    getDecomposition(id: string, planId: string): Promise<{ planId: string; status: string; plan?: unknown }>;
     /** Approve decomposition plan — creates tasks, group, dependencies, and logs decision */
     approveDecomposition(id: string, planId: string): Promise<unknown>;
   };

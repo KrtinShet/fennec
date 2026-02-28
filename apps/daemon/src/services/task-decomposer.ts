@@ -7,6 +7,7 @@
  * On approval, materializes tasks + deps + group + decision in the DB.
  */
 
+import { EventEmitter } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -282,6 +283,7 @@ type InteractivePlugin = AgentPlugin & {
   getLaunchCommand: (session: AgentSession) => { command: string; args: string[]; initialStdin?: string };
   getEnvironment: () => Record<string, string>;
   getMessages?: (sessionId: string) => Array<{ raw: unknown }>;
+  onEvent?: (sessionId: string, callback: (msg: unknown) => void) => () => void;
 };
 
 // ── Deps ───────────────────────────────────────────────
@@ -298,12 +300,28 @@ export interface TaskDecomposerDeps {
 
 // ── Public interface ───────────────────────────────────
 
+export interface DecompositionSession {
+  planId: string;
+  projectId: string;
+  intent: string;
+  emitter: EventEmitter;
+  /** Resolves when agent finishes. Plan is cached automatically. */
+  done: Promise<DecompositionPlan>;
+}
+
 export interface TaskDecomposer {
-  decompose(input: {
+  /** Start decomposition asynchronously. Returns immediately with an emitter for SSE streaming. */
+  startDecompose(input: {
     projectId: string;
     intent: string;
     strategy?: DecompositionStrategy;
-  }): Promise<DecompositionPlan>;
+  }): Promise<DecompositionSession>;
+
+  /** Get a running or completed decomposition session by planId. */
+  getSession(planId: string): DecompositionSession | undefined;
+
+  /** Get a cached plan by planId (available once agent finishes). */
+  getPlan(planId: string): DecompositionPlan | undefined;
 
   approve(plan: DecompositionPlan): Promise<MaterializationResult>;
 }
@@ -406,6 +424,7 @@ function buildTaskPrompt(
 
 const POLL_INTERVAL_MS = 5000;
 const AGENT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+const PLAN_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   const {
@@ -417,6 +436,17 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     knowledgeSearch,
     onDecisionCreated,
   } = deps;
+
+  // In-memory caches
+  const sessions = new Map<string, DecompositionSession>();
+  const planCache = new Map<string, { plan: DecompositionPlan; expiresAt: number }>();
+
+  function cleanExpired(): void {
+    const now = Date.now();
+    for (const [key, entry] of planCache) {
+      if (entry.expiresAt < now) planCache.delete(key);
+    }
+  }
 
   async function readClaudeMd(repoPath: string): Promise<string | null> {
     try {
@@ -550,13 +580,64 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     }
   }
 
-  // ── decompose ──
+  /** Subscribe to agent's real-time output events and bridge to emitter */
+  function subscribeAgentEvents(
+    agent: InteractivePlugin,
+    sessionId: string,
+    emitter: EventEmitter,
+  ): (() => void) | undefined {
+    if (!agent.onEvent) return undefined;
 
-  async function decompose(input: {
+    return agent.onEvent(sessionId, (msg: unknown) => {
+      emitter.emit("output", msg);
+    });
+  }
+
+  /** Parse and validate agent output, returning a DecompositionPlan or throwing */
+  function parseAgentOutput(
+    rawOutput: string,
+    projectId: string,
+    intent: string,
+    strategy: DecompositionStrategy,
+  ): DecompositionPlan {
+    if (!rawOutput) {
+      throw new Error("Decomposition agent produced no output");
+    }
+
+    const parsed = extractJson(rawOutput);
+    const validated = decompositionOutputSchema.safeParse(parsed);
+    if (!validated.success) {
+      throw new Error(
+        `Agent output failed validation: ${validated.error.issues.map((i) => i.message).join("; ")}`,
+      );
+    }
+
+    const { warnings: validationWarnings, errors: validationErrors } = validateDecomposition(validated.data.tasks);
+
+    if (validationErrors.length > 0) {
+      throw new Error(`Decomposition has structural errors:\n${validationErrors.join("\n")}`);
+    }
+
+    const allWarnings = [...(validated.data.warnings ?? []), ...validationWarnings];
+
+    return {
+      projectId,
+      intent,
+      strategy,
+      tasks: validated.data.tasks,
+      rationale: validated.data.rationale,
+      estimatedComplexity: validated.data.estimatedComplexity,
+      warnings: allWarnings,
+    };
+  }
+
+  // ── startDecompose (non-blocking) ──
+
+  async function startDecompose(input: {
     projectId: string;
     intent: string;
     strategy?: DecompositionStrategy;
-  }): Promise<DecompositionPlan> {
+  }): Promise<DecompositionSession> {
     const { projectId, intent, strategy = "auto" } = input;
 
     // 1. Fetch project
@@ -582,7 +663,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
     // 5. Create agent session
     const sessionId = `decompose-${projectId}-${Date.now()}`;
-    const session: AgentSession = {
+    const agentSession: AgentSession = {
       sessionId,
       taskId: `decompose-${projectId}`,
       workspacePath: project.repoPath,
@@ -592,54 +673,50 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     // 6. Spawn agent
     let handle: AgentHandle;
     if (runtimePlugin && agent.attachToRuntime) {
-      const result = await spawnViaRuntime(session, runtimePlugin, agent);
+      const result = await spawnViaRuntime(agentSession, runtimePlugin, agent);
       handle = result.handle;
     } else {
-      handle = await spawnLegacy(session, agent);
+      handle = await spawnLegacy(agentSession, agent);
     }
 
-    // 7. Wait for agent to complete
-    try {
-      await waitForAgent(handle, agent);
-    } catch (err) {
-      // Clean up on timeout/error
-      await killAgent(handle, agent, runtimePlugin);
-      throw err;
-    }
+    // 7. Set up emitter and subscribe to agent events
+    const planId = sessionId;
+    const emitter = new EventEmitter();
+    const unsubscribe = subscribeAgentEvents(agent, sessionId, emitter);
 
-    // 8. Collect and parse output
-    const rawOutput = collectAgentOutput(agent, sessionId);
-    if (!rawOutput) {
-      throw new Error("Decomposition agent produced no output");
-    }
+    // 8. Build the async pipeline: wait → collect → parse → cache → emit done/error
+    const done = (async (): Promise<DecompositionPlan> => {
+      try {
+        emitter.emit("stage", { stage: "exploring", message: "Agent is exploring the codebase..." });
 
-    const parsed = extractJson(rawOutput);
-    const validated = decompositionOutputSchema.safeParse(parsed);
-    if (!validated.success) {
-      throw new Error(
-        `Agent output failed validation: ${validated.error.issues.map((i) => i.message).join("; ")}`,
-      );
-    }
+        await waitForAgent(handle, agent);
 
-    // 9. Structural validation
-    const { warnings: validationWarnings, errors: validationErrors } = validateDecomposition(validated.data.tasks);
+        emitter.emit("stage", { stage: "parsing", message: "Parsing agent output..." });
 
-    if (validationErrors.length > 0) {
-      throw new Error(`Decomposition has structural errors:\n${validationErrors.join("\n")}`);
-    }
+        const rawOutput = collectAgentOutput(agent, sessionId);
+        const plan = parseAgentOutput(rawOutput, projectId, intent, strategy);
 
-    // 10. Build plan
-    const allWarnings = [...(validated.data.warnings ?? []), ...validationWarnings];
+        // Cache plan with TTL
+        cleanExpired();
+        planCache.set(planId, { plan, expiresAt: Date.now() + PLAN_TTL_MS });
 
-    return {
-      projectId,
-      intent,
-      strategy,
-      tasks: validated.data.tasks,
-      rationale: validated.data.rationale,
-      estimatedComplexity: validated.data.estimatedComplexity,
-      warnings: allWarnings,
-    };
+        emitter.emit("done", { planId, plan });
+        return plan;
+      } catch (err) {
+        await killAgent(handle, agent, runtimePlugin);
+        const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
+        emitter.emit("error", { error: errorMsg });
+        throw err;
+      } finally {
+        unsubscribe?.();
+        emitter.removeAllListeners();
+      }
+    })();
+
+    const session: DecompositionSession = { planId, projectId, intent, emitter, done };
+    sessions.set(planId, session);
+
+    return session;
   }
 
   // ── approve ──
@@ -730,5 +807,18 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     };
   }
 
-  return { decompose, approve };
+  return {
+    startDecompose,
+
+    getSession(planId: string): DecompositionSession | undefined {
+      return sessions.get(planId);
+    },
+
+    getPlan(planId: string): DecompositionPlan | undefined {
+      cleanExpired();
+      return planCache.get(planId)?.plan;
+    },
+
+    approve,
+  };
 }
