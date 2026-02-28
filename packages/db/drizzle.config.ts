@@ -5,6 +5,6 @@ export default defineConfig({
   out: "./src/migrations",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env["DATABASE_URL"] ?? "postgresql://localhost:5432/fennec",
+    url: process.env["DATABASE_URL"] ?? "postgresql://fennec:fennec@localhost:5432/fennec",
   },
 });

@@ -8,7 +8,7 @@ import type { PRMonitor } from "./monitors/pr-monitor.js";
 import type { SemanticSearch } from "@fennec/knowledge";
 import type { KnowledgeIndexerService } from "./services/knowledge-indexer.js";
 import { WorkflowEngine } from "@fennec/sdlc";
-import { createTaskExecutor, createContextBuilder, detectDefaultBranch, type TaskExecutor } from "./executor/index.js";
+import { createTaskExecutor, createContextBuilder, detectDefaultBranch, type TaskExecutor, type ExecutorTaskGroupStore } from "./executor/index.js";
 import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { Lifecycle } from "./lifecycle.js";
@@ -28,6 +28,7 @@ import {
   proposalRoutes,
   workflowRoutes,
   chatRoutes,
+  taskGroupRoutes,
   setupEventStreaming,
   createClientTracker,
   createTerminalHandler,
@@ -45,7 +46,8 @@ import type { IdeaStore } from "./routes/ideas.js";
 import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore } from "./stores/index.js";
+import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -61,6 +63,7 @@ export interface DaemonDeps {
   proposalStore?: ProposalStore;
   workflowStore?: WorkflowStore;
   chatStore?: ChatStore;
+  taskGroupStore?: TaskGroupStoreRoutes;
   db?: DbType;
   agentPlugin?: AgentPlugin;
   pluginLoader?: PluginLoader;
@@ -91,6 +94,7 @@ export async function createDaemon(
   const elaborationStore = db ? new DrizzleElaborationStore(db) : undefined;
   const workflowStore = deps?.workflowStore ?? (db ? new DrizzleWorkflowStore(db) : undefined);
   const chatStore = deps?.chatStore ?? (db ? new DrizzleChatStore(db) : undefined);
+  const taskGroupStore = deps?.taskGroupStore ?? (db ? new DrizzleTaskGroupStore(db) : undefined);
   const agentSessionStore = db ? new DrizzleAgentSessionStore(db) : undefined;
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
@@ -178,6 +182,7 @@ export async function createDaemon(
         ? costStore as typeof costStore & { createCostEvent: (data: { sessionId: string; inputTokens: number; outputTokens: number; cost: string; model: string }) => Promise<unknown> }
         : undefined,
       agentSessionStore,
+      taskGroupStore: taskGroupStore as ExecutorTaskGroupStore | undefined,
       contextBuilder: createContextBuilder(semanticSearch),
       agentRegistry: agentManager && "register" in agentManager
         ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
@@ -216,6 +221,7 @@ export async function createDaemon(
   if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore, proposalStore));
   if (proposalStore) app.route("", proposalRoutes(proposalStore));
   if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
+  if (taskGroupStore) app.route("", taskGroupRoutes(taskGroupStore, taskExecutor));
   // Chat routes with optional agent bridge — pass agent registry for unified /api/agents visibility
   const chatAgentRegistry = agentManager && "register" in agentManager
     ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
@@ -354,29 +360,29 @@ if (isMain) {
     const agentPlugin = await import("@fennec/plugin-agent-claude-code");
     pluginLoader.register(agentPlugin.manifest, agentPlugin);
     deps.agentPlugin = pluginLoader.get("agent");
-  } catch {
-    // Agent plugin not available
+  } catch (err) {
+    console.warn("[fennec] agent plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   try {
     const workspacePlugin = await import("@fennec/plugin-workspace-worktree");
     pluginLoader.register(workspacePlugin.manifest, workspacePlugin);
-  } catch {
-    // Workspace plugin not available
+  } catch (err) {
+    console.warn("[fennec] workspace plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   try {
     const scmPlugin = await import("@fennec/plugin-scm-github");
     pluginLoader.register(scmPlugin.manifest, scmPlugin);
-  } catch {
-    // SCM plugin not available
+  } catch (err) {
+    console.warn("[fennec] scm plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   try {
     const notifierPlugin = await import("@fennec/plugin-notifier-desktop");
     pluginLoader.register(notifierPlugin.manifest, notifierPlugin);
-  } catch {
-    // Notifier plugin not available
+  } catch (err) {
+    console.warn("[fennec] notifier plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   if (pluginLoader.listPlugins().length > 0) {

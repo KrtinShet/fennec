@@ -13,13 +13,18 @@ export const createTask: ToolDefinition = {
       .enum(["low", "medium", "high"])
       .optional()
       .describe("Task priority (low, medium, high)"),
+    groupId: z
+      .string()
+      .optional()
+      .describe("Optional task group ID to add this task to (tasks in a group share one PR)"),
   },
   async handler(args, client) {
-    const { projectId, title, description, priority } = args as {
+    const { projectId, title, description, priority, groupId } = args as {
       projectId: string;
       title: string;
       description?: string;
       priority?: string;
+      groupId?: string;
     };
 
     // Validate project exists
@@ -32,6 +37,7 @@ export const createTask: ToolDefinition = {
     const body: Record<string, unknown> = { projectId, title };
     if (description !== undefined) body.description = description;
     if (priority !== undefined) body.priority = priority;
+    if (groupId !== undefined) body.groupId = groupId;
 
     const task = await client.post("/api/tasks", body);
     return JSON.stringify(task, null, 2);

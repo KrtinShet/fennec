@@ -26,6 +26,7 @@ export {
   type ExecutorProjectStore,
   type ExecutorTaskStore,
   type ExecutorCostStore,
+  type ExecutorTaskGroupStore,
   type AgentRegistry,
 } from "./task-executor.js";
 

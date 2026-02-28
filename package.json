@@ -13,6 +13,10 @@
     "dev": "turbo run dev",
     "clean": "turbo run clean",
     "typecheck": "turbo run typecheck",
+    "db:push": "pnpm --filter @fennec/db db:push",
+    "db:generate": "pnpm --filter @fennec/db db:generate",
+    "db:migrate": "pnpm --filter @fennec/db db:migrate",
+    "db:studio": "pnpm --filter @fennec/db db:studio",
     "postinstall": "chmod +x node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/darwin-arm64/spawn-helper 2>/dev/null || true"
   },
   "pnpm": {

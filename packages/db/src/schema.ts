@@ -55,6 +55,13 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 
 export const workflowTypeEnum = pgEnum("workflow_type", ["full", "light"]);
 
+export const taskGroupStatusEnum = pgEnum("task_group_status", [
+  "open",
+  "executing",
+  "completed",
+  "failed",
+]);
+
 export const sessionStatusEnum = pgEnum("session_status", [
   "active",
   "idle",
@@ -102,6 +109,27 @@ export const projects = pgTable("projects", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const taskGroups = pgTable(
+  "task_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: taskGroupStatusEnum("status").notNull().default("open"),
+    branchName: text("branch_name"),
+    prUrl: text("pr_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("task_groups_project_id_idx").on(t.projectId),
+    index("task_groups_status_idx").on(t.status),
+  ],
+);
+
 export const tasks = pgTable(
   "tasks",
   {
@@ -109,6 +137,7 @@ export const tasks = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").references(() => taskGroups.id, { onDelete: "set null" }),
     title: text("title").notNull(),
     description: text("description"),
     status: taskStatusEnum("status").notNull().default("open"),
@@ -122,6 +151,7 @@ export const tasks = pgTable(
   (t) => [
     index("tasks_project_id_idx").on(t.projectId),
     index("tasks_status_idx").on(t.status),
+    index("tasks_group_id_idx").on(t.groupId),
   ],
 );
 

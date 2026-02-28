@@ -15,7 +15,7 @@ packages/
   knowledge/  — Vector store, OpenAI embeddings, semantic search, context compiler
   sdlc/       — Adaptive workflow engine (full AI-DLC vs light)
   shared/     — Shared utilities
-  mcp/        — MCP server for Claude Code integration (26 tools, stdio transport)
+  mcp/        — MCP server for Claude Code integration (30 tools, stdio transport)
   plugins/
     agent-claude-code/    — Claude Code CLI agent (slot: agent)
     workspace-worktree/   — Git worktree isolation (slot: workspace)
@@ -95,7 +95,7 @@ GET    /api/projects/:id        — Get project
 POST   /api/projects            — Create project { name, path }
 GET    /api/tasks               — List tasks (?projectId=X&status=Y)
 GET    /api/tasks/:id           — Get task
-POST   /api/tasks               — Create task { projectId, title, description?, priority? }
+POST   /api/tasks               — Create task { projectId, title, description?, priority?, groupId? }
 PATCH  /api/tasks/:id           — Update task (partial)
 GET    /api/agents              — List active agents
 POST   /api/agents/:id/send     — Send message to agent { message }
@@ -136,6 +136,14 @@ GET    /api/workflows/:id       — Get workflow instance
 GET    /api/workflows/task/:taskId — Get workflow by task ID
 POST   /api/workflows/:id/step/:step/complete — Complete workflow step
 POST   /api/workflows/:id/step/:step/skip     — Skip workflow step
+GET    /api/task-groups         — List task groups (?projectId=X&status=Y)
+GET    /api/task-groups/:id     — Get task group with tasks
+POST   /api/task-groups         — Create task group { projectId, title, description? }
+PATCH  /api/task-groups/:id     — Update task group (partial)
+POST   /api/task-groups/:id/tasks — Add task to group { taskId }
+DELETE /api/task-groups/:id/tasks/:taskId — Remove task from group
+POST   /api/task-groups/:id/execute — Execute group (sequential, one PR)
+DELETE /api/task-groups/:id     — Delete task group
 WS     /ws/events               — Real-time event stream
 ```
 
@@ -165,8 +173,8 @@ All stores wrap Drizzle ORM queries. Located in `apps/daemon/src/stores/`. Each 
 
 ## Database
 
-Schema in `packages/db/src/schema.ts`. 18 tables:
-- `projects`, `tasks`, `task_dependencies`
+Schema in `packages/db/src/schema.ts`. 19 tables:
+- `projects`, `tasks`, `task_groups`, `task_dependencies`
 - `agent_sessions`, `agent_messages`
 - `knowledge_entries`, `knowledge_embeddings` (pgvector)
 - `decisions`, `diagrams`, `workflows`
@@ -294,7 +302,7 @@ All MVP tasks are implemented and tested. 333+ tests passing across daemon, MCP,
 - **T21**: Agent Output Parser + Cost Tracking (done)
 - **T22**: Retry & Failure Handling (done)
 
-### MCP Server (26 tools)
+### MCP Server (30 tools)
 - **T23-T28**: MCP scaffolding, project/task/agent/knowledge/status tools (done)
 
 ### Scanner + Import

@@ -51,6 +51,7 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
         workflowType: (data["workflowType"] as typeof tasks.workflowType.enumValues[number]) ?? "full",
         acceptanceCriteria: (data["acceptanceCriteria"] as string) ?? null,
         assignedTo: (data["assignedTo"] as string) ?? null,
+        groupId: (data["groupId"] as string) ?? null,
       })
       .returning();
     return rows[0]!;
@@ -66,6 +67,7 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
     if ("workflowType" in data) values["workflowType"] = data["workflowType"];
     if ("acceptanceCriteria" in data) values["acceptanceCriteria"] = data["acceptanceCriteria"];
     if ("assignedTo" in data) values["assignedTo"] = data["assignedTo"];
+    if ("groupId" in data) values["groupId"] = data["groupId"];
 
     const rows = await this.db
       .update(tasks)
@@ -174,6 +176,7 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
       status: t.status,
       priority: t.priority,
       deps: depsByTask.get(t.id) ?? [],
+      groupId: t.groupId ?? null,
     }));
   }
 

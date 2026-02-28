@@ -10,6 +10,7 @@ export { DrizzleIdeaStore } from "./idea-store.js";
 export { DrizzleProposalStore } from "./proposal-store.js";
 export { DrizzleElaborationStore } from "./elaboration-store.js";
 export { DrizzleWorkflowStore } from "./workflow-store.js";
+export { DrizzleTaskGroupStore } from "./task-group-store.js";
 export { DrizzleChatStore } from "./chat-store.js";
 export { ChatAgentManager, type ChatAgentManagerConfig, type ChatSSEEvent } from "./chat-agent-manager.js";
 export { DrizzleAgentSessionStore, type AgentSessionRow, type AgentMessageRow } from "./agent-session-store.js";

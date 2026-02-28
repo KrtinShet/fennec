@@ -17,6 +17,7 @@ import {
   answerElaboration,
   getWorkflow,
 } from "./sdlc.js";
+import { createTaskGroup, listTaskGroups, addTaskToGroup, executeTaskGroup } from "./task-groups.js";
 
 /**
  * All registered tools.
@@ -51,4 +52,8 @@ export const allTools: ToolDefinition[] = [
   startElaboration,
   answerElaboration,
   getWorkflow,
+  createTaskGroup,
+  listTaskGroups,
+  addTaskToGroup,
+  executeTaskGroup,
 ];

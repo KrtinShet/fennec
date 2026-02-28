@@ -8,6 +8,7 @@ export interface TaskRecord {
   status: string;
   priority: string;
   deps: string[];
+  groupId?: string | null;
 }
 
 export interface TaskStore {
@@ -78,7 +79,9 @@ export class Scheduler {
       if (available <= 0) return;
 
       const pending = await this.store.listPendingTasks();
-      const schedulable = await this.filterReady(pending);
+      // Skip tasks that belong to a group — they're executed via executeGroup()
+      const standalone = pending.filter((t) => !t.groupId);
+      const schedulable = await this.filterReady(standalone);
 
       // Sort by priority (high > medium > low), then creation order
       const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };

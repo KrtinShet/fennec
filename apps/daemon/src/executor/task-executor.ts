@@ -121,6 +121,29 @@ export interface ExecutorAgentSessionStore {
   appendMessage(data: { sessionId: string; role: string; content: string }): Promise<unknown>;
 }
 
+// --- Task group store (optional — for group execution) ---
+
+export interface ExecutorTaskGroupStore {
+  get(id: string): Promise<{
+    id: string;
+    projectId: string;
+    title: string;
+    description: string | null;
+    status: string;
+    branchName: string | null;
+    prUrl: string | null;
+  } | null>;
+  getGroupTasks(groupId: string): Promise<Array<{
+    id: string;
+    projectId: string;
+    title: string;
+    description: string | null;
+    status: string;
+    priority: string;
+  }>>;
+  update(id: string, data: Record<string, unknown>): Promise<unknown>;
+}
+
 // --- Agent registry (optional — for /api/agents visibility) ---
 
 export interface AgentRegistry {
@@ -139,6 +162,7 @@ export interface TaskExecutorDeps {
   taskStore: ExecutorTaskStore;
   costStore?: ExecutorCostStore;
   agentSessionStore?: ExecutorAgentSessionStore;
+  taskGroupStore?: ExecutorTaskGroupStore;
   contextBuilder: ContextBuilder;
   agentRegistry?: AgentRegistry;
   maxConcurrency?: number;
@@ -161,6 +185,8 @@ export class AgentStuckError extends Error {
 
 export interface TaskExecutor {
   execute(taskId: string): Promise<ExecutionResult>;
+  /** Execute all tasks in a group sequentially, sharing one workspace and creating one PR. */
+  executeGroup(groupId: string): Promise<ExecutionResult[]>;
   cancel(taskId: string): Promise<void>;
   getStatus(taskId: string): ExecutionStatus | undefined;
   activeCount(): number;
@@ -180,6 +206,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     taskStore,
     costStore,
     agentSessionStore,
+    taskGroupStore,
     contextBuilder,
     agentRegistry,
     maxConcurrency = MAX_CONCURRENCY,
@@ -313,7 +340,13 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     workspace: WorkspaceHandle,
     task: TaskInput,
   ): Promise<string | undefined> {
-    if (!scmPlugin) return undefined;
+    if (!scmPlugin) {
+      void eventBus.emit("task.executing", {
+        taskId: task.id,
+        stage: "pr_skipped: no SCM plugin loaded",
+      });
+      return undefined;
+    }
 
     const repoRef = buildRepoRef(project, workspace.path);
 
@@ -325,8 +358,12 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         "origin",
         workspace.branch,
       ]);
-    } catch {
-      // Push may fail if no remote configured — skip PR creation
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void eventBus.emit("task.executing", {
+        taskId: task.id,
+        stage: `push_failed: ${msg.slice(0, 200)}`,
+      });
       return undefined;
     }
 
@@ -341,8 +378,12 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
       void eventBus.emit("pr.created", { pr: prHandle, taskId: task.id });
       return prHandle.url;
-    } catch {
-      // PR creation may fail — non-fatal
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void eventBus.emit("task.executing", {
+        taskId: task.id,
+        stage: `pr_creation_failed: ${msg.slice(0, 200)}`,
+      });
       return undefined;
     }
   }
@@ -775,6 +816,15 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         void eventBus.emit("task.completed", result);
         void eventBus.emit("agent.completed", { handle: status.handle!, taskId });
 
+        // Cleanup workspace on success
+        if (workspace) {
+          try {
+            await workspacePlugin.cleanup(workspace);
+          } catch {
+            // Best-effort cleanup
+          }
+        }
+
         // Signal SSE subscribers that execution is complete
         emitter.emit("done", result);
         emitter.removeAllListeners();
@@ -830,6 +880,235 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         throw err;
       } finally {
         executions.delete(taskId);
+      }
+    },
+
+    async executeGroup(groupId: string): Promise<ExecutionResult[]> {
+      if (!taskGroupStore) {
+        throw new Error("Task group store not available");
+      }
+
+      const group = await taskGroupStore.get(groupId);
+      if (!group) {
+        throw new Error(`Task group ${groupId} not found`);
+      }
+
+      const groupTasks = await taskGroupStore.getGroupTasks(groupId);
+      if (groupTasks.length === 0) {
+        throw new Error(`Task group ${groupId} has no tasks`);
+      }
+
+      const project = await projectStore.getProject(group.projectId);
+      if (!project) {
+        throw new Error(`Project ${group.projectId} not found for group ${groupId}`);
+      }
+
+      // Update group status
+      await taskGroupStore.update(groupId, { status: "executing" });
+      void eventBus.emit("task.executing", { taskId: groupId, stage: "group_started" });
+
+      // Create ONE workspace for the entire group
+      const baseBranch = await detectDefaultBranch(project.repoPath);
+      const workspace = await workspacePlugin.create({
+        repoPath: project.repoPath,
+        taskId: `group-${groupId}`,
+        baseBranch,
+      });
+      const worktreePath = workspacePlugin.getPath(workspace);
+
+      // Store branch name on group record
+      await taskGroupStore.update(groupId, { branchName: workspace.branch });
+
+      const results: ExecutionResult[] = [];
+
+      try {
+        // Execute each task SEQUENTIALLY in the shared worktree
+        for (const task of groupTasks) {
+          const taskStartedAt = Date.now();
+          const abortController = new AbortController();
+          const emitter = new EventEmitter();
+          const taskStatus: ExecutionStatus = {
+            taskId: task.id,
+            stage: "queued",
+            startedAt: taskStartedAt,
+            attempt: 1,
+            abort: abortController,
+            emitter,
+            workspace,
+          };
+          executions.set(task.id, taskStatus);
+
+          try {
+            // Build context for this specific task
+            setStage(task.id, "building_context");
+            const contextProject = { ...project, config: project.config ?? {} };
+            const taskInput = task as TaskInput;
+            const agentContext = await contextBuilder.build(taskInput, contextProject);
+            await taskStore.updateTask(task.id, { status: "in_progress" });
+
+            // Run agent in shared worktree
+            setStage(task.id, "spawning_agent");
+            let parsed: ParsedOutput | undefined;
+            let lastError: string | undefined;
+
+            for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+              taskStatus.attempt = attempt;
+              try {
+                let prompt = agentContext.taskPrompt;
+                if (attempt > 1 && lastError) {
+                  prompt = `PREVIOUS ATTEMPT FAILED: ${lastError}. Please try a different approach.\n\n` + prompt;
+                }
+
+                parsed = await runAgent(
+                  task.id,
+                  worktreePath,
+                  prompt,
+                  agentContext.rules,
+                  taskStatus,
+                  abortController.signal,
+                );
+                break;
+              } catch (agentErr) {
+                if (abortController.signal.aborted) throw agentErr;
+
+                if (taskStatus.handle) {
+                  agentRegistry?.unregister(taskStatus.handle.sessionId);
+                  try { await agentPlugin.kill(taskStatus.handle); } catch { /* best-effort */ }
+                  taskStatus.handle = undefined;
+                }
+
+                if (attempt < MAX_ATTEMPTS) {
+                  lastError = agentErr instanceof Error ? agentErr.message : String(agentErr);
+                  continue;
+                }
+                lastError = agentErr instanceof Error ? agentErr.message : String(agentErr);
+              }
+            }
+
+            if (!parsed) {
+              throw new Error(lastError ?? "Agent failed after all retry attempts");
+            }
+
+            // Commit changes for THIS task
+            setStage(task.id, "committing");
+            await commitChanges(worktreePath, taskInput);
+
+            // Write cost
+            await writeCostEvent(task.id, parsed);
+
+            const duration = Date.now() - taskStartedAt;
+            const result: ExecutionResult = {
+              taskId: task.id,
+              status: "completed",
+              filesChanged: parsed.filesChanged,
+              cost: {
+                inputTokens: parsed.cost?.inputTokens ?? 0,
+                outputTokens: parsed.cost?.outputTokens ?? 0,
+                totalUsd: parsed.cost?.costUsd ?? 0,
+              },
+              duration,
+            };
+
+            await taskStore.updateTask(task.id, { status: "done" });
+            setStage(task.id, "completed");
+
+            if (taskStatus.handle) agentRegistry?.unregister(taskStatus.handle.sessionId);
+            void eventBus.emit("task.completed", result);
+            emitter.emit("done", result);
+            emitter.removeAllListeners();
+            results.push(result);
+          } catch (err) {
+            // Individual task failed — stop group execution
+            const duration = Date.now() - taskStartedAt;
+            const error = err instanceof Error ? err.message : String(err);
+            const result: ExecutionResult = {
+              taskId: task.id,
+              status: "failed",
+              filesChanged: [],
+              cost: { inputTokens: 0, outputTokens: 0, totalUsd: 0 },
+              duration,
+              error,
+            };
+            results.push(result);
+            void eventBus.emit("task.failed", result);
+            emitter.emit("fail", result);
+            emitter.removeAllListeners();
+            await taskStore.updateTask(task.id, { status: "failed" }).catch(() => {});
+
+            if (taskStatus.handle) {
+              agentRegistry?.unregister(taskStatus.handle.sessionId);
+              try { await agentPlugin.kill(taskStatus.handle); } catch { /* best-effort */ }
+            }
+
+            // Stop group execution on first failure
+            break;
+          } finally {
+            executions.delete(task.id);
+          }
+        }
+
+        // After all tasks: push + create PR if any tasks succeeded with changes
+        const anySucceeded = results.some((r) => r.status === "completed");
+        const allSucceeded = results.every((r) => r.status === "completed");
+        let prUrl: string | undefined;
+
+        if (anySucceeded) {
+          // Build a combined PR body listing all tasks
+          const taskList = groupTasks
+            .map((t) => {
+              const r = results.find((r) => r.taskId === t.id);
+              const check = r?.status === "completed" ? "x" : " ";
+              return `- [${check}] ${t.title} (\`${t.id}\`)`;
+            })
+            .join("\n");
+
+          const prBody = `## Task Group: ${group.title}\n\n${group.description ?? ""}\n\n### Tasks\n${taskList}\n\nAutomated by Fennec task executor (group ${groupId})`;
+
+          prUrl = await pushAndCreatePR(project, workspace, {
+            id: groupId,
+            projectId: group.projectId,
+            title: group.title,
+            description: prBody,
+          } as TaskInput);
+        }
+
+        // Update group with result
+        await taskGroupStore.update(groupId, {
+          status: allSucceeded ? "completed" : "failed",
+          prUrl: prUrl ?? null,
+        });
+
+        // Stamp prUrl on all successful results
+        if (prUrl) {
+          for (const r of results) {
+            if (r.status === "completed") r.prUrl = prUrl;
+          }
+        }
+
+        void eventBus.emit("task.executing", {
+          taskId: groupId,
+          stage: allSucceeded ? "group_completed" : "group_failed",
+        });
+
+        // Cleanup workspace
+        try {
+          await workspacePlugin.cleanup(workspace);
+        } catch {
+          // Best-effort
+        }
+
+        return results;
+      } catch (err) {
+        // Fatal error during group execution
+        await taskGroupStore.update(groupId, { status: "failed" }).catch(() => {});
+
+        try {
+          await workspacePlugin.cleanup(workspace);
+        } catch {
+          // Best-effort
+        }
+
+        throw err;
       }
     },
 
