@@ -207,8 +207,25 @@ export async function createDaemon(
     prMonitor = new PRMonitorClass(eventBus, scmPluginInstance, log);
   }
 
+  // Task decomposer — requires pluginLoader + stores for AI-powered task decomposition
+  let decomposer: import("./services/task-decomposer.js").TaskDecomposer | undefined;
+  if (deps?.pluginLoader && projectStore && taskStore && taskGroupStore && decisionStore) {
+    const { createTaskDecomposer } = await import("./services/task-decomposer.js");
+    decomposer = createTaskDecomposer({
+      pluginLoader: deps.pluginLoader,
+      projectStore,
+      taskStore: taskStore as DrizzleTaskStore,
+      taskGroupStore: taskGroupStore as DrizzleTaskGroupStore,
+      decisionStore,
+      knowledgeSearch: semanticSearch,
+      onDecisionCreated: knowledgeIndexer
+        ? (d) => { void knowledgeIndexer!.indexDecision(d); }
+        : undefined,
+    });
+  }
+
   // Data routes — mounted only when stores are available
-  if (projectStore) app.route("", projectRoutes(projectStore));
+  if (projectStore) app.route("", projectRoutes(projectStore, decomposer));
   if (taskStore) app.route("", taskRoutes(taskStore, taskExecutor, agentSessionStore));
   if (agentManager) app.route("", agentRoutes(agentManager));
   if (diagramStore) app.route("", diagramRoutes(diagramStore));

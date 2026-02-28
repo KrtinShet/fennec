@@ -33,7 +33,12 @@ const routes: Record<string, Record<string, RouteConfig>> = {
       body: (data: unknown) => data,
     },
     scan: { method: "POST", path: (id: unknown) => `/api/projects/${id}/scan` },
-    // onboard is a composite — handled specially below
+    decompose: {
+      method: "POST",
+      path: (id: unknown) => `/api/projects/${id}/decompose`,
+      body: (_id: unknown, data: unknown) => data,
+    },
+    // onboard and approveDecomposition are composites — handled specially below
   },
 
   tasks: {
@@ -309,6 +314,10 @@ export interface FennecProxy {
     create(data: { name: string; path: string }): Promise<unknown>;
     scan(id: string): Promise<unknown>;
     onboard(data: { name: string; path: string }): Promise<{ project: unknown; scanResult: unknown }>;
+    /** Spawn agent to explore codebase and decompose intent into tasks (long-running) */
+    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; plan: unknown }>;
+    /** Approve decomposition plan — creates tasks, group, dependencies, and logs decision */
+    approveDecomposition(id: string, planId: string): Promise<unknown>;
   };
   tasks: {
     list(filter?: { projectId?: string; status?: TaskStatus; priority?: Priority }): Promise<unknown>;
@@ -380,6 +389,12 @@ export function createFennecProxy(client: DaemonClient): FennecProxy {
             // Composite: projects.onboard
             if (domain === "projects" && method === "onboard") {
               return (data: unknown) => onboard(client, data);
+            }
+
+            // Composite: projects.approveDecomposition (multi-arg path)
+            if (domain === "projects" && method === "approveDecomposition") {
+              return (id: unknown, planId: unknown) =>
+                client.post(`/api/projects/${id}/decompose/${planId}/approve`);
             }
 
             // Standard route table dispatch

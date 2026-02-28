@@ -26,6 +26,9 @@ interface Diagram { id: string; projectId: string; title: string; type: string; 
 interface CostEvent { id: string; projectId?: string; taskId?: string; sessionId?: string; [k: string]: unknown; }
 interface CostSummary { totalTokens: number; totalCost: number; [k: string]: unknown; }
 interface CostBreakdown { taskId: string; tokens: number; cost: number; [k: string]: unknown; }
+interface PlannedTask { id: string; title: string; description: string; priority: Priority; acceptanceCriteria: string; fileScope: string[]; dependsOn: string[]; parallelGroup: number; }
+interface DecompositionPlan { projectId: string; intent: string; strategy: string; tasks: PlannedTask[]; rationale: string; estimatedComplexity: string; warnings: string[]; }
+interface MaterializationResult { groupId: string; tasks: { id: string; title: string; localId: string }[]; dependenciesCreated: number; decisionId: string; }
 
 // ── API ────────────────────────────────────────────────
 declare const fennec: {
@@ -36,6 +39,10 @@ declare const fennec: {
     scan(id: string): Promise<ScanResult>;
     /** Register + scan in one step */
     onboard(data: { name: string; path: string }): Promise<{ project: Project; scanResult: ScanResult }>;
+    /** Spawn agent to explore codebase and decompose intent into parallelizable tasks (long-running, 1-5 min) */
+    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; plan: DecompositionPlan }>;
+    /** Approve decomposition plan — creates tasks, group, dependencies, and logs decision */
+    approveDecomposition(id: string, planId: string): Promise<MaterializationResult>;
   };
   tasks: {
     list(filter?: { projectId?: string; status?: TaskStatus; priority?: Priority }): Promise<Task[]>;
