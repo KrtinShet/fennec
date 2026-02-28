@@ -306,6 +306,302 @@ describe("createFennecProxy", () => {
     });
   });
 
+  // ── Tasks (new methods) ─────────────────────────────
+
+  describe("tasks (execution & dependencies)", () => {
+    it("execute calls POST /api/tasks/:id/execute", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.tasks.execute("t1");
+      expect(client.post).toHaveBeenCalledWith("/api/tasks/t1/execute", undefined);
+    });
+
+    it("cancelExecution calls DELETE /api/tasks/:id/execute", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.tasks.cancelExecution("t1");
+      expect(client.delete).toHaveBeenCalledWith("/api/tasks/t1/execute");
+    });
+
+    it("getExecutionStatus calls GET /api/tasks/:id/execute/status", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.tasks.getExecutionStatus("t1");
+      expect(client.get).toHaveBeenCalledWith("/api/tasks/t1/execute/status");
+    });
+
+    it("createDependency calls POST /api/tasks/:id/dependencies", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.tasks.createDependency("t2", "t1");
+      expect(client.post).toHaveBeenCalledWith("/api/tasks/t2/dependencies", { dependsOnTaskId: "t1" });
+    });
+
+    it("removeDependency calls DELETE /api/tasks/:taskId/dependencies/:depId", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.tasks.removeDependency("t1", 42);
+      expect(client.delete).toHaveBeenCalledWith("/api/tasks/t1/dependencies/42");
+    });
+  });
+
+  // ── Ideas (new methods) ─────────────────────────────
+
+  describe("ideas (update, delete, AI)", () => {
+    it("update calls PATCH /api/ideas/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.ideas.update("i1", { title: "Updated", content: "New content" });
+      expect(client.patch).toHaveBeenCalledWith("/api/ideas/i1", { title: "Updated", content: "New content" });
+    });
+
+    it("delete calls DELETE /api/ideas/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.ideas.delete("i1");
+      expect(client.delete).toHaveBeenCalledWith("/api/ideas/i1");
+    });
+
+    it("elaborateAI calls POST /api/ideas/:id/elaborate-ai", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.ideas.elaborateAI("i1");
+      expect(client.post).toHaveBeenCalledWith("/api/ideas/i1/elaborate-ai", undefined);
+    });
+
+    it("synthesize calls POST /api/ideas/:id/synthesize", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.ideas.synthesize("i1");
+      expect(client.post).toHaveBeenCalledWith("/api/ideas/i1/synthesize", undefined);
+    });
+
+    it("getElaboration calls GET /api/ideas/:id/elaboration", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.ideas.getElaboration("i1");
+      expect(client.get).toHaveBeenCalledWith("/api/ideas/i1/elaboration");
+    });
+  });
+
+  // ── TaskGroups (new methods) ────────────────────────
+
+  describe("taskGroups (expanded)", () => {
+    it("list with filter adds query params", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.taskGroups.list({ projectId: "p1", status: "open" });
+      const url = client.get.mock.calls[0]![0] as string;
+      expect(url).toContain("/api/task-groups?");
+      expect(url).toContain("projectId=p1");
+      expect(url).toContain("status=open");
+    });
+
+    it("get calls GET /api/task-groups/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.taskGroups.get("g1");
+      expect(client.get).toHaveBeenCalledWith("/api/task-groups/g1");
+    });
+
+    it("update calls PATCH /api/task-groups/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.taskGroups.update("g1", { title: "Sprint 2", status: "completed" });
+      expect(client.patch).toHaveBeenCalledWith("/api/task-groups/g1", { title: "Sprint 2", status: "completed" });
+    });
+
+    it("removeTask calls DELETE /api/task-groups/:groupId/tasks/:taskId", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.taskGroups.removeTask("g1", "t1");
+      expect(client.delete).toHaveBeenCalledWith("/api/task-groups/g1/tasks/t1");
+    });
+
+    it("execute calls POST /api/task-groups/:id/execute", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.taskGroups.execute("g1");
+      expect(client.post).toHaveBeenCalledWith("/api/task-groups/g1/execute", undefined);
+    });
+
+    it("delete calls DELETE /api/task-groups/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.taskGroups.delete("g1");
+      expect(client.delete).toHaveBeenCalledWith("/api/task-groups/g1");
+    });
+  });
+
+  // ── Projects (decomposition) ───────────────────────
+
+  describe("projects (decomposition)", () => {
+    it("decompose calls POST /api/projects/:id/decompose", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.projects.decompose("p1", { intent: "Add auth", strategy: "parallel" });
+      expect(client.post).toHaveBeenCalledWith("/api/projects/p1/decompose", { intent: "Add auth", strategy: "parallel" });
+    });
+
+    it("getDecomposition calls GET /api/projects/:id/decompose/:planId", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.projects.getDecomposition("p1", "plan-1");
+      expect(client.get).toHaveBeenCalledWith("/api/projects/p1/decompose/plan-1");
+    });
+
+    it("approveDecomposition calls POST /api/projects/:id/decompose/:planId/approve", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.projects.approveDecomposition("p1", "plan-1");
+      expect(client.post).toHaveBeenCalledWith("/api/projects/p1/decompose/plan-1/approve");
+    });
+  });
+
+  // ── Missions ───────────────────────────────────────
+
+  describe("missions", () => {
+    it("list with filter adds query params", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.list({ projectId: "p1", status: "executing" });
+      const url = client.get.mock.calls[0]![0] as string;
+      expect(url).toContain("/api/missions?");
+      expect(url).toContain("projectId=p1");
+      expect(url).toContain("status=executing");
+    });
+
+    it("list with no filter calls GET /api/missions", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.list();
+      expect(client.get).toHaveBeenCalledWith("/api/missions");
+    });
+
+    it("get calls GET /api/missions/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.get("m1");
+      expect(client.get).toHaveBeenCalledWith("/api/missions/m1");
+    });
+
+    it("start calls POST /api/missions/:id/start", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.start("m1");
+      expect(client.post).toHaveBeenCalledWith("/api/missions/m1/start", undefined);
+    });
+
+    it("pause calls POST /api/missions/:id/pause", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.pause("m1");
+      expect(client.post).toHaveBeenCalledWith("/api/missions/m1/pause", undefined);
+    });
+
+    it("resume calls POST /api/missions/:id/resume", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.resume("m1");
+      expect(client.post).toHaveBeenCalledWith("/api/missions/m1/resume", undefined);
+    });
+
+    it("cancel calls DELETE /api/missions/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.cancel("m1");
+      expect(client.delete).toHaveBeenCalledWith("/api/missions/m1");
+    });
+
+    it("listMilestones calls GET /api/missions/:id/milestones", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.listMilestones("m1");
+      expect(client.get).toHaveBeenCalledWith("/api/missions/m1/milestones");
+    });
+
+    it("listEvents calls GET /api/missions/:id/events with limit", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.listEvents("m1", 20);
+      const url = client.get.mock.calls[0]![0] as string;
+      expect(url).toContain("/api/missions/m1/events?");
+      expect(url).toContain("limit=20");
+    });
+
+    it("listEvents without limit calls GET /api/missions/:id/events", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.missions.listEvents("m1");
+      expect(client.get).toHaveBeenCalledWith("/api/missions/m1/events");
+    });
+  });
+
+  // ── Skills ─────────────────────────────────────────
+
+  describe("skills", () => {
+    it("list with filter adds query params", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.list({ projectId: "p1", tags: "auth", scope: "workflow" });
+      const url = client.get.mock.calls[0]![0] as string;
+      expect(url).toContain("/api/skills?");
+      expect(url).toContain("projectId=p1");
+      expect(url).toContain("tags=auth");
+      expect(url).toContain("scope=workflow");
+    });
+
+    it("list with no filter calls GET /api/skills", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.list();
+      expect(client.get).toHaveBeenCalledWith("/api/skills");
+    });
+
+    it("get calls GET /api/skills/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.get("s1");
+      expect(client.get).toHaveBeenCalledWith("/api/skills/s1");
+    });
+
+    it("create calls POST /api/skills", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      const data = { name: "auth-skill", content: "# Auth", tags: ["auth"], scope: "workflow" };
+      await proxy.skills.create(data);
+      expect(client.post).toHaveBeenCalledWith("/api/skills", data);
+    });
+
+    it("update calls PATCH /api/skills/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.update("s1", { name: "updated-skill", content: "# Updated" });
+      expect(client.patch).toHaveBeenCalledWith("/api/skills/s1", { name: "updated-skill", content: "# Updated" });
+    });
+
+    it("delete calls DELETE /api/skills/:id", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.delete("s1");
+      expect(client.delete).toHaveBeenCalledWith("/api/skills/s1");
+    });
+
+    it("match calls POST /api/skills/match with description", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.match("implement user authentication");
+      expect(client.post).toHaveBeenCalledWith("/api/skills/match", { description: "implement user authentication" });
+    });
+
+    it("sync calls POST /api/skills/sync with projectId and path", async () => {
+      const client = mockClient();
+      const proxy = createFennecProxy(client);
+      await proxy.skills.sync("p1", "/home/user/project");
+      expect(client.post).toHaveBeenCalledWith("/api/skills/sync", { projectId: "p1", projectPath: "/home/user/project" });
+    });
+  });
+
   // ── Errors ────────────────────────────────────────────
 
   describe("error handling", () => {
