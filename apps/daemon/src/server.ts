@@ -41,6 +41,8 @@ import { SkillRegistry } from "./services/skill-registry.js";
 import { RoleConfigService } from "./services/role-config.js";
 import { ModelRouter } from "./services/model-router.js";
 import { MissionEngine } from "./services/mission-engine.js";
+import { OrchestratorBrain } from "./services/orchestrator-brain.js";
+import { ValidationRunner } from "./services/validation-runner.js";
 import { PtyManager } from "./services/pty-manager.js";
 import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
@@ -204,7 +206,23 @@ export async function createDaemon(
         : undefined,
       agentSessionStore,
       taskGroupStore: taskGroupStore as ExecutorTaskGroupStore | undefined,
-      contextBuilder: createContextBuilder(semanticSearch),
+      contextBuilder: createContextBuilder(semanticSearch, skillRegistry, skillStore ? {
+        onSkillsInjected: (taskId, skillIds) => {
+          for (const skillId of skillIds) {
+            void skillStore!.recordInvocation({
+              skillId,
+              taskId,
+              invocationType: "auto",
+              success: true,
+            });
+          }
+          void eventBus.emit("task.status_changed", {
+            taskId,
+            from: "building_context",
+            to: "building_context",
+          });
+        },
+      } : undefined),
       agentRegistry: agentManager && "register" in agentManager
         ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
         : undefined,
@@ -217,15 +235,56 @@ export async function createDaemon(
     scheduler.setAgentPool(new ExecutorPool(taskExecutor));
   }
 
+  // Orchestrator brain — LLM-driven adaptive decision-making
+  const orchestratorBrain = new OrchestratorBrain({
+    model: roleConfigService.getRole("orchestrator").model ?? "sonnet",
+    maxRetries: 2,
+  });
+
+  // Validation runner — merges worktrees and runs build/test at milestone boundaries
+  const validationRunner = projectStore && missionStore
+    ? new ValidationRunner({
+        projectStore: projectStore as { getProject(id: string): Promise<{ id: string; repoPath: string; config: Record<string, unknown> | null } | null> },
+        missionStore,
+      })
+    : undefined;
+
   // Mission engine — orchestrates multi-milestone missions
   let missionEngine: MissionEngine | undefined;
   if (missionStore && taskStore) {
     missionEngine = new MissionEngine({
       missionStore,
-      taskStore: taskStore as { getTask(id: string): Promise<{ id: string; status: string } | null> },
+      taskStore: taskStore as { getTask(id: string): Promise<{ id: string; status: string; title?: string; description?: string | null; priority?: string } | null> },
       eventBus,
       executeTask: taskExecutor
         ? async (taskId: string) => { void taskExecutor!.execute(taskId); }
+        : undefined,
+      orchestratorBrain,
+      validationRunner,
+      taskCreator: taskStore
+        ? {
+            create: async (data) => {
+              const created = await (taskStore as DrizzleTaskStore).createTask({
+                projectId: data.projectId,
+                title: data.title,
+                description: data.description ?? null,
+                priority: (data.priority ?? "medium") as "low" | "medium" | "high",
+              });
+              return { id: created.id };
+            },
+          }
+        : undefined,
+      decisionStore: decisionStore
+        ? {
+            log: async (data) => {
+              await (decisionStore as { createDecision: (d: { projectId: string; title: string; rationale: string | null; alternatives: string | null }) => Promise<unknown> }).createDecision({
+                projectId: data.projectId,
+                title: data.title,
+                rationale: data.rationale ?? null,
+                alternatives: null,
+              });
+            },
+          }
         : undefined,
     });
   }
@@ -357,6 +416,8 @@ export async function createDaemon(
     taskExecutor,
     workflowEngine,
     missionEngine,
+    orchestratorBrain,
+    validationRunner,
     modelRouter,
     roleConfigService,
     skillRegistry,

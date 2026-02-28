@@ -3,40 +3,40 @@
 ## Week 3 Day 1-2 (Parallel Track A + B)
 
 **Track A: Skill Injection (E01-S03)**
-- [ ] ContextBuilder integration with SkillRegistry
-- [ ] Auto-invocation logic (relevance scoring)
-- [ ] Invocation tracking
-- [ ] Skill composition
+- [x] ContextBuilder integration with SkillRegistry
+- [x] Auto-invocation logic (relevance scoring)
+- [x] Invocation tracking
+- [x] Skill composition
 
 **Track B: Milestone Schema (E03-S01)**
-- [ ] Milestone state machine implementation
-- [ ] Boundary detection in MissionEngine tick()
-- [ ] Milestone grouping from decomposition plan
-- [ ] API endpoints for milestone status
+- [x] Milestone state machine implementation
+- [x] Boundary detection in MissionEngine tick()
+- [x] Milestone grouping from decomposition plan
+- [x] API endpoints for milestone status
 
 ## Week 3 Day 3-5 (Adaptive Replanning — E02-S02)
 
-- [ ] Orchestrator brain service (claude --print, structured output)
-- [ ] Failure recovery logic (retry, skip, replan, escalate, create_followup)
-- [ ] User intervention handler
-- [ ] Mid-mission context injection (system notifications pattern)
-- [ ] Tests
+- [x] Orchestrator brain service (claude --print, structured output)
+- [x] Failure recovery logic (retry, skip, replan, escalate, create_followup)
+- [x] User intervention handler
+- [x] Mid-mission context injection (system notifications pattern)
+- [x] Tests
 
 ## Week 4 Day 1-2 (Follow-Up Tasks — E02-S03)
 
-- [ ] Follow-up task factory (create + insert into milestone)
-- [ ] Dependency graph updates
-- [ ] Scope tracking (original vs follow-up)
-- [ ] Integration with orchestrator brain
+- [x] Follow-up task factory (create + insert into milestone)
+- [x] Dependency graph updates
+- [x] Scope tracking (original vs follow-up)
+- [x] Integration with orchestrator brain
 
 ## Week 4 Day 3-5 (Validation Runner — E03-S02)
 
-- [ ] ValidationRunner service
-- [ ] Worktree merge strategy
-- [ ] Build + test execution on merged result
-- [ ] Result reporting + milestone state update
-- [ ] Cleanup
-- [ ] Tests
+- [x] ValidationRunner service
+- [x] Worktree merge strategy
+- [x] Build + test execution on merged result
+- [x] Result reporting + milestone state update
+- [x] Cleanup
+- [x] Tests
 
 ## Sprint Cadence
 

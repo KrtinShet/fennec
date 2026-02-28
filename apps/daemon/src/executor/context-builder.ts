@@ -30,6 +30,7 @@ export interface AgentContext {
   taskPrompt: string;
   workspacePath: string;
   rules?: string[];
+  injectedSkillIds?: string[];
 }
 
 export interface ContextBuilder {
@@ -197,7 +198,29 @@ export interface KnowledgeSearchFn {
   search(query: string, options?: { projectId?: string; limit?: number }): Promise<Array<{ entry: { type: string; content: string }; score: number }>>;
 }
 
-export function createContextBuilder(knowledgeSearch?: KnowledgeSearchFn): ContextBuilder {
+export interface SkillRegistryLike {
+  matchForTask(taskDescription: string, projectId?: string): Promise<Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    content: string;
+    tags: string[] | null;
+    autoInvocable: boolean;
+    fileConstraints: string[] | null;
+    verificationCommands: string[] | null;
+    composedWith: string[] | null;
+  }>>;
+}
+
+export interface SkillInvocationCallback {
+  onSkillsInjected(taskId: string, skillIds: string[]): void;
+}
+
+export function createContextBuilder(
+  knowledgeSearch?: KnowledgeSearchFn,
+  skillRegistry?: SkillRegistryLike,
+  invocationCallback?: SkillInvocationCallback,
+): ContextBuilder {
   return {
     async build(task: TaskInput, project: ProjectRecord): Promise<AgentContext> {
       const claudeMd = await readClaudeMd(project.repoPath);
@@ -224,11 +247,51 @@ export function createContextBuilder(knowledgeSearch?: KnowledgeSearchFn): Conte
         }
       }
 
+      // Match skills relevant to this task
+      let skillContext = "";
+      const injectedSkillIds: string[] = [];
+      if (skillRegistry && task.description) {
+        try {
+          const matched = await skillRegistry.matchForTask(
+            `${task.title} ${task.description ?? ""}`.trim(),
+            project.id,
+          );
+          // Filter to autoInvocable, limit to 3 to avoid prompt bloat
+          const autoSkills = matched.filter(s => s.autoInvocable).slice(0, 3);
+          if (autoSkills.length > 0) {
+            const skillSections = autoSkills.map(s => {
+              const parts: string[] = [`### ${s.name}`];
+              if (s.description) parts.push(s.description);
+              parts.push("");
+              parts.push(s.content);
+              if (s.fileConstraints && s.fileConstraints.length > 0) {
+                parts.push("");
+                parts.push(`**File constraints:** ${s.fileConstraints.join(", ")}`);
+              }
+              if (s.verificationCommands && s.verificationCommands.length > 0) {
+                parts.push("");
+                parts.push(`**Verification:** ${s.verificationCommands.join("; ")}`);
+              }
+              return parts.join("\n");
+            });
+            skillContext = "\n\n# Available Skills\n\nThe following skills are relevant to this task. Follow their guidance:\n\n" + skillSections.join("\n\n---\n\n");
+            injectedSkillIds.push(...autoSkills.map(s => s.id));
+          }
+        } catch {
+          // Non-fatal — proceed without skill context
+        }
+      }
+
+      if (injectedSkillIds.length > 0 && invocationCallback) {
+        invocationCallback.onSkillsInjected(task.id, injectedSkillIds);
+      }
+
       return {
-        systemPrompt: buildSystemPrompt(project, claudeMd) + knowledgeContext,
+        systemPrompt: buildSystemPrompt(project, claudeMd) + knowledgeContext + skillContext,
         taskPrompt: buildTaskPrompt(task),
         workspacePath: project.repoPath,
         rules: extractRules(claudeMd),
+        injectedSkillIds: injectedSkillIds.length > 0 ? injectedSkillIds : undefined,
       };
     },
   };

@@ -1,6 +1,6 @@
 # Sprint 2 — Orchestrator
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -20,12 +20,12 @@
 
 ## Exit Criteria
 
-- [ ] Skills auto-injected into agent context based on task relevance
-- [ ] Orchestrator brain makes LLM-driven decisions on failures
-- [ ] Follow-up tasks can be created mid-mission
-- [ ] Milestone lifecycle works (pending → executing → validating → passed/failed)
-- [ ] Validation runner merges worktrees and runs build/test at milestone boundaries
-- [ ] All new code builds and tests pass
+- [x] Skills auto-injected into agent context based on task relevance
+- [x] Orchestrator brain makes LLM-driven decisions on failures
+- [x] Follow-up tasks can be created mid-mission
+- [x] Milestone lifecycle works (pending → executing → validating → passed/failed)
+- [x] Validation runner merges worktrees and runs build/test at milestone boundaries
+- [x] All new code builds and tests pass
 
 ## Detailed Plan
 

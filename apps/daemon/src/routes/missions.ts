@@ -129,6 +129,22 @@ export function createMissionRoutes(deps: {
     }
   });
 
+  // GET /api/missions/:id/context-injections — get accumulated context injections
+  app.get("/api/missions/:id/context-injections", async (c) => {
+    try {
+      const id = c.req.param("id");
+      const mission = await missionStore.get(id);
+      if (!mission) {
+        return c.json({ error: "Mission not found" }, 404);
+      }
+      const injections = missionEngine.getContextInjections(id);
+      return c.json(injections);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to get context injections";
+      return c.json({ error: msg }, 500);
+    }
+  });
+
   // GET /api/missions/:id/events — list events
   app.get("/api/missions/:id/events", async (c) => {
     try {
