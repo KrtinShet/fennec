@@ -21,6 +21,11 @@ export interface ProjectStore {
   updateProjectConfig(id: string, config: Record<string, unknown>): Promise<unknown | null>;
 }
 
+const createProjectSchema = z.object({
+  name: z.string().min(1, "name is required"),
+  path: z.string().min(1, "path is required"),
+});
+
 const decomposeSchema = z.object({
   intent: z.string().min(1, "intent is required"),
   strategy: z.enum(["parallel", "sequential", "auto"]).optional(),
@@ -43,8 +48,12 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
   });
 
   app.post("/api/projects", async (c) => {
-    const body = await c.req.json<{ name: string; path: string }>();
-    const project = await store.createProject(body);
+    const body = await c.req.json();
+    const parsed = createProjectSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+    }
+    const project = await store.createProject(parsed.data);
     return c.json(project, 201);
   });
 

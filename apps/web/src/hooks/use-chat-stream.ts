@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { parseSSELines } from "./use-sse-stream";
 
 export interface StreamingMessage {
   id: string;
@@ -113,27 +114,17 @@ export function useChatStream(): UseChatStreamReturn {
 
           buffer += decoder.decode(value, { stream: true });
 
-          // Parse SSE lines
           const lines = buffer.split("\n");
           buffer = lines.pop() ?? "";
 
-          let currentData = "";
-
-          for (const line of lines) {
-            if (line.startsWith("event:")) {
-              // Event type is embedded in the JSON data payload
-            } else if (line.startsWith("data:")) {
-              currentData += (currentData ? "\n" : "") + line.slice(5).trim();
-            } else if (line === "" && currentData) {
-              try {
-                const parsed = JSON.parse(currentData) as SSEEvent;
-                processEvent(parsed, threadId);
-              } catch {
-                // skip malformed
-              }
-              currentData = "";
+          parseSSELines(lines, (_event, data) => {
+            try {
+              const parsed = JSON.parse(data) as SSEEvent;
+              processEvent(parsed, threadId);
+            } catch {
+              // skip malformed
             }
-          }
+          });
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {

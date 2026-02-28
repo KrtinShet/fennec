@@ -1,7 +1,29 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { z } from "zod";
 import { importTasks, type ImportTaskStore } from "../import/index.js";
 import type { TaskExecutor } from "../executor/task-executor.js";
+
+const createTaskSchema = z.object({
+  projectId: z.string().min(1, "projectId is required"),
+  title: z.string().min(1, "title is required"),
+  description: z.string().optional(),
+  priority: z.enum(["low", "medium", "high"]).optional(),
+  groupId: z.string().optional(),
+  agentPlugin: z.string().optional(),
+  runtimePlugin: z.string().optional(),
+  workspacePlugin: z.string().optional(),
+});
+
+const updateTaskSchema = z.object({
+  status: z.enum(["open", "assigned", "in_progress", "review", "done", "closed"]).optional(),
+  description: z.string().optional(),
+  priority: z.enum(["low", "medium", "high"]).optional(),
+  acceptanceCriteria: z.string().optional(),
+  agentPlugin: z.string().optional(),
+  runtimePlugin: z.string().optional(),
+  workspacePlugin: z.string().optional(),
+});
 
 export interface TaskStoreRoutes {
   listTasks(filter?: { projectId?: string; status?: string; priority?: string }): Promise<unknown[]>;
@@ -72,14 +94,22 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor, 
   });
 
   app.post("/api/tasks", async (c) => {
-    const body = await c.req.json<Record<string, unknown>>();
-    const task = await store.createTask(body);
+    const body = await c.req.json();
+    const parsed = createTaskSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+    }
+    const task = await store.createTask(parsed.data);
     return c.json(task, 201);
   });
 
   app.patch("/api/tasks/:id", async (c) => {
-    const body = await c.req.json<Record<string, unknown>>();
-    const task = await store.updateTask(c.req.param("id"), body);
+    const body = await c.req.json();
+    const parsed = updateTaskSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+    }
+    const task = await store.updateTask(c.req.param("id"), parsed.data);
     if (!task) {
       return c.json({ error: "Task not found" }, 404);
     }

@@ -401,13 +401,16 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       return undefined;
     }
 
+    // Detect default branch for PR base
+    const baseBranch = await detectDefaultBranch(workspace.path);
+
     // Create PR
     try {
       const prHandle = await scmPlugin.createPR(repoRef, {
         title: task.title,
         body: `Automated PR for task: ${task.title}\n\nTask ID: ${task.id}\n\n${task.description ?? ""}`,
         head: workspace.branch,
-        base: "main",
+        base: baseBranch,
       });
 
       void eventBus.emit("pr.created", { pr: prHandle, taskId: task.id });

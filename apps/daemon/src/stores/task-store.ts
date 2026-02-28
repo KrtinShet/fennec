@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { tasks, taskDependencies, type Database } from "@fennec/db";
 import type { TaskStoreRoutes, DependencyStoreRoutes } from "../routes/tasks.js";
 import type { TaskStore, TaskRecord } from "../scheduler.js";
@@ -99,14 +99,13 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
       .from(tasks)
       .where(eq(tasks.projectId, projectId));
 
-    const taskIds = new Set(projectTasks.map((t) => t.id));
-    if (taskIds.size === 0) return [];
+    const taskIdList = projectTasks.map((t) => t.id);
+    if (taskIdList.length === 0) return [];
 
-    const allDeps = await this.db
+    return this.db
       .select({ taskId: taskDependencies.taskId, dependsOnTaskId: taskDependencies.dependsOnTaskId })
-      .from(taskDependencies);
-
-    return allDeps.filter((d) => taskIds.has(d.taskId) && taskIds.has(d.dependsOnTaskId));
+      .from(taskDependencies)
+      .where(inArray(taskDependencies.taskId, taskIdList));
   }
 
   async createDependency(taskId: string, dependsOnTaskId: string): Promise<{ id: number; taskId: string; dependsOnTaskId: string }> {
@@ -130,21 +129,17 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
       .from(taskDependencies)
       .where(eq(taskDependencies.dependsOnTaskId, taskId));
 
-    // Resolve full task objects for each
+    // Batch-fetch full task objects instead of N+1 individual queries
     const dependsOnTaskIds = dependsOnDeps.map((d) => d.dependsOnTaskId);
     const blockedByTaskIds = blockedByDeps.map((d) => d.taskId);
 
-    const dependsOn: unknown[] = [];
-    for (const id of dependsOnTaskIds) {
-      const rows = await this.db.select().from(tasks).where(eq(tasks.id, id));
-      if (rows[0]) dependsOn.push(rows[0]);
-    }
+    const dependsOn = dependsOnTaskIds.length > 0
+      ? await this.db.select().from(tasks).where(inArray(tasks.id, dependsOnTaskIds))
+      : [];
 
-    const blockedBy: unknown[] = [];
-    for (const id of blockedByTaskIds) {
-      const rows = await this.db.select().from(tasks).where(eq(tasks.id, id));
-      if (rows[0]) blockedBy.push(rows[0]);
-    }
+    const blockedBy = blockedByTaskIds.length > 0
+      ? await this.db.select().from(tasks).where(inArray(tasks.id, blockedByTaskIds))
+      : [];
 
     return { dependsOn, blockedBy };
   }
@@ -165,9 +160,14 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
       .from(tasks)
       .where(eq(tasks.status, "open"));
 
-    const deps = await this.db
-      .select()
-      .from(taskDependencies);
+    const pendingIds = pendingTasks.map((t) => t.id);
+
+    const deps = pendingIds.length > 0
+      ? await this.db
+          .select()
+          .from(taskDependencies)
+          .where(inArray(taskDependencies.taskId, pendingIds))
+      : [];
 
     const depsByTask = new Map<string, string[]>();
     for (const dep of deps) {

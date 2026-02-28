@@ -711,6 +711,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
       } finally {
         unsubscribe?.();
         emitter.removeAllListeners();
+        sessions.delete(planId);
       }
     })();
 
