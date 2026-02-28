@@ -1,27 +1,26 @@
+"use client";
+
 import { useState } from "react";
-import type { View, Project } from "../lib/types.js";
-import { useProject } from "../hooks/useProject.js";
-import { usePanelState } from "../hooks/usePanelState.js";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useProjects } from "@/hooks/use-queries";
 
 /* ─── Nav config ────────────────────────────────────────── */
 
 interface NavItem {
   id: string;
   label: string;
+  href: string;
   icon: string;
-  isPanel?: boolean;
 }
 
 const GLOBAL_NAV: NavItem[] = [
-  { id: "mission-control", label: "Mission Control", icon: "command" },
-  { id: "projects", label: "Projects", icon: "folder" },
-  { id: "settings", label: "Settings", icon: "gear" },
-];
-
-const PROJECT_NAV: NavItem[] = [
-  { id: "project-cockpit", label: "Cockpit", icon: "command" },
-  { id: "ideas-panel", label: "Ideas", icon: "lightbulb", isPanel: true },
-  { id: "settings", label: "Settings", icon: "gear" },
+  { id: "dashboard", label: "Mission Control", href: "/", icon: "command" },
+  { id: "projects", label: "Projects", href: "/projects", icon: "folder" },
+  { id: "chat", label: "Chat", href: "/chat", icon: "chat" },
+  { id: "terminal", label: "Terminal", href: "/terminal", icon: "terminal" },
+  { id: "costs", label: "Costs", href: "/costs", icon: "dollar" },
+  { id: "settings", label: "Settings", href: "/settings", icon: "gear" },
 ];
 
 /* ─── Icons ─────────────────────────────────────────────── */
@@ -42,10 +41,16 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
         </svg>
       );
-    case "lightbulb":
+    case "chat":
       return (
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      );
+    case "dollar":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
         </svg>
       );
     case "gear":
@@ -53,6 +58,13 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+    case "terminal":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" y1="19" x2="20" y2="19" />
         </svg>
       );
     case "back":
@@ -68,27 +80,18 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
 
 /* ─── Sidebar ───────────────────────────────────────────── */
 
-interface SidebarProps {
-  activeView: View;
-  onNavigate: (view: View) => void;
-  projects?: Project[];
-}
-
-export function Sidebar({ activeView, onNavigate, projects }: SidebarProps) {
+export function Sidebar() {
   const [expanded, setExpanded] = useState(false);
-  const { project, setProject } = useProject();
-  const { openPanel } = usePanelState();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data: projects } = useProjects();
 
-  const navItems = project ? PROJECT_NAV : GLOBAL_NAV;
+  const isProjectRoute = pathname.startsWith("/projects/");
+  const projectList = projects ?? [];
 
-  function handleNavClick(item: NavItem) {
-    if (item.isPanel) {
-      if (item.id === "ideas-panel" && project) {
-        openPanel({ type: "idea-wizard", projectId: project.id });
-      }
-      return;
-    }
-    onNavigate(item.id as View);
+  function isActive(item: NavItem): boolean {
+    if (item.href === "/") return pathname === "/";
+    return pathname.startsWith(item.href);
   }
 
   return (
@@ -113,15 +116,12 @@ export function Sidebar({ activeView, onNavigate, projects }: SidebarProps) {
         </span>
       </div>
 
-      {/* Project context indicator */}
-      {project && (
+      {/* Project context back button */}
+      {isProjectRoute && (
         <div className="mx-2 mb-1">
-          <button
-            onClick={() => {
-              setProject(null);
-              onNavigate("mission-control");
-            }}
-            className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-charcoal-300`}
+          <Link
+            href="/"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-charcoal-300"
           >
             <span className="flex-shrink-0 text-cream-500">
               <NavIcon icon="back" size={14} />
@@ -131,50 +131,49 @@ export function Sidebar({ activeView, onNavigate, projects }: SidebarProps) {
                 expanded ? "opacity-100" : "opacity-0 w-0 overflow-hidden"
               }`}
             >
-              {project.name}
+              Back
             </span>
-          </button>
+          </Link>
         </div>
       )}
 
-      {/* Project quick-switcher (when not in a project, expanded, and projects available) */}
-      {!project && expanded && projects && projects.length > 0 && (
+      {/* Recent projects */}
+      {!isProjectRoute && expanded && projectList.length > 0 && (
         <div className="mx-2 mb-2">
-          <select
-            onChange={(e) => {
-              const p = projects.find((pr) => pr.id === e.target.value);
-              if (p) {
-                setProject(p);
-                onNavigate("project-cockpit");
-              }
-            }}
-            value=""
-            className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-2 py-1.5 text-[11px] text-cream-400 outline-none hover:border-charcoal-50/50 transition-colors"
-          >
-            <option value="" disabled>Jump to project...</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+          <p className="px-3 pb-1 text-[9px] font-medium uppercase tracking-widest text-cream-500/40">
+            Projects
+          </p>
+          <div className="space-y-0.5">
+            {projectList.slice(0, 5).map((p) => (
+              <button
+                key={p.id}
+                onClick={() => router.push(`/projects/${p.id}`)}
+                className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[11px] text-cream-400 transition-colors hover:bg-charcoal-300 hover:text-cream-200 truncate"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500/40" />
+                <span className="truncate">{p.name}</span>
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       )}
 
       {/* Nav items */}
       <nav className="flex-1 space-y-0.5 px-2 py-3">
-        {navItems.map((item) => {
-          const isActive = !item.isPanel && activeView === item.id;
+        {GLOBAL_NAV.map((item) => {
+          const active = isActive(item);
           return (
-            <button
+            <Link
               key={item.id}
-              onClick={() => handleNavClick(item)}
+              href={item.href}
               title={!expanded ? item.label : undefined}
               className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-all duration-150 ${
-                isActive
+                active
                   ? "bg-charcoal-200 text-cream-100 shadow-sm shadow-black/20"
                   : "text-cream-400 hover:bg-charcoal-300 hover:text-cream-200"
               }`}
             >
-              <span className={`flex-shrink-0 transition-colors ${isActive ? "text-fennec-red-400" : "text-cream-500 group-hover:text-cream-300"}`}>
+              <span className={`flex-shrink-0 transition-colors ${active ? "text-fennec-red-400" : "text-cream-500 group-hover:text-cream-300"}`}>
                 <NavIcon icon={item.icon} />
               </span>
               <span
@@ -184,10 +183,10 @@ export function Sidebar({ activeView, onNavigate, projects }: SidebarProps) {
               >
                 {item.label}
               </span>
-              {isActive && (
+              {active && (
                 <span className={`ml-auto h-1.5 w-1.5 rounded-full bg-fennec-red-400 flex-shrink-0 transition-opacity duration-200 ${expanded ? "opacity-100" : "opacity-0"}`} />
               )}
-            </button>
+            </Link>
           );
         })}
       </nav>

@@ -12,7 +12,7 @@ Post-implementation verification. Run this after any code change to confirm it a
 ### 1. Build
 
 ```bash
-pnpm exec turbo run build --filter="!@fennec/web" --filter="!@fennec/web-next"
+pnpm exec turbo run build --filter="!@fennec/web"
 ```
 
 If build fails, fix the errors and rebuild. Do not proceed until clean.

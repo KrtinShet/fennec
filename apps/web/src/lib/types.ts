@@ -223,31 +223,96 @@ export interface ExecutionStatus {
   status: string;
   sessionId?: string;
   startedAt?: string;
+  streamUrl?: string;
 }
 
-/* ─── Constants ─────────────────────────────────────────── */
+export type ExecutionStage =
+  | "queued"
+  | "creating_workspace"
+  | "building_context"
+  | "spawning_agent"
+  | "running"
+  | "verifying"
+  | "committing"
+  | "creating_pr"
+  | "completed"
+  | "failed";
 
-export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
-  { id: "open", label: "Open" },
-  { id: "assigned", label: "Assigned" },
-  { id: "in_progress", label: "In Progress" },
-  { id: "review", label: "Review" },
-  { id: "done", label: "Done" },
-];
-
-/* ─── Panels ───────────────────────────────────────────── */
-
-export type PanelType = "none" | "agent-theater" | "task-detail" | "idea-wizard" | "create-task";
-
-export interface PanelState {
-  type: PanelType;
-  sessionId?: string;  // for agent-theater
-  taskId?: string;     // for task-detail
-  ideaId?: string;     // for idea-wizard
-  projectId?: string;  // for create-task, idea-wizard
+export interface ParsedMessage {
+  type: "assistant" | "tool_use" | "tool_result" | "system" | "unknown";
+  content: string;
+  toolName?: string;
+  toolInput?: Record<string, unknown>;
+  filePath?: string;
+  command?: string;
 }
 
-/* ─── Attention ────────────────────────────────────────── */
+export interface AgentSession {
+  id: string;
+  taskId: string;
+  agentPlugin: string;
+  status: "active" | "idle" | "stuck" | "completed" | "errored";
+  pid: number | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface AgentMessage {
+  id: number;
+  sessionId: string;
+  role: "agent" | "system" | "user";
+  content: string;
+  timestamp: string;
+}
+
+export type ActivityState = "active" | "idle" | "stuck" | "exited";
+
+export interface AgentStatus {
+  sessionId: string;
+  state: ActivityState;
+  taskId?: string;
+  taskTitle?: string;
+  isExecution: boolean;
+  elapsed: number;
+  toolCallCount: number;
+  filesModified: number;
+}
+
+/* ─── Chat ──────────────────────────────────────────────── */
+
+export type ChatMessageRole = "user" | "assistant" | "system" | "tool_use" | "tool_result";
+export type ChatThreadMode = "planning" | "execution";
+export type ComplexityLevel = "trivial" | "simple" | "standard" | "critical";
+
+export interface ClassificationResult {
+  level: ComplexityLevel;
+  confidence: number;
+  reason: string;
+}
+
+export interface ChatThread {
+  id: string;
+  projectId: string | null;
+  title: string;
+  mode: ChatThreadMode;
+  claudeSessionId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  threadId: string;
+  role: ChatMessageRole;
+  content: string;
+  toolName: string | null;
+  toolCallId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+/* ─── Attention ─────────────────────────────────────────── */
 
 export interface AttentionItem {
   id: string;
@@ -259,17 +324,12 @@ export interface AttentionItem {
   timestamp: number;
 }
 
-/* ─── Agent Messages ───────────────────────────────────── */
+/* ─── Constants ─────────────────────────────────────────── */
 
-export type AgentMessageType = "text" | "tool-call" | "tool-result" | "error" | "status";
-
-export interface ParsedAgentMessage {
-  type: AgentMessageType;
-  content: string;
-  toolName?: string;
-  timestamp: number;
-}
-
-/* ─── View / Route ──────────────────────────────────────── */
-
-export type View = "mission-control" | "project-cockpit" | "projects" | "settings";
+export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
+  { id: "open", label: "Open" },
+  { id: "assigned", label: "Assigned" },
+  { id: "in_progress", label: "In Progress" },
+  { id: "review", label: "Review" },
+  { id: "done", label: "Done" },
+];

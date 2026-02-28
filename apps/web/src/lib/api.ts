@@ -1,5 +1,14 @@
 import type {
   AgentHandle,
+  AgentMessage,
+  AgentSession,
+  AgentStatus,
+  ChatMessage,
+  ChatMessageRole,
+  ChatThread,
+  ChatThreadMode,
+  ClassificationResult,
+  ComplexityLevel,
   CostBreakdownItem,
   CostSummary,
   Decision,
@@ -14,12 +23,14 @@ import type {
   Proposal,
   Task,
   WorkflowInstance,
-} from "./types.js";
+} from "./types";
 
-const BASE = "/api";
+const BASE_URL = typeof window !== "undefined"
+  ? (process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567")
+  : (process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567");
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${BASE_URL}/api${path}`, {
     headers: { "Content-Type": "application/json" },
     ...init,
   });
@@ -49,6 +60,8 @@ export const api = {
     get: (id: string) => request<Project>(`/projects/${id}`),
     create: (data: { name: string; path: string }) =>
       request<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Pick<Project, "name" | "description">>) =>
+      request<Project>(`/projects/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     scan: (id: string) =>
       request<Record<string, unknown>>(`/projects/${id}/scan`, { method: "POST" }),
   },
@@ -69,6 +82,30 @@ export const api = {
       request<{ ok: boolean }>(`/tasks/${id}/execute`, { method: "DELETE" }),
     getExecutionStatus: (id: string) =>
       request<ExecutionStatus>(`/tasks/${id}/execute/status`),
+    executionStreamUrl: (id: string) =>
+      `${BASE_URL}/api/tasks/${id}/execute/stream`,
+    sendToAgent: (id: string, message: string) =>
+      request<{ ok: boolean }>(`/tasks/${id}/execute/send`, {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }),
+    getDependencies: (id: string) =>
+      request<{ dependsOn: Task[]; blockedBy: Task[] }>(`/tasks/${id}/dependencies`),
+    createDependency: (id: string, dependsOnTaskId: string) =>
+      request<{ id: number; taskId: string; dependsOnTaskId: string }>(`/tasks/${id}/dependencies`, {
+        method: "POST",
+        body: JSON.stringify({ dependsOnTaskId }),
+      }),
+    removeDependency: (taskId: string, depId: number) =>
+      request<{ deleted: boolean }>(`/tasks/${taskId}/dependencies/${depId}`, { method: "DELETE" }),
+    listSessions: (taskId: string) =>
+      request<AgentSession[]>(`/tasks/${taskId}/sessions`),
+    listSessionMessages: (taskId: string, sessionId: string) =>
+      request<AgentMessage[]>(`/tasks/${taskId}/sessions/${sessionId}/messages`),
+    listEdges: (projectId: string) =>
+      request<{ taskId: string; dependsOnTaskId: string }[]>(`/tasks/edges?projectId=${projectId}`),
+    import: (data: { projectId: string; format: string; content: string }) =>
+      request<{ imported: number; tasks: Task[] }>("/tasks/import", { method: "POST", body: JSON.stringify(data) }),
   },
 
   /* ─── Agents ─────────────────────────────────────────── */
@@ -121,6 +158,10 @@ export const api = {
       request<{ ok: boolean }>(`/ideas/${id}`, { method: "DELETE" }),
     elaborate: (id: string, data: { depth: string; questions: unknown[] }) =>
       request<unknown>(`/ideas/${id}/elaborate`, { method: "POST", body: JSON.stringify(data) }),
+    elaborateAI: (id: string) =>
+      request<{ round: unknown; summary: string }>(`/ideas/${id}/elaborate-ai`, { method: "POST" }),
+    synthesize: (id: string) =>
+      request<{ proposal: Proposal }>(`/ideas/${id}/synthesize`, { method: "POST" }),
     getElaboration: (id: string) =>
       request<ElaborationData>(`/ideas/${id}/elaboration`),
     answerElaboration: (ideaId: string, roundId: string, answers: unknown[]) =>
@@ -190,6 +231,51 @@ export const api = {
       })}`),
     create: (data: { type: string; payload: Record<string, unknown> }) =>
       request<EventRecord>("/events", { method: "POST", body: JSON.stringify(data) }),
+  },
+
+  /* ─── Chat ──────────────────────────────────────────── */
+
+  chat: {
+    threads: {
+      list: (projectId?: string) =>
+        request<ChatThread[]>(`/chat/threads${qs({ projectId })}`),
+      get: (id: string) => request<ChatThread>(`/chat/threads/${id}`),
+      create: (data: { title: string; projectId?: string; mode?: ChatThreadMode; metadata?: Record<string, unknown> }) =>
+        request<ChatThread>("/chat/threads", { method: "POST", body: JSON.stringify(data) }),
+      update: (id: string, data: { title?: string; projectId?: string | null; claudeSessionId?: string | null; mode?: ChatThreadMode; metadata?: Record<string, unknown> }) =>
+        request<ChatThread>(`/chat/threads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+      delete: (id: string) =>
+        request<{ ok: boolean }>(`/chat/threads/${id}`, { method: "DELETE" }),
+    },
+    messages: {
+      list: (threadId: string, limit?: number, offset?: number) =>
+        request<ChatMessage[]>(`/chat/threads/${threadId}/messages${qs({ limit, offset })}`),
+      create: (threadId: string, data: { role: ChatMessageRole; content: string; toolName?: string; toolCallId?: string; metadata?: Record<string, unknown> }) =>
+        request<ChatMessage>(`/chat/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify(data) }),
+    },
+    spawn: (threadId: string, workspacePath: string, opts?: { taskId?: string; taskTitle?: string }) =>
+      request<{ sessionId: string }>(`/chat/threads/${threadId}/spawn`, {
+        method: "POST",
+        body: JSON.stringify({ workspacePath, ...opts }),
+      }),
+    send: (threadId: string, message: string, workspacePath?: string) =>
+      request<{ ok: boolean; sessionId?: string }>(`/chat/threads/${threadId}/send`, {
+        method: "POST",
+        body: JSON.stringify({ message, workspacePath }),
+      }),
+    reconnect: (threadId: string) =>
+      request<AgentStatus>(`/chat/threads/${threadId}/reconnect`),
+    agentStatus: (threadId: string) =>
+      request<AgentStatus & { active: boolean }>(`/chat/threads/${threadId}/agent-status`),
+    killAgent: (threadId: string) =>
+      request<{ ok: boolean }>(`/chat/threads/${threadId}/agent`, { method: "DELETE" }),
+    classify: (threadId: string, text: string, override?: ComplexityLevel) =>
+      request<ClassificationResult>(`/chat/threads/${threadId}/classify`, {
+        method: "POST",
+        body: JSON.stringify({ text, override }),
+      }),
+    streamUrl: (threadId: string) =>
+      `${BASE_URL}/api/chat/threads/${threadId}/stream`,
   },
 
   /* ─── Knowledge ──────────────────────────────────────── */

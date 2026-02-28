@@ -7,7 +7,7 @@ Autonomous AI development orchestrator — TypeScript monorepo.
 ```
 apps/
   daemon/     — Hono.js background server (port 4567), REST + WebSocket
-  web/        — React 19 + Vite + TailwindCSS dashboard
+  web/        — Next.js 15 + React 19 + TailwindCSS dashboard
   cli/        — Commander.js CLI (`fennec daemon|project|task|agent`)
 packages/
   core/       — EventBus, PluginLoader, RemediationEngine, types
@@ -51,7 +51,7 @@ Use conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore
 - **Language**: TypeScript 5.9, strict mode
 - **Server**: Hono.js + @hono/node-server + @hono/node-ws
 - **Database**: PostgreSQL 16 + pgvector, Drizzle ORM
-- **Web**: React 19, Vite 6, TailwindCSS 4
+- **Web**: Next.js 15, React 19, TailwindCSS 4
 - **CLI**: Commander.js + chalk
 - **Testing**: Vitest 4
 - **Embeddings**: OpenAI text-embedding-3-small (1536 dims)
@@ -233,7 +233,7 @@ After implementing any change — feature, bug fix, refactor — you MUST verify
 
 ### Verification checklist (do all that apply)
 
-1. **Build passes** — `pnpm exec turbo run build --filter="!@fennec/web" --filter="!@fennec/web-next"`
+1. **Build passes** — `pnpm exec turbo run build --filter="!@fennec/web"`
 2. **Tests pass** — `pnpm test --filter @fennec/<affected-packages>`
 3. **Daemon restart if needed** — If you changed daemon source files:
    - Check if daemon is running: `curl -s http://localhost:4567/api/health`

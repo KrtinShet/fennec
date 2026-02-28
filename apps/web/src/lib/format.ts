@@ -24,17 +24,6 @@ export function relativeTime(ts: number | string): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-export function formatUptime(startedAt: number): string {
-  const seconds = Math.floor((Date.now() - startedAt) / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  if (minutes < 60) return `${minutes}m ${secs}s`;
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  return `${hours}h ${mins}m`;
-}
-
 export function formatTimestamp(ts: number): string {
   return new Date(ts).toLocaleTimeString("en-US", {
     hour12: false,
@@ -42,75 +31,4 @@ export function formatTimestamp(ts: number): string {
     minute: "2-digit",
     second: "2-digit",
   });
-}
-
-export type AgentMessageType = "text" | "tool-call" | "tool-result" | "error" | "status";
-
-export interface ParsedAgentMessage {
-  type: AgentMessageType;
-  content: string;
-  toolName?: string;
-  timestamp: number;
-}
-
-export function parseAgentMessage(raw: string): ParsedAgentMessage {
-  const now = Date.now();
-  const trimmed = raw.trim();
-
-  // Tool calls
-  if (trimmed.startsWith("Tool:") || trimmed.includes("tool_use")) {
-    const toolMatch = trimmed.match(/Tool:\s*(\S+)/);
-    return {
-      type: "tool-call",
-      content: trimmed,
-      toolName: toolMatch?.[1],
-      timestamp: now,
-    };
-  }
-
-  // Tool results
-  if (trimmed.startsWith("Result:") || trimmed.startsWith("tool_result")) {
-    return { type: "tool-result", content: trimmed, timestamp: now };
-  }
-
-  // Errors
-  if (/^(?:Error|error):/.test(trimmed)) {
-    return { type: "error", content: trimmed, timestamp: now };
-  }
-
-  // Status updates (e.g. "Step 2 of 5")
-  if (/Step \d+ of \d+/i.test(trimmed)) {
-    return { type: "status", content: trimmed, timestamp: now };
-  }
-
-  return { type: "text", content: trimmed, timestamp: now };
-}
-
-export function summarizeEvent(eventName: string, data: Record<string, unknown>): string {
-  switch (eventName) {
-    case "task.created":
-      return `Task created: ${String(data["title"] ?? data["taskId"] ?? "unknown")}`;
-    case "task.assigned":
-      return `Task ${String(data["taskId"] ?? "").slice(0, 8)} assigned`;
-    case "task.status_changed":
-      return `Task ${String(data["taskId"] ?? "").slice(0, 8)}: ${String(data["from"] ?? "?")} → ${String(data["to"] ?? "?")}`;
-    case "agent.spawned":
-      return `Agent spawned: ${String((data["handle"] as Record<string, unknown>)?.["sessionId"] ?? "").slice(0, 8)}`;
-    case "agent.completed":
-      return `Agent completed task ${String(data["taskId"] ?? "").slice(0, 8)}`;
-    case "agent.stuck":
-      return `Agent stuck: ${String(data["reason"] ?? "")}`;
-    case "agent.message":
-      return `Agent: ${String(data["message"] ?? "").slice(0, 120)}`;
-    case "ci.failed":
-      return "CI failed";
-    case "ci.passed":
-      return "CI passed";
-    case "pr.created":
-      return `PR created for task ${String(data["taskId"] ?? "").slice(0, 8)}`;
-    case "pr.merged":
-      return `PR merged for task ${String(data["taskId"] ?? "").slice(0, 8)}`;
-    default:
-      return eventName;
-  }
 }
