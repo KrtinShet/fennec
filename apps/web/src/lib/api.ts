@@ -19,6 +19,7 @@ import type {
   HealthStatus,
   Idea,
   KnowledgeSearchResult,
+  PluginSlotMap,
   Project,
   Proposal,
   Task,
@@ -72,7 +73,7 @@ export const api = {
     list: (params?: { projectId?: string; status?: string }) =>
       request<Task[]>(`/tasks${qs({ projectId: params?.projectId, status: params?.status })}`),
     get: (id: string) => request<Task>(`/tasks/${id}`),
-    create: (data: { projectId: string; title: string; description?: string; priority?: string }) =>
+    create: (data: { projectId: string; title: string; description?: string; priority?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }) =>
       request<Task>("/tasks", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Task>) =>
       request<Task>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
@@ -240,9 +241,9 @@ export const api = {
       list: (projectId?: string) =>
         request<ChatThread[]>(`/chat/threads${qs({ projectId })}`),
       get: (id: string) => request<ChatThread>(`/chat/threads/${id}`),
-      create: (data: { title: string; projectId?: string; mode?: ChatThreadMode; metadata?: Record<string, unknown> }) =>
+      create: (data: { title: string; projectId?: string; mode?: ChatThreadMode; metadata?: Record<string, unknown>; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }) =>
         request<ChatThread>("/chat/threads", { method: "POST", body: JSON.stringify(data) }),
-      update: (id: string, data: { title?: string; projectId?: string | null; claudeSessionId?: string | null; mode?: ChatThreadMode; metadata?: Record<string, unknown> }) =>
+      update: (id: string, data: { title?: string; projectId?: string | null; claudeSessionId?: string | null; mode?: ChatThreadMode; metadata?: Record<string, unknown>; agentPlugin?: string | null; runtimePlugin?: string | null; workspacePlugin?: string | null }) =>
         request<ChatThread>(`/chat/threads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
       delete: (id: string) =>
         request<{ ok: boolean }>(`/chat/threads/${id}`, { method: "DELETE" }),
@@ -253,15 +254,15 @@ export const api = {
       create: (threadId: string, data: { role: ChatMessageRole; content: string; toolName?: string; toolCallId?: string; metadata?: Record<string, unknown> }) =>
         request<ChatMessage>(`/chat/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify(data) }),
     },
-    spawn: (threadId: string, workspacePath: string, opts?: { taskId?: string; taskTitle?: string }) =>
+    spawn: (threadId: string, workspacePath: string, opts?: { taskId?: string; taskTitle?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }) =>
       request<{ sessionId: string }>(`/chat/threads/${threadId}/spawn`, {
         method: "POST",
         body: JSON.stringify({ workspacePath, ...opts }),
       }),
-    send: (threadId: string, message: string, workspacePath?: string) =>
+    send: (threadId: string, message: string, workspacePath?: string, pluginOverrides?: { agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }) =>
       request<{ ok: boolean; sessionId?: string }>(`/chat/threads/${threadId}/send`, {
         method: "POST",
-        body: JSON.stringify({ message, workspacePath }),
+        body: JSON.stringify({ message, workspacePath, ...pluginOverrides }),
       }),
     reconnect: (threadId: string) =>
       request<AgentStatus>(`/chat/threads/${threadId}/reconnect`),
@@ -283,5 +284,11 @@ export const api = {
   knowledge: {
     search: (query: string, projectId?: string, limit?: number) =>
       request<KnowledgeSearchResult[]>(`/knowledge/search${qs({ q: query, projectId, limit })}`),
+  },
+
+  /* ─── Plugins ──────────────────────────────────────── */
+
+  plugins: {
+    list: () => request<PluginSlotMap>("/plugins"),
   },
 };

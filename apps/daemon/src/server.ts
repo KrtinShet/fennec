@@ -29,6 +29,7 @@ import {
   workflowRoutes,
   chatRoutes,
   taskGroupRoutes,
+  pluginRoutes,
   setupEventStreaming,
   createClientTracker,
   createTerminalHandler,
@@ -178,6 +179,7 @@ export async function createDaemon(
       runtimePlugin: runtimePluginInstance,
       workspacePlugin,
       scmPlugin: scmPluginInstance,
+      pluginLoader: deps.pluginLoader,
       projectStore,
       taskStore,
       costStore: costStore && "createCostEvent" in costStore
@@ -228,8 +230,9 @@ export async function createDaemon(
   const chatAgentRegistry = agentManager && "register" in agentManager
     ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
     : undefined;
-  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore, undefined, chatAgentRegistry, runtimePluginInstance, deps?.agentPlugin) : undefined;
+  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore, undefined, chatAgentRegistry, runtimePluginInstance, deps?.agentPlugin, deps?.pluginLoader) : undefined;
   if (chatStore) app.route("", chatRoutes(chatStore, chatAgentManager));
+  if (deps?.pluginLoader) app.route("", pluginRoutes(deps.pluginLoader));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediationConfig: Partial<RemediationConfig> = {
@@ -355,42 +358,62 @@ if (isMain) {
     deps.db = createDatabase({ connectionString: config.databaseUrl });
   }
 
-  // Wire plugin loader + register available plugins (config-driven)
+  // Wire plugin loader + register ALL available plugins
   const pluginLoader = new PluginLoader();
 
-  const agentImpl = process.env["FENNEC_AGENT"] ?? "claude-code";
-  const runtimeImpl = process.env["FENNEC_RUNTIME"] ?? "process";
-  const workspaceImpl = process.env["FENNEC_WORKSPACE"] ?? "worktree";
-
-  // Configurable slots: agent, runtime, workspace
-  for (const [slot, impl] of [
-    ["agent", agentImpl],
-    ["runtime", runtimeImpl],
-    ["workspace", workspaceImpl],
-  ] as const) {
-    const pkg = `@fennec/${slot}-${impl}`;
+  // Load all installed agent plugins
+  const AGENT_IMPLS = ["claude-code", "codex", "gemini", "opencode"];
+  for (const impl of AGENT_IMPLS) {
     try {
-      const mod = await import(pkg);
+      const mod = await import(`@fennec/agent-${impl}`);
       pluginLoader.register(mod.manifest, mod);
-      if (slot === "agent") deps.agentPlugin = pluginLoader.get("agent");
-    } catch (err) {
-      console.warn(`[fennec] ${pkg} not loaded:`, err instanceof Error ? err.message : String(err));
-    }
+    } catch { /* not installed */ }
+  }
+
+  // Load all installed runtime plugins
+  const RUNTIME_IMPLS = ["process", "docker", "ssh"];
+  for (const impl of RUNTIME_IMPLS) {
+    try {
+      const mod = await import(`@fennec/runtime-${impl}`);
+      pluginLoader.register(mod.manifest, mod);
+    } catch { /* not installed */ }
+  }
+
+  // Load all installed workspace plugins
+  const WORKSPACE_IMPLS = ["worktree", "docker-volume", "tmpdir-clone"];
+  for (const impl of WORKSPACE_IMPLS) {
+    try {
+      const mod = await import(`@fennec/workspace-${impl}`);
+      pluginLoader.register(mod.manifest, mod);
+    } catch { /* not installed */ }
   }
 
   // Fixed slots: scm, notifier
   try {
     const scmPlugin = await import("@fennec/scm-github");
     pluginLoader.register(scmPlugin.manifest, scmPlugin);
-  } catch (err) {
-    console.warn("[fennec] scm plugin not loaded:", err instanceof Error ? err.message : String(err));
-  }
+  } catch { /* not installed */ }
 
   try {
     const notifierPlugin = await import("@fennec/notifier-desktop");
     pluginLoader.register(notifierPlugin.manifest, notifierPlugin);
-  } catch (err) {
-    console.warn("[fennec] notifier plugin not loaded:", err instanceof Error ? err.message : String(err));
+  } catch { /* not installed */ }
+
+  // Set defaults from env vars (falls back to first registered if env not set)
+  const defaultAgent = process.env["FENNEC_AGENT"] ?? "claude-code";
+  const defaultRuntime = process.env["FENNEC_RUNTIME"] ?? "process";
+  const defaultWorkspace = process.env["FENNEC_WORKSPACE"] ?? "worktree";
+
+  // setDefault throws if plugin not registered — wrap to gracefully skip
+  for (const [slot, name] of [["agent", defaultAgent], ["runtime", defaultRuntime], ["workspace", defaultWorkspace]] as const) {
+    if (pluginLoader.has(slot)) {
+      try { pluginLoader.setDefault(slot, name); } catch { /* requested default not installed, keep first-registered */ }
+    }
+  }
+
+  // Set default agent for backward compat
+  if (pluginLoader.has("agent")) {
+    deps.agentPlugin = pluginLoader.get("agent");
   }
 
   if (pluginLoader.listPlugins().length > 0) {

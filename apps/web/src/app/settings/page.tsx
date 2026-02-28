@@ -1,6 +1,6 @@
 "use client";
 
-import { useHealth, useProjects, useAgents, useCostSummary } from "@/hooks/use-queries";
+import { useHealth, useProjects, useAgents, useCostSummary, usePlugins } from "@/hooks/use-queries";
 import { Card, Metric, SectionHeader, StatusDot, Badge } from "@/components/ui";
 import { formatUsd } from "@/lib/format";
 
@@ -9,6 +9,7 @@ export default function SettingsPage() {
   const { data: projects } = useProjects();
   const { data: agents } = useAgents();
   const { data: costSummary } = useCostSummary();
+  const { data: plugins } = usePlugins();
 
   function formatUptime(seconds: number): string {
     if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -113,6 +114,40 @@ export default function SettingsPage() {
             </div>
           </Card>
         </section>
+
+        {/* Registered Plugins */}
+        {plugins && Object.keys(plugins).length > 0 && (
+          <section>
+            <SectionHeader title="Registered Plugins" />
+            <div className="mt-3 space-y-3">
+              {Object.entries(plugins).map(([slot, list]) => (
+                <Card key={slot} className="px-4 py-3">
+                  <div className="mb-2">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                      {slot}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {list.map((p) => (
+                      <span
+                        key={p.name}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                          p.isDefault
+                            ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
+                            : "bg-charcoal-50/30 text-cream-400 border border-charcoal-50/40"
+                        }`}
+                        title={`v${p.version}${p.isDefault ? " (default)" : ""}`}
+                      >
+                        {p.name}{p.isDefault ? " (default)" : ""}
+                        <span className="ml-1 text-cream-500/50">v{p.version}</span>
+                      </span>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Registered Projects */}
         {projectList.length > 0 && (

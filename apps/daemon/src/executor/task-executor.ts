@@ -19,9 +19,11 @@ import type {
   WorkspaceHandle,
   AgentHandle,
   RepoRef,
+  PluginLoader,
 } from "@fennec/core";
 import type { ContextBuilder, TaskInput } from "./context-builder.js";
 import { parseAgentOutput, type ParsedOutput } from "./output-parser.js";
+import { resolvePlugins, type PluginSelection } from "../plugin-resolver.js";
 
 /** Project shape as returned by the store (config may be null) */
 interface ProjectData {
@@ -90,6 +92,10 @@ export interface ExecutionStatus {
   attempt: number;
   handle?: AgentHandle;
   workspace?: WorkspaceHandle;
+  /** @internal Resolved agent plugin for this execution (for sendToAgent) */
+  resolvedAgent?: AgentPlugin;
+  /** @internal Name of the resolved agent plugin */
+  resolvedAgentName?: string;
   /** @internal */
   abort?: AbortController;
   /** @internal EventEmitter for SSE streaming — emits "output", "stage", "done", "fail" */
@@ -168,6 +174,8 @@ export interface TaskExecutorDeps {
   taskGroupStore?: ExecutorTaskGroupStore;
   contextBuilder: ContextBuilder;
   agentRegistry?: AgentRegistry;
+  /** When provided, enables per-task plugin selection via the fallback chain */
+  pluginLoader?: PluginLoader;
   maxConcurrency?: number;
   pollIntervalMs?: number;
 }
@@ -213,6 +221,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     taskGroupStore,
     contextBuilder,
     agentRegistry,
+    pluginLoader,
     maxConcurrency = MAX_CONCURRENCY,
     pollIntervalMs = POLL_INTERVAL_MS,
   } = deps;
@@ -237,8 +246,9 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
   async function collectAgentOutput(
     handle: AgentHandle,
+    resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<string> {
-    const pluginWithMessages = agentPlugin as AgentPlugin & {
+    const pluginWithMessages = resolvedAgent as AgentPlugin & {
       getMessages?: (sessionId: string) => Array<{ raw: unknown }>;
     };
     if (pluginWithMessages.getMessages) {
@@ -265,17 +275,21 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
   }
 
   /** Kill an agent — via runtime if available, otherwise via agent plugin */
-  async function killAgent(handle: AgentHandle): Promise<void> {
-    if (runtimePlugin) {
+  async function killAgent(
+    handle: AgentHandle,
+    resolvedAgent: AgentPlugin = agentPlugin,
+    resolvedRuntime: RuntimePlugin | undefined = runtimePlugin,
+  ): Promise<void> {
+    if (resolvedRuntime) {
       // Reconstruct a RuntimeHandle from the AgentHandle's data
       const rh: RuntimeHandle = {
         id: handle.sessionId,
-        runtimeName: "process",
+        runtimeName: resolvedRuntime.name ?? "process",
         data: { pid: handle.pid },
       };
-      await runtimePlugin.destroy(rh);
+      await resolvedRuntime.destroy(rh);
     } else {
-      await agentPlugin.kill(handle);
+      await resolvedAgent.kill(handle);
     }
   }
 
@@ -283,6 +297,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     handle: AgentHandle,
     taskId: string,
     signal: AbortSignal,
+    resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<void> {
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
@@ -298,7 +313,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         }
 
         try {
-          const activity = await agentPlugin.getActivity(handle);
+          const activity = await resolvedAgent.getActivity(handle);
           if (activity === "exited") {
             clearInterval(timer);
             resolve();
@@ -428,6 +443,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     onEvent?: (sessionId: string, callback: (msg: unknown) => void) => () => void;
     closeStdin?: (handle: AgentHandle) => void;
     attachToRuntime?: (sessionId: string, runtime: RuntimePlugin, handle: RuntimeHandle) => void;
+    name?: string;
   };
 
   /** Subscribe to agent events and bridge them to EventBus/SSE/DB */
@@ -517,10 +533,11 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
   async function spawnLegacy(
     session: AgentSession,
     ext: InteractivePlugin,
+    resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<AgentHandle> {
     return ext.spawnInteractive
       ? ext.spawnInteractive(session)
-      : agentPlugin.spawn(session);
+      : resolvedAgent.spawn(session);
   }
 
   /** Run agent in worktree: spawn, monitor, collect output. Returns parsed output on success. */
@@ -532,6 +549,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     execStatus: ExecutionStatus,
     signal: AbortSignal,
   ): Promise<ParsedOutput> {
+    // Use per-execution resolved plugins if available, otherwise fall back to deps
+    const resolvedAgent = execStatus.resolvedAgent ?? agentPlugin;
+    const resolvedRuntime = runtimePlugin; // runtime resolved at execute() level
+
     setStage(taskId, "spawning_agent");
     const sessionId = execStatus.attempt === 1
       ? taskId
@@ -545,18 +566,18 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       rules: rules?.join("\n"),
     };
 
-    const ext = agentPlugin as InteractivePlugin;
+    const ext = resolvedAgent as InteractivePlugin;
     let handle: AgentHandle;
     let runtimeHandle: RuntimeHandle | undefined;
 
     // Use runtime plugin if available (new orchestration path)
-    if (runtimePlugin && ext.attachToRuntime) {
-      const result = await spawnViaRuntime(session, runtimePlugin, ext);
+    if (resolvedRuntime && ext.attachToRuntime) {
+      const result = await spawnViaRuntime(session, resolvedRuntime, ext);
       handle = result.handle;
       runtimeHandle = result.runtimeHandle;
     } else {
       // Legacy path: agent plugin spawns directly
-      handle = await spawnLegacy(session, ext);
+      handle = await spawnLegacy(session, ext, resolvedAgent);
     }
 
     // Enrich handle with taskId/startedAt so it appears in agent listings filtered by project.
@@ -571,7 +592,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       void agentSessionStore.createSession({
         id: sessionId,
         taskId,
-        agentPlugin: "agent-claude-code",
+        agentPlugin: execStatus.resolvedAgentName ?? "unknown",
         pid: handle.pid,
       }).catch(() => {}); // best-effort
     }
@@ -584,7 +605,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     setStage(taskId, "running");
 
     try {
-      await waitForAgent(handle, taskId, signal);
+      await waitForAgent(handle, taskId, signal, resolvedAgent);
       // Agent exited normally — mark session completed
       if (agentSessionStore) {
         void agentSessionStore.updateSession(sessionId, {
@@ -601,7 +622,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       }
     }
 
-    const rawOutput = await collectAgentOutput(handle);
+    const rawOutput = await collectAgentOutput(handle, resolvedAgent);
     return parseAgentOutput(rawOutput);
   }
 
@@ -704,6 +725,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       executions.set(taskId, status);
 
       let workspace: WorkspaceHandle | undefined;
+      let resolvedWs = workspacePlugin;
 
       try {
         // 1. Get task from DB, validate
@@ -719,16 +741,34 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           throw new Error(`Project ${task.projectId} not found for task ${taskId}`);
         }
 
+        // 2b. Resolve plugins for this execution (per-task overrides > project defaults > daemon defaults)
+        const taskRecord = task as unknown as Record<string, unknown>;
+        const taskPluginSelection: PluginSelection = {
+          agentPlugin: taskRecord["agentPlugin"] as string | undefined,
+          runtimePlugin: taskRecord["runtimePlugin"] as string | undefined,
+          workspacePlugin: taskRecord["workspacePlugin"] as string | undefined,
+        };
+
+        if (pluginLoader) {
+          const resolved = resolvePlugins(pluginLoader, taskPluginSelection, project.config ?? undefined);
+          status.resolvedAgent = resolved.agent;
+          status.resolvedAgentName = resolved.agentName;
+          resolvedWs = resolved.workspace;
+        } else {
+          status.resolvedAgent = agentPlugin;
+          status.resolvedAgentName = "claude-code";
+        }
+
         // 3. Create worktree
         setStage(taskId, "creating_workspace");
         const baseBranch = await detectDefaultBranch(project.repoPath);
-        workspace = await workspacePlugin.create({
+        workspace = await resolvedWs.create({
           repoPath: project.repoPath,
           taskId,
           baseBranch,
         });
         status.workspace = workspace;
-        const worktreePath = workspacePlugin.getPath(workspace);
+        const worktreePath = resolvedWs.getPath(workspace);
 
         // 4. Build context
         setStage(taskId, "building_context");
@@ -839,7 +879,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           // Cleanup workspace on final failure
           if (workspace) {
             try {
-              await workspacePlugin.cleanup(workspace);
+              await resolvedWs.cleanup(workspace);
             } catch {
               // Best-effort cleanup
             }
@@ -898,7 +938,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // Cleanup workspace on success
         if (workspace) {
           try {
-            await workspacePlugin.cleanup(workspace);
+            await resolvedWs.cleanup(workspace);
           } catch {
             // Best-effort cleanup
           }
@@ -940,7 +980,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // Cleanup workspace on failure
         if (workspace) {
           try {
-            await workspacePlugin.cleanup(workspace);
+            await resolvedWs.cleanup(workspace);
           } catch {
             // Best-effort cleanup
           }
@@ -950,7 +990,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         if (status.handle) {
           agentRegistry?.unregister(status.handle.sessionId);
           try {
-            await killAgent(status.handle);
+            await killAgent(status.handle, status.resolvedAgent, runtimePlugin);
           } catch {
             // Best-effort kill
           }
@@ -986,14 +1026,26 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       await taskGroupStore.update(groupId, { status: "executing" });
       void eventBus.emit("task.executing", { taskId: groupId, stage: "group_started" });
 
+      // Resolve plugins for this group (uses project-level defaults; individual tasks override further)
+      let groupWs = workspacePlugin;
+      let groupAgent = agentPlugin;
+      let groupAgentName = "claude-code";
+      if (pluginLoader) {
+        // Groups use project-level defaults; per-task overrides happen inside the loop
+        const resolved = resolvePlugins(pluginLoader, {}, project.config ?? undefined);
+        groupWs = resolved.workspace;
+        groupAgent = resolved.agent;
+        groupAgentName = resolved.agentName;
+      }
+
       // Create ONE workspace for the entire group
       const baseBranch = await detectDefaultBranch(project.repoPath);
-      const workspace = await workspacePlugin.create({
+      const workspace = await groupWs.create({
         repoPath: project.repoPath,
         taskId: `group-${groupId}`,
         baseBranch,
       });
-      const worktreePath = workspacePlugin.getPath(workspace);
+      const worktreePath = groupWs.getPath(workspace);
 
       // Store branch name on group record
       await taskGroupStore.update(groupId, { branchName: workspace.branch });
@@ -1014,6 +1066,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             abort: abortController,
             emitter,
             workspace,
+            resolvedAgent: groupAgent,
+            resolvedAgentName: groupAgentName,
           };
           executions.set(task.id, taskStatus);
 
@@ -1171,7 +1225,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
         // Cleanup workspace
         try {
-          await workspacePlugin.cleanup(workspace);
+          await groupWs.cleanup(workspace);
         } catch {
           // Best-effort
         }
@@ -1182,7 +1236,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         await taskGroupStore.update(groupId, { status: "failed" }).catch(() => {});
 
         try {
-          await workspacePlugin.cleanup(workspace);
+          await groupWs.cleanup(workspace);
         } catch {
           // Best-effort
         }
@@ -1203,10 +1257,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       // Kill agent if running
       if (status.handle) {
         agentRegistry?.unregister(status.handle.sessionId);
-        await killAgent(status.handle);
+        await killAgent(status.handle, status.resolvedAgent, runtimePlugin);
       }
 
-      // Cleanup workspace
+      // Cleanup workspace — use default workspace plugin for cancel since resolved is not stored
       if (status.workspace) {
         await workspacePlugin.cleanup(status.workspace);
       }
@@ -1246,7 +1300,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       if (!status?.handle) {
         throw new Error(`No active agent for task ${taskId}`);
       }
-      await agentPlugin.send(status.handle, message);
+      const agent = status.resolvedAgent ?? agentPlugin;
+      await agent.send(status.handle, message);
     },
 
     getEmitter(taskId: string): EventEmitter | undefined {

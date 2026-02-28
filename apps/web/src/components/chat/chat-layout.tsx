@@ -394,6 +394,27 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
           {isPlanning ? "Planning" : "Execution"}
         </button>
 
+        {/* Plugin badges */}
+        {(thread.agentPlugin || thread.runtimePlugin || thread.workspacePlugin) && (
+          <div className="flex items-center gap-1">
+            {thread.agentPlugin && (
+              <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-medium text-teal-300" title={`Agent: ${thread.agentPlugin}`}>
+                {thread.agentPlugin}
+              </span>
+            )}
+            {thread.runtimePlugin && (
+              <span className="rounded-full bg-cream-400/10 px-2 py-0.5 text-[10px] font-medium text-cream-400" title={`Runtime: ${thread.runtimePlugin}`}>
+                {thread.runtimePlugin}
+              </span>
+            )}
+            {thread.workspacePlugin && (
+              <span className="rounded-full bg-cream-400/10 px-2 py-0.5 text-[10px] font-medium text-cream-400" title={`Workspace: ${thread.workspacePlugin}`}>
+                {thread.workspacePlugin}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Complexity badge */}
         {complexity && (
           <ComplexityBadge

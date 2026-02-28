@@ -185,3 +185,13 @@ export function useHealth() {
     refetchInterval: 10_000,
   });
 }
+
+/* ─── Plugins ──────────────────────────────────────────── */
+
+export function usePlugins() {
+  return useQuery({
+    queryKey: ["plugins"],
+    queryFn: () => api.plugins.list(),
+    staleTime: 60_000, // plugins don't change often
+  });
+}

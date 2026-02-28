@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
-import { Button } from "@/components/ui";
+import { usePlugins } from "@/hooks/use-queries";
+import { Button, PluginSelector } from "@/components/ui";
 
 const PRIORITIES = [
   { value: "low", label: "Low" },
@@ -19,9 +20,14 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
   const { closePanel } = usePanelState();
   const toast = useToast();
 
+  const { data: plugins } = usePlugins();
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<"low" | "medium" | "high">("medium");
+  const [agentPlugin, setAgentPlugin] = useState<string | null>(null);
+  const [runtimePlugin, setRuntimePlugin] = useState<string | null>(null);
+  const [workspacePlugin, setWorkspacePlugin] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +43,9 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
           title: title.trim(),
           description: description.trim() || undefined,
           priority,
+          agentPlugin: agentPlugin ?? undefined,
+          runtimePlugin: runtimePlugin ?? undefined,
+          workspacePlugin: workspacePlugin ?? undefined,
         });
         void queryClient.invalidateQueries({ queryKey: ["tasks"] });
         toast.success("Task created");
@@ -49,7 +58,7 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
         setSaving(false);
       }
     },
-    [projectId, title, description, priority, queryClient, closePanel],
+    [projectId, title, description, priority, agentPlugin, runtimePlugin, workspacePlugin, queryClient, closePanel],
   );
 
   if (!projectId) {
@@ -117,6 +126,20 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
           ))}
         </div>
       </div>
+
+      {/* Plugin Overrides */}
+      {plugins && (Object.keys(plugins).length > 0) && (
+        <div className="border-t border-charcoal-50/20 pt-3">
+          <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            Plugin Overrides
+          </label>
+          <div className="space-y-2">
+            <PluginSelector label="Agent" slot="agent" plugins={plugins["agent"]} value={agentPlugin} onChange={setAgentPlugin} />
+            <PluginSelector label="Runtime" slot="runtime" plugins={plugins["runtime"]} value={runtimePlugin} onChange={setRuntimePlugin} />
+            <PluginSelector label="Workspace" slot="workspace" plugins={plugins["workspace"]} value={workspacePlugin} onChange={setWorkspacePlugin} />
+          </div>
+        </div>
+      )}
 
       {/* Error */}
       {error && (

@@ -15,7 +15,7 @@ type Depth = "minimal" | "standard" | "comprehensive";
 
 interface Project { id: string; name: string; path: string; scanMeta?: unknown; [k: string]: unknown; }
 interface ScanResult { techStack?: string[]; frameworks?: string[]; buildCommands?: string[]; testCommands?: string[]; [k: string]: unknown; }
-interface Task { id: string; projectId: string; title: string; status: TaskStatus; priority: Priority; description?: string; acceptanceCriteria?: string; groupId?: string; [k: string]: unknown; }
+interface Task { id: string; projectId: string; title: string; status: TaskStatus; priority: Priority; description?: string; acceptanceCriteria?: string; groupId?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string; [k: string]: unknown; }
 interface Idea { id: string; projectId: string; title: string; status: IdeaStatus; content?: string; [k: string]: unknown; }
 interface Question { text: string; category: string; options: { id: string; label: string }[]; }
 interface Answer { questionId: string; selectedOption?: string; customText?: string; }
@@ -40,8 +40,8 @@ declare const fennec: {
   tasks: {
     list(filter?: { projectId?: string; status?: TaskStatus; priority?: Priority }): Promise<Task[]>;
     get(id: string): Promise<Task>;
-    create(data: { projectId: string; title: string; description?: string; priority?: Priority; groupId?: string }): Promise<Task>;
-    update(id: string, data: { status?: TaskStatus; description?: string; priority?: Priority; acceptanceCriteria?: string }): Promise<Task>;
+    create(data: { projectId: string; title: string; description?: string; priority?: Priority; groupId?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<Task>;
+    update(id: string, data: { status?: TaskStatus; description?: string; priority?: Priority; acceptanceCriteria?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<Task>;
     getDependencies(id: string): Promise<{ dependsOn: Task[]; dependedBy: Task[] }>;
   };
   ideas: {
@@ -89,6 +89,10 @@ declare const fennec: {
     list(filter?: { projectId?: string }): Promise<CostEvent[]>;
     summary(filter?: { projectId?: string }): Promise<CostSummary>;
     breakdown(projectId?: string): Promise<CostBreakdown[]>;
+  };
+  plugins: {
+    /** List all registered plugins grouped by slot */
+    list(): Promise<Record<string, { name: string; version: string; isDefault: boolean }[]>>;
   };
 };
 `;

@@ -7,7 +7,7 @@ import { classifyComplexity, type ComplexityLevel } from "../classifier.js";
 export type ChatThreadMode = "planning" | "execution";
 
 export interface ChatStore {
-  createThread(data: { projectId?: string; title: string; mode?: ChatThreadMode; metadata?: Record<string, unknown> }): Promise<unknown>;
+  createThread(data: { projectId?: string; title: string; mode?: ChatThreadMode; metadata?: Record<string, unknown>; agentPlugin?: string | null; runtimePlugin?: string | null; workspacePlugin?: string | null }): Promise<unknown>;
   listThreads(filter?: { projectId?: string }): Promise<unknown[]>;
   getThread(id: string): Promise<unknown | null>;
   updateThread(id: string, data: Record<string, unknown>): Promise<unknown | null>;
@@ -31,6 +31,9 @@ const createThreadSchema = z.object({
   title: z.string().min(1, "title is required"),
   mode: z.enum(chatThreadModes).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
+  agentPlugin: z.string().nullable().optional(),
+  runtimePlugin: z.string().nullable().optional(),
+  workspacePlugin: z.string().nullable().optional(),
 });
 
 const updateThreadSchema = z.object({
@@ -39,6 +42,9 @@ const updateThreadSchema = z.object({
   claudeSessionId: z.string().nullable().optional(),
   mode: z.enum(chatThreadModes).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
+  agentPlugin: z.string().nullable().optional(),
+  runtimePlugin: z.string().nullable().optional(),
+  workspacePlugin: z.string().nullable().optional(),
 });
 
 const classifySchema = z.object({
@@ -60,11 +66,17 @@ const spawnSchema = z.object({
   workspacePath: z.string().min(1, "workspacePath is required"),
   taskId: z.string().optional(),
   taskTitle: z.string().optional(),
+  agentPlugin: z.string().optional(),
+  runtimePlugin: z.string().optional(),
+  workspacePlugin: z.string().optional(),
 });
 
 const sendMessageSchema = z.object({
   message: z.string().min(1, "message is required"),
   workspacePath: z.string().optional(),
+  agentPlugin: z.string().optional(),
+  runtimePlugin: z.string().optional(),
+  workspacePlugin: z.string().optional(),
 });
 
 export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): Hono {
@@ -186,6 +198,8 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       const complexity = thread.metadata?.["complexity"] as ComplexityLevel | undefined;
 
       try {
+        // Read plugin overrides from thread record + request body (body wins)
+        const threadRecord = thread as { agentPlugin?: string | null; runtimePlugin?: string | null; workspacePlugin?: string | null };
         const result = await agentManager.spawn(threadId, {
           workspacePath: parsed.data.workspacePath,
           claudeSessionId: thread.claudeSessionId,
@@ -193,6 +207,9 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
           complexity,
           taskId: parsed.data.taskId,
           taskTitle: parsed.data.taskTitle,
+          agentPlugin: parsed.data.agentPlugin ?? threadRecord.agentPlugin ?? undefined,
+          runtimePlugin: parsed.data.runtimePlugin ?? threadRecord.runtimePlugin ?? undefined,
+          workspacePlugin: parsed.data.workspacePlugin ?? threadRecord.workspacePlugin ?? undefined,
         });
         return c.json(result, 201);
       } catch (err) {
@@ -286,11 +303,15 @@ export function chatRoutes(store: ChatStore, agentManager?: ChatAgentManager): H
       try {
         // Pass claudeSessionId as null — skip --resume since we just killed the agent.
         // This avoids the 5s stale session check delay.
+        const threadRecord = thread as { agentPlugin?: string | null; runtimePlugin?: string | null; workspacePlugin?: string | null };
         const result = await agentManager.spawn(threadId, {
           workspacePath: workspacePath ?? process.cwd(),
           claudeSessionId: null,
           mode,
           complexity,
+          agentPlugin: parsed.data.agentPlugin ?? threadRecord.agentPlugin ?? undefined,
+          runtimePlugin: parsed.data.runtimePlugin ?? threadRecord.runtimePlugin ?? undefined,
+          workspacePlugin: parsed.data.workspacePlugin ?? threadRecord.workspacePlugin ?? undefined,
         });
         return c.json({ ok: true, sessionId: result.sessionId });
       } catch (err) {

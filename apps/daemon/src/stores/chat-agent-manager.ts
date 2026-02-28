@@ -10,7 +10,8 @@ import { spawn as cpSpawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { parseLine as defaultParseLine, type ParsedMessage } from "@fennec/agent-claude-code";
-import type { ActivityState, RuntimePlugin, RuntimeHandle, AgentPlugin as CoreAgentPlugin } from "@fennec/core";
+import type { ActivityState, RuntimePlugin, RuntimeHandle, AgentPlugin as CoreAgentPlugin, PluginLoader } from "@fennec/core";
+import { resolvePlugins } from "../plugin-resolver.js";
 
 /** Duck-typed agent plugin that may expose its own parser */
 type AgentWithParser = CoreAgentPlugin & {
@@ -53,6 +54,12 @@ interface ActiveSession {
   filesModified: Set<string>; // track unique files modified
   runtimeUnsubOutput?: () => void; // cleanup for runtime output subscription
   runtimeUnsubExit?: () => void; // cleanup for runtime exit subscription
+  /** Per-session parser — resolved from agent plugin or fallback to claude-code's */
+  parseLine: (line: string) => ParsedMessage | null;
+  /** Resolved agent plugin for this session */
+  resolvedAgent?: CoreAgentPlugin;
+  /** Resolved runtime plugin for this session */
+  resolvedRuntime?: RuntimePlugin;
 }
 
 const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
@@ -85,7 +92,7 @@ export class ChatAgentManager {
   private sessions = new Map<string, ActiveSession>(); // threadId -> session
   private cliBin: string;
   private extraArgs: string[];
-  private parseLine: (line: string) => ParsedMessage | null;
+  private defaultParseLine: (line: string) => ParsedMessage | null;
 
   constructor(
     private chatStore: ChatStore,
@@ -93,11 +100,12 @@ export class ChatAgentManager {
     private agentRegistry?: AgentRegistry,
     private runtimePlugin?: RuntimePlugin,
     private agentPlugin?: CoreAgentPlugin,
+    private pluginLoader?: PluginLoader,
   ) {
     this.cliBin = config?.cliBin ?? "claude";
     this.extraArgs = config?.extraArgs ?? [];
-    // Use agent plugin's parser if available, otherwise fall back to claude-code's
-    this.parseLine = (agentPlugin as AgentWithParser | undefined)?.parseLine ?? defaultParseLine;
+    // Default parser from the default agent plugin or claude-code fallback
+    this.defaultParseLine = (agentPlugin as AgentWithParser | undefined)?.parseLine ?? defaultParseLine;
   }
 
   /** Spawn an agent for a chat thread */
@@ -110,6 +118,12 @@ export class ChatAgentManager {
       complexity?: ComplexityLevel;
       taskId?: string;
       taskTitle?: string;
+      /** Per-spawn plugin overrides */
+      agentPlugin?: string;
+      runtimePlugin?: string;
+      workspacePlugin?: string;
+      /** Project config for fallback chain */
+      projectConfig?: Record<string, unknown>;
     },
   ): Promise<{ sessionId: string }> {
     const mode = opts.mode ?? "planning";
@@ -125,28 +139,46 @@ export class ChatAgentManager {
       this.cleanup(threadId);
     }
 
+    // Resolve plugins for this spawn (per-thread overrides > project defaults > daemon defaults)
+    let sessionAgent = this.agentPlugin;
+    let sessionRuntime = this.runtimePlugin;
+    let sessionParseLine = this.defaultParseLine;
+
+    if (this.pluginLoader && (opts.agentPlugin || opts.runtimePlugin || opts.workspacePlugin || opts.projectConfig)) {
+      const resolved = resolvePlugins(
+        this.pluginLoader,
+        { agentPlugin: opts.agentPlugin, runtimePlugin: opts.runtimePlugin, workspacePlugin: opts.workspacePlugin },
+        opts.projectConfig,
+      );
+      sessionAgent = resolved.agent;
+      sessionRuntime = resolved.runtime;
+      // Use resolved agent's parser if available
+      sessionParseLine = (resolved.agent as AgentWithParser).parseLine ?? defaultParseLine;
+    }
+
     // Build context from thread history with mode-specific system prompt
     const context = await this.buildContext(threadId, mode, complexity);
 
     const taskMeta = opts.taskId ? { taskId: opts.taskId, taskTitle: opts.taskTitle } : undefined;
+    const pluginOverrides = { agent: sessionAgent, runtime: sessionRuntime, parseLine: sessionParseLine };
 
     // Try with --resume if we have a session ID
     if (opts.claudeSessionId) {
-      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId, mode, taskMeta);
+      const result = await this.spawnProcess(threadId, context, opts.workspacePath, opts.claudeSessionId, mode, taskMeta, pluginOverrides);
 
       // Wait briefly to detect stale session (quick exit = stale)
       const isStale = await this.waitForStaleCheck(threadId);
       if (isStale) {
         this.cleanup(threadId);
         // Fall back to fresh spawn without resume
-        return this.spawnProcess(threadId, context, opts.workspacePath, null, mode, taskMeta);
+        return this.spawnProcess(threadId, context, opts.workspacePath, null, mode, taskMeta, pluginOverrides);
       }
 
       return result;
     }
 
     // Fresh spawn (no resume)
-    return this.spawnProcess(threadId, context, opts.workspacePath, null, mode, taskMeta);
+    return this.spawnProcess(threadId, context, opts.workspacePath, null, mode, taskMeta, pluginOverrides);
   }
 
   /** Wait briefly after spawn to detect stale resume sessions */
@@ -166,7 +198,7 @@ export class ChatAgentManager {
         // Process is still running after timeout — not stale
         if (session.proc) {
           session.proc.off("exit", onExit);
-        } else if (session.runtimeHandle && this.runtimePlugin?.onExit) {
+        } else if (session.runtimeHandle && (session.resolvedRuntime ?? this.runtimePlugin)?.onExit) {
           // Runtime path: can't easily remove a one-shot listener, but the
           // timer resolving false is correct — process is alive after timeout
         }
@@ -180,8 +212,9 @@ export class ChatAgentManager {
       };
 
       // For runtime-managed sessions, subscribe to exit events
-      if (session.runtimeHandle && this.runtimePlugin?.onExit) {
-        this.runtimePlugin.onExit(session.runtimeHandle, (code) => {
+      const staleRuntime = session.resolvedRuntime ?? this.runtimePlugin;
+      if (session.runtimeHandle && staleRuntime?.onExit) {
+        staleRuntime.onExit(session.runtimeHandle, (code) => {
           onExit(code);
         });
       } else if (session.proc) {
@@ -202,6 +235,7 @@ export class ChatAgentManager {
     resumeSessionId: string | null,
     mode: ChatThreadMode,
     taskMeta?: { taskId: string; taskTitle?: string },
+    plugins?: { agent?: CoreAgentPlugin; runtime?: RuntimePlugin; parseLine: (line: string) => ParsedMessage | null },
   ): Promise<{ sessionId: string }> {
     const sessionId = resumeSessionId ?? randomUUID();
 
@@ -224,13 +258,20 @@ export class ChatAgentManager {
       isExecution: !!taskMeta,
       toolCallCount: 0,
       filesModified: new Set<string>(),
+      parseLine: plugins?.parseLine ?? this.defaultParseLine,
+      resolvedAgent: plugins?.agent ?? this.agentPlugin,
+      resolvedRuntime: plugins?.runtime ?? this.runtimePlugin,
     };
 
     this.sessions.set(threadId, session);
 
+    // Use resolved plugins for this session
+    const sessionRuntime = session.resolvedRuntime;
+    const sessionAgent = session.resolvedAgent;
+
     // Try to use runtime plugin (new path) if available AND not resuming
     // (--resume requires passing args directly to the CLI, which the runtime supports)
-    if (this.runtimePlugin && this.agentPlugin) {
+    if (sessionRuntime && sessionAgent) {
       await this.spawnViaRuntime(session, context, workspacePath, resumeSessionId);
     } else {
       this.spawnDirect(session, context, workspacePath, resumeSessionId);
@@ -271,8 +312,8 @@ export class ChatAgentManager {
     workspacePath: string,
     resumeSessionId: string | null,
   ): Promise<void> {
-    const rp = this.runtimePlugin!;
-    const ap = this.agentPlugin!;
+    const rp = session.resolvedRuntime ?? this.runtimePlugin!;
+    const ap = session.resolvedAgent ?? this.agentPlugin!;
 
     // Build launch command via agent plugin
     const agentSession = {
@@ -524,8 +565,9 @@ export class ChatAgentManager {
     }
 
     // Runtime-managed session — delegate kill to runtime plugin
-    if (session.runtimeHandle && this.runtimePlugin) {
-      await this.runtimePlugin.destroy(session.runtimeHandle);
+    const killRuntime = session.resolvedRuntime ?? this.runtimePlugin;
+    if (session.runtimeHandle && killRuntime) {
+      await killRuntime.destroy(session.runtimeHandle);
     } else if (session.proc) {
       // Direct process — manual SIGTERM/SIGKILL
       session.proc.kill("SIGTERM");
@@ -563,7 +605,7 @@ export class ChatAgentManager {
       const trimmed = line.trim();
       if (!trimmed) continue;
 
-      const parsed = this.parseLine(trimmed);
+      const parsed = session.parseLine(trimmed);
       if (!parsed) continue;
       this.emitParsedMessage(session, parsed);
     }

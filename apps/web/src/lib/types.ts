@@ -13,9 +13,22 @@ export interface Task {
   workflowType: "full" | "light";
   acceptanceCriteria: string | null;
   assignedTo: string | null;
+  agentPlugin: string | null;
+  runtimePlugin: string | null;
+  workspacePlugin: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+/* ─── Plugins ──────────────────────────────────────────── */
+
+export interface PluginInfo {
+  name: string;
+  version: string;
+  isDefault: boolean;
+}
+
+export type PluginSlotMap = Record<string, PluginInfo[]>;
 
 /* ─── Project ───────────────────────────────────────────── */
 
@@ -297,6 +310,9 @@ export interface ChatThread {
   mode: ChatThreadMode;
   claudeSessionId: string | null;
   metadata: Record<string, unknown>;
+  agentPlugin: string | null;
+  runtimePlugin: string | null;
+  workspacePlugin: string | null;
   createdAt: string;
   updatedAt: string;
 }

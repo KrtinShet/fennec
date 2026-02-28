@@ -5,7 +5,7 @@ import type { ChatStore } from "../routes/chat.js";
 export class DrizzleChatStore implements ChatStore {
   constructor(private db: Database) {}
 
-  async createThread(data: { projectId?: string; title: string; mode?: string; metadata?: Record<string, unknown> }) {
+  async createThread(data: { projectId?: string; title: string; mode?: string; metadata?: Record<string, unknown>; agentPlugin?: string | null; runtimePlugin?: string | null; workspacePlugin?: string | null }) {
     const values: Record<string, unknown> = {
       projectId: data.projectId ?? null,
       title: data.title,
@@ -13,6 +13,15 @@ export class DrizzleChatStore implements ChatStore {
     };
     if (data.mode) {
       values["mode"] = data.mode;
+    }
+    if (data.agentPlugin !== undefined) {
+      values["agentPlugin"] = data.agentPlugin;
+    }
+    if (data.runtimePlugin !== undefined) {
+      values["runtimePlugin"] = data.runtimePlugin;
+    }
+    if (data.workspacePlugin !== undefined) {
+      values["workspacePlugin"] = data.workspacePlugin;
     }
     const rows = await this.db
       .insert(chatThreads)
@@ -51,6 +60,9 @@ export class DrizzleChatStore implements ChatStore {
     if ("claudeSessionId" in data) values["claudeSessionId"] = data["claudeSessionId"];
     if ("projectId" in data) values["projectId"] = data["projectId"];
     if ("mode" in data) values["mode"] = data["mode"];
+    if ("agentPlugin" in data) values["agentPlugin"] = data["agentPlugin"];
+    if ("runtimePlugin" in data) values["runtimePlugin"] = data["runtimePlugin"];
+    if ("workspacePlugin" in data) values["workspacePlugin"] = data["workspacePlugin"];
 
     const rows = await this.db
       .update(chatThreads)

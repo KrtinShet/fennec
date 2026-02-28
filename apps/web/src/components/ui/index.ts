@@ -5,6 +5,7 @@ export { CollapsibleBlock } from "./collapsible-block";
 export { EmptyState } from "./empty-state";
 export { Metric } from "./metric";
 export { Pill } from "./pill";
+export { PluginSelector } from "./plugin-selector";
 export { ProgressBar } from "./progress-bar";
 export { SectionHeader } from "./section-header";
 export { Skeleton } from "./skeleton";

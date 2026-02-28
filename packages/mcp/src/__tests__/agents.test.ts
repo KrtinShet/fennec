@@ -27,10 +27,27 @@ describe("fennec_execute_task", () => {
 
     const result = await executeTask.handler({ taskId: "t1" }, client);
 
-    expect(client.post).toHaveBeenCalledWith("/api/tasks/t1/execute");
+    expect(client.post).toHaveBeenCalledWith("/api/tasks/t1/execute", undefined);
     const parsed = JSON.parse(result) as typeof execResult;
     expect(parsed.taskId).toBe("t1");
     expect(parsed.status).toBe("running");
+  });
+
+  it("passes plugin overrides to execution", async () => {
+    const execResult = { taskId: "t1", status: "running" };
+    const client = mockClient({
+      post: vi.fn().mockResolvedValue(execResult),
+    });
+
+    await executeTask.handler(
+      { taskId: "t1", agentPlugin: "codex", runtimePlugin: "docker" },
+      client,
+    );
+
+    expect(client.post).toHaveBeenCalledWith("/api/tasks/t1/execute", {
+      agentPlugin: "codex",
+      runtimePlugin: "docker",
+    });
   });
 
   it("returns error when task execution fails", async () => {

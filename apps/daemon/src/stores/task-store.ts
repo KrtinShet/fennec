@@ -52,6 +52,9 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
         acceptanceCriteria: (data["acceptanceCriteria"] as string) ?? null,
         assignedTo: (data["assignedTo"] as string) ?? null,
         groupId: (data["groupId"] as string) ?? null,
+        agentPlugin: (data["agentPlugin"] as string) ?? null,
+        runtimePlugin: (data["runtimePlugin"] as string) ?? null,
+        workspacePlugin: (data["workspacePlugin"] as string) ?? null,
       })
       .returning();
     return rows[0]!;
@@ -68,6 +71,9 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
     if ("acceptanceCriteria" in data) values["acceptanceCriteria"] = data["acceptanceCriteria"];
     if ("assignedTo" in data) values["assignedTo"] = data["assignedTo"];
     if ("groupId" in data) values["groupId"] = data["groupId"];
+    if ("agentPlugin" in data) values["agentPlugin"] = data["agentPlugin"];
+    if ("runtimePlugin" in data) values["runtimePlugin"] = data["runtimePlugin"];
+    if ("workspacePlugin" in data) values["workspacePlugin"] = data["workspacePlugin"];
 
     const rows = await this.db
       .update(tasks)

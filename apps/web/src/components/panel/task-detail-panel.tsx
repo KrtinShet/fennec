@@ -6,8 +6,9 @@ import { api } from "@/lib/api";
 import { useTask, useTaskDependencies } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
-import { Badge, Button, StatusDot } from "@/components/ui";
+import { Badge, Button, PluginSelector, StatusDot } from "@/components/ui";
 import { MarkdownRenderer } from "@/components/artifacts/markdown-renderer";
+import { usePlugins } from "@/hooks/use-queries";
 import type { Task, TaskPriority, TaskStatus } from "@/lib/types";
 
 const PRIORITIES: { value: TaskPriority; label: string }[] = [
@@ -59,6 +60,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
   // Fetch task data from API
   const { data: fetchedTask, isLoading } = useTask(taskId ?? "");
   const { data: deps } = useTaskDependencies(taskId ?? "");
+  const { data: plugins } = usePlugins();
 
   // Merge props with fetched data (fetched takes precedence when available)
   const task: Partial<Task> | undefined = fetchedTask ?? (taskId ? undefined : {
@@ -74,6 +76,9 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
   const [editDescription, setEditDescription] = useState("");
   const [editPriority, setEditPriority] = useState<TaskPriority>("medium");
   const [editAcceptanceCriteria, setEditAcceptanceCriteria] = useState("");
+  const [editAgentPlugin, setEditAgentPlugin] = useState<string | null>(null);
+  const [editRuntimePlugin, setEditRuntimePlugin] = useState<string | null>(null);
+  const [editWorkspacePlugin, setEditWorkspacePlugin] = useState<string | null>(null);
 
   // Action state
   const [saving, setSaving] = useState(false);
@@ -91,8 +96,11 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       setEditDescription(task.description ?? "");
       setEditPriority(task.priority ?? "medium");
       setEditAcceptanceCriteria(task.acceptanceCriteria ?? "");
+      setEditAgentPlugin(task.agentPlugin ?? null);
+      setEditRuntimePlugin(task.runtimePlugin ?? null);
+      setEditWorkspacePlugin(task.workspacePlugin ?? null);
     }
-  }, [task?.title, task?.description, task?.priority, task?.acceptanceCriteria]);
+  }, [task?.title, task?.description, task?.priority, task?.acceptanceCriteria, task?.agentPlugin, task?.runtimePlugin, task?.workspacePlugin]);
 
   const clearMessages = useCallback(() => {
     setError(null);
@@ -109,6 +117,9 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
         description: editDescription.trim() || null,
         priority: editPriority,
         acceptanceCriteria: editAcceptanceCriteria.trim() || null,
+        agentPlugin: editAgentPlugin,
+        runtimePlugin: editRuntimePlugin,
+        workspacePlugin: editWorkspacePlugin,
       } as Partial<Task>);
       void queryClient.invalidateQueries({ queryKey: ["tasks"] });
       setEditing(false);
@@ -122,7 +133,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
     } finally {
       setSaving(false);
     }
-  }, [taskId, editTitle, editDescription, editPriority, editAcceptanceCriteria, queryClient, clearMessages]);
+  }, [taskId, editTitle, editDescription, editPriority, editAcceptanceCriteria, editAgentPlugin, editRuntimePlugin, editWorkspacePlugin, queryClient, clearMessages]);
 
   const handleExecute = useCallback(async () => {
     if (!taskId) return;
@@ -204,6 +215,9 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       setEditDescription(task.description ?? "");
       setEditPriority(task.priority ?? "medium");
       setEditAcceptanceCriteria(task.acceptanceCriteria ?? "");
+      setEditAgentPlugin(task.agentPlugin ?? null);
+      setEditRuntimePlugin(task.runtimePlugin ?? null);
+      setEditWorkspacePlugin(task.workspacePlugin ?? null);
     }
   }, [task, clearMessages]);
 
@@ -346,6 +360,43 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
           <p className="text-xs text-cream-500 italic">None defined</p>
         )}
       </div>
+
+      {/* Plugin Overrides */}
+      {editing && plugins && (Object.keys(plugins).length > 0) ? (
+        <div className="border-t border-charcoal-50/20 pt-3">
+          <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            Plugin Overrides
+          </label>
+          <div className="space-y-2">
+            <PluginSelector label="Agent" slot="agent" plugins={plugins["agent"]} value={editAgentPlugin} onChange={setEditAgentPlugin} />
+            <PluginSelector label="Runtime" slot="runtime" plugins={plugins["runtime"]} value={editRuntimePlugin} onChange={setEditRuntimePlugin} />
+            <PluginSelector label="Workspace" slot="workspace" plugins={plugins["workspace"]} value={editWorkspacePlugin} onChange={setEditWorkspacePlugin} />
+          </div>
+        </div>
+      ) : !editing && (task.agentPlugin || task.runtimePlugin || task.workspacePlugin) ? (
+        <div className="border-t border-charcoal-50/20 pt-3">
+          <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            Plugin Overrides
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {task.agentPlugin && (
+              <span className="rounded-md bg-teal-500/15 px-2 py-0.5 text-[11px] font-medium text-teal-300">
+                Agent: {task.agentPlugin}
+              </span>
+            )}
+            {task.runtimePlugin && (
+              <span className="rounded-md bg-teal-500/15 px-2 py-0.5 text-[11px] font-medium text-teal-300">
+                Runtime: {task.runtimePlugin}
+              </span>
+            )}
+            {task.workspacePlugin && (
+              <span className="rounded-md bg-teal-500/15 px-2 py-0.5 text-[11px] font-medium text-teal-300">
+                Workspace: {task.workspacePlugin}
+              </span>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {/* Dependencies */}
       {deps && (deps.dependsOn.length > 0 || deps.blockedBy.length > 0) && (

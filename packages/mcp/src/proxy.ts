@@ -254,6 +254,10 @@ const routes: Record<string, Record<string, RouteConfig>> = {
         ({ projectId: projectId as string | undefined }),
     },
   },
+
+  plugins: {
+    list: { method: "GET", path: () => "/api/plugins" },
+  },
 };
 
 // ── Dispatch helper ────────────────────────────────────
@@ -309,8 +313,8 @@ export interface FennecProxy {
   tasks: {
     list(filter?: { projectId?: string; status?: TaskStatus; priority?: Priority }): Promise<unknown>;
     get(id: string): Promise<unknown>;
-    create(data: { projectId: string; title: string; description?: string; priority?: Priority; groupId?: string }): Promise<unknown>;
-    update(id: string, data: { status?: TaskStatus; description?: string; priority?: Priority; acceptanceCriteria?: string }): Promise<unknown>;
+    create(data: { projectId: string; title: string; description?: string; priority?: Priority; groupId?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<unknown>;
+    update(id: string, data: { status?: TaskStatus; description?: string; priority?: Priority; acceptanceCriteria?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<unknown>;
     getDependencies(id: string): Promise<unknown>;
   };
   ideas: {
@@ -358,6 +362,9 @@ export interface FennecProxy {
     list(filter?: { projectId?: string }): Promise<unknown>;
     summary(filter?: { projectId?: string }): Promise<unknown>;
     breakdown(projectId?: string): Promise<unknown>;
+  };
+  plugins: {
+    list(): Promise<unknown>;
   };
 }
 

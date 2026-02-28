@@ -20,7 +20,7 @@ packages/
     agent-claude-code/    — Claude Code CLI agent (slot: agent)
     workspace-worktree/   — Git worktree isolation (slot: workspace)
     scm-github/           — GitHub PR/CI via `gh` CLI (slot: scm)
-    runtime-process/      — Process runtime (slot: runtime) [stub]
+    runtime-process/      — Process runtime (slot: runtime)
     notifier-desktop/     — Desktop notifications via node-notifier (slot: notifier)
 ```
 
@@ -291,6 +291,58 @@ This project is managed by Fennec itself. The daemon runs at `http://localhost:4
 - List projects: `fennec_list_projects`
 - Health check: `fennec_ping`
 - Activity feed: `fennec_get_activity`
+
+## Product Direction — Intent-to-Parallel-Execution Loop
+
+The core product loop Fennec must deliver:
+
+```
+User: "Add user authentication to the API"
+  → Fennec scans codebase, decomposes into parallelizable tasks
+  → User reviews/approves task list (10 seconds)
+  → Fennec dispatches all independent tasks in parallel
+  → User receives PRs to review
+```
+
+### What exists (complete)
+- Execution pipeline: workspace → context → agent → verify → commit → PR
+- Runtime plugin: process spawn/kill/stdin/stdout abstraction
+- Worktree isolation: each agent gets its own branch
+- Task groups: multi-task → single PR
+- Scheduler: priority-aware, fair-share, max 6 concurrent agents
+- Self-healing: PRMonitor + RemediationEngine for CI failures
+- Knowledge loop: semantic search, context injection from past work
+- MCP tools: 5 tools for full control from Claude Code CLI
+- SDLC engine: idea → elaboration → proposal → task workflow
+
+### What's missing (build next)
+**AI-powered task decomposition.** The gap between "I want feature X" and "4 agents are running" is entirely manual today. The user must:
+1. Think through how to split the work
+2. Manually create each task
+3. Manually create a task group
+4. Manually trigger execution
+
+### The decomposer must
+1. Take an intent string + projectId
+2. Scan the project (scanner already exists)
+3. Read CLAUDE.md, directory structure, key files for context
+4. Call Claude to produce a task list where:
+   - Each task has non-overlapping file scopes (prevents merge conflicts)
+   - Dependencies are explicit (what can parallelize vs what's sequential)
+   - Each task has clear acceptance criteria
+5. Return the plan for user approval (not auto-execute)
+6. On approval: create tasks + task group + dispatch parallel batches
+
+### Key constraint: file-level isolation
+Two parallel agents editing the same file = merge conflicts = failure. The decomposer must assign each task a file scope (directories or specific files) and instruct agents to stay within their scope. This is the hard problem — not execution, but decomposition that guarantees non-overlapping work.
+
+### Implementation approach
+- New service: `TaskDecomposer` in `apps/daemon/src/services/`
+- New MCP method: `fennec.decompose({ projectId, intent, strategy })` via `fennec_execute`
+- New API route: `POST /api/projects/:id/decompose` with `{ intent, strategy? }`
+- Strategy options: `"parallel"` (maximize concurrency), `"sequential"` (dependency chain), `"auto"` (AI decides)
+- Returns: task list with file scopes, dependency graph, parallel groups
+- Approval flow: user reviews → confirms → tasks created + dispatched
 
 ## MVP Task Map (T19-T38) — All Complete
 
