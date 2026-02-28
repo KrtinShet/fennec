@@ -245,7 +245,7 @@ export class DrizzleObservabilityStore implements ObservabilityStoreInterface {
 
   async getAgentWorkload(): Promise<AgentWorkloadEntry[]> {
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
 
     // Get all distinct agent plugins with aggregate stats
     const pluginRows = await this.db
