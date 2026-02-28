@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useProjects } from "@/hooks/use-queries";
+import { NotificationCenter } from "./notification-center";
 
 /* ─── Nav config ────────────────────────────────────────── */
 
@@ -111,7 +112,7 @@ export function Sidebar() {
       onMouseEnter={() => setExpanded(true)}
       onMouseLeave={() => setExpanded(false)}
     >
-      {/* Logo */}
+      {/* Logo + Notifications */}
       <div className="flex h-14 items-center gap-3 px-4">
         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-fennec-red-500 shadow-lg shadow-fennec-red-500/25">
           <span className="text-xs font-bold text-white">F</span>
@@ -123,6 +124,9 @@ export function Sidebar() {
         >
           fennec
         </span>
+        <div className={`ml-auto transition-opacity duration-200 ${expanded ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+          <NotificationCenter />
+        </div>
       </div>
 
       {/* Project context back button */}

@@ -33,6 +33,9 @@ import {
   createMissionRoutes,
   skillRoutes,
   observabilityRoutes,
+  notificationRoutes,
+  prRoutes,
+  documentRoutes,
   setupEventStreaming,
   createClientTracker,
   createTerminalHandler,
@@ -47,6 +50,7 @@ import { ValidationRunner } from "./services/validation-runner.js";
 import { SkillExtractor } from "./services/skill-extractor.js";
 import { CostOptimizer } from "./services/cost-optimizer.js";
 import { PtyManager } from "./services/pty-manager.js";
+import { NotificationService } from "./services/notification-service.js";
 import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
 import type { AgentManager } from "./routes/agents.js";
@@ -60,7 +64,7 @@ import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
 import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -112,6 +116,9 @@ export async function createDaemon(
   const missionStore = db ? new DrizzleMissionStore(db) : undefined;
   const skillStore = db ? new DrizzleSkillStore(db) : undefined;
   const observabilityStore = db ? new DrizzleObservabilityStore(db) : undefined;
+  const notificationStore = db ? new DrizzleNotificationStore(db) : undefined;
+  const prStore = db ? new DrizzlePRStore(db) : undefined;
+  const documentStore = db ? new DrizzleDocumentStore(db) : undefined;
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // Skill system — scanner + registry
@@ -341,6 +348,13 @@ export async function createDaemon(
     }
   }
 
+  // Notification service — creates in-app notifications from EventBus events
+  let notificationService: NotificationService | undefined;
+  if (notificationStore) {
+    notificationService = new NotificationService(notificationStore, eventBus);
+    notificationService.start();
+  }
+
   // PR Monitor — polls GitHub for CI failures and review changes
   let prMonitor: PRMonitor | undefined;
   if (scmPluginInstance) {
@@ -394,6 +408,21 @@ export async function createDaemon(
   if (skillStore && skillRegistry) app.route("", skillRoutes({ skillStore, skillRegistry }));
   if (missionStore && missionEngine) app.route("", createMissionRoutes({ missionStore, missionEngine }));
   if (observabilityStore) app.route("", observabilityRoutes(observabilityStore));
+  if (notificationStore) app.route("", notificationRoutes(notificationStore));
+  if (prStore) {
+    const { execSync } = await import("node:child_process");
+    const shellExec = async (command: string) => {
+      try {
+        const stdout = execSync(command, { encoding: "utf-8", timeout: 30_000 });
+        return { stdout, stderr: "", exitCode: 0 };
+      } catch (err: unknown) {
+        const e = err as { stdout?: string; stderr?: string; status?: number };
+        return { stdout: e.stdout ?? "", stderr: e.stderr ?? "", exitCode: e.status ?? 1 };
+      }
+    };
+    app.route("", prRoutes(prStore, shellExec));
+  }
+  if (documentStore) app.route("", documentRoutes(documentStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediationConfig: Partial<RemediationConfig> = {
@@ -484,6 +513,7 @@ export async function createDaemon(
 
       lifecycle.onShutdown(async () => {
         remediation?.stop();
+        notificationService?.stop();
         prMonitor?.stop();
         missionEngine?.stop();
         scheduler.stop();

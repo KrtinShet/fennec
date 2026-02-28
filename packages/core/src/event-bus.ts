@@ -38,6 +38,7 @@ export interface EventMap {
   "pr.merged": { pr: PRHandle; taskId: string };
   "knowledge.indexed": { entry: KnowledgeEntry };
   "notification.send": { notification: Notification };
+  "notification.created": { id: number; type: string; title: string };
 }
 
 export type EventName = keyof EventMap;

@@ -13,6 +13,7 @@ const TABS = [
   { href: "/proposals", label: "Proposals" },
   { href: "/decisions", label: "Decisions" },
   { href: "/agents", label: "Agents" },
+  { href: "/prs", label: "PRs" },
   { href: "/dag", label: "DAG" },
   { href: "/activity", label: "Activity" },
   { href: "/observability", label: "Observability" },

@@ -17,3 +17,6 @@ export { DrizzleAgentSessionStore, type AgentSessionRow, type AgentMessageRow } 
 export { DrizzleMissionStore } from "./mission-store.js";
 export { DrizzleSkillStore } from "./skill-store.js";
 export { DrizzleObservabilityStore, type ObservabilityStoreInterface, type DashboardMetrics, type AgentWorkloadEntry, type TaskTimelineResult, type CycleTimeStats, type VelocityTrendPoint, type CostTimeseriesPoint, type DelegationEvent } from "./observability-store.js";
+export { DrizzleNotificationStore } from "./notification-store.js";
+export { DrizzlePRStore } from "./pr-store.js";
+export { DrizzleDocumentStore } from "./document-store.js";

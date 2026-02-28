@@ -380,6 +380,18 @@ export interface MaterializationResult {
   decisionId: string;
 }
 
+/* ─── Notifications ────────────────────────────────────── */
+
+export interface AppNotification {
+  id: number;
+  type: string;
+  title: string;
+  body: string | null;
+  metadata: Record<string, unknown>;
+  readAt: string | null;
+  createdAt: string;
+}
+
 /* ─── Constants ─────────────────────────────────────────── */
 
 export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
@@ -530,4 +542,56 @@ export interface DelegationEvent {
   taskId: string;
   payload: Record<string, unknown>;
   timestamp: string;
+}
+
+/* ─── PRs ──────────────────────────────────────────────── */
+
+export interface PRListItem {
+  groupId: string;
+  groupTitle: string;
+  projectId: string;
+  prUrl: string;
+  taskCount: number;
+  completedTasks: number;
+  failedTasks: number;
+  totalCost: string;
+  createdAt: string;
+}
+
+export interface PRDetail extends PRListItem {
+  tasks: Array<{
+    id: string;
+    title: string;
+    status: string;
+    priority: string;
+  }>;
+}
+
+export interface PRCheck {
+  name: string;
+  status: string;
+  detail: string;
+  url: string;
+}
+
+/* ─── Documents ────────────────────────────────────────── */
+
+export interface FennecDocument {
+  id: string;
+  projectId: string;
+  title: string;
+  type: string;
+  content: string;
+  version: number;
+  parentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentVersion {
+  id: number;
+  documentId: string;
+  version: number;
+  content: string;
+  createdAt: string;
 }

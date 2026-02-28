@@ -726,6 +726,67 @@ export const workflowInstances = pgTable(
   ],
 );
 
+// --- Notifications ---
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: serial("id").primaryKey(),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("notifications_read_at_idx").on(t.readAt),
+    index("notifications_created_at_idx").on(t.createdAt),
+  ],
+);
+
+// --- Observability Tables ---
+
+// --- Document Tables ---
+
+export const documents = pgTable(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    type: text("type").notNull(), // markdown, mermaid, spec, adr, runbook
+    content: text("content").notNull().default(""),
+    version: integer("version").notNull().default(1),
+    parentId: uuid("parent_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("documents_project_id_idx").on(t.projectId),
+    index("documents_parent_id_idx").on(t.parentId),
+    index("documents_type_idx").on(t.type),
+  ],
+);
+
+export const documentVersions = pgTable(
+  "document_versions",
+  {
+    id: serial("id").primaryKey(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("doc_versions_document_id_idx").on(t.documentId),
+  ],
+);
+
 // --- Observability Tables ---
 
 export const executionStageTimings = pgTable(

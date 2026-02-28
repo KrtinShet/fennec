@@ -32,6 +32,11 @@ import type {
   MissionMilestone,
   MissionWithDetails,
   PluginSlotMap,
+  PRCheck,
+  PRDetail,
+  PRListItem,
+  FennecDocument,
+  DocumentVersion,
   Project,
   Proposal,
   Task,
@@ -333,6 +338,25 @@ export const api = {
       }),
   },
 
+  /* ─── Notifications ─────────────────────────────────── */
+
+  notifications: {
+    list: (params?: { unread?: boolean; limit?: number; offset?: number }) =>
+      request<import("./types").AppNotification[]>(
+        `/notifications${qs({
+          unread: params?.unread ? "true" : undefined,
+          limit: params?.limit,
+          offset: params?.offset,
+        })}`,
+      ),
+    unreadCount: () =>
+      request<{ count: number }>("/notifications/unread-count"),
+    markRead: (id: number) =>
+      request<{ ok: boolean }>(`/notifications/${id}/read`, { method: "PATCH" }),
+    markAllRead: () =>
+      request<{ ok: boolean }>("/notifications/mark-all-read", { method: "POST" }),
+  },
+
   /* ─── Knowledge ──────────────────────────────────────── */
 
   knowledge: {
@@ -371,6 +395,37 @@ export const api = {
       request<DelegationEvent[]>(`/observability/delegations${qs({ projectId, limit })}`),
     costTimeseries: (projectId?: string, period?: string, days?: number) =>
       request<CostTimeseriesPoint[]>(`/costs/timeseries${qs({ projectId, period, days })}`),
+  },
+
+  /* ─── PRs ─────────────────────────────────────────── */
+
+  prs: {
+    list: (projectId?: string) =>
+      request<PRListItem[]>(`/prs${qs({ projectId })}`),
+    get: (groupId: string) =>
+      request<PRDetail>(`/prs/${groupId}`),
+    diff: (groupId: string) =>
+      request<{ diff: string }>(`/prs/${groupId}/diff`),
+    checks: (groupId: string) =>
+      request<{ checks: PRCheck[] }>(`/prs/${groupId}/checks`),
+  },
+
+  /* ─── Documents ────────────────────────────────────── */
+
+  documents: {
+    list: (params?: { projectId?: string; type?: string; parentId?: string }) =>
+      request<FennecDocument[]>(`/documents${qs({ projectId: params?.projectId, type: params?.type, parentId: params?.parentId })}`),
+    get: (id: string) => request<FennecDocument>(`/documents/${id}`),
+    create: (data: { projectId: string; title: string; type: string; content?: string; parentId?: string }) =>
+      request<FennecDocument>("/documents", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: { title?: string; content?: string; parentId?: string | null }) =>
+      request<FennecDocument>(`/documents/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    remove: (id: string) =>
+      request<{ ok: boolean }>(`/documents/${id}`, { method: "DELETE" }),
+    versions: (id: string) =>
+      request<DocumentVersion[]>(`/documents/${id}/versions`),
+    version: (id: string, v: number) =>
+      request<DocumentVersion>(`/documents/${id}/versions/${v}`),
   },
 
   /* ─── Plugins ──────────────────────────────────────── */

@@ -1,116 +1,206 @@
 "use client";
 
-import { use } from "react";
-import { useDiagrams } from "@/hooks/use-queries";
-import { usePanelState } from "@/hooks/use-panel";
+import { use, useState, useCallback } from "react";
+import { useDocuments, useCreateDocument, useUpdateDocument, useDeleteDocument, useDocumentVersions } from "@/hooks/use-documents";
+import { Card, EmptyState } from "@/components/ui";
 import { relativeTime } from "@/lib/format";
-import { Badge, Button, Card, EmptyState, SectionHeader } from "@/components/ui";
-import type { DiagramType } from "@/lib/types";
-
-const TYPE_LABELS: Record<DiagramType, string> = {
-  flowchart: "Flowchart",
-  sequence: "Sequence",
-  classDiagram: "Class",
-  erDiagram: "ER",
-  architecture: "Architecture",
-};
+import { DocumentTree } from "@/components/views/documents/document-tree";
+import { MarkdownEditor } from "@/components/views/documents/markdown-editor";
+import { DocumentHeader } from "@/components/views/documents/document-header";
+import { VersionHistory } from "@/components/views/documents/version-history";
+import type { FennecDocument, DocumentVersion } from "@/lib/types";
 
 export default function DocumentsPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = use(params);
-  const { data: diagrams, isLoading } = useDiagrams(id);
-  const { openPanel } = usePanelState();
+  const { id: projectId } = use(params);
+  const { data: documents, isLoading } = useDocuments(projectId);
+  const createDoc = useCreateDocument();
+  const updateDoc = useUpdateDocument();
+  const deleteDoc = useDeleteDocument();
 
-  const diagramList = diagrams ?? [];
+  const [selectedDoc, setSelectedDoc] = useState<FennecDocument | null>(null);
+  const [editContent, setEditContent] = useState<string>("");
+  const [editTitle, setEditTitle] = useState<string>("");
+  const [showVersions, setShowVersions] = useState(false);
+  const [viewingVersion, setViewingVersion] = useState<DocumentVersion | null>(null);
+
+  const { data: versions } = useDocumentVersions(selectedDoc?.id ?? "");
+
+  const docList = documents ?? [];
+
+  const hasChanges = selectedDoc
+    ? editContent !== selectedDoc.content || editTitle !== selectedDoc.title
+    : false;
+
+  const handleSelect = useCallback((doc: FennecDocument) => {
+    setSelectedDoc(doc);
+    setEditContent(doc.content);
+    setEditTitle(doc.title);
+    setShowVersions(false);
+    setViewingVersion(null);
+  }, []);
+
+  const handleNew = useCallback((type: string) => {
+    createDoc.mutate(
+      { projectId, title: "Untitled", type },
+      {
+        onSuccess: (doc) => handleSelect(doc),
+      },
+    );
+  }, [projectId, createDoc, handleSelect]);
+
+  const handleSave = useCallback(() => {
+    if (!selectedDoc) return;
+    const data: { title?: string; content?: string } = {};
+    if (editTitle !== selectedDoc.title) data.title = editTitle;
+    if (editContent !== selectedDoc.content) data.content = editContent;
+    updateDoc.mutate(
+      { id: selectedDoc.id, data },
+      {
+        onSuccess: (doc) => {
+          setSelectedDoc(doc);
+        },
+      },
+    );
+  }, [selectedDoc, editTitle, editContent, updateDoc]);
+
+  const handleDelete = useCallback(() => {
+    if (!selectedDoc) return;
+    deleteDoc.mutate(selectedDoc.id, {
+      onSuccess: () => {
+        setSelectedDoc(null);
+        setEditContent("");
+        setEditTitle("");
+      },
+    });
+  }, [selectedDoc, deleteDoc]);
+
+  const handleTitleChange = useCallback((title: string) => {
+    setEditTitle(title);
+  }, []);
+
+  const handleVersionSelect = useCallback((version: DocumentVersion) => {
+    setViewingVersion(version);
+    setEditContent(version.content);
+  }, []);
+
+  // Update local state when documents refetch and selectedDoc changes
+  const currentDoc = selectedDoc ? docList.find((d) => d.id === selectedDoc.id) ?? selectedDoc : null;
+  if (currentDoc && currentDoc !== selectedDoc && currentDoc.version !== selectedDoc?.version) {
+    // Doc was updated externally — sync
+    setSelectedDoc(currentDoc);
+    if (!hasChanges) {
+      setEditContent(currentDoc.content);
+      setEditTitle(currentDoc.title);
+    }
+  }
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-4xl space-y-5 px-6 py-6">
-        <SectionHeader
-          title="Documents"
-          count={diagramList.length}
-          action={
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() =>
-                openPanel("artifact", {
-                  createMode: "diagram",
-                  projectId: id,
-                  panelTitle: "New Diagram",
-                })
-              }
-            >
-              New Diagram
-            </Button>
-          }
-        />
-
-        {/* List */}
+    <div className="flex h-full">
+      {/* Sidebar */}
+      <div className="w-64 shrink-0 border-r border-charcoal-50/20 bg-charcoal-300/50">
         {isLoading ? (
-          <div className="space-y-2">
+          <div className="space-y-2 p-3">
             {[1, 2, 3].map((i) => (
-              <Card key={i} className="h-14 animate-shimmer">{" "}</Card>
+              <Card key={i} className="h-8 animate-shimmer">{" "}</Card>
             ))}
           </div>
-        ) : diagramList.length === 0 ? (
-          <EmptyState
-            title="No documents"
-            description="Create diagrams and documents for this project"
-            action={
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  openPanel("artifact", {
-                    createMode: "diagram",
-                    projectId: id,
-                    panelTitle: "New Diagram",
-                  })
-                }
-              >
-                Create First Diagram
-              </Button>
-            }
-          />
         ) : (
-          <div className="space-y-1.5">
-            {diagramList.map((diagram) => (
-              <Card
-                key={diagram.id}
-                hover
-                className="px-4 py-3"
-                onClick={() =>
-                  openPanel("artifact", {
-                    diagramId: diagram.id,
-                    title: diagram.title,
-                    type: diagram.type,
-                    content: diagram.content,
-                    projectId: id,
-                    panelTitle: diagram.title,
-                  })
-                }
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-cream-200 truncate">
-                      {diagram.title}
-                    </p>
+          <DocumentTree
+            documents={docList}
+            selectedId={selectedDoc?.id ?? null}
+            onSelect={handleSelect}
+            onNew={handleNew}
+          />
+        )}
+      </div>
+
+      {/* Main content */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {selectedDoc ? (
+          <>
+            <DocumentHeader
+              document={{ ...selectedDoc, title: editTitle }}
+              hasChanges={hasChanges}
+              onSave={handleSave}
+              onDelete={handleDelete}
+              onTitleChange={handleTitleChange}
+              onVersionsOpen={() => setShowVersions(!showVersions)}
+              saving={updateDoc.isPending}
+            />
+
+            {viewingVersion && (
+              <div className="flex items-center justify-between bg-fennec-red-900/20 border-b border-fennec-red-700/30 px-4 py-1.5">
+                <span className="text-xs text-fennec-red-300">
+                  Viewing version {viewingVersion.version} ({relativeTime(viewingVersion.createdAt)})
+                </span>
+                <button
+                  onClick={() => {
+                    setViewingVersion(null);
+                    setEditContent(selectedDoc.content);
+                  }}
+                  className="text-xs text-fennec-red-300 hover:text-fennec-red-200 underline"
+                >
+                  Back to current
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-1 overflow-hidden">
+              {/* Editor area */}
+              <div className="flex-1 overflow-hidden">
+                {selectedDoc.type === "mermaid" ? (
+                  <div className="flex h-full flex-col">
+                    <textarea
+                      value={editContent}
+                      onChange={(e) => setEditContent(e.target.value)}
+                      readOnly={!!viewingVersion}
+                      className="h-full w-full resize-none bg-transparent p-4 font-mono text-sm text-cream-300 placeholder:text-cream-500/40 focus:outline-none"
+                      placeholder="Enter mermaid diagram syntax..."
+                      spellCheck={false}
+                    />
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Badge variant="outline">
-                      {TYPE_LABELS[diagram.type] ?? diagram.type}
-                    </Badge>
-                    <span className="font-mono text-[10px] text-cream-500/40 tabular-nums">
-                      {relativeTime(diagram.updatedAt)}
-                    </span>
-                  </div>
+                ) : (
+                  <MarkdownEditor
+                    content={editContent}
+                    onChange={setEditContent}
+                    readOnly={!!viewingVersion}
+                  />
+                )}
+              </div>
+
+              {/* Version history panel */}
+              {showVersions && (
+                <div className="w-56 shrink-0 border-l border-charcoal-50/20 bg-charcoal-300/50">
+                  <VersionHistory
+                    versions={versions ?? []}
+                    currentVersion={selectedDoc.version}
+                    onSelect={handleVersionSelect}
+                    onClose={() => setShowVersions(false)}
+                  />
                 </div>
-              </Card>
-            ))}
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between border-t border-charcoal-50/20 px-4 py-1.5">
+              <span className="font-mono text-[10px] text-cream-500/40">
+                v{selectedDoc.version}
+              </span>
+              <span className="font-mono text-[10px] text-cream-500/40">
+                updated {relativeTime(selectedDoc.updatedAt)}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyState
+              title="Select a document"
+              description="Choose a document from the sidebar or create a new one"
+            />
           </div>
         )}
       </div>

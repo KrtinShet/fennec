@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { api } from "@/lib/api";
 import type { ParsedMessage } from "@/lib/types";
-import { Badge, Card, CollapsibleBlock, StatusDot } from "@/components/ui";
+import { Card, StatusDot } from "@/components/ui";
+import { MessageRenderer } from "@/components/views/agent-output/index.js";
 
 /* ─── Types ───────────────────────────────────────────── */
 
@@ -149,65 +150,16 @@ export function AgentStream({ taskId, sessionId, className = "" }: AgentStreamPr
           ref={scrollRef}
           className="max-h-[500px] overflow-y-auto p-3 space-y-1 font-mono text-[12px]"
         >
-          {messages.length === 0 && (
+          {messages.length === 0 ? (
             <p className="py-8 text-center text-sm text-cream-500/40">
               Waiting for agent output...
             </p>
+          ) : (
+            <MessageRenderer messages={messages} />
           )}
-          {messages.map((msg, i) => (
-            <StreamMessageRow key={i} message={msg} />
-          ))}
         </div>
       </Card>
     </div>
   );
 }
 
-/* ─── Message row renderer ────────────────────────────── */
-
-function StreamMessageRow({ message }: { message: ParsedMessage }) {
-  switch (message.type) {
-    case "assistant":
-      return (
-        <p className="py-0.5 font-sans text-sm text-cream-300 whitespace-pre-wrap leading-relaxed">
-          {message.content}
-        </p>
-      );
-
-    case "tool_use":
-      return (
-        <div className="flex items-start gap-2 py-1">
-          <Badge variant="teal" size="sm">{message.toolName ?? "tool"}</Badge>
-          {message.filePath && (
-            <span className="text-xs text-cream-400 truncate">{message.filePath}</span>
-          )}
-          {message.command && (
-            <span className="text-xs text-cream-400 truncate">{message.command}</span>
-          )}
-          {!message.filePath && !message.command && message.content && (
-            <span className="text-xs text-cream-500 truncate">{message.content.slice(0, 120)}</span>
-          )}
-        </div>
-      );
-
-    case "tool_result":
-      return (
-        <CollapsibleBlock
-          title={`Result (${message.content.length} chars)`}
-          className="ml-4"
-        >
-          <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-[11px] text-cream-500/60">
-            {message.content.slice(0, 2000)}
-          </pre>
-        </CollapsibleBlock>
-      );
-
-    case "system":
-      return (
-        <p className="py-0.5 text-xs text-cream-500/60 italic font-sans">{message.content}</p>
-      );
-
-    default:
-      return null;
-  }
-}

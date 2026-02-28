@@ -64,6 +64,11 @@ export function useRealtimeSync() {
         void queryClient.invalidateQueries({ queryKey: ["proposals"] });
       }
 
+      // Notification events → invalidate notification queries
+      if (name === "notification.created") {
+        void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      }
+
       // Toast notifications for important events
       if (name === "task.completed") {
         const taskId = typeof data["taskId"] === "string" ? data["taskId"].slice(0, 8) : "unknown";
