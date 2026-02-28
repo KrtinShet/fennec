@@ -153,7 +153,7 @@ function EventRow({
   onAgentClick: (sessionId: string) => void;
   onTaskClick: (taskId: string) => void;
 }) {
-  const { event: name, data, ts } = event;
+  const { event: name, data = {}, ts } = event;
   const taskId = String(data["taskId"] ?? "");
 
   let content: ReactNode;
