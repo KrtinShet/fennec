@@ -1,0 +1,107 @@
+"use client";
+
+import { use, useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type { DecompositionPlan, DecompositionStrategy } from "@/lib/types";
+import { useDecompositionStream } from "@/hooks/use-decomposition-stream";
+import { useToast } from "@/hooks/use-toast";
+import { IntentForm } from "@/components/views/decompose/intent-form";
+import { ExplorationView } from "@/components/views/decompose/exploration-view";
+import { PlanReview } from "@/components/views/decompose/plan-review";
+
+type Phase = "input" | "exploring" | "review";
+
+export default function DecomposePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  const [phase, setPhase] = useState<Phase>("input");
+  const [planId, setPlanId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [finalPlan, setFinalPlan] = useState<DecompositionPlan | null>(null);
+
+  const stream = useDecompositionStream(
+    phase === "exploring" ? id : null,
+    phase === "exploring" ? planId : null,
+  );
+
+  // Transition from exploring -> review when stream completes with a plan
+  if (phase === "exploring" && stream.isDone && stream.plan && !finalPlan) {
+    setFinalPlan(stream.plan);
+    setPhase("review");
+  }
+
+  const handleSubmit = useCallback(async (intent: string, strategy: DecompositionStrategy) => {
+    setSubmitting(true);
+    try {
+      const result = await api.decompose.start(id, { intent, strategy });
+      setPlanId(result.planId);
+      setPhase("exploring");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to start decomposition");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [id, toast]);
+
+  const handleApprove = useCallback(async () => {
+    if (!planId) return;
+    setApproving(true);
+    try {
+      const result = await api.decompose.approve(id, planId);
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["task-groups"] });
+      void queryClient.invalidateQueries({ queryKey: ["decisions"] });
+      toast.success(`Created ${result.tasks.length} tasks`);
+      router.push(`/projects/${id}/board`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Approval failed");
+    } finally {
+      setApproving(false);
+    }
+  }, [id, planId, queryClient, toast, router]);
+
+  const handleStartOver = useCallback(() => {
+    setPlanId(null);
+    setFinalPlan(null);
+    setPhase("input");
+  }, []);
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="px-6 py-6">
+        {phase === "input" && (
+          <IntentForm onSubmit={handleSubmit} loading={submitting} />
+        )}
+
+        {phase === "exploring" && (
+          <ExplorationView
+            messages={stream.messages}
+            stage={stream.stage}
+            elapsed={stream.elapsed}
+            isConnected={stream.isConnected}
+            error={stream.error}
+          />
+        )}
+
+        {phase === "review" && finalPlan && (
+          <PlanReview
+            plan={finalPlan}
+            onApprove={handleApprove}
+            onStartOver={handleStartOver}
+            approving={approving}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

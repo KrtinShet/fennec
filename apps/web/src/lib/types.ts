@@ -93,25 +93,31 @@ export interface Diagram {
 /* ─── Costs ─────────────────────────────────────────────── */
 
 export interface CostSummary {
-  totalCost: number;
+  totalCost: string;
   totalInputTokens: number;
   totalOutputTokens: number;
   eventCount: number;
-  byProject?: {
-    projectId: string;
-    projectName?: string;
-    totalCost: number;
-  }[];
 }
 
 export interface CostBreakdownItem {
   taskId: string;
-  taskTitle?: string;
-  projectId?: string;
-  projectName?: string;
-  inputTokens: number;
-  outputTokens: number;
-  cost: number;
+  taskTitle: string;
+  totalCost: string;
+  eventCount: number;
+}
+
+/* ─── Task Groups ──────────────────────────────────────── */
+
+export type TaskGroupStatus = "open" | "executing" | "completed" | "failed";
+
+export interface TaskGroup {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: TaskGroupStatus;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /* ─── Ideas ─────────────────────────────────────────────── */
@@ -338,6 +344,40 @@ export interface AttentionItem {
   subtitle: string;
   entityId: string;
   timestamp: number;
+}
+
+/* ─── Decomposition ────────────────────────────────────── */
+
+export type DecompositionStrategy = "parallel" | "sequential" | "auto";
+
+export type DecompositionStage = "running" | "exploring" | "parsing" | "completed" | "failed";
+
+export interface PlannedTask {
+  id: string;
+  title: string;
+  description: string;
+  priority: "low" | "medium" | "high";
+  acceptanceCriteria: string;
+  fileScope: string[];
+  dependsOn: string[];
+  parallelGroup: number;
+}
+
+export interface DecompositionPlan {
+  projectId: string;
+  intent: string;
+  strategy: DecompositionStrategy;
+  tasks: PlannedTask[];
+  rationale: string;
+  estimatedComplexity: string;
+  warnings: string[];
+}
+
+export interface MaterializationResult {
+  groupId: string;
+  tasks: Array<{ id: string; title: string; localId: string }>;
+  dependenciesCreated: number;
+  decisionId: string;
 }
 
 /* ─── Constants ─────────────────────────────────────────── */

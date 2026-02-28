@@ -46,6 +46,13 @@ export function useRealtimeSync() {
         void queryClient.invalidateQueries({ queryKey: ["knowledge"] });
       }
 
+      // Decompose events → invalidate tasks, task-groups, decisions
+      if (name.startsWith("decompose.")) {
+        void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        void queryClient.invalidateQueries({ queryKey: ["task-groups"] });
+        void queryClient.invalidateQueries({ queryKey: ["decisions"] });
+      }
+
       // Idea/proposal events → invalidate those
       if (name.startsWith("idea.")) {
         void queryClient.invalidateQueries({ queryKey: ["ideas"] });

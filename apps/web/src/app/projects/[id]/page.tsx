@@ -124,6 +124,9 @@ export default function ProjectOverviewPage({
             <Link href={`/projects/${id}/ideas`}>
               <Button size="sm" variant="ghost">Ideas</Button>
             </Link>
+            <Link href={`/projects/${id}/decompose`}>
+              <Button size="sm" variant="secondary">Decompose</Button>
+            </Link>
             <Button size="sm" variant="ghost" onClick={() => void handleScan()} disabled={scanning}>
               {scanning ? "Scanning..." : "Scan Project"}
             </Button>

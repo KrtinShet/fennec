@@ -12,6 +12,8 @@ import type {
   CostBreakdownItem,
   CostSummary,
   Decision,
+  DecompositionPlan,
+  DecompositionStrategy,
   Diagram,
   ElaborationData,
   EventRecord,
@@ -19,10 +21,12 @@ import type {
   HealthStatus,
   Idea,
   KnowledgeSearchResult,
+  MaterializationResult,
   PluginSlotMap,
   Project,
   Proposal,
   Task,
+  TaskGroup,
   WorkflowInstance,
 } from "./types";
 
@@ -136,6 +140,26 @@ export const api = {
       request<{ ok: boolean }>(`/diagrams/${id}`, { method: "DELETE" }),
   },
 
+  /* ─── Task Groups ────────────────────────────────────── */
+
+  taskGroups: {
+    list: (params?: { projectId?: string; status?: string }) =>
+      request<TaskGroup[]>(`/task-groups${qs({ projectId: params?.projectId, status: params?.status })}`),
+    get: (id: string) => request<TaskGroup>(`/task-groups/${id}`),
+    create: (data: { projectId: string; title: string; description?: string }) =>
+      request<TaskGroup>("/task-groups", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Pick<TaskGroup, "title" | "description" | "status">>) =>
+      request<TaskGroup>(`/task-groups/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    addTask: (groupId: string, taskId: string) =>
+      request<unknown>(`/task-groups/${groupId}/tasks`, { method: "POST", body: JSON.stringify({ taskId }) }),
+    removeTask: (groupId: string, taskId: string) =>
+      request<{ deleted: boolean }>(`/task-groups/${groupId}/tasks/${taskId}`, { method: "DELETE" }),
+    execute: (id: string) =>
+      request<{ groupId: string; status: string; statusUrl: string }>(`/task-groups/${id}/execute`, { method: "POST" }),
+    delete: (id: string) =>
+      request<{ deleted: boolean }>(`/task-groups/${id}`, { method: "DELETE" }),
+  },
+
   /* ─── Costs ──────────────────────────────────────────── */
 
   costs: {
@@ -196,7 +220,7 @@ export const api = {
     reject: (id: string, reason: string) =>
       request<Proposal>(`/proposals/${id}/reject`, {
         method: "POST",
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reviewNote: reason }),
       }),
   },
 
@@ -277,6 +301,24 @@ export const api = {
       }),
     streamUrl: (threadId: string) =>
       `${BASE_URL}/api/chat/threads/${threadId}/stream`,
+  },
+
+  /* ─── Decompose ─────────────────────────────────────── */
+
+  decompose: {
+    start: (projectId: string, data: { intent: string; strategy?: DecompositionStrategy }) =>
+      request<{ planId: string; status: string }>(`/projects/${projectId}/decompose`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    getPlan: (projectId: string, planId: string) =>
+      request<{ planId: string; status: string; plan?: DecompositionPlan }>(`/projects/${projectId}/decompose/${planId}`),
+    streamUrl: (projectId: string, planId: string) =>
+      `${BASE_URL}/api/projects/${projectId}/decompose/${planId}/stream`,
+    approve: (projectId: string, planId: string) =>
+      request<MaterializationResult>(`/projects/${projectId}/decompose/${planId}/approve`, {
+        method: "POST",
+      }),
   },
 
   /* ─── Knowledge ──────────────────────────────────────── */
