@@ -22,6 +22,10 @@ import type {
   Idea,
   KnowledgeSearchResult,
   MaterializationResult,
+  Mission,
+  MissionEvent,
+  MissionMilestone,
+  MissionWithDetails,
   PluginSlotMap,
   Project,
   Proposal,
@@ -326,6 +330,20 @@ export const api = {
   knowledge: {
     search: (query: string, projectId?: string, limit?: number) =>
       request<KnowledgeSearchResult[]>(`/knowledge/search${qs({ q: query, projectId, limit })}`),
+  },
+
+  /* ─── Missions ──────────────────────────────────────── */
+
+  missions: {
+    list: (params?: { projectId?: string; status?: string }) =>
+      request<Mission[]>(`/missions${qs({ projectId: params?.projectId, status: params?.status })}`),
+    get: (id: string) => request<MissionWithDetails>(`/missions/${id}`),
+    start: (id: string) => request<MissionWithDetails>(`/missions/${id}/start`, { method: "POST" }),
+    pause: (id: string) => request<Mission>(`/missions/${id}/pause`, { method: "POST" }),
+    resume: (id: string) => request<MissionWithDetails>(`/missions/${id}/resume`, { method: "POST" }),
+    cancel: (id: string) => request<Mission>(`/missions/${id}`, { method: "DELETE" }),
+    milestones: (id: string) => request<MissionMilestone[]>(`/missions/${id}/milestones`),
+    events: (id: string, limit?: number) => request<MissionEvent[]>(`/missions/${id}/events${qs({ limit })}`),
   },
 
   /* ─── Plugins ──────────────────────────────────────── */

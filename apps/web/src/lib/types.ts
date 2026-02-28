@@ -389,3 +389,65 @@ export const KANBAN_COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "review", label: "Review" },
   { id: "done", label: "Done" },
 ];
+
+/* ─── Missions ─────────────────────────────────────────── */
+
+export type MissionStatus = "planning" | "approved" | "executing" | "paused" | "validating" | "completed" | "failed";
+export type MilestoneStatus = "pending" | "executing" | "validating" | "passed" | "failed";
+
+export interface MissionProgress {
+  totalTasks: number;
+  completedTasks: number;
+  failedTasks: number;
+  currentMilestone: number;
+  originalTasks: number;
+  followUpTasks: number;
+}
+
+export interface MissionMilestone {
+  id: string;
+  missionId: string;
+  index: number;
+  title: string;
+  status: MilestoneStatus;
+  taskIds: string[] | null;
+  validationResult: {
+    passed: boolean;
+    buildOutput?: string;
+    testOutput?: string;
+    errors?: string[];
+    warnings?: string[];
+  } | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface MissionEvent {
+  id: string;
+  missionId: string;
+  type: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface Mission {
+  id: string;
+  projectId: string;
+  title: string;
+  intent: string;
+  strategy: string;
+  status: MissionStatus;
+  groupId: string | null;
+  config: Record<string, unknown>;
+  progress: MissionProgress | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MissionWithDetails extends Mission {
+  milestones: MissionMilestone[];
+  events: MissionEvent[];
+}

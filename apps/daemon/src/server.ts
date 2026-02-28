@@ -43,6 +43,8 @@ import { ModelRouter } from "./services/model-router.js";
 import { MissionEngine } from "./services/mission-engine.js";
 import { OrchestratorBrain } from "./services/orchestrator-brain.js";
 import { ValidationRunner } from "./services/validation-runner.js";
+import { SkillExtractor } from "./services/skill-extractor.js";
+import { CostOptimizer } from "./services/cost-optimizer.js";
 import { PtyManager } from "./services/pty-manager.js";
 import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
@@ -249,6 +251,43 @@ export async function createDaemon(
       })
     : undefined;
 
+  // Skill extractor — learns from completed tasks to propose new skills
+  let skillExtractor: SkillExtractor | undefined;
+  if (skillStore && taskStore) {
+    skillExtractor = new SkillExtractor({
+      eventBus: eventBus as unknown as import("./services/skill-extractor.js").EventBusLike,
+      skillStore: {
+        list: async (filter) => {
+          const skills = await skillStore.list(filter);
+          return skills.map(s => ({
+            id: s.id,
+            name: s.name,
+            tags: s.tags,
+            effectiveness: parseFloat(s.effectiveness) || 0.5,
+            autoInvocable: s.autoInvocable,
+          }));
+        },
+        create: async (data) => skillStore.create(data),
+        update: async (id, data) => { await skillStore.update(id, data); },
+        getInvocations: async (skillId) => skillStore.getInvocations(skillId),
+      },
+      taskStore: taskStore as { getTask(id: string): Promise<{ id: string; projectId: string; title: string; description: string | null; status: string } | null> },
+      model: roleConfigService.getRole("researcher").model ?? "haiku",
+    });
+    skillExtractor.start();
+  }
+
+  // Cost optimizer — per-role cost tracking and budget enforcement
+  const costOptimizer = costStore && "listCostEvents" in costStore
+    ? new CostOptimizer({
+        costStore: {
+          list: async (filter) => (costStore as DrizzleCostStore).listCostEvents(filter),
+          summary: async (filter) => (costStore as DrizzleCostStore).getSummary(filter),
+        },
+        eventBus: eventBus as unknown as import("./services/cost-optimizer.js").EventBusLike,
+      })
+    : undefined;
+
   // Mission engine — orchestrates multi-milestone missions
   let missionEngine: MissionEngine | undefined;
   if (missionStore && taskStore) {
@@ -421,6 +460,8 @@ export async function createDaemon(
     modelRouter,
     roleConfigService,
     skillRegistry,
+    skillExtractor,
+    costOptimizer,
     ptyManager,
     injectWebSocket,
 

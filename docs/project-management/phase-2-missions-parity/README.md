@@ -10,11 +10,11 @@ After thorough research of Factory.ai's Droid architecture, we identified that F
 
 | Epic | Name | Stories | Sprint Coverage | Status |
 |------|------|---------|-----------------|--------|
-| E01 | [Skill System](./epics/epic-01-skill-system/README.md) | 4 | SPR-01 | Planned |
-| E02 | [Orchestrator Intelligence](./epics/epic-02-orchestrator-intelligence/README.md) | 3 | SPR-01, SPR-02 | Planned |
-| E03 | [Milestone Validation](./epics/epic-03-milestone-validation/README.md) | 3 | SPR-02, SPR-03 | Planned |
-| E04 | [Mission Control UI](./epics/epic-04-mission-control-ui/README.md) | 3 | SPR-03 | Planned |
-| E05 | [Multi-Model Role Routing](./epics/epic-05-multi-model-routing/README.md) | 3 | SPR-01, SPR-02 | Planned |
+| E01 | [Skill System](./epics/epic-01-skill-system/README.md) | 4 | SPR-01 | Done |
+| E02 | [Orchestrator Intelligence](./epics/epic-02-orchestrator-intelligence/README.md) | 3 | SPR-01, SPR-02 | Done |
+| E03 | [Milestone Validation](./epics/epic-03-milestone-validation/README.md) | 3 | SPR-02, SPR-03 | Done |
+| E04 | [Mission Control UI](./epics/epic-04-mission-control-ui/README.md) | 3 | SPR-03 | Done |
+| E05 | [Multi-Model Role Routing](./epics/epic-05-multi-model-routing/README.md) | 3 | SPR-01, SPR-02 | Done |
 
 ## Dependency Graph
 

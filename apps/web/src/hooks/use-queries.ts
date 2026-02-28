@@ -203,6 +203,40 @@ export function useHealth() {
   });
 }
 
+/* ─── Missions ─────────────────────────────────────────── */
+
+export function useMissions(params?: { projectId?: string; status?: string }) {
+  return useQuery({
+    queryKey: ["missions", params?.projectId, params?.status],
+    queryFn: () => api.missions.list(params),
+  });
+}
+
+export function useMission(id: string) {
+  return useQuery({
+    queryKey: ["missions", id],
+    queryFn: () => api.missions.get(id),
+    enabled: !!id,
+    refetchInterval: 5_000,
+  });
+}
+
+export function useMissionMilestones(id: string) {
+  return useQuery({
+    queryKey: ["missions", id, "milestones"],
+    queryFn: () => api.missions.milestones(id),
+    enabled: !!id,
+  });
+}
+
+export function useMissionEvents(id: string, limit?: number) {
+  return useQuery({
+    queryKey: ["missions", id, "events", limit],
+    queryFn: () => api.missions.events(id, limit),
+    enabled: !!id,
+  });
+}
+
 /* ─── Plugins ──────────────────────────────────────────── */
 
 export function usePlugins() {

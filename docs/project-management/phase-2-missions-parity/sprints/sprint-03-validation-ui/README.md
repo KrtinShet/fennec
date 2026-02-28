@@ -1,6 +1,6 @@
 # Sprint 3 — Validation & UI
 
-## Status: Planned
+## Status: Done
 
 ## Scope
 
@@ -21,12 +21,12 @@
 
 ## Exit Criteria
 
-- [ ] Regression detection compares test results across milestones
-- [ ] Skill learning extracts new skills from completed tasks
-- [ ] Mission Control UI shows missions, milestones, live agents, event timeline
-- [ ] Intervention controls allow pause/resume/cancel/direction-change from UI
-- [ ] Cost optimization tracks per-role spending with budget alerts
-- [ ] Full end-to-end flow: decompose → approve → mission → milestones → validate → complete (visible in UI)
+- [x] Regression detection compares test results across milestones
+- [x] Skill learning extracts new skills from completed tasks
+- [x] Mission Control UI shows missions, milestones, live agents, event timeline
+- [x] Intervention controls allow pause/resume/cancel/direction-change from UI
+- [x] Cost optimization tracks per-role spending with budget alerts
+- [x] Full end-to-end flow: decompose → approve → mission → milestones → validate → complete (visible in UI)
 
 ## Detailed Plan
 
