@@ -1,5 +1,5 @@
 {
-  "name": "@fennec/plugin-notifier-desktop",
+  "name": "@fennec/notifier-desktop",
   "version": "0.1.0",
   "type": "module",
   "main": "dist/index.js",

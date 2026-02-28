@@ -45,6 +45,18 @@ importers:
 
   apps/daemon:
     dependencies:
+      '@fennec/agent-claude-code':
+        specifier: workspace:*
+        version: link:../../packages/plugins/agent-claude-code
+      '@fennec/agent-codex':
+        specifier: workspace:*
+        version: link:../../packages/plugins/agent-codex
+      '@fennec/agent-gemini':
+        specifier: workspace:*
+        version: link:../../packages/plugins/agent-gemini
+      '@fennec/agent-opencode':
+        specifier: workspace:*
+        version: link:../../packages/plugins/agent-opencode
       '@fennec/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -54,24 +66,33 @@ importers:
       '@fennec/knowledge':
         specifier: workspace:*
         version: link:../../packages/knowledge
-      '@fennec/plugin-agent-claude-code':
-        specifier: workspace:*
-        version: link:../../packages/plugins/agent-claude-code
-      '@fennec/plugin-notifier-desktop':
+      '@fennec/notifier-desktop':
         specifier: workspace:*
         version: link:../../packages/plugins/notifier-desktop
-      '@fennec/plugin-runtime-process':
+      '@fennec/runtime-docker':
+        specifier: workspace:*
+        version: link:../../packages/plugins/runtime-docker
+      '@fennec/runtime-process':
         specifier: workspace:*
         version: link:../../packages/plugins/runtime-process
-      '@fennec/plugin-scm-github':
+      '@fennec/runtime-ssh':
+        specifier: workspace:*
+        version: link:../../packages/plugins/runtime-ssh
+      '@fennec/scm-github':
         specifier: workspace:*
         version: link:../../packages/plugins/scm-github
-      '@fennec/plugin-workspace-worktree':
-        specifier: workspace:*
-        version: link:../../packages/plugins/workspace-worktree
       '@fennec/sdlc':
         specifier: workspace:*
         version: link:../../packages/sdlc
+      '@fennec/workspace-docker-volume':
+        specifier: workspace:*
+        version: link:../../packages/plugins/workspace-docker-volume
+      '@fennec/workspace-tmpdir-clone':
+        specifier: workspace:*
+        version: link:../../packages/plugins/workspace-tmpdir-clone
+      '@fennec/workspace-worktree':
+        specifier: workspace:*
+        version: link:../../packages/plugins/workspace-worktree
       '@hono/node-server':
         specifier: ^1.19.9
         version: 1.19.9(hono@4.12.3)
@@ -268,6 +289,54 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
 
+  packages/plugins/agent-codex:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/plugins/agent-gemini:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/plugins/agent-opencode:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
   packages/plugins/notifier-desktop:
     dependencies:
       '@fennec/core':
@@ -283,6 +352,22 @@ importers:
       '@types/node-notifier':
         specifier: ^8.0.5
         version: 8.0.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/plugins/runtime-docker:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -306,7 +391,55 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
 
+  packages/plugins/runtime-ssh:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
   packages/plugins/scm-github:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/plugins/workspace-docker-volume:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/plugins/workspace-tmpdir-clone:
     dependencies:
       '@fennec/core':
         specifier: workspace:*

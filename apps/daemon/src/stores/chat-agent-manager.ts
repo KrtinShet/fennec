@@ -9,8 +9,13 @@
 import { spawn as cpSpawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { parseLine, type ParsedMessage } from "@fennec/plugin-agent-claude-code";
+import { parseLine as defaultParseLine, type ParsedMessage } from "@fennec/agent-claude-code";
 import type { ActivityState, RuntimePlugin, RuntimeHandle, AgentPlugin as CoreAgentPlugin } from "@fennec/core";
+
+/** Duck-typed agent plugin that may expose its own parser */
+type AgentWithParser = CoreAgentPlugin & {
+  parseLine?: (line: string) => ParsedMessage | null;
+};
 import type { AgentRegistry } from "../executor/task-executor.js";
 import type { ChatStore, ChatThreadMode } from "../routes/chat.js";
 import { getDepthPrompt, type ComplexityLevel } from "../classifier.js";
@@ -80,6 +85,7 @@ export class ChatAgentManager {
   private sessions = new Map<string, ActiveSession>(); // threadId -> session
   private cliBin: string;
   private extraArgs: string[];
+  private parseLine: (line: string) => ParsedMessage | null;
 
   constructor(
     private chatStore: ChatStore,
@@ -90,6 +96,8 @@ export class ChatAgentManager {
   ) {
     this.cliBin = config?.cliBin ?? "claude";
     this.extraArgs = config?.extraArgs ?? [];
+    // Use agent plugin's parser if available, otherwise fall back to claude-code's
+    this.parseLine = (agentPlugin as AgentWithParser | undefined)?.parseLine ?? defaultParseLine;
   }
 
   /** Spawn an agent for a chat thread */
@@ -555,7 +563,7 @@ export class ChatAgentManager {
       const trimmed = line.trim();
       if (!trimmed) continue;
 
-      const parsed = parseLine(trimmed);
+      const parsed = this.parseLine(trimmed);
       if (!parsed) continue;
       this.emitParsedMessage(session, parsed);
     }

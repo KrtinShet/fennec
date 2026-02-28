@@ -355,43 +355,42 @@ if (isMain) {
     deps.db = createDatabase({ connectionString: config.databaseUrl });
   }
 
-  // Wire plugin loader + register available plugins
+  // Wire plugin loader + register available plugins (config-driven)
   const pluginLoader = new PluginLoader();
 
-  try {
-    const agentPlugin = await import("@fennec/plugin-agent-claude-code");
-    pluginLoader.register(agentPlugin.manifest, agentPlugin);
-    deps.agentPlugin = pluginLoader.get("agent");
-  } catch (err) {
-    console.warn("[fennec] agent plugin not loaded:", err instanceof Error ? err.message : String(err));
+  const agentImpl = process.env["FENNEC_AGENT"] ?? "claude-code";
+  const runtimeImpl = process.env["FENNEC_RUNTIME"] ?? "process";
+  const workspaceImpl = process.env["FENNEC_WORKSPACE"] ?? "worktree";
+
+  // Configurable slots: agent, runtime, workspace
+  for (const [slot, impl] of [
+    ["agent", agentImpl],
+    ["runtime", runtimeImpl],
+    ["workspace", workspaceImpl],
+  ] as const) {
+    const pkg = `@fennec/${slot}-${impl}`;
+    try {
+      const mod = await import(pkg);
+      pluginLoader.register(mod.manifest, mod);
+      if (slot === "agent") deps.agentPlugin = pluginLoader.get("agent");
+    } catch (err) {
+      console.warn(`[fennec] ${pkg} not loaded:`, err instanceof Error ? err.message : String(err));
+    }
   }
 
+  // Fixed slots: scm, notifier
   try {
-    const workspacePlugin = await import("@fennec/plugin-workspace-worktree");
-    pluginLoader.register(workspacePlugin.manifest, workspacePlugin);
-  } catch (err) {
-    console.warn("[fennec] workspace plugin not loaded:", err instanceof Error ? err.message : String(err));
-  }
-
-  try {
-    const scmPlugin = await import("@fennec/plugin-scm-github");
+    const scmPlugin = await import("@fennec/scm-github");
     pluginLoader.register(scmPlugin.manifest, scmPlugin);
   } catch (err) {
     console.warn("[fennec] scm plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   try {
-    const notifierPlugin = await import("@fennec/plugin-notifier-desktop");
+    const notifierPlugin = await import("@fennec/notifier-desktop");
     pluginLoader.register(notifierPlugin.manifest, notifierPlugin);
   } catch (err) {
     console.warn("[fennec] notifier plugin not loaded:", err instanceof Error ? err.message : String(err));
-  }
-
-  try {
-    const runtimePlugin = await import("@fennec/plugin-runtime-process");
-    pluginLoader.register(runtimePlugin.manifest, runtimePlugin);
-  } catch (err) {
-    console.warn("[fennec] runtime plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   if (pluginLoader.listPlugins().length > 0) {
