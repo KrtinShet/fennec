@@ -24,7 +24,7 @@ export function useProject(id: string) {
 
 export function useTasks(params?: { projectId?: string; status?: string }) {
   return useQuery({
-    queryKey: ["tasks", params],
+    queryKey: ["tasks", params?.projectId, params?.status],
     queryFn: () => api.tasks.list(params),
   });
 }
@@ -53,6 +53,23 @@ export function useTaskEdges(projectId: string) {
   });
 }
 
+/* ─── Task Groups ──────────────────────────────────────── */
+
+export function useTaskGroups(params?: { projectId?: string; status?: string }) {
+  return useQuery({
+    queryKey: ["task-groups", params?.projectId, params?.status],
+    queryFn: () => api.taskGroups.list(params),
+  });
+}
+
+export function useTaskGroup(id: string) {
+  return useQuery({
+    queryKey: ["task-groups", id],
+    queryFn: () => api.taskGroups.get(id),
+    enabled: !!id,
+  });
+}
+
 /* ─── Agents ────────────────────────────────────────────── */
 
 export function useAgents() {
@@ -67,7 +84,7 @@ export function useAgents() {
 
 export function useIdeas(params?: { projectId?: string; status?: string }) {
   return useQuery({
-    queryKey: ["ideas", params],
+    queryKey: ["ideas", params?.projectId, params?.status],
     queryFn: () => api.ideas.list(params),
   });
 }
@@ -76,7 +93,7 @@ export function useIdeas(params?: { projectId?: string; status?: string }) {
 
 export function useProposals(params?: { projectId?: string; ideaId?: string; status?: string }) {
   return useQuery({
-    queryKey: ["proposals", params],
+    queryKey: ["proposals", params?.projectId, params?.ideaId, params?.status],
     queryFn: () => api.proposals.list(params),
   });
 }
@@ -129,7 +146,7 @@ export function useKnowledgeSearch(query: string, projectId?: string, limit?: nu
 
 export function useEvents(params?: { projectId?: string; type?: string; limit?: number }) {
   return useQuery({
-    queryKey: ["events", params],
+    queryKey: ["events", params?.projectId, params?.type, params?.limit],
     queryFn: () => api.events.list(params),
   });
 }

@@ -33,39 +33,6 @@ export default function CostsPage() {
           <EmptyState title="No cost data available" />
         )}
 
-        {/* Per-project breakdown */}
-        {summary?.byProject && summary.byProject.length > 0 && (
-          <section>
-            <SectionHeader title="By Project" count={summary.byProject.length} />
-            <Card className="mt-3 overflow-hidden">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-charcoal-50/20">
-                    <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-cream-500">
-                      Project
-                    </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
-                      Cost
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-charcoal-50/10">
-                  {summary.byProject.map((row) => (
-                    <tr key={row.projectId} className="hover:bg-charcoal-50/10 transition-colors">
-                      <td className="px-4 py-2.5 text-sm text-cream-200">
-                        {row.projectName ?? row.projectId.slice(0, 8)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-sm text-fennec-red-400 tabular-nums">
-                        {formatUsd(row.totalCost)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          </section>
-        )}
-
         {/* Per-task breakdown */}
         <section>
           <SectionHeader title="By Task" count={breakdown?.length ?? 0} />
@@ -83,17 +50,11 @@ export default function CostsPage() {
                     <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-cream-500">
                       Task
                     </th>
-                    <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-cream-500">
-                      Project
+                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
+                      Total Cost
                     </th>
                     <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
-                      Input
-                    </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
-                      Output
-                    </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
-                      Cost
+                      Events
                     </th>
                   </tr>
                 </thead>
@@ -107,17 +68,11 @@ export default function CostsPage() {
                       <td className="px-4 py-2.5 text-sm text-cream-200 truncate max-w-[200px]">
                         {row.taskTitle ?? row.taskId.slice(0, 8)}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-cream-500">
-                        {row.projectName ?? row.projectId?.slice(0, 8) ?? "—"}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs text-cream-400 tabular-nums">
-                        {formatTokens(row.inputTokens)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs text-cream-400 tabular-nums">
-                        {formatTokens(row.outputTokens)}
-                      </td>
                       <td className="px-4 py-2.5 text-right font-mono text-sm text-fennec-red-400 tabular-nums">
-                        {formatUsd(row.cost)}
+                        {formatUsd(row.totalCost)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs text-cream-400 tabular-nums">
+                        {row.eventCount}
                       </td>
                     </tr>
                   ))}

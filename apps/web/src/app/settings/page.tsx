@@ -217,7 +217,7 @@ export default function SettingsPage() {
                 <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
                   Tools
                 </span>
-                <span className="text-sm text-cream-200">27 registered</span>
+                <span className="text-sm text-cream-200">5 tools (code-mode)</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
@@ -252,7 +252,7 @@ export default function SettingsPage() {
                 <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
                   Tables
                 </span>
-                <span className="text-sm text-cream-200">18</span>
+                <span className="text-sm text-cream-200">19</span>
               </div>
             </div>
           </Card>
@@ -262,7 +262,7 @@ export default function SettingsPage() {
         <section>
           <Card className="p-5 text-center">
             <p className="text-[11px] text-cream-500/40">
-              fennec v0.1.0
+              fennec v3.0.0
             </p>
           </Card>
         </section>

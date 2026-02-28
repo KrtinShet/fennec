@@ -34,8 +34,9 @@ export function SystemPulse({ agents, costSummary, tasks, projects, onAgentClick
   const weekCount = doneTasks.filter((t) => isThisWeek(t.updatedAt)).length;
 
   let burnRate = "---";
-  if (costSummary && costSummary.totalCost > 0 && costSummary.eventCount > 0) {
-    const perEvent = costSummary.totalCost / costSummary.eventCount;
+  const totalCost = costSummary ? Number(costSummary.totalCost) : 0;
+  if (costSummary && totalCost > 0 && costSummary.eventCount > 0) {
+    const perEvent = totalCost / costSummary.eventCount;
     burnRate = `${formatUsd(perEvent)}/call`;
   }
 
