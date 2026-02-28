@@ -23,7 +23,7 @@ export interface EventMap {
   "task.created": { taskId: string; projectId: string };
   "task.assigned": { taskId: string; agentSessionId: string };
   "task.status_changed": { taskId: string; from: string; to: string };
-  "task.executing": { taskId: string; stage: string };
+  "task.executing": { taskId: string; stage: string; attempt?: number };
   "task.completed": ExecutionResultPayload;
   "task.failed": ExecutionResultPayload;
   "task.retrying": { taskId: string; attempt: number; previousError: string };

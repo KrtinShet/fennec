@@ -32,6 +32,7 @@ import {
   pluginRoutes,
   createMissionRoutes,
   skillRoutes,
+  observabilityRoutes,
   setupEventStreaming,
   createClientTracker,
   createTerminalHandler,
@@ -59,7 +60,7 @@ import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
 import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -110,6 +111,7 @@ export async function createDaemon(
   const agentSessionStore = db ? new DrizzleAgentSessionStore(db) : undefined;
   const missionStore = db ? new DrizzleMissionStore(db) : undefined;
   const skillStore = db ? new DrizzleSkillStore(db) : undefined;
+  const observabilityStore = db ? new DrizzleObservabilityStore(db) : undefined;
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // Skill system — scanner + registry
@@ -328,6 +330,17 @@ export async function createDaemon(
     });
   }
 
+  // Observability service — records stage timings from EventBus events
+  if (observabilityStore) {
+    try {
+      const { ObservabilityService } = await import("./services/observability.js");
+      const observabilitySvc = new ObservabilityService({ eventBus, store: observabilityStore });
+      void observabilitySvc.start();
+    } catch {
+      // ObservabilityService not yet available — skip gracefully
+    }
+  }
+
   // PR Monitor — polls GitHub for CI failures and review changes
   let prMonitor: PRMonitor | undefined;
   if (scmPluginInstance) {
@@ -380,6 +393,7 @@ export async function createDaemon(
   if (deps?.pluginLoader) app.route("", pluginRoutes(deps.pluginLoader));
   if (skillStore && skillRegistry) app.route("", skillRoutes({ skillStore, skillRegistry }));
   if (missionStore && missionEngine) app.route("", createMissionRoutes({ missionStore, missionEngine }));
+  if (observabilityStore) app.route("", observabilityRoutes(observabilityStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediationConfig: Partial<RemediationConfig> = {

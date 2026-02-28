@@ -74,6 +74,8 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
     if ("agentPlugin" in data) values["agentPlugin"] = data["agentPlugin"];
     if ("runtimePlugin" in data) values["runtimePlugin"] = data["runtimePlugin"];
     if ("workspacePlugin" in data) values["workspacePlugin"] = data["workspacePlugin"];
+    if ("startedAt" in data) values["startedAt"] = data["startedAt"];
+    if ("completedAt" in data) values["completedAt"] = data["completedAt"];
 
     const rows = await this.db
       .update(tasks)

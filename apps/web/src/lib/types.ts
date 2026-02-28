@@ -451,3 +451,83 @@ export interface MissionWithDetails extends Mission {
   milestones: MissionMilestone[];
   events: MissionEvent[];
 }
+
+/* ─── Observability ────────────────────────────────────── */
+
+export interface DashboardMetrics {
+  tasksByStatus: Record<string, number>;
+  tasksByPriority: Record<string, number>;
+  totalTasks: number;
+  completionRate: number;
+  avgCycleTimeMs: number | null;
+  medianCycleTimeMs: number | null;
+  activeAgentCount: number;
+  totalSessionsToday: number;
+  avgSessionDurationMs: number | null;
+  totalCostToday: string;
+  totalCostThisWeek: string;
+  pendingTaskCount: number;
+  blockedTaskCount: number;
+  tasksCompletedLast7Days: number;
+  tasksCreatedLast7Days: number;
+}
+
+export interface AgentWorkloadEntry {
+  agentPlugin: string;
+  activeSessions: number;
+  totalSessionsToday: number;
+  avgDurationMs: number | null;
+  totalCost: string;
+  currentTasks: Array<{
+    taskId: string;
+    taskTitle: string;
+    stage: string;
+    startedAt: string;
+    durationSoFar: number;
+  }>;
+}
+
+export interface TaskTimelineResult {
+  taskId: string;
+  taskTitle: string;
+  status: string;
+  totalDurationMs: number;
+  attempt: number;
+  stages: Array<{
+    stage: string;
+    enteredAt: string;
+    exitedAt: string | null;
+    durationMs: number | null;
+  }>;
+}
+
+export interface CycleTimeStats {
+  buckets: Array<{ label: string; count: number }>;
+  p50Ms: number | null;
+  p75Ms: number | null;
+  p90Ms: number | null;
+  p95Ms: number | null;
+  dailyAvg: Array<{ date: string; avgCycleTimeMs: number; taskCount: number }>;
+}
+
+export interface VelocityTrendPoint {
+  date: string;
+  created: number;
+  completed: number;
+  failed: number;
+}
+
+export interface CostTimeseriesPoint {
+  timestamp: string;
+  cost: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface DelegationEvent {
+  id: number;
+  type: string;
+  taskId: string;
+  payload: Record<string, unknown>;
+  timestamp: string;
+}

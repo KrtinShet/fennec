@@ -3,6 +3,7 @@ import type {
   AgentMessage,
   AgentSession,
   AgentStatus,
+  AgentWorkloadEntry,
   ChatMessage,
   ChatMessageRole,
   ChatThread,
@@ -11,9 +12,13 @@ import type {
   ComplexityLevel,
   CostBreakdownItem,
   CostSummary,
+  CostTimeseriesPoint,
+  CycleTimeStats,
+  DashboardMetrics,
   Decision,
   DecompositionPlan,
   DecompositionStrategy,
+  DelegationEvent,
   Diagram,
   ElaborationData,
   EventRecord,
@@ -31,6 +36,8 @@ import type {
   Proposal,
   Task,
   TaskGroup,
+  TaskTimelineResult,
+  VelocityTrendPoint,
   WorkflowInstance,
 } from "./types";
 
@@ -345,6 +352,25 @@ export const api = {
     cancel: (id: string) => request<Mission>(`/missions/${id}`, { method: "DELETE" }),
     milestones: (id: string) => request<MissionMilestone[]>(`/missions/${id}/milestones`),
     events: (id: string, limit?: number) => request<MissionEvent[]>(`/missions/${id}/events${qs({ limit })}`),
+  },
+
+  /* ─── Observability ────────────────────────────────── */
+
+  observability: {
+    dashboard: (projectId?: string) =>
+      request<DashboardMetrics>(`/observability/dashboard${qs({ projectId })}`),
+    agentWorkload: () =>
+      request<AgentWorkloadEntry[]>("/observability/agents/workload"),
+    taskTimeline: (taskId: string) =>
+      request<TaskTimelineResult>(`/observability/tasks/${taskId}/timeline`),
+    cycleTime: (projectId?: string, days?: number) =>
+      request<CycleTimeStats>(`/observability/cycle-time${qs({ projectId, days })}`),
+    velocity: (projectId?: string, days?: number) =>
+      request<VelocityTrendPoint[]>(`/observability/velocity${qs({ projectId, days })}`),
+    delegations: (projectId?: string, limit?: number) =>
+      request<DelegationEvent[]>(`/observability/delegations${qs({ projectId, limit })}`),
+    costTimeseries: (projectId?: string, period?: string, days?: number) =>
+      request<CostTimeseriesPoint[]>(`/costs/timeseries${qs({ projectId, period, days })}`),
   },
 
   /* ─── Plugins ──────────────────────────────────────── */

@@ -17,6 +17,13 @@ export interface CostSummary {
   eventCount: number;
 }
 
+export interface CostTimeseriesPoint {
+  timestamp: string;
+  cost: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface CostStoreRoutes {
   listCostEvents(filter?: {
     sessionId?: string;
@@ -29,6 +36,7 @@ export interface CostStoreRoutes {
   ): Promise<
     Array<{ taskId: string; taskTitle: string; totalCost: string; eventCount: number }>
   >;
+  getCostTimeseries?(projectId?: string, period?: string, days?: number): Promise<CostTimeseriesPoint[]>;
 }
 
 export function costRoutes(store: CostStoreRoutes): Hono {
@@ -55,6 +63,16 @@ export function costRoutes(store: CostStoreRoutes): Hono {
     const projectId = c.req.query("projectId");
     const breakdown = await store.getTaskBreakdown(projectId);
     return c.json(breakdown);
+  });
+
+  // Cost timeseries (optionally filtered by project, period, and days)
+  app.get("/api/costs/timeseries", async (c) => {
+    if (!store.getCostTimeseries) return c.json({ error: "Not implemented" }, 501);
+    const projectId = c.req.query("projectId");
+    const period = c.req.query("period") ?? "day";
+    const days = parseInt(c.req.query("days") ?? "30", 10);
+    const data = await store.getCostTimeseries(projectId, period, days);
+    return c.json(data);
   });
 
   return app;

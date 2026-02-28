@@ -23,6 +23,10 @@ const CreateTaskPanel = dynamic(() => import("./create-task-panel").then(m => ({
   loading: () => <PanelSkeleton />,
 });
 
+const TaskTimelinePanel = dynamic(() => import("./task-timeline-panel").then(m => ({ default: m.TaskTimelinePanel })), {
+  loading: () => <PanelSkeleton />,
+});
+
 function PanelSkeleton() {
   return (
     <div className="flex flex-col gap-3 p-5 animate-fade-in">
@@ -51,6 +55,8 @@ export function PanelRouter({ type, props }: PanelRouterProps) {
       return <IdeaWizardPanel {...props} />;
     case "create-task":
       return <CreateTaskPanel {...props} />;
+    case "task-timeline":
+      return <TaskTimelinePanel {...props} />;
     case "none":
       return null;
     default:

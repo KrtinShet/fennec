@@ -16,3 +16,4 @@ export { ChatAgentManager, type ChatAgentManagerConfig, type ChatSSEEvent } from
 export { DrizzleAgentSessionStore, type AgentSessionRow, type AgentMessageRow } from "./agent-session-store.js";
 export { DrizzleMissionStore } from "./mission-store.js";
 export { DrizzleSkillStore } from "./skill-store.js";
+export { DrizzleObservabilityStore, type ObservabilityStoreInterface, type DashboardMetrics, type AgentWorkloadEntry, type TaskTimelineResult, type CycleTimeStats, type VelocityTrendPoint, type CostTimeseriesPoint, type DelegationEvent } from "./observability-store.js";

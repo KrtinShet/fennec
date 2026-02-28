@@ -19,15 +19,18 @@ export function useRealtimeSync() {
     (event: DaemonEvent) => {
       const { event: name, data } = event;
 
-      // Task events → invalidate tasks + workflows
+      // Task events → invalidate tasks + workflows + observability
       if (name.startsWith("task.")) {
         void queryClient.invalidateQueries({ queryKey: ["tasks"] });
         void queryClient.invalidateQueries({ queryKey: ["workflows"] });
+        void queryClient.invalidateQueries({ queryKey: ["observability", "dashboard"] });
       }
 
-      // Agent events → invalidate agents
+      // Agent events → invalidate agents + observability
       if (name.startsWith("agent.")) {
         void queryClient.invalidateQueries({ queryKey: ["agents"] });
+        void queryClient.invalidateQueries({ queryKey: ["observability", "agentWorkload"] });
+        void queryClient.invalidateQueries({ queryKey: ["observability", "dashboard"] });
       }
 
       // CI/PR events → invalidate events feed

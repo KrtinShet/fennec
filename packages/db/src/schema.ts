@@ -157,6 +157,8 @@ export const tasks = pgTable(
     workspacePlugin: text("workspace_plugin"),
     source: taskSourceEnum("source").default("original"),
     missionId: uuid("mission_id"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -721,5 +723,26 @@ export const workflowInstances = pgTable(
   (t) => [
     index("workflow_instances_task_id_idx").on(t.taskId),
     index("workflow_instances_status_idx").on(t.status),
+  ],
+);
+
+// --- Observability Tables ---
+
+export const executionStageTimings = pgTable(
+  "execution_stage_timings",
+  {
+    id: serial("id").primaryKey(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    attempt: integer("attempt").notNull().default(1),
+    stage: text("stage").notNull(),
+    enteredAt: timestamp("entered_at", { withTimezone: true }).notNull(),
+    exitedAt: timestamp("exited_at", { withTimezone: true }),
+    durationMs: integer("duration_ms"),
+  },
+  (t) => [
+    index("exec_stage_timings_task_id_idx").on(t.taskId),
+    index("exec_stage_timings_stage_idx").on(t.stage),
   ],
 );

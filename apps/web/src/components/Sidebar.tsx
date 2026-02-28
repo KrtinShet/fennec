@@ -20,6 +20,7 @@ const GLOBAL_NAV: NavItem[] = [
   { id: "chat", label: "Chat", href: "/chat", icon: "chat" },
   { id: "terminal", label: "Terminal", href: "/terminal", icon: "terminal" },
   { id: "costs", label: "Costs", href: "/costs", icon: "dollar" },
+  { id: "observability", label: "Observability", href: "/observability", icon: "chart" },
   { id: "settings", label: "Settings", href: "/settings", icon: "gear" },
 ];
 
@@ -65,6 +66,14 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
           <polyline points="4 17 10 11 4 5" />
           <line x1="12" y1="19" x2="20" y2="19" />
+        </svg>
+      );
+    case "chart":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
         </svg>
       );
     case "back":

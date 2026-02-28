@@ -234,7 +234,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       status.stage = stage;
       status.emitter?.emit("stage", stage);
     }
-    void eventBus.emit("task.executing", { taskId, stage });
+    void eventBus.emit("task.executing", { taskId, stage, attempt: status?.attempt });
   }
 
   async function gitInWorktree(
@@ -778,8 +778,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         const contextProject = { ...project, config: project.config ?? {} };
         const agentContext = await contextBuilder.build(task, contextProject);
 
-        // Update task status to in_progress
-        await taskStore.updateTask(taskId, { status: "in_progress" });
+        // Update task status to in_progress with startedAt timestamp
+        await taskStore.updateTask(taskId, { status: "in_progress", startedAt: new Date() });
 
         // 5. Run agent with retry loop
         let parsed: ParsedOutput | undefined;
@@ -870,6 +870,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
           await taskStore.updateTask(taskId, {
             status: "failed",
+            completedAt: new Date(),
             errorDetails: error,
           }).catch(() => {});
 
@@ -930,8 +931,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           duration,
         };
 
-        // Update task status
-        await taskStore.updateTask(taskId, { status: "done" });
+        // Update task status with completedAt timestamp
+        await taskStore.updateTask(taskId, { status: "done", completedAt: new Date() });
         setStage(taskId, "completed");
 
         if (status.handle) agentRegistry?.unregister(status.handle.sessionId);
@@ -973,9 +974,9 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         emitter.emit("fail", result);
         emitter.removeAllListeners();
 
-        // Try to update task status
+        // Try to update task status with completedAt
         try {
-          await taskStore.updateTask(taskId, { status: "failed", errorDetails: error });
+          await taskStore.updateTask(taskId, { status: "failed", completedAt: new Date(), errorDetails: error });
         } catch {
           // Best-effort status update
         }
@@ -1080,7 +1081,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             const contextProject = { ...project, config: project.config ?? {} };
             const taskInput = task as TaskInput;
             const agentContext = await contextBuilder.build(taskInput, contextProject);
-            await taskStore.updateTask(task.id, { status: "in_progress" });
+            await taskStore.updateTask(task.id, { status: "in_progress", startedAt: new Date() });
 
             // Run agent in shared worktree
             setStage(task.id, "spawning_agent");
@@ -1145,7 +1146,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
               duration,
             };
 
-            await taskStore.updateTask(task.id, { status: "done" });
+            await taskStore.updateTask(task.id, { status: "done", completedAt: new Date() });
             setStage(task.id, "completed");
 
             if (taskStatus.handle) agentRegistry?.unregister(taskStatus.handle.sessionId);
@@ -1169,7 +1170,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             void eventBus.emit("task.failed", result);
             emitter.emit("fail", result);
             emitter.removeAllListeners();
-            await taskStore.updateTask(task.id, { status: "failed" }).catch(() => {});
+            await taskStore.updateTask(task.id, { status: "failed", completedAt: new Date() }).catch(() => {});
 
             if (taskStatus.handle) {
               agentRegistry?.unregister(taskStatus.handle.sessionId);

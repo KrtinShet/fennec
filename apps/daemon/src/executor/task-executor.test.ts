@@ -301,7 +301,7 @@ describe("TaskExecutor", () => {
         // Expected
       }
 
-      expect(deps.taskStore.updateTask).toHaveBeenCalledWith("task-001", { status: "in_progress" });
+      expect(deps.taskStore.updateTask).toHaveBeenCalledWith("task-001", expect.objectContaining({ status: "in_progress" }));
     });
 
     it("cleans up workspace on failure", async () => {
@@ -638,10 +638,10 @@ describe("TaskExecutor", () => {
       expect(result.status).toBe("failed");
 
       // Task should be updated to failed status with error details
-      expect(deps.taskStore.updateTask).toHaveBeenCalledWith("task-001", {
+      expect(deps.taskStore.updateTask).toHaveBeenCalledWith("task-001", expect.objectContaining({
         status: "failed",
         errorDetails: expect.stringContaining("stuck"),
-      });
+      }));
     });
 
     it("emits task.failed event after exhausting retries", async () => {

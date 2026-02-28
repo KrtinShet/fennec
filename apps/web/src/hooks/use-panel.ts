@@ -8,7 +8,8 @@ export type PanelType =
   | "task-detail"
   | "agent-theater"
   | "idea-wizard"
-  | "create-task";
+  | "create-task"
+  | "task-timeline";
 
 export interface PanelState {
   type: PanelType;
