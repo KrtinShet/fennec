@@ -30,6 +30,23 @@ Examples:
   ]);
   return { tasks, decisions };
 
+  // Execute a task via agent pipeline
+  return await fennec.tasks.execute("task-id");
+
+  // AI-powered idea elaboration + synthesis
+  const { round, summary } = await fennec.ideas.elaborateAI("idea-id");
+  const { proposal } = await fennec.ideas.synthesize("idea-id");
+  return { round, summary, proposal };
+
+  // Mission orchestration
+  return await fennec.missions.list({ projectId: "abc" });
+
+  // Execute all tasks in a group
+  return await fennec.taskGroups.execute("group-id");
+
+  // Skill management
+  return await fennec.skills.list({ projectId: "abc" });
+
 Available API:
 ${FENNEC_API_TYPES}`,
   inputSchema: {

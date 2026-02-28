@@ -29,6 +29,15 @@ interface CostBreakdown { taskId: string; tokens: number; cost: number; [k: stri
 interface PlannedTask { id: string; title: string; description: string; priority: Priority; acceptanceCriteria: string; fileScope: string[]; dependsOn: string[]; parallelGroup: number; }
 interface DecompositionPlan { projectId: string; intent: string; strategy: string; tasks: PlannedTask[]; rationale: string; estimatedComplexity: string; warnings: string[]; }
 interface MaterializationResult { groupId: string; tasks: { id: string; title: string; localId: string }[]; dependenciesCreated: number; decisionId: string; }
+type MissionStatus = "planning" | "approved" | "executing" | "paused" | "validating" | "completed" | "failed";
+type MilestoneStatus = "pending" | "executing" | "validating" | "passed" | "failed";
+type SkillScope = "workflow" | "expertise" | "hybrid";
+interface MissionProgress { totalTasks: number; completedTasks: number; failedTasks: number; currentMilestone: number; originalTasks: number; followUpTasks: number; }
+interface Mission { id: string; projectId: string; title: string; intent: string; strategy: string; status: MissionStatus; groupId?: string; config?: { maxConcurrency?: number; milestoneInterval?: number; budgetLimit?: number }; progress: MissionProgress; startedAt?: string; completedAt?: string; createdAt: string; updatedAt: string; [k: string]: unknown; }
+interface MissionMilestone { id: string; missionId: string; index: number; title: string; status: MilestoneStatus; taskIds: string[]; validationResult?: { passed: boolean; buildOutput?: string; testOutput?: string; errors?: string[]; warnings?: string[] }; startedAt?: string; completedAt?: string; createdAt: string; }
+interface MissionEvent { id: string; missionId: string; type: string; payload: Record<string, unknown>; createdAt: string; }
+interface Skill { id: string; projectId?: string; name: string; description?: string; tags?: string[]; content: string; scope: SkillScope; autoInvocable: boolean; userInvocable: boolean; version?: string; source?: string; effectiveness?: number; createdAt: string; updatedAt: string; [k: string]: unknown; }
+interface ExecutionResult { taskId: string; status: string; sessionId?: string; startedAt?: string; streamUrl?: string; }
 
 // ── API ────────────────────────────────────────────────
 declare const fennec: {
@@ -52,13 +61,31 @@ declare const fennec: {
     create(data: { projectId: string; title: string; description?: string; priority?: Priority; groupId?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<Task>;
     update(id: string, data: { status?: TaskStatus; description?: string; priority?: Priority; acceptanceCriteria?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<Task>;
     getDependencies(id: string): Promise<{ dependsOn: Task[]; dependedBy: Task[] }>;
+    /** Trigger task execution via agent pipeline. Returns immediately (202). */
+    execute(id: string): Promise<ExecutionResult>;
+    /** Cancel a running task execution */
+    cancelExecution(id: string): Promise<{ ok: boolean }>;
+    /** Get current execution status */
+    getExecutionStatus(id: string): Promise<ExecutionResult>;
+    /** Create a dependency: taskId depends on dependsOnTaskId */
+    createDependency(id: string, dependsOnTaskId: string): Promise<{ id: number; taskId: string; dependsOnTaskId: string }>;
+    /** Remove a dependency by its ID */
+    removeDependency(taskId: string, depId: number): Promise<{ deleted: boolean }>;
   };
   ideas: {
     list(filter?: { projectId?: string; status?: IdeaStatus }): Promise<Idea[]>;
     get(id: string): Promise<Idea>;
     create(data: { projectId: string; title: string; content?: string }): Promise<Idea>;
+    update(id: string, data: { title?: string; content?: string; status?: IdeaStatus }): Promise<Idea>;
+    delete(id: string): Promise<{ ok: boolean }>;
     startElaboration(ideaId: string, data: { depth: Depth; questions: Question[] }): Promise<unknown>;
     answerElaboration(ideaId: string, roundId: string, answers: Answer[]): Promise<unknown>;
+    /** AI-powered elaboration — generates questions and answers automatically */
+    elaborateAI(ideaId: string): Promise<{ round: unknown; summary: string }>;
+    /** Synthesize elaboration answers into a proposal */
+    synthesize(ideaId: string): Promise<{ proposal: Proposal }>;
+    /** Get all elaboration rounds for an idea */
+    getElaboration(ideaId: string): Promise<unknown>;
   };
   proposals: {
     create(data: { projectId: string; title: string; description?: string; ideaId?: string }): Promise<Proposal>;
@@ -84,8 +111,14 @@ declare const fennec: {
   };
   taskGroups: {
     list(filter?: { projectId?: string; status?: GroupStatus }): Promise<TaskGroup[]>;
+    get(id: string): Promise<TaskGroup>;
     create(data: { projectId: string; title: string; description?: string }): Promise<TaskGroup>;
+    update(id: string, data: { title?: string; description?: string; status?: GroupStatus }): Promise<TaskGroup>;
     addTask(groupId: string, taskId: string): Promise<TaskGroup>;
+    removeTask(groupId: string, taskId: string): Promise<{ deleted: boolean }>;
+    /** Execute all tasks in a group sequentially. Returns immediately (202). */
+    execute(id: string): Promise<{ groupId: string; status: string; statusUrl: string }>;
+    delete(id: string): Promise<{ deleted: boolean }>;
   };
   diagrams: {
     list(projectId?: string): Promise<Diagram[]>;
@@ -102,6 +135,32 @@ declare const fennec: {
   plugins: {
     /** List all registered plugins grouped by slot */
     list(): Promise<Record<string, { name: string; version: string; isDefault: boolean }[]>>;
+  };
+  missions: {
+    list(filter?: { projectId?: string; status?: MissionStatus }): Promise<Mission[]>;
+    /** Get mission with milestones and events */
+    get(id: string): Promise<{ mission: Mission; milestones: MissionMilestone[]; events: MissionEvent[] }>;
+    /** Start mission execution */
+    start(id: string): Promise<Mission>;
+    /** Pause a running mission */
+    pause(id: string): Promise<Mission>;
+    /** Resume a paused mission */
+    resume(id: string): Promise<Mission>;
+    /** Cancel a mission */
+    cancel(id: string): Promise<Mission>;
+    listMilestones(missionId: string): Promise<MissionMilestone[]>;
+    listEvents(missionId: string, limit?: number): Promise<MissionEvent[]>;
+  };
+  skills: {
+    list(filter?: { projectId?: string; tags?: string; scope?: SkillScope }): Promise<Skill[]>;
+    get(id: string): Promise<Skill>;
+    create(data: { projectId?: string; name: string; description?: string; tags?: string[]; content: string; scope?: SkillScope; autoInvocable?: boolean; userInvocable?: boolean }): Promise<Skill>;
+    update(id: string, data: { name?: string; description?: string; tags?: string[]; content?: string; scope?: SkillScope; autoInvocable?: boolean; userInvocable?: boolean }): Promise<Skill>;
+    delete(id: string): Promise<{ ok: boolean }>;
+    /** Match skills relevant to a task description */
+    match(description: string): Promise<Skill[]>;
+    /** Sync skills from filesystem into DB */
+    sync(projectId: string, projectPath: string): Promise<{ synced: number }>;
   };
 };
 `;

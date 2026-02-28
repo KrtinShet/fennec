@@ -73,6 +73,27 @@ const routes: Record<string, Record<string, RouteConfig>> = {
       method: "GET",
       path: (id: unknown) => `/api/tasks/${id}/dependencies`,
     },
+    execute: {
+      method: "POST",
+      path: (id: unknown) => `/api/tasks/${id}/execute`,
+    },
+    cancelExecution: {
+      method: "DELETE",
+      path: (id: unknown) => `/api/tasks/${id}/execute`,
+    },
+    getExecutionStatus: {
+      method: "GET",
+      path: (id: unknown) => `/api/tasks/${id}/execute/status`,
+    },
+    createDependency: {
+      method: "POST",
+      path: (id: unknown) => `/api/tasks/${id}/dependencies`,
+      body: (_id: unknown, dependsOnTaskId: unknown) => ({ dependsOnTaskId }),
+    },
+    removeDependency: {
+      method: "DELETE",
+      path: (taskId: unknown, depId: unknown) => `/api/tasks/${taskId}/dependencies/${depId}`,
+    },
   },
 
   ideas: {
@@ -93,6 +114,12 @@ const routes: Record<string, Record<string, RouteConfig>> = {
       path: () => "/api/ideas",
       body: (data: unknown) => data,
     },
+    update: {
+      method: "PATCH",
+      path: (id: unknown) => `/api/ideas/${id}`,
+      body: (_id: unknown, data: unknown) => data,
+    },
+    delete: { method: "DELETE", path: (id: unknown) => `/api/ideas/${id}` },
     startElaboration: {
       method: "POST",
       path: (ideaId: unknown) => `/api/ideas/${ideaId}/elaborate`,
@@ -103,6 +130,18 @@ const routes: Record<string, Record<string, RouteConfig>> = {
       path: (ideaId: unknown, roundId: unknown) =>
         `/api/ideas/${ideaId}/elaboration/${roundId}/answer`,
       body: (_ideaId: unknown, _roundId: unknown, answers: unknown) => ({ answers }),
+    },
+    elaborateAI: {
+      method: "POST",
+      path: (ideaId: unknown) => `/api/ideas/${ideaId}/elaborate-ai`,
+    },
+    synthesize: {
+      method: "POST",
+      path: (ideaId: unknown) => `/api/ideas/${ideaId}/synthesize`,
+    },
+    getElaboration: {
+      method: "GET",
+      path: (ideaId: unknown) => `/api/ideas/${ideaId}/elaboration`,
     },
   },
 
@@ -206,16 +245,31 @@ const routes: Record<string, Record<string, RouteConfig>> = {
         };
       },
     },
+    get: { method: "GET", path: (id: unknown) => `/api/task-groups/${id}` },
     create: {
       method: "POST",
       path: () => "/api/task-groups",
       body: (data: unknown) => data,
+    },
+    update: {
+      method: "PATCH",
+      path: (id: unknown) => `/api/task-groups/${id}`,
+      body: (_id: unknown, data: unknown) => data,
     },
     addTask: {
       method: "POST",
       path: (groupId: unknown) => `/api/task-groups/${groupId}/tasks`,
       body: (_groupId: unknown, taskId: unknown) => ({ taskId }),
     },
+    removeTask: {
+      method: "DELETE",
+      path: (groupId: unknown, taskId: unknown) => `/api/task-groups/${groupId}/tasks/${taskId}`,
+    },
+    execute: {
+      method: "POST",
+      path: (id: unknown) => `/api/task-groups/${id}/execute`,
+    },
+    delete: { method: "DELETE", path: (id: unknown) => `/api/task-groups/${id}` },
   },
 
   diagrams: {
@@ -266,6 +320,72 @@ const routes: Record<string, Record<string, RouteConfig>> = {
 
   plugins: {
     list: { method: "GET", path: () => "/api/plugins" },
+  },
+
+  missions: {
+    list: {
+      method: "GET",
+      path: () => "/api/missions",
+      query: (filter: unknown) => {
+        const f = (filter ?? {}) as Record<string, unknown>;
+        return {
+          projectId: f["projectId"] as string | undefined,
+          status: f["status"] as string | undefined,
+        };
+      },
+    },
+    get: { method: "GET", path: (id: unknown) => `/api/missions/${id}` },
+    start: { method: "POST", path: (id: unknown) => `/api/missions/${id}/start` },
+    pause: { method: "POST", path: (id: unknown) => `/api/missions/${id}/pause` },
+    resume: { method: "POST", path: (id: unknown) => `/api/missions/${id}/resume` },
+    cancel: { method: "DELETE", path: (id: unknown) => `/api/missions/${id}` },
+    listMilestones: {
+      method: "GET",
+      path: (missionId: unknown) => `/api/missions/${missionId}/milestones`,
+    },
+    listEvents: {
+      method: "GET",
+      path: (missionId: unknown) => `/api/missions/${missionId}/events`,
+      query: (_missionId: unknown, limit: unknown) =>
+        ({ limit: limit !== undefined ? String(limit) : undefined }),
+    },
+  },
+
+  skills: {
+    list: {
+      method: "GET",
+      path: () => "/api/skills",
+      query: (filter: unknown) => {
+        const f = (filter ?? {}) as Record<string, unknown>;
+        return {
+          projectId: f["projectId"] as string | undefined,
+          tags: f["tags"] as string | undefined,
+          scope: f["scope"] as string | undefined,
+        };
+      },
+    },
+    get: { method: "GET", path: (id: unknown) => `/api/skills/${id}` },
+    create: {
+      method: "POST",
+      path: () => "/api/skills",
+      body: (data: unknown) => data,
+    },
+    update: {
+      method: "PATCH",
+      path: (id: unknown) => `/api/skills/${id}`,
+      body: (_id: unknown, data: unknown) => data,
+    },
+    delete: { method: "DELETE", path: (id: unknown) => `/api/skills/${id}` },
+    match: {
+      method: "POST",
+      path: () => "/api/skills/match",
+      body: (description: unknown) => ({ description }),
+    },
+    sync: {
+      method: "POST",
+      path: () => "/api/skills/sync",
+      body: (projectId: unknown, projectPath: unknown) => ({ projectId, projectPath }),
+    },
   },
 };
 
@@ -331,13 +451,23 @@ export interface FennecProxy {
     create(data: { projectId: string; title: string; description?: string; priority?: Priority; groupId?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<unknown>;
     update(id: string, data: { status?: TaskStatus; description?: string; priority?: Priority; acceptanceCriteria?: string; agentPlugin?: string; runtimePlugin?: string; workspacePlugin?: string }): Promise<unknown>;
     getDependencies(id: string): Promise<unknown>;
+    execute(id: string): Promise<unknown>;
+    cancelExecution(id: string): Promise<unknown>;
+    getExecutionStatus(id: string): Promise<unknown>;
+    createDependency(id: string, dependsOnTaskId: string): Promise<unknown>;
+    removeDependency(taskId: string, depId: number): Promise<unknown>;
   };
   ideas: {
     list(filter?: { projectId?: string; status?: IdeaStatus }): Promise<unknown>;
     get(id: string): Promise<unknown>;
     create(data: { projectId: string; title: string; content?: string }): Promise<unknown>;
+    update(id: string, data: { title?: string; content?: string; status?: IdeaStatus }): Promise<unknown>;
+    delete(id: string): Promise<unknown>;
     startElaboration(ideaId: string, data: { depth: Depth; questions: Array<{ text: string; category: string; options: Array<{ id: string; label: string }> }> }): Promise<unknown>;
     answerElaboration(ideaId: string, roundId: string, answers: Array<{ questionId: string; selectedOption?: string; customText?: string }>): Promise<unknown>;
+    elaborateAI(ideaId: string): Promise<unknown>;
+    synthesize(ideaId: string): Promise<unknown>;
+    getElaboration(ideaId: string): Promise<unknown>;
   };
   proposals: {
     create(data: { projectId: string; title: string; description?: string; ideaId?: string }): Promise<unknown>;
@@ -363,8 +493,13 @@ export interface FennecProxy {
   };
   taskGroups: {
     list(filter?: { projectId?: string; status?: GroupStatus }): Promise<unknown>;
+    get(id: string): Promise<unknown>;
     create(data: { projectId: string; title: string; description?: string }): Promise<unknown>;
+    update(id: string, data: { title?: string; description?: string; status?: GroupStatus }): Promise<unknown>;
     addTask(groupId: string, taskId: string): Promise<unknown>;
+    removeTask(groupId: string, taskId: string): Promise<unknown>;
+    execute(id: string): Promise<unknown>;
+    delete(id: string): Promise<unknown>;
   };
   diagrams: {
     list(projectId?: string): Promise<unknown>;
@@ -380,6 +515,25 @@ export interface FennecProxy {
   };
   plugins: {
     list(): Promise<unknown>;
+  };
+  missions: {
+    list(filter?: { projectId?: string; status?: string }): Promise<unknown>;
+    get(id: string): Promise<unknown>;
+    start(id: string): Promise<unknown>;
+    pause(id: string): Promise<unknown>;
+    resume(id: string): Promise<unknown>;
+    cancel(id: string): Promise<unknown>;
+    listMilestones(missionId: string): Promise<unknown>;
+    listEvents(missionId: string, limit?: number): Promise<unknown>;
+  };
+  skills: {
+    list(filter?: { projectId?: string; tags?: string; scope?: string }): Promise<unknown>;
+    get(id: string): Promise<unknown>;
+    create(data: { projectId?: string; name: string; description?: string; tags?: string[]; content: string; scope?: string; autoInvocable?: boolean; userInvocable?: boolean }): Promise<unknown>;
+    update(id: string, data: { name?: string; description?: string; tags?: string[]; content?: string; scope?: string; autoInvocable?: boolean; userInvocable?: boolean }): Promise<unknown>;
+    delete(id: string): Promise<unknown>;
+    match(description: string): Promise<unknown>;
+    sync(projectId: string, projectPath: string): Promise<unknown>;
   };
 }
 
