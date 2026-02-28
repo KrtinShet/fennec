@@ -123,7 +123,7 @@ export function useChatStream(): UseChatStreamReturn {
             if (line.startsWith("event:")) {
               // Event type is embedded in the JSON data payload
             } else if (line.startsWith("data:")) {
-              currentData = line.slice(5).trim();
+              currentData += (currentData ? "\n" : "") + line.slice(5).trim();
             } else if (line === "" && currentData) {
               try {
                 const parsed = JSON.parse(currentData) as SSEEvent;

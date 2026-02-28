@@ -107,9 +107,10 @@ export function detectOverlaps(
 }
 
 function normalizePath(p: string): string {
-  // Ensure trailing slash for directory comparisons
+  // Ensure trailing slash for boundary-aware directory comparisons
+  // e.g. "src/routes" -> "src/routes/" so "src/routes-v2/" doesn't false-match
   const trimmed = p.replace(/\/+$/, "");
-  return trimmed.endsWith("/") ? trimmed : trimmed + "/";
+  return trimmed + "/";
 }
 
 /**

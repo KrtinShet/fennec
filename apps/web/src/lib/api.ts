@@ -34,14 +34,15 @@ import type {
   WorkflowInstance,
 } from "./types";
 
-const BASE_URL = typeof window !== "undefined"
-  ? (process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567")
-  : (process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567");
+const BASE_URL = process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}/api${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...init?.headers,
+    },
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");

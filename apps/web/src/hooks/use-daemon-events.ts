@@ -12,9 +12,12 @@ export function useDaemonEvents(onEvent?: (event: DaemonEvent) => void) {
   const wsRef = useRef<WebSocket | null>(null);
   const onEventRef = useRef(onEvent);
   const retriesRef = useRef(0);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mountedRef = useRef(true);
   onEventRef.current = onEvent;
 
   const connect = useCallback(() => {
+    if (!mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
     const daemonUrl = process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567";
@@ -30,10 +33,10 @@ export function useDaemonEvents(onEvent?: (event: DaemonEvent) => void) {
       setConnected(false);
       wsRef.current = null;
 
-      if (retriesRef.current < MAX_RETRIES) {
+      if (mountedRef.current && retriesRef.current < MAX_RETRIES) {
         const delay = Math.min(BASE_DELAY * Math.pow(2, retriesRef.current), MAX_DELAY);
         retriesRef.current++;
-        setTimeout(connect, delay);
+        reconnectTimerRef.current = setTimeout(connect, delay);
       }
     };
 
@@ -52,8 +55,11 @@ export function useDaemonEvents(onEvent?: (event: DaemonEvent) => void) {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     connect();
     return () => {
+      mountedRef.current = false;
+      clearTimeout(reconnectTimerRef.current);
       wsRef.current?.close();
       wsRef.current = null;
     };

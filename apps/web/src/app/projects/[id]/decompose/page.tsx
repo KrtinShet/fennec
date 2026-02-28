@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -35,10 +35,12 @@ export default function DecomposePage({
   );
 
   // Transition from exploring -> review when stream completes with a plan
-  if (phase === "exploring" && stream.isDone && stream.plan && !finalPlan) {
-    setFinalPlan(stream.plan);
-    setPhase("review");
-  }
+  useEffect(() => {
+    if (phase === "exploring" && stream.isDone && stream.plan && !finalPlan) {
+      setFinalPlan(stream.plan);
+      setPhase("review");
+    }
+  }, [phase, stream.isDone, stream.plan, finalPlan]);
 
   const handleSubmit = useCallback(async (intent: string, strategy: DecompositionStrategy) => {
     setSubmitting(true);

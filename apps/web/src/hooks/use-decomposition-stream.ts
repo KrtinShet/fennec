@@ -102,7 +102,7 @@ export function useDecompositionStream(
             if (line.startsWith("event:")) {
               currentEvent = line.slice(6).trim();
             } else if (line.startsWith("data:")) {
-              currentData = line.slice(5).trim();
+              currentData += (currentData ? "\n" : "") + line.slice(5).trim();
             } else if (line === "" && currentData) {
               processSSE(currentEvent, currentData);
               currentEvent = "";

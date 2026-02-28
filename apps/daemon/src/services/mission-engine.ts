@@ -154,15 +154,19 @@ export class MissionEngine {
   private activeMissions = new Map<string, { status: string }>();
   private dispatchedTasks = new Set<string>();
   private contextInjections = new Map<string, string[]>();
+  private handleTaskCompleted: (data: { taskId: string }) => void;
+  private handleTaskFailed: (data: { taskId: string }) => void;
 
   constructor(private deps: MissionEngineDeps) {
     // Subscribe to task lifecycle events
-    this.deps.eventBus.on("task.completed", (data) => {
+    this.handleTaskCompleted = (data) => {
       void this.onTaskCompleted(data.taskId);
-    });
-    this.deps.eventBus.on("task.failed", (data) => {
+    };
+    this.handleTaskFailed = (data) => {
       void this.onTaskFailed(data.taskId);
-    });
+    };
+    this.deps.eventBus.on("task.completed", this.handleTaskCompleted);
+    this.deps.eventBus.on("task.failed", this.handleTaskFailed);
   }
 
   // ── Lifecycle ─────────────────────────────────────────
@@ -179,6 +183,8 @@ export class MissionEngine {
       clearInterval(this.tickInterval);
       this.tickInterval = null;
     }
+    this.deps.eventBus.off("task.completed", this.handleTaskCompleted);
+    this.deps.eventBus.off("task.failed", this.handleTaskFailed);
   }
 
   // ── Context injection access ──────────────────────────
@@ -584,9 +590,8 @@ export class MissionEngine {
       if (!task) continue;
 
       // If any task is still in-progress or open, milestone is not complete
-      const doneStatuses = new Set(["done", "closed"]);
-      const failedStatuses = new Set(["closed"]); // task marked as failed via "closed"
-      if (!doneStatuses.has(task.status) && !failedStatuses.has(task.status)) {
+      const terminalStatuses = new Set(["done", "closed", "failed"]);
+      if (!terminalStatuses.has(task.status)) {
         return false;
       }
     }

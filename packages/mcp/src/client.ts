@@ -6,22 +6,28 @@ import type { DaemonClient } from "./types.js";
 export function createDaemonClient(baseUrl: string): DaemonClient {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const url = `${baseUrl}${path}`;
-    const init: RequestInit = {
-      method,
-      headers: { "Content-Type": "application/json" },
-    };
+    const headers: Record<string, string> = {};
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+    const init: RequestInit = { method, headers };
     if (body !== undefined) {
       init.body = JSON.stringify(body);
     }
 
-    const res = await fetch(url, init);
+    const res = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(30_000),
+    });
 
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw new Error(`Daemon API ${method} ${path} failed (${res.status}): ${text}`);
     }
 
-    return res.json() as Promise<T>;
+    const text = await res.text();
+    if (!text) return undefined as T;
+    return JSON.parse(text) as T;
   }
 
   return {
