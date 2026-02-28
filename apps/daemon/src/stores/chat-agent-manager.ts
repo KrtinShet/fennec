@@ -10,7 +10,7 @@ import { spawn as cpSpawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { parseLine, type ParsedMessage } from "@fennec/plugin-agent-claude-code";
-import type { ActivityState } from "@fennec/core";
+import type { ActivityState, RuntimePlugin, RuntimeHandle, AgentPlugin as CoreAgentPlugin } from "@fennec/core";
 import type { AgentRegistry } from "../executor/task-executor.js";
 import type { ChatStore, ChatThreadMode } from "../routes/chat.js";
 import { getDepthPrompt, type ComplexityLevel } from "../classifier.js";
@@ -32,7 +32,8 @@ interface ActiveSession {
   sessionId: string;
   mode: ChatThreadMode;
   pid: number | undefined;
-  proc: ChildProcess;
+  proc: ChildProcess | null; // null when using runtime plugin
+  runtimeHandle?: RuntimeHandle; // set when spawned via runtime plugin
   emitter: EventEmitter;
   buffer: string;
   exited: boolean;
@@ -45,6 +46,8 @@ interface ActiveSession {
   isExecution: boolean; // whether this is an execution agent (vs chat agent)
   toolCallCount: number; // track tool calls for summary
   filesModified: Set<string>; // track unique files modified
+  runtimeUnsubOutput?: () => void; // cleanup for runtime output subscription
+  runtimeUnsubExit?: () => void; // cleanup for runtime exit subscription
 }
 
 const STUCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
@@ -82,6 +85,8 @@ export class ChatAgentManager {
     private chatStore: ChatStore,
     config?: ChatAgentManagerConfig,
     private agentRegistry?: AgentRegistry,
+    private runtimePlugin?: RuntimePlugin,
+    private agentPlugin?: CoreAgentPlugin,
   ) {
     this.cliBin = config?.cliBin ?? "claude";
     this.extraArgs = config?.extraArgs ?? [];
@@ -151,7 +156,12 @@ export class ChatAgentManager {
 
       const timer = setTimeout(() => {
         // Process is still running after timeout — not stale
-        session.proc.off("exit", onExit);
+        if (session.proc) {
+          session.proc.off("exit", onExit);
+        } else if (session.runtimeHandle && this.runtimePlugin?.onExit) {
+          // Runtime path: can't easily remove a one-shot listener, but the
+          // timer resolving false is correct — process is alive after timeout
+        }
         resolve(false);
       }, STALE_SESSION_TIMEOUT_MS);
 
@@ -161,7 +171,18 @@ export class ChatAgentManager {
         resolve(code !== 0);
       };
 
-      session.proc.once("exit", onExit);
+      // For runtime-managed sessions, subscribe to exit events
+      if (session.runtimeHandle && this.runtimePlugin?.onExit) {
+        this.runtimePlugin.onExit(session.runtimeHandle, (code) => {
+          onExit(code);
+        });
+      } else if (session.proc) {
+        session.proc.once("exit", onExit);
+      } else {
+        // No proc and no runtime — treat as stale
+        clearTimeout(timer);
+        resolve(true);
+      }
     });
   }
 
@@ -176,6 +197,161 @@ export class ChatAgentManager {
   ): Promise<{ sessionId: string }> {
     const sessionId = resumeSessionId ?? randomUUID();
 
+    const emitter = new EventEmitter();
+    const session: ActiveSession = {
+      threadId,
+      sessionId,
+      mode,
+      pid: undefined,
+      proc: null,
+      emitter,
+      buffer: "",
+      exited: false,
+      exitCode: null,
+      lastOutputAt: Date.now(),
+      startedAt: Date.now(),
+      assistantContent: [],
+      taskId: taskMeta?.taskId,
+      taskTitle: taskMeta?.taskTitle,
+      isExecution: !!taskMeta,
+      toolCallCount: 0,
+      filesModified: new Set<string>(),
+    };
+
+    this.sessions.set(threadId, session);
+
+    // Try to use runtime plugin (new path) if available AND not resuming
+    // (--resume requires passing args directly to the CLI, which the runtime supports)
+    if (this.runtimePlugin && this.agentPlugin) {
+      await this.spawnViaRuntime(session, context, workspacePath, resumeSessionId);
+    } else {
+      this.spawnDirect(session, context, workspacePath, resumeSessionId);
+    }
+
+    // Register with global agent registry for /api/agents visibility
+    this.agentRegistry?.register({ sessionId, pid: session.pid });
+
+    // Save spawn event as system message
+    const spawnContent = taskMeta
+      ? `Execution agent spawned for task: ${taskMeta.taskTitle ?? taskMeta.taskId}`
+      : `Agent spawned (session: ${sessionId}${resumeSessionId ? ", resumed" : ""})`;
+
+    await this.chatStore.createMessage({
+      threadId,
+      role: "system",
+      content: spawnContent,
+      metadata: { sessionId, pid: session.pid, resumed: !!resumeSessionId, taskId: taskMeta?.taskId },
+    });
+
+    // Emit execution_start for execution agents
+    if (taskMeta) {
+      session.emitter.emit("event", {
+        type: "execution_start",
+        taskId: taskMeta.taskId,
+        taskTitle: taskMeta.taskTitle,
+        sessionId,
+      } satisfies ChatSSEEvent);
+    }
+
+    return { sessionId };
+  }
+
+  /** Spawn via runtime plugin — delegates process management to runtime */
+  private async spawnViaRuntime(
+    session: ActiveSession,
+    context: string,
+    workspacePath: string,
+    resumeSessionId: string | null,
+  ): Promise<void> {
+    const rp = this.runtimePlugin!;
+    const ap = this.agentPlugin!;
+
+    // Build launch command via agent plugin
+    const agentSession = {
+      sessionId: session.sessionId,
+      taskId: session.taskId ?? session.threadId,
+      workspacePath,
+      context,
+    };
+    const launchCmd = ap.getLaunchCommand(agentSession);
+    const env = ap.getEnvironment();
+
+    // Append --resume if resuming
+    const args = [...launchCmd.args];
+    if (resumeSessionId) {
+      args.push("--resume", resumeSessionId);
+    }
+
+    // Spawn via runtime
+    const runtimeHandle = await rp.create({
+      sessionId: session.sessionId,
+      workspacePath,
+      launchCommand: launchCmd.command,
+      args,
+      environment: env,
+      closeStdin: false, // We'll send initial prompt then close
+    });
+
+    session.runtimeHandle = runtimeHandle;
+    session.pid = runtimeHandle.data["pid"] as number | undefined;
+
+    // Subscribe to stdout/stderr output for SSE streaming
+    if (rp.onOutput) {
+      session.runtimeUnsubOutput = rp.onOutput(runtimeHandle, (data: string, stream: "stdout" | "stderr") => {
+        session.lastOutputAt = Date.now();
+        if (stream === "stdout") {
+          console.error(`[chat-agent stdout] ${data.substring(0, 200)}`);
+          session.buffer += data;
+          this.processBuffer(session);
+        } else {
+          const text = data.trim();
+          if (text) {
+            console.error(`[chat-agent stderr] ${text}`);
+            session.emitter.emit("event", {
+              type: "status",
+              state: "active" as ActivityState,
+            } satisfies ChatSSEEvent);
+          }
+        }
+      });
+    }
+
+    // Subscribe to process exit
+    if (rp.onExit) {
+      session.runtimeUnsubExit = rp.onExit(runtimeHandle, (code: number | null) => {
+        session.exited = true;
+        session.exitCode = code;
+        // Flush remaining buffer
+        if (session.buffer.trim()) {
+          session.buffer += "\n";
+          this.processBuffer(session);
+        }
+        void this.onAgentExit(session.threadId);
+      });
+    }
+
+    // Send initial prompt via stdin then close (--print mode)
+    if (launchCmd.initialStdin) {
+      await rp.sendMessage(runtimeHandle, launchCmd.initialStdin);
+    }
+    // Close stdin — Claude CLI blocks on open piped stdin in --print mode
+    try {
+      await rp.sendMessage(runtimeHandle, ""); // flush
+    } catch {
+      // stdin may already be closed
+    }
+    // For --print mode we need to close stdin. Runtime plugin doesn't expose
+    // a closeStdin method directly, so we rely on the process finishing after
+    // receiving the prompt. The runtime's destroy() handles cleanup if needed.
+  }
+
+  /** Spawn via direct child_process (legacy path) */
+  private spawnDirect(
+    session: ActiveSession,
+    context: string,
+    workspacePath: string,
+    resumeSessionId: string | null,
+  ): void {
     const args: string[] = [
       "--print",
       "--output-format",
@@ -210,31 +386,8 @@ export class ChatAgentManager {
     // For --print mode the prompt is passed as an arg, stdin is unused.
     proc.stdin?.end();
 
-    const emitter = new EventEmitter();
-    const session: ActiveSession = {
-      threadId,
-      sessionId,
-      mode,
-      pid: proc.pid,
-      proc,
-      emitter,
-      buffer: "",
-      exited: false,
-      exitCode: null,
-      lastOutputAt: Date.now(),
-      startedAt: Date.now(),
-      assistantContent: [],
-      taskId: taskMeta?.taskId,
-      taskTitle: taskMeta?.taskTitle,
-      isExecution: !!taskMeta,
-      toolCallCount: 0,
-      filesModified: new Set<string>(),
-    };
-
-    this.sessions.set(threadId, session);
-
-    // Register with global agent registry for /api/agents visibility
-    this.agentRegistry?.register({ sessionId, pid: proc.pid });
+    session.proc = proc;
+    session.pid = proc.pid;
 
     // Stream stdout — parse JSONL and emit SSE events
     proc.stdout?.on("data", (chunk: Buffer) => {
@@ -266,7 +419,7 @@ export class ChatAgentManager {
         session.buffer += "\n";
         this.processBuffer(session);
       }
-      void this.onAgentExit(threadId);
+      void this.onAgentExit(session.threadId);
     });
 
     proc.on("error", (err) => {
@@ -276,32 +429,8 @@ export class ChatAgentManager {
         type: "error",
         message: `Process error: ${err.message}`,
       } satisfies ChatSSEEvent);
-      void this.onAgentExit(threadId);
+      void this.onAgentExit(session.threadId);
     });
-
-    // Save spawn event as system message
-    const spawnContent = taskMeta
-      ? `Execution agent spawned for task: ${taskMeta.taskTitle ?? taskMeta.taskId}`
-      : `Agent spawned (session: ${sessionId}${resumeSessionId ? ", resumed" : ""})`;
-
-    await this.chatStore.createMessage({
-      threadId,
-      role: "system",
-      content: spawnContent,
-      metadata: { sessionId, pid: proc.pid, resumed: !!resumeSessionId, taskId: taskMeta?.taskId },
-    });
-
-    // Emit execution_start for execution agents
-    if (taskMeta) {
-      session.emitter.emit("event", {
-        type: "execution_start",
-        taskId: taskMeta.taskId,
-        taskTitle: taskMeta.taskTitle,
-        sessionId,
-      } satisfies ChatSSEEvent);
-    }
-
-    return { sessionId };
   }
 
   /** Subscribe to SSE events for a thread */
@@ -385,26 +514,33 @@ export class ChatAgentManager {
       if (session) this.cleanup(threadId);
       return;
     }
-    session.proc.kill("SIGTERM");
-    // Give it 10 seconds, then SIGKILL
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        if (!session.exited) {
-          session.proc.kill("SIGKILL");
-        }
-        resolve();
-      }, 10_000);
 
-      if (session.exited) {
-        clearTimeout(timer);
-        resolve();
-      } else {
-        session.proc.once("exit", () => {
+    // Runtime-managed session — delegate kill to runtime plugin
+    if (session.runtimeHandle && this.runtimePlugin) {
+      await this.runtimePlugin.destroy(session.runtimeHandle);
+    } else if (session.proc) {
+      // Direct process — manual SIGTERM/SIGKILL
+      session.proc.kill("SIGTERM");
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          if (!session.exited && session.proc) {
+            session.proc.kill("SIGKILL");
+          }
+          resolve();
+        }, 10_000);
+
+        if (session.exited) {
           clearTimeout(timer);
           resolve();
-        });
-      }
-    });
+        } else {
+          session.proc!.once("exit", () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        }
+      });
+    }
+
     this.cleanup(threadId);
   }
 
@@ -575,6 +711,10 @@ export class ChatAgentManager {
   private cleanup(threadId: string): void {
     const session = this.sessions.get(threadId);
     if (!session) return;
+
+    // Clean up runtime subscriptions
+    session.runtimeUnsubOutput?.();
+    session.runtimeUnsubExit?.();
 
     this.agentRegistry?.unregister(session.sessionId);
     session.emitter.removeAllListeners();

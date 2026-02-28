@@ -14,6 +14,8 @@ import type {
   AgentSession,
   WorkspacePlugin,
   ScmPlugin,
+  RuntimePlugin,
+  RuntimeHandle,
   WorkspaceHandle,
   AgentHandle,
   RepoRef,
@@ -156,6 +158,7 @@ export interface AgentRegistry {
 export interface TaskExecutorDeps {
   eventBus: EventBus;
   agentPlugin: AgentPlugin;
+  runtimePlugin?: RuntimePlugin;
   workspacePlugin: WorkspacePlugin;
   scmPlugin?: ScmPlugin;
   projectStore: ExecutorProjectStore;
@@ -200,6 +203,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
   const {
     eventBus,
     agentPlugin,
+    runtimePlugin,
     workspacePlugin,
     scmPlugin,
     projectStore,
@@ -258,6 +262,21 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       repo: (config["githubRepo"] as string) ?? project.name,
       path: worktreePath,
     };
+  }
+
+  /** Kill an agent — via runtime if available, otherwise via agent plugin */
+  async function killAgent(handle: AgentHandle): Promise<void> {
+    if (runtimePlugin) {
+      // Reconstruct a RuntimeHandle from the AgentHandle's data
+      const rh: RuntimeHandle = {
+        id: handle.sessionId,
+        runtimeName: "process",
+        data: { pid: handle.pid },
+      };
+      await runtimePlugin.destroy(rh);
+    } else {
+      await agentPlugin.kill(handle);
+    }
   }
 
   async function waitForAgent(
@@ -408,7 +427,101 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     spawnInteractive?: (session: AgentSession) => Promise<AgentHandle>;
     onEvent?: (sessionId: string, callback: (msg: unknown) => void) => () => void;
     closeStdin?: (handle: AgentHandle) => void;
+    attachToRuntime?: (sessionId: string, runtime: RuntimePlugin, handle: RuntimeHandle) => void;
   };
+
+  /** Subscribe to agent events and bridge them to EventBus/SSE/DB */
+  function subscribeAgentEvents(
+    ext: InteractivePlugin,
+    sessionId: string,
+    handle: AgentHandle,
+    execStatus: ExecutionStatus,
+  ): (() => void) | undefined {
+    if (!ext.onEvent) return undefined;
+
+    return ext.onEvent(sessionId, (msg: unknown) => {
+      // Bridge to EventBus for WebSocket/dashboard consumers
+      void eventBus.emit("agent.message", {
+        handle,
+        message: typeof msg === "string" ? msg : JSON.stringify(msg),
+      });
+      // Bridge to per-task emitter for SSE streaming
+      execStatus.emitter?.emit("output", msg);
+
+      // Persist message to DB (fire-and-forget)
+      if (agentSessionStore && msg && typeof msg === "object") {
+        const m = msg as Record<string, unknown>;
+        const msgType = m["type"] as string | undefined;
+        if (msgType === "text_delta" || msgType === "assistant") {
+          const content = m["content"] as string | undefined;
+          if (content) {
+            void agentSessionStore.appendMessage({
+              sessionId,
+              role: "agent",
+              content,
+            }).catch(() => {});
+          }
+        } else if (msgType === "tool_use" || msgType === "tool_result") {
+          void agentSessionStore.appendMessage({
+            sessionId,
+            role: "agent",
+            content: JSON.stringify(m),
+          }).catch(() => {});
+        } else if (msgType === "system") {
+          const content = m["content"] as string | undefined;
+          if (content) {
+            void agentSessionStore.appendMessage({
+              sessionId,
+              role: "system",
+              content,
+            }).catch(() => {});
+          }
+        }
+        // Skip "result" (cost summary) and "unknown" types
+      }
+    });
+  }
+
+  /** Spawn agent via runtime plugin (new path) */
+  async function spawnViaRuntime(
+    session: AgentSession,
+    runtimePluginRef: RuntimePlugin,
+    ext: InteractivePlugin,
+  ): Promise<{ handle: AgentHandle; runtimeHandle: RuntimeHandle }> {
+    const launchCmd = ext.getLaunchCommand(session);
+    const env = ext.getEnvironment();
+
+    const runtimeHandle = await runtimePluginRef.create({
+      sessionId: session.sessionId,
+      workspacePath: session.workspacePath,
+      launchCommand: launchCmd.command,
+      args: launchCmd.args,
+      environment: env,
+    });
+
+    // Wire agent's NDJSON parser to runtime's stdout stream
+    ext.attachToRuntime?.(session.sessionId, runtimePluginRef, runtimeHandle);
+
+    // Send initial prompt via stdin if specified
+    if (launchCmd.initialStdin) {
+      await runtimePluginRef.sendMessage(runtimeHandle, launchCmd.initialStdin);
+    }
+
+    const pid = runtimeHandle.data["pid"] as number | undefined;
+    const handle: AgentHandle = { sessionId: session.sessionId, pid };
+
+    return { handle, runtimeHandle };
+  }
+
+  /** Spawn agent via legacy path (direct spawn on agent plugin) */
+  async function spawnLegacy(
+    session: AgentSession,
+    ext: InteractivePlugin,
+  ): Promise<AgentHandle> {
+    return ext.spawnInteractive
+      ? ext.spawnInteractive(session)
+      : agentPlugin.spawn(session);
+  }
 
   /** Run agent in worktree: spawn, monitor, collect output. Returns parsed output on success. */
   async function runAgent(
@@ -432,14 +545,21 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       rules: rules?.join("\n"),
     };
 
-    // Use interactive spawn if available (keeps stdin open for send())
     const ext = agentPlugin as InteractivePlugin;
-    const handle = ext.spawnInteractive
-      ? await ext.spawnInteractive(session)
-      : await agentPlugin.spawn(session);
+    let handle: AgentHandle;
+    let runtimeHandle: RuntimeHandle | undefined;
+
+    // Use runtime plugin if available (new orchestration path)
+    if (runtimePlugin && ext.attachToRuntime) {
+      const result = await spawnViaRuntime(session, runtimePlugin, ext);
+      handle = result.handle;
+      runtimeHandle = result.runtimeHandle;
+    } else {
+      // Legacy path: agent plugin spawns directly
+      handle = await spawnLegacy(session, ext);
+    }
 
     // Enrich handle with taskId/startedAt so it appears in agent listings filtered by project.
-    // AgentHandle in core is minimal ({ sessionId, pid? }); widen via cast for daemon use.
     const enriched = handle as AgentHandle & { taskId?: string; startedAt?: number };
     enriched.taskId = taskId;
     enriched.startedAt = Date.now();
@@ -457,50 +577,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     }
 
     // Subscribe to real-time agent output for streaming
-    let unsubscribe: (() => void) | undefined;
-    if (ext.onEvent) {
-      unsubscribe = ext.onEvent(sessionId, (msg: unknown) => {
-        // Bridge to EventBus for WebSocket/dashboard consumers
-        void eventBus.emit("agent.message", {
-          handle,
-          message: typeof msg === "string" ? msg : JSON.stringify(msg),
-        });
-        // Bridge to per-task emitter for SSE streaming
-        execStatus.emitter?.emit("output", msg);
-
-        // Persist message to DB (fire-and-forget)
-        if (agentSessionStore && msg && typeof msg === "object") {
-          const m = msg as Record<string, unknown>;
-          const msgType = m["type"] as string | undefined;
-          if (msgType === "text_delta" || msgType === "assistant") {
-            const content = m["content"] as string | undefined;
-            if (content) {
-              void agentSessionStore.appendMessage({
-                sessionId,
-                role: "agent",
-                content,
-              }).catch(() => {});
-            }
-          } else if (msgType === "tool_use" || msgType === "tool_result") {
-            void agentSessionStore.appendMessage({
-              sessionId,
-              role: "agent",
-              content: JSON.stringify(m),
-            }).catch(() => {});
-          } else if (msgType === "system") {
-            const content = m["content"] as string | undefined;
-            if (content) {
-              void agentSessionStore.appendMessage({
-                sessionId,
-                role: "system",
-                content,
-              }).catch(() => {});
-            }
-          }
-          // Skip "result" (cost summary) and "unknown" types
-        }
-      });
-    }
+    const unsubscribe = subscribeAgentEvents(ext, sessionId, handle, execStatus);
 
     void eventBus.emit("agent.spawned", { session, handle });
 
@@ -518,8 +595,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     } finally {
       // Clean up event subscription
       unsubscribe?.();
-      // Close stdin if we used interactive spawn
-      ext.closeStdin?.(handle);
+      // Close stdin if we used legacy interactive spawn (runtime handles its own lifecycle)
+      if (!runtimeHandle) {
+        ext.closeStdin?.(handle);
+      }
     }
 
     const rawOutput = await collectAgentOutput(handle);
@@ -712,7 +791,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
               }
               agentRegistry?.unregister(status.handle.sessionId);
               try {
-                await agentPlugin.kill(status.handle);
+                await killAgent(status.handle);
               } catch {
                 // Best-effort kill
               }
@@ -871,7 +950,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         if (status.handle) {
           agentRegistry?.unregister(status.handle.sessionId);
           try {
-            await agentPlugin.kill(status.handle);
+            await killAgent(status.handle);
           } catch {
             // Best-effort kill
           }
@@ -973,7 +1052,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
                 if (taskStatus.handle) {
                   agentRegistry?.unregister(taskStatus.handle.sessionId);
-                  try { await agentPlugin.kill(taskStatus.handle); } catch { /* best-effort */ }
+                  try { await killAgent(taskStatus.handle); } catch { /* best-effort */ }
                   taskStatus.handle = undefined;
                 }
 
@@ -1037,7 +1116,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
             if (taskStatus.handle) {
               agentRegistry?.unregister(taskStatus.handle.sessionId);
-              try { await agentPlugin.kill(taskStatus.handle); } catch { /* best-effort */ }
+              try { await killAgent(taskStatus.handle); } catch { /* best-effort */ }
             }
 
             // Stop group execution on first failure
@@ -1124,7 +1203,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       // Kill agent if running
       if (status.handle) {
         agentRegistry?.unregister(status.handle.sessionId);
-        await agentPlugin.kill(status.handle);
+        await killAgent(status.handle);
       }
 
       // Cleanup workspace

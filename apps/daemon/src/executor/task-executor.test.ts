@@ -61,6 +61,8 @@ function makeWorkspace(taskId = "task-001"): WorkspaceHandle {
 function createMockAgentPlugin(): AgentPlugin {
   let callCount = 0;
   return {
+    getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"], initialStdin: '{"type":"user","message":{"role":"user","content":"test"}}\n' })),
+    getEnvironment: vi.fn(() => ({ PATH: "/usr/bin" })),
     spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
     send: vi.fn().mockResolvedValue(undefined),
     getActivity: vi.fn().mockImplementation(async () => {
@@ -462,6 +464,8 @@ describe("TaskExecutor", () => {
     it("retries once when agent is stuck, then fails on second stuck", async () => {
       // Agent reports stuck on every poll (triggers AgentStuckError)
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockResolvedValue("stuck"),
@@ -487,6 +491,8 @@ describe("TaskExecutor", () => {
     it("retries once when agent errors, then fails on second error", async () => {
       // Agent spawns but getActivity throws an error
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockRejectedValue(new Error("poll failed")),
@@ -508,6 +514,8 @@ describe("TaskExecutor", () => {
     it("succeeds on retry after first attempt fails", async () => {
       let spawnCount = 0;
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => {
           spawnCount++;
           return makeHandle(session.sessionId);
@@ -545,6 +553,8 @@ describe("TaskExecutor", () => {
     it("includes previous error in retry context", async () => {
       let spawnCount = 0;
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => {
           spawnCount++;
           return makeHandle(session.sessionId);
@@ -576,6 +586,8 @@ describe("TaskExecutor", () => {
     it("emits task.retrying event on retry", async () => {
       let spawnCount = 0;
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => {
           spawnCount++;
           return makeHandle(session.sessionId);
@@ -610,6 +622,8 @@ describe("TaskExecutor", () => {
 
     it("marks task as failed after exhausting retries", async () => {
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockResolvedValue("stuck"),
@@ -632,6 +646,8 @@ describe("TaskExecutor", () => {
 
     it("emits task.failed event after exhausting retries", async () => {
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockResolvedValue("stuck"),
@@ -655,6 +671,8 @@ describe("TaskExecutor", () => {
 
     it("cleans up worktree after final failure", async () => {
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockResolvedValue("stuck"),
@@ -672,6 +690,8 @@ describe("TaskExecutor", () => {
     it("does not recreate worktree on retry (reuses same one)", async () => {
       let spawnCount = 0;
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => {
           spawnCount++;
           return makeHandle(session.sessionId);
@@ -699,6 +719,8 @@ describe("TaskExecutor", () => {
 
     it("uses different sessionId for retry spawn", async () => {
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockResolvedValue("stuck"),
@@ -724,6 +746,8 @@ describe("TaskExecutor", () => {
     it("tracks attempt number in execution status", async () => {
       let spawnCount = 0;
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => {
           spawnCount++;
           return makeHandle(session.sessionId);
@@ -753,6 +777,8 @@ describe("TaskExecutor", () => {
     it("failed tasks can be re-triggered after completion", async () => {
       // First run: agent stuck, both attempts fail
       const agentPlugin: AgentPlugin = {
+        getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"] })),
+        getEnvironment: vi.fn(() => ({})),
         spawn: vi.fn().mockImplementation(async (session) => makeHandle(session.sessionId)),
         send: vi.fn().mockResolvedValue(undefined),
         getActivity: vi.fn().mockResolvedValue("stuck"),

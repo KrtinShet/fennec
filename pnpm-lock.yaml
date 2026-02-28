@@ -60,6 +60,9 @@ importers:
       '@fennec/plugin-notifier-desktop':
         specifier: workspace:*
         version: link:../../packages/plugins/notifier-desktop
+      '@fennec/plugin-runtime-process':
+        specifier: workspace:*
+        version: link:../../packages/plugins/runtime-process
       '@fennec/plugin-scm-github':
         specifier: workspace:*
         version: link:../../packages/plugins/scm-github

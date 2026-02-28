@@ -7,6 +7,8 @@ import type { PluginManifest, PluginModule, AgentPlugin, RuntimePlugin, Workspac
 
 function stubAgent(): AgentPlugin {
   return {
+    getLaunchCommand: () => ({ command: "claude", args: ["--print"], initialStdin: "" }),
+    getEnvironment: () => ({}),
     spawn: async () => ({ sessionId: "s1" }),
     send: async () => {},
     getActivity: async () => "idle",
@@ -16,10 +18,12 @@ function stubAgent(): AgentPlugin {
 
 function stubRuntime(): RuntimePlugin {
   return {
-    createSession: async () => ({ sessionId: "s1", status: "running" }),
-    attachSession: async () => ({ sessionId: "s1", status: "running" }),
-    destroySession: async () => {},
-    listSessions: async () => [],
+    name: "test-runtime",
+    create: async () => ({ id: "s1", runtimeName: "test-runtime", data: {} }),
+    destroy: async () => {},
+    sendMessage: async () => {},
+    getOutput: async () => "",
+    isAlive: async () => true,
   };
 }
 

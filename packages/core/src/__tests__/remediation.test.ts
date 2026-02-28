@@ -31,6 +31,8 @@ function makeComment(overrides?: Partial<ReviewComment>): ReviewComment {
 
 function stubAgent(): AgentPlugin {
   return {
+    getLaunchCommand: vi.fn(() => ({ command: "claude", args: ["--print"], initialStdin: "" })),
+    getEnvironment: vi.fn(() => ({})),
     spawn: vi.fn(async () => ({ sessionId: "s1" })),
     send: vi.fn(async () => {}),
     getActivity: vi.fn(async () => "idle" as const),
@@ -51,10 +53,12 @@ function stubScm(): ScmPlugin {
 
 function stubRuntime(): RuntimePlugin {
   return {
-    createSession: vi.fn(async () => ({ sessionId: "s1", status: "running" as const })),
-    attachSession: vi.fn(async () => ({ sessionId: "s1", status: "running" as const })),
-    destroySession: vi.fn(async () => {}),
-    listSessions: vi.fn(async () => []),
+    name: "test-runtime",
+    create: vi.fn(async () => ({ id: "s1", runtimeName: "test-runtime", data: {} })),
+    destroy: vi.fn(async () => {}),
+    sendMessage: vi.fn(async () => {}),
+    getOutput: vi.fn(async () => ""),
+    isAlive: vi.fn(async () => true),
   };
 }
 

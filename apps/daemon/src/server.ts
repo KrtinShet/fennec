@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
 import { EventBus, PluginLoader, createRemediationEngine } from "@fennec/core";
-import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RemediationConfig, PRHandle } from "@fennec/core";
+import type { AgentPlugin, WorkspacePlugin, ScmPlugin, RuntimePlugin, RemediationConfig, PRHandle } from "@fennec/core";
 import type { PRMonitor } from "./monitors/pr-monitor.js";
 import type { SemanticSearch } from "@fennec/knowledge";
 import type { KnowledgeIndexerService } from "./services/knowledge-indexer.js";
@@ -167,13 +167,15 @@ export async function createDaemon(
 
   // Task executor — created when agent + workspace plugins are available
   let taskExecutor: TaskExecutor | undefined;
-  const workspacePlugin = deps?.pluginLoader?.get("workspace") as WorkspacePlugin | undefined;
-  const scmPluginInstance = deps?.pluginLoader?.get("scm") as ScmPlugin | undefined;
+  const workspacePlugin = deps?.pluginLoader?.getOptional("workspace") as WorkspacePlugin | undefined;
+  const scmPluginInstance = deps?.pluginLoader?.getOptional("scm") as ScmPlugin | undefined;
+  const runtimePluginInstance = deps?.pluginLoader?.getOptional("runtime") as RuntimePlugin | undefined;
 
   if (deps?.agentPlugin && workspacePlugin && projectStore && taskStore) {
     taskExecutor = createTaskExecutor({
       eventBus,
       agentPlugin: deps.agentPlugin,
+      runtimePlugin: runtimePluginInstance,
       workspacePlugin,
       scmPlugin: scmPluginInstance,
       projectStore,
@@ -226,7 +228,7 @@ export async function createDaemon(
   const chatAgentRegistry = agentManager && "register" in agentManager
     ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
     : undefined;
-  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore, undefined, chatAgentRegistry) : undefined;
+  const chatAgentManager = chatStore ? new ChatAgentManager(chatStore, undefined, chatAgentRegistry, runtimePluginInstance, deps?.agentPlugin) : undefined;
   if (chatStore) app.route("", chatRoutes(chatStore, chatAgentManager));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
@@ -383,6 +385,13 @@ if (isMain) {
     pluginLoader.register(notifierPlugin.manifest, notifierPlugin);
   } catch (err) {
     console.warn("[fennec] notifier plugin not loaded:", err instanceof Error ? err.message : String(err));
+  }
+
+  try {
+    const runtimePlugin = await import("@fennec/plugin-runtime-process");
+    pluginLoader.register(runtimePlugin.manifest, runtimePlugin);
+  } catch (err) {
+    console.warn("[fennec] runtime plugin not loaded:", err instanceof Error ? err.message : String(err));
   }
 
   if (pluginLoader.listPlugins().length > 0) {

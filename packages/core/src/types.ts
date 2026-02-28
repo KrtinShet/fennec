@@ -25,10 +25,25 @@ export interface PluginModule<T> {
 // --- Agent Plugin ---
 
 export interface AgentPlugin {
-  spawn(session: AgentSession): Promise<AgentHandle>;
+  /** Get the CLI command and args to launch this agent */
+  getLaunchCommand(session: AgentSession): AgentLaunchCommand;
+  /** Get clean environment variables for the agent process */
+  getEnvironment(): Record<string, string>;
+  /** Send a message to a running agent via runtime */
   send(handle: AgentHandle, message: string): Promise<void>;
+  /** Detect agent activity from its output stream */
   getActivity(handle: AgentHandle): Promise<ActivityState>;
+  /** @deprecated Use RuntimePlugin.create() instead */
+  spawn(session: AgentSession): Promise<AgentHandle>;
+  /** @deprecated Use RuntimePlugin.destroy() instead */
   kill(handle: AgentHandle): Promise<void>;
+}
+
+export interface AgentLaunchCommand {
+  command: string;
+  args: string[];
+  /** Initial stdin payload to send after spawn (e.g. stream-json user message) */
+  initialStdin?: string;
 }
 
 export interface AgentSession {
@@ -49,22 +64,40 @@ export type ActivityState = "active" | "idle" | "stuck" | "exited";
 // --- Runtime Plugin ---
 
 export interface RuntimePlugin {
-  createSession(config: RuntimeConfig): Promise<RuntimeSession>;
-  attachSession(sessionId: string): Promise<RuntimeSession>;
-  destroySession(sessionId: string): Promise<void>;
-  listSessions(): Promise<RuntimeSession[]>;
+  readonly name: string;
+  /** Spawn a process and return an opaque handle */
+  create(config: RuntimeCreateConfig): Promise<RuntimeHandle>;
+  /** Kill the process */
+  destroy(handle: RuntimeHandle): Promise<void>;
+  /** Write to the process's stdin */
+  sendMessage(handle: RuntimeHandle, message: string): Promise<void>;
+  /** Read recent stdout/stderr output */
+  getOutput(handle: RuntimeHandle, lines?: number): Promise<string>;
+  /** Check if the process is still running */
+  isAlive(handle: RuntimeHandle): Promise<boolean>;
+  /** Subscribe to stdout/stderr output events */
+  onOutput?(handle: RuntimeHandle, callback: (data: string, stream: "stdout" | "stderr") => void): () => void;
+  /** Subscribe to process exit */
+  onExit?(handle: RuntimeHandle, callback: (code: number | null) => void): () => void;
 }
 
-export interface RuntimeConfig {
+export interface RuntimeCreateConfig {
   sessionId: string;
-  workingDirectory: string;
-  env?: Record<string, string>;
+  workspacePath: string;
+  launchCommand: string;
+  args: string[];
+  environment: Record<string, string>;
+  /** If true, close stdin immediately after sending initial input */
+  closeStdin?: boolean;
 }
 
-export interface RuntimeSession {
-  sessionId: string;
-  status: "running" | "stopped" | "errored";
-  pid?: number;
+export interface RuntimeHandle {
+  /** Runtime-assigned identifier */
+  id: string;
+  /** Which runtime created this (e.g. "process") */
+  runtimeName: string;
+  /** Runtime-specific data (PID, etc.) */
+  data: Record<string, unknown>;
 }
 
 // --- Workspace Plugin ---
