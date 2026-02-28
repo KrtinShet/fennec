@@ -15,7 +15,7 @@ packages/
   knowledge/  — Vector store, OpenAI embeddings, semantic search, context compiler
   sdlc/       — Adaptive workflow engine (full AI-DLC vs light)
   shared/     — Shared utilities
-  mcp/        — MCP server for Claude Code integration (30 tools, stdio transport)
+  mcp/        — MCP server for Claude Code integration (5 tools, code-mode pattern, stdio transport)
   plugins/
     agent-claude-code/    — Claude Code CLI agent (slot: agent)
     workspace-worktree/   — Git worktree isolation (slot: workspace)
@@ -272,7 +272,7 @@ When using agent teams for parallel work:
 
 ## Fennec Self-Management
 
-This project is managed by Fennec itself. The daemon runs at `http://localhost:4567` with 26 MCP tools available via the `fennec` MCP server.
+This project is managed by Fennec itself. The daemon runs at `http://localhost:4567` with 5 MCP tools available via the `fennec` MCP server (code-mode pattern — `fennec_execute` replaces 25+ individual tools).
 
 ### Workflow for tasks
 - Use `fennec_create_task` to create tasks, `fennec_update_task` to update status
@@ -302,8 +302,8 @@ All MVP tasks are implemented and tested. 333+ tests passing across daemon, MCP,
 - **T21**: Agent Output Parser + Cost Tracking (done)
 - **T22**: Retry & Failure Handling (done)
 
-### MCP Server (30 tools)
-- **T23-T28**: MCP scaffolding, project/task/agent/knowledge/status tools (done)
+### MCP Server (5 tools — code-mode pattern)
+- **T23-T28**: MCP scaffolding, consolidated via code-mode (done)
 
 ### Scanner + Import
 - **T29**: Deep Project Scanner (done)

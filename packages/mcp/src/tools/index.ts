@@ -1,59 +1,16 @@
 import type { ToolDefinition } from "../types.js";
 import { ping } from "./ping.js";
-import { listProjects, getProject, scanProject, onboardProject } from "./projects.js";
-import { createTask, listTasks, updateTask, getDependencies } from "./tasks.js";
-import { executeTask, getAgentStatus, sendToAgent, killAgent } from "./agents.js";
-import { searchKnowledge, logDecision, getDecisions } from "./knowledge.js";
-import { reportStatus, getActivity } from "./status.js";
-import {
-  createIdea,
-  listIdeas,
-  getIdea,
-  createProposal,
-  submitProposal,
-  approveProposal,
-  rejectProposal,
-  startElaboration,
-  answerElaboration,
-  getWorkflow,
-} from "./sdlc.js";
-import { createTaskGroup, listTaskGroups, addTaskToGroup, executeTaskGroup } from "./task-groups.js";
+import { execute } from "./execute.js";
+import { executeTask, executeTaskGroup } from "./agents.js";
+import { manageAgents } from "./manage-agents.js";
 
 /**
- * All registered tools.
- * Add new tool imports here to make them available to the MCP server.
+ * All registered tools — consolidated from 31 to 5 via code-mode pattern.
  */
 export const allTools: ToolDefinition[] = [
   ping,
-  listProjects,
-  getProject,
-  scanProject,
-  onboardProject,
-  createTask,
-  listTasks,
-  updateTask,
-  getDependencies,
+  execute,
   executeTask,
-  getAgentStatus,
-  sendToAgent,
-  killAgent,
-  searchKnowledge,
-  logDecision,
-  getDecisions,
-  reportStatus,
-  getActivity,
-  createIdea,
-  listIdeas,
-  getIdea,
-  createProposal,
-  submitProposal,
-  approveProposal,
-  rejectProposal,
-  startElaboration,
-  answerElaboration,
-  getWorkflow,
-  createTaskGroup,
-  listTaskGroups,
-  addTaskToGroup,
   executeTaskGroup,
+  manageAgents,
 ];

@@ -1,10 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  executeTask,
-  getAgentStatus,
-  sendToAgent,
-  killAgent,
-} from "../tools/agents.js";
+import { executeTask, executeTaskGroup } from "../tools/agents.js";
 import type { DaemonClient } from "../types.js";
 
 function mockClient(overrides: Partial<DaemonClient> = {}): DaemonClient {
@@ -48,144 +43,25 @@ describe("fennec_execute_task", () => {
     const parsed = JSON.parse(result) as { error: string };
     expect(parsed.error).toContain("409");
   });
-
-  it("returns error when task not found", async () => {
-    const client = mockClient({
-      post: vi.fn().mockRejectedValue(new Error("failed (404): Task not found")),
-    });
-
-    const result = await executeTask.handler({ taskId: "bad-id" }, client);
-
-    const parsed = JSON.parse(result) as { error: string };
-    expect(parsed.error).toContain("404");
-  });
 });
 
-describe("fennec_get_agent_status", () => {
+describe("fennec_execute_task_group", () => {
   it("has correct metadata", () => {
-    expect(getAgentStatus.name).toBe("fennec_get_agent_status");
-    expect(getAgentStatus.description).toContain("status");
-    expect(getAgentStatus.inputSchema.sessionId).toBeDefined();
+    expect(executeTaskGroup.name).toBe("fennec_execute_task_group");
+    expect(executeTaskGroup.description).toContain("Execute all tasks");
+    expect(executeTaskGroup.inputSchema.groupId).toBeDefined();
   });
 
-  it("lists all agents when no sessionId provided", async () => {
-    const agents = [
-      { sessionId: "s1", taskId: "t1", status: "running" },
-      { sessionId: "s2", taskId: "t2", status: "idle" },
-    ];
+  it("triggers group execution", async () => {
+    const execResult = { groupId: "g1", status: "executing" };
     const client = mockClient({
-      get: vi.fn().mockResolvedValue(agents),
+      post: vi.fn().mockResolvedValue(execResult),
     });
 
-    const result = await getAgentStatus.handler({}, client);
+    const result = await executeTaskGroup.handler({ groupId: "g1" }, client);
 
-    expect(client.get).toHaveBeenCalledWith("/api/agents");
-    const parsed = JSON.parse(result) as typeof agents;
-    expect(parsed).toHaveLength(2);
-  });
-
-  it("filters by sessionId when provided", async () => {
-    const agents = [
-      { sessionId: "s1", taskId: "t1", status: "running" },
-      { sessionId: "s2", taskId: "t2", status: "idle" },
-    ];
-    const client = mockClient({
-      get: vi.fn().mockResolvedValue(agents),
-    });
-
-    const result = await getAgentStatus.handler({ sessionId: "s1" }, client);
-
-    const parsed = JSON.parse(result) as { sessionId: string };
-    expect(parsed.sessionId).toBe("s1");
-  });
-
-  it("returns error when sessionId not found", async () => {
-    const client = mockClient({
-      get: vi.fn().mockResolvedValue([]),
-    });
-
-    const result = await getAgentStatus.handler(
-      { sessionId: "nonexistent" },
-      client,
-    );
-
-    const parsed = JSON.parse(result) as { error: string };
-    expect(parsed.error).toContain("nonexistent");
-    expect(parsed.error).toContain("not found");
-  });
-});
-
-describe("fennec_send_to_agent", () => {
-  it("has correct metadata", () => {
-    expect(sendToAgent.name).toBe("fennec_send_to_agent");
-    expect(sendToAgent.description).toContain("message");
-    expect(sendToAgent.inputSchema.sessionId).toBeDefined();
-    expect(sendToAgent.inputSchema.message).toBeDefined();
-  });
-
-  it("sends message to agent", async () => {
-    const client = mockClient({
-      post: vi.fn().mockResolvedValue({ ok: true }),
-    });
-
-    const result = await sendToAgent.handler(
-      { sessionId: "s1", message: "Update your approach" },
-      client,
-    );
-
-    expect(client.post).toHaveBeenCalledWith("/api/agents/s1/send", {
-      message: "Update your approach",
-    });
-    const parsed = JSON.parse(result) as { ok: boolean };
-    expect(parsed.ok).toBe(true);
-  });
-
-  it("returns error when agent not found", async () => {
-    const client = mockClient({
-      post: vi
-        .fn()
-        .mockRejectedValue(new Error("failed (404): Agent not found")),
-    });
-
-    const result = await sendToAgent.handler(
-      { sessionId: "bad-id", message: "hello" },
-      client,
-    );
-
-    const parsed = JSON.parse(result) as { error: string };
-    expect(parsed.error).toContain("404");
-  });
-});
-
-describe("fennec_kill_agent", () => {
-  it("has correct metadata", () => {
-    expect(killAgent.name).toBe("fennec_kill_agent");
-    expect(killAgent.description).toContain("Kill");
-    expect(killAgent.inputSchema.sessionId).toBeDefined();
-  });
-
-  it("kills agent successfully", async () => {
-    const client = mockClient({
-      delete: vi.fn().mockResolvedValue({ ok: true }),
-    });
-
-    const result = await killAgent.handler({ sessionId: "s1" }, client);
-
-    expect(client.delete).toHaveBeenCalledWith("/api/agents/s1");
-    const parsed = JSON.parse(result) as { ok: boolean };
-    expect(parsed.ok).toBe(true);
-  });
-
-  it("returns error when agent not found", async () => {
-    const client = mockClient({
-      delete: vi
-        .fn()
-        .mockRejectedValue(new Error("failed (404): Agent not found")),
-    });
-
-    const result = await killAgent.handler({ sessionId: "bad-id" }, client);
-
-    const parsed = JSON.parse(result) as { error: string };
-    expect(parsed.error).toContain("404");
+    expect(client.post).toHaveBeenCalledWith("/api/task-groups/g1/execute");
+    const parsed = JSON.parse(result) as typeof execResult;
+    expect(parsed.groupId).toBe("g1");
   });
 });
