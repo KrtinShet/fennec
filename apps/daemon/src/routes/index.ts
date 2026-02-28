@@ -15,3 +15,5 @@ export { chatRoutes, type ChatStore } from "./chat.js";
 export { taskGroupRoutes, type TaskGroupStoreRoutes } from "./task-groups.js";
 export { createTerminalHandler } from "./terminal.js";
 export { pluginRoutes } from "./plugins.js";
+export { createMissionRoutes } from "./missions.js";
+export { skillRoutes } from "./skills.js";

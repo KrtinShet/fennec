@@ -9,6 +9,7 @@ Transform Fennec v3 from a CLI-first orchestrator into an AI engineering platfor
 | Phase | Name | Epics | Sprints | Status |
 |-------|------|-------|---------|--------|
 | 1 | [Next.js Rewrite](./phase-1-nextjs-rewrite/README.md) | 7 | 5 | Planned |
+| 2 | [Missions Parity](./phase-2-missions-parity/README.md) | 5 | 3 | Planned |
 
 ## Key Decisions
 

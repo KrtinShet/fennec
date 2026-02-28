@@ -30,10 +30,17 @@ import {
   chatRoutes,
   taskGroupRoutes,
   pluginRoutes,
+  createMissionRoutes,
+  skillRoutes,
   setupEventStreaming,
   createClientTracker,
   createTerminalHandler,
 } from "./routes/index.js";
+import { SkillScanner } from "./services/skill-scanner.js";
+import { SkillRegistry } from "./services/skill-registry.js";
+import { RoleConfigService } from "./services/role-config.js";
+import { ModelRouter } from "./services/model-router.js";
+import { MissionEngine } from "./services/mission-engine.js";
 import { PtyManager } from "./services/pty-manager.js";
 import type { ProjectStore } from "./routes/projects.js";
 import type { TaskStoreRoutes } from "./routes/tasks.js";
@@ -48,7 +55,7 @@ import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
 import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore } from "./stores/index.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -97,7 +104,17 @@ export async function createDaemon(
   const chatStore = deps?.chatStore ?? (db ? new DrizzleChatStore(db) : undefined);
   const taskGroupStore = deps?.taskGroupStore ?? (db ? new DrizzleTaskGroupStore(db) : undefined);
   const agentSessionStore = db ? new DrizzleAgentSessionStore(db) : undefined;
+  const missionStore = db ? new DrizzleMissionStore(db) : undefined;
+  const skillStore = db ? new DrizzleSkillStore(db) : undefined;
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
+
+  // Skill system — scanner + registry
+  const skillScanner = new SkillScanner();
+  const skillRegistry = skillStore ? new SkillRegistry(skillStore, skillScanner) : undefined;
+
+  // Role config + model router
+  const roleConfigService = new RoleConfigService();
+  const modelRouter = new ModelRouter(roleConfigService);
 
   // SDLC workflow engine
   const workflowEngine = new WorkflowEngine(eventBus);
@@ -200,6 +217,19 @@ export async function createDaemon(
     scheduler.setAgentPool(new ExecutorPool(taskExecutor));
   }
 
+  // Mission engine — orchestrates multi-milestone missions
+  let missionEngine: MissionEngine | undefined;
+  if (missionStore && taskStore) {
+    missionEngine = new MissionEngine({
+      missionStore,
+      taskStore: taskStore as { getTask(id: string): Promise<{ id: string; status: string } | null> },
+      eventBus,
+      executeTask: taskExecutor
+        ? async (taskId: string) => { void taskExecutor!.execute(taskId); }
+        : undefined,
+    });
+  }
+
   // PR Monitor — polls GitHub for CI failures and review changes
   let prMonitor: PRMonitor | undefined;
   if (scmPluginInstance) {
@@ -250,6 +280,8 @@ export async function createDaemon(
   const chatAgentManager = chatStore ? new ChatAgentManager(chatStore, undefined, chatAgentRegistry, runtimePluginInstance, deps?.agentPlugin, deps?.pluginLoader) : undefined;
   if (chatStore) app.route("", chatRoutes(chatStore, chatAgentManager));
   if (deps?.pluginLoader) app.route("", pluginRoutes(deps.pluginLoader));
+  if (skillStore && skillRegistry) app.route("", skillRoutes({ skillStore, skillRegistry }));
+  if (missionStore && missionEngine) app.route("", createMissionRoutes({ missionStore, missionEngine }));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediationConfig: Partial<RemediationConfig> = {
@@ -324,6 +356,10 @@ export async function createDaemon(
     prMonitor,
     taskExecutor,
     workflowEngine,
+    missionEngine,
+    modelRouter,
+    roleConfigService,
+    skillRegistry,
     ptyManager,
     injectWebSocket,
 
@@ -333,6 +369,7 @@ export async function createDaemon(
       lifecycle.onShutdown(async () => {
         remediation?.stop();
         prMonitor?.stop();
+        missionEngine?.stop();
         scheduler.stop();
         eventStream.shutdown();
         ptyManager.shutdown();
@@ -340,6 +377,7 @@ export async function createDaemon(
 
       remediation?.start();
       prMonitor?.start();
+      missionEngine?.start();
       // scheduler.start(); — disabled: tasks stay in 'open' until manually moved
 
       const server = serve(

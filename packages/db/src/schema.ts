@@ -62,6 +62,12 @@ export const taskGroupStatusEnum = pgEnum("task_group_status", [
   "failed",
 ]);
 
+export const taskSourceEnum = pgEnum("task_source", [
+  "original",
+  "follow_up",
+  "intervention",
+]);
+
 export const sessionStatusEnum = pgEnum("session_status", [
   "active",
   "idle",
@@ -105,6 +111,7 @@ export const projects = pgTable("projects", {
   description: text("description"),
   repoPath: text("repo_path").notNull(),
   config: jsonb("config").$type<Record<string, unknown>>().default({}),
+  roleConfig: jsonb("role_config").$type<Record<string, { agentPlugin?: string; model?: string; runtimePlugin?: string; extraArgs?: string[] }>>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -148,6 +155,8 @@ export const tasks = pgTable(
     agentPlugin: text("agent_plugin"),
     runtimePlugin: text("runtime_plugin"),
     workspacePlugin: text("workspace_plugin"),
+    source: taskSourceEnum("source").default("original"),
+    missionId: uuid("mission_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -155,6 +164,7 @@ export const tasks = pgTable(
     index("tasks_project_id_idx").on(t.projectId),
     index("tasks_status_idx").on(t.status),
     index("tasks_group_id_idx").on(t.groupId),
+    index("tasks_mission_id_idx").on(t.missionId),
   ],
 );
 
@@ -312,6 +322,7 @@ export const costEvents = pgTable(
     outputTokens: integer("output_tokens").notNull(),
     cost: numeric("cost", { precision: 10, scale: 6 }).notNull(),
     model: text("model").notNull(),
+    role: text("role"),
     timestamp: timestamp("timestamp", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -374,6 +385,198 @@ export const chatMessages = pgTable(
 
 export type ChatThread = typeof chatThreads.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
+
+// --- Skill Enums ---
+
+export const skillScopeEnum = pgEnum("skill_scope", [
+  "workflow",
+  "expertise",
+  "hybrid",
+]);
+
+export const skillInvocationTypeEnum = pgEnum("skill_invocation_type", [
+  "auto",
+  "user",
+  "composed",
+]);
+
+// --- Mission Enums ---
+
+export const missionStatusEnum = pgEnum("mission_status", [
+  "planning",
+  "approved",
+  "executing",
+  "paused",
+  "validating",
+  "completed",
+  "failed",
+]);
+
+export const milestoneStatusEnum = pgEnum("milestone_status", [
+  "pending",
+  "executing",
+  "validating",
+  "passed",
+  "failed",
+]);
+
+export const missionEventTypeEnum = pgEnum("mission_event_type", [
+  "task_started",
+  "task_completed",
+  "task_failed",
+  "milestone_reached",
+  "milestone_validated",
+  "replan",
+  "intervention",
+  "followup_created",
+  "context_injection",
+  "budget_warning",
+  "error",
+]);
+
+// --- Skill Tables ---
+
+export const skills = pgTable(
+  "skills",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    tags: jsonb("tags").$type<string[]>().default([]),
+    content: text("content").notNull(),
+    scope: skillScopeEnum("scope").notNull().default("hybrid"),
+    autoInvocable: boolean("auto_invocable").notNull().default(true),
+    userInvocable: boolean("user_invocable").notNull().default(true),
+    fileConstraints: jsonb("file_constraints").$type<string[]>().default([]),
+    verificationCommands: jsonb("verification_commands").$type<string[]>().default([]),
+    composedWith: jsonb("composed_with").$type<string[]>().default([]),
+    effectiveness: numeric("effectiveness", { precision: 4, scale: 3 }).notNull().default("0.500"),
+    version: integer("version").notNull().default(1),
+    source: text("source"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("skills_project_id_idx").on(t.projectId),
+    index("skills_name_idx").on(t.name),
+    uniqueIndex("skills_name_project_id_idx").on(t.name, t.projectId),
+  ],
+);
+
+export const skillInvocations = pgTable(
+  "skill_invocations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    sessionId: uuid("session_id").references(() => agentSessions.id, { onDelete: "set null" }),
+    invocationType: skillInvocationTypeEnum("invocation_type").notNull(),
+    success: boolean("success"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("skill_invocations_skill_id_idx").on(t.skillId),
+    index("skill_invocations_task_id_idx").on(t.taskId),
+  ],
+);
+
+// --- Mission Tables ---
+
+export const missions = pgTable(
+  "missions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    intent: text("intent").notNull(),
+    strategy: text("strategy").notNull().default("auto"),
+    status: missionStatusEnum("status").notNull().default("approved"),
+    groupId: uuid("group_id").references(() => taskGroups.id, { onDelete: "set null" }),
+    config: jsonb("config").$type<{
+      maxConcurrency?: number;
+      milestoneInterval?: number;
+      budgetLimit?: number;
+      roleOverrides?: Record<string, { agentPlugin?: string; model?: string; runtimePlugin?: string }>;
+    }>().default({}),
+    progress: jsonb("progress").$type<{
+      totalTasks: number;
+      completedTasks: number;
+      failedTasks: number;
+      currentMilestone: number;
+      originalTasks: number;
+      followUpTasks: number;
+    }>().default({ totalTasks: 0, completedTasks: 0, failedTasks: 0, currentMilestone: 0, originalTasks: 0, followUpTasks: 0 }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("missions_project_id_idx").on(t.projectId),
+    index("missions_status_idx").on(t.status),
+  ],
+);
+
+export const missionMilestones = pgTable(
+  "mission_milestones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    missionId: uuid("mission_id")
+      .notNull()
+      .references(() => missions.id, { onDelete: "cascade" }),
+    index: integer("index").notNull(),
+    title: text("title").notNull(),
+    status: milestoneStatusEnum("status").notNull().default("pending"),
+    taskIds: jsonb("task_ids").$type<string[]>().default([]),
+    validationResult: jsonb("validation_result").$type<{
+      passed: boolean;
+      buildOutput?: string;
+      testOutput?: string;
+      errors?: string[];
+      warnings?: string[];
+      regressions?: Array<{ testName: string; suite?: string; error?: string }>;
+    }>(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("mission_milestones_mission_id_idx").on(t.missionId),
+    uniqueIndex("mission_milestones_mission_idx_idx").on(t.missionId, t.index),
+  ],
+);
+
+export const missionEvents = pgTable(
+  "mission_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    missionId: uuid("mission_id")
+      .notNull()
+      .references(() => missions.id, { onDelete: "cascade" }),
+    type: missionEventTypeEnum("type").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("mission_events_mission_id_idx").on(t.missionId),
+    index("mission_events_type_idx").on(t.type),
+  ],
+);
+
+// --- Skill & Mission inferred types ---
+
+export type Skill = typeof skills.$inferSelect;
+export type NewSkill = typeof skills.$inferInsert;
+export type SkillInvocation = typeof skillInvocations.$inferSelect;
+export type Mission = typeof missions.$inferSelect;
+export type NewMission = typeof missions.$inferInsert;
+export type MissionMilestone = typeof missionMilestones.$inferSelect;
+export type MissionEvent = typeof missionEvents.$inferSelect;
 
 // --- SDLC / AI-DLC Enums ---
 
