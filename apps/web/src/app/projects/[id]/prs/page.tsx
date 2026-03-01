@@ -29,10 +29,10 @@ export default function PRsPage({
   if (isLoading) {
     return (
       <div className="p-5">
-        <div className="h-6 w-32 animate-pulse rounded bg-charcoal-50/20" />
+        <div className="h-6 w-32 animate-pulse rounded bg-bg-sunken" />
         <div className="mt-4 space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 animate-pulse rounded-xl bg-charcoal-200" />
+            <div key={i} className="h-20 animate-pulse rounded-xl bg-bg-surface" />
           ))}
         </div>
       </div>
@@ -42,7 +42,7 @@ export default function PRsPage({
   return (
     <div className="flex flex-1 overflow-hidden">
       {/* PR list */}
-      <div className={`flex flex-col overflow-y-auto border-r border-charcoal-50/20 p-5 ${
+      <div className={`flex flex-col overflow-y-auto border-r border-border-default p-5 ${
         selectedGroupId ? "w-80 flex-shrink-0" : "flex-1"
       }`}>
         <SectionHeader title="Pull Requests" count={prs?.length ?? 0} />
@@ -77,7 +77,7 @@ export default function PRsPage({
           {/* Header */}
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-base font-semibold text-cream-100">
+              <h2 className="text-base font-semibold text-text-primary">
                 {detail.groupTitle}
               </h2>
               <a
@@ -90,7 +90,7 @@ export default function PRsPage({
               </a>
             </div>
             <button
-              className="text-xs text-cream-500 hover:text-cream-300"
+              className="text-xs text-text-muted hover:text-text-secondary"
               onClick={() => setSelectedGroupId(null)}
             >
               Close
@@ -99,7 +99,7 @@ export default function PRsPage({
 
           {/* Tasks */}
           <div className="mt-5">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-cream-500">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
               Tasks
             </h3>
             <div className="space-y-1.5">
@@ -107,9 +107,9 @@ export default function PRsPage({
                 <Link
                   key={task.id}
                   href={`/projects/${projectId}/board?taskId=${task.id}`}
-                  className="flex items-center justify-between rounded-lg bg-charcoal-200 px-3 py-2 hover:bg-charcoal-50/30 transition-colors group"
+                  className="flex items-center justify-between rounded-lg bg-bg-surface px-3 py-2 hover:bg-bg-sunken transition-colors group"
                 >
-                  <span className="text-sm text-cream-200 group-hover:text-cream-100">{task.title}</span>
+                  <span className="text-sm text-text-primary group-hover:text-text-primary">{task.title}</span>
                   <div className="flex items-center gap-2">
                     <Badge
                       variant={
@@ -130,16 +130,16 @@ export default function PRsPage({
           {/* CI Checks */}
           {checksData && checksData.checks.length > 0 && (
             <div className="mt-5">
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-cream-500">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
                 CI Checks
               </h3>
               <div className="space-y-1">
                 {checksData.checks.map((check, i) => (
                   <div
                     key={i}
-                    className="flex items-center justify-between rounded-lg bg-charcoal-200 px-3 py-2"
+                    className="flex items-center justify-between rounded-lg bg-bg-surface px-3 py-2"
                   >
-                    <span className="text-sm text-cream-200">{check.name}</span>
+                    <span className="text-sm text-text-primary">{check.name}</span>
                     <div className="flex items-center gap-2">
                       <Badge
                         variant={
@@ -151,7 +151,7 @@ export default function PRsPage({
                       >
                         {check.status}
                       </Badge>
-                      <span className="text-[11px] text-cream-500 tabular-nums">
+                      <span className="text-[11px] text-text-muted tabular-nums">
                         {check.detail}
                       </span>
                     </div>
@@ -165,21 +165,21 @@ export default function PRsPage({
           <div className="mt-5">
             <button
               onClick={() => setShowDiff(!showDiff)}
-              className="rounded-md bg-charcoal-50/40 px-3 py-1.5 text-xs font-medium text-cream-300 hover:bg-charcoal-50/60 transition-colors"
+              className="rounded-md bg-bg-elevated px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-elevated transition-colors"
             >
               {showDiff ? "Hide Diff" : "Show Diff"}
             </button>
 
             {showDiff && (
-              <div className="mt-3 max-h-[600px] overflow-y-auto rounded-lg border border-charcoal-50/20">
+              <div className="mt-3 max-h-[600px] overflow-y-auto rounded-lg border border-border-default">
                 {diffLoading ? (
-                  <div className="py-8 text-center text-sm text-cream-500">
+                  <div className="py-8 text-center text-sm text-text-muted">
                     Loading diff...
                   </div>
                 ) : diffData?.diff ? (
                   <PRDiffViewer diff={diffData.diff} />
                 ) : (
-                  <div className="py-8 text-center text-sm text-cream-500">
+                  <div className="py-8 text-center text-sm text-text-muted">
                     Could not load diff. Make sure gh CLI is authenticated.
                   </div>
                 )}

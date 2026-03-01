@@ -19,7 +19,7 @@ export default function CostsPage() {
         {summaryLoading ? (
           <div className="flex gap-6">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-16 w-40 rounded-lg bg-charcoal-50/10 animate-shimmer" />
+              <div key={i} className="h-16 w-40 rounded-lg bg-bg-sunken animate-shimmer" />
             ))}
           </div>
         ) : summary ? (
@@ -46,32 +46,32 @@ export default function CostsPage() {
             <Card className="mt-3 overflow-hidden">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-charcoal-50/20">
-                    <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-cream-500">
+                  <tr className="border-b border-border-default">
+                    <th className="px-4 py-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-text-muted">
                       Task
                     </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
+                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-text-muted">
                       Total Cost
                     </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-cream-500">
+                    <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wider text-text-muted">
                       Events
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-charcoal-50/10">
+                <tbody className="divide-y divide-border-subtle">
                   {breakdown.map((row) => (
                     <tr
                       key={row.taskId}
-                      className="hover:bg-charcoal-50/10 transition-colors cursor-pointer"
+                      className="hover:bg-bg-sunken transition-colors cursor-pointer"
                       onClick={() => openPanel("task-detail", { taskId: row.taskId })}
                     >
-                      <td className="px-4 py-2.5 text-sm text-cream-200 truncate max-w-[200px]">
+                      <td className="px-4 py-2.5 text-sm text-text-primary truncate max-w-[200px]">
                         {row.taskTitle ?? row.taskId.slice(0, 8)}
                       </td>
                       <td className="px-4 py-2.5 text-right font-mono text-sm text-fennec-red-400 tabular-nums">
                         {formatUsd(row.totalCost)}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs text-cream-400 tabular-nums">
+                      <td className="px-4 py-2.5 text-right font-mono text-xs text-text-secondary tabular-nums">
                         {row.eventCount}
                       </td>
                     </tr>

@@ -36,7 +36,7 @@ const EVENT_TYPE_CONFIG: Record<string, EventTypeConfig> = {
   milestone_failed:      { color: "text-fennec-red-400",  dotColor: "bg-fennec-red-400",  label: "Milestone Failed" },
   replan:                { color: "text-orange-400",      dotColor: "bg-orange-400",      label: "Replan" },
   intervention:          { color: "text-orange-400",      dotColor: "bg-orange-400",      label: "Intervention" },
-  context_injection:     { color: "text-cream-500",       dotColor: "bg-cream-500/60",    label: "Context Injection" },
+  context_injection:     { color: "text-text-muted",       dotColor: "bg-text-muted/60",    label: "Context Injection" },
   error:                 { color: "text-fennec-red-400",  dotColor: "bg-fennec-red-400",  label: "Error" },
   followup_created:      { color: "text-cyan-400",        dotColor: "bg-cyan-400",        label: "Follow-up Created" },
   agent_spawned:         { color: "text-teal-300",        dotColor: "bg-teal-300",        label: "Agent Spawned" },
@@ -46,12 +46,12 @@ const EVENT_TYPE_CONFIG: Record<string, EventTypeConfig> = {
   mission_started:       { color: "text-teal-300",        dotColor: "bg-teal-300",        label: "Mission Started" },
   mission_completed:     { color: "text-teal-400",        dotColor: "bg-teal-400",        label: "Mission Completed" },
   mission_failed:        { color: "text-fennec-red-400",  dotColor: "bg-fennec-red-400",  label: "Mission Failed" },
-  mission_paused:        { color: "text-cream-400",       dotColor: "bg-cream-400",       label: "Mission Paused" },
+  mission_paused:        { color: "text-text-secondary",       dotColor: "bg-text-secondary",       label: "Mission Paused" },
 };
 
 const DEFAULT_CONFIG: EventTypeConfig = {
-  color: "text-cream-500",
-  dotColor: "bg-charcoal-50",
+  color: "text-text-muted",
+  dotColor: "bg-border-default",
   label: "Event",
 };
 
@@ -143,7 +143,7 @@ export function EventTimeline({ events, className = "" }: EventTimelineProps) {
             {f.label}
           </Pill>
         ))}
-        <span className="ml-auto text-[10px] text-cream-500/40 font-mono tabular-nums">
+        <span className="ml-auto text-[10px] text-text-muted/40 font-mono tabular-nums">
           {filteredEvents.length} events
         </span>
       </div>
@@ -155,12 +155,12 @@ export function EventTimeline({ events, className = "" }: EventTimelineProps) {
       >
         {filteredEvents.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="text-sm text-cream-500/40">No events to display</p>
+            <p className="text-sm text-text-muted/40">No events to display</p>
           </div>
         ) : (
           <div className="relative">
             {/* Vertical line */}
-            <div className="absolute left-[7px] top-3 bottom-3 w-px bg-charcoal-50/20" />
+            <div className="absolute left-[7px] top-3 bottom-3 w-px bg-bg-sunken" />
 
             {/* Event rows */}
             <div className="space-y-0.5">
@@ -193,7 +193,7 @@ function TimelineEventRow({ event }: { event: TimelineEvent }) {
       >
         {/* Timeline dot */}
         <div className="relative z-10 mt-1.5 flex shrink-0 items-center justify-center">
-          <span className={`block h-[9px] w-[9px] rounded-full ring-2 ring-charcoal-300 ${config.dotColor}`} />
+          <span className={`block h-[9px] w-[9px] rounded-full ring-2 ring-bg-surface ${config.dotColor}`} />
         </div>
 
         {/* Content */}
@@ -209,12 +209,12 @@ function TimelineEventRow({ event }: { event: TimelineEvent }) {
             >
               {config.label}
             </Badge>
-            <span className="font-mono text-[10px] text-cream-500/30 tabular-nums shrink-0">
+            <span className="font-mono text-[10px] text-text-muted/30 tabular-nums shrink-0">
               {relativeTime(event.createdAt)}
             </span>
             {hasDetails && (
               <svg
-                className={`h-3 w-3 text-cream-500/40 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
+                className={`h-3 w-3 text-text-muted/40 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -224,7 +224,7 @@ function TimelineEventRow({ event }: { event: TimelineEvent }) {
               </svg>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-cream-400 leading-relaxed truncate">
+          <p className="mt-0.5 text-xs text-text-secondary leading-relaxed truncate">
             {description}
           </p>
         </div>
@@ -233,7 +233,7 @@ function TimelineEventRow({ event }: { event: TimelineEvent }) {
       {/* Expanded payload details */}
       {expanded && hasDetails && (
         <div className="ml-6 mt-1.5 animate-fade-in">
-          <pre className="max-h-40 overflow-auto rounded-lg bg-charcoal-200 border border-charcoal-50/15 p-2.5 whitespace-pre-wrap text-[11px] text-cream-500/60 font-mono">
+          <pre className="max-h-40 overflow-auto rounded-lg bg-bg-surface border border-border-subtle p-2.5 whitespace-pre-wrap text-[11px] text-text-muted/60 font-mono">
             {JSON.stringify(event.payload, null, 2)}
           </pre>
         </div>

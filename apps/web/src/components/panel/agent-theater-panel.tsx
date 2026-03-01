@@ -55,7 +55,7 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const STAGE_COLORS: Record<string, string> = {
-  queued: "bg-cream-500/20 text-cream-400",
+  queued: "bg-text-muted/20 text-text-secondary",
   creating_workspace: "bg-indigo-500/20 text-indigo-300",
   building_context: "bg-indigo-500/20 text-indigo-300",
   spawning_agent: "bg-yellow-500/20 text-yellow-300",
@@ -71,7 +71,7 @@ const STAGE_COLORS: Record<string, string> = {
 
 function AssistantMarkdown({ content }: { content: string }) {
   return (
-    <div className="chat-markdown text-[13px] leading-relaxed text-cream-200">
+    <div className="chat-markdown text-[13px] leading-relaxed text-text-primary">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -82,7 +82,7 @@ function AssistantMarkdown({ content }: { content: string }) {
             const codeStr = String(children).replace(/\n$/, "");
             if (!match) {
               return (
-                <code className="rounded bg-charcoal-500 px-1.5 py-0.5 text-xs font-mono text-teal-300" {...props}>
+                <code className="rounded bg-bg-sunken px-1.5 py-0.5 text-xs font-mono text-teal-300" {...props}>
                   {children}
                 </code>
               );
@@ -106,22 +106,22 @@ function AssistantMarkdown({ content }: { content: string }) {
             return <ol className="my-1 list-decimal pl-4 space-y-0.5">{children}</ol>;
           },
           h1({ children }) {
-            return <h1 className="mt-3 mb-1 text-base font-bold text-cream-100">{children}</h1>;
+            return <h1 className="mt-3 mb-1 text-base font-bold text-text-primary">{children}</h1>;
           },
           h2({ children }) {
-            return <h2 className="mt-2 mb-1 text-sm font-semibold text-cream-100">{children}</h2>;
+            return <h2 className="mt-2 mb-1 text-sm font-semibold text-text-primary">{children}</h2>;
           },
           h3({ children }) {
-            return <h3 className="mt-2 mb-0.5 text-sm font-semibold text-cream-200">{children}</h3>;
+            return <h3 className="mt-2 mb-0.5 text-sm font-semibold text-text-primary">{children}</h3>;
           },
           blockquote({ children }) {
-            return <blockquote className="my-1 border-l-2 border-teal-500/40 pl-3 text-cream-400 italic">{children}</blockquote>;
+            return <blockquote className="my-1 border-l-2 border-teal-500/40 pl-3 text-text-secondary italic">{children}</blockquote>;
           },
           p({ children }) {
             return <p className="my-1">{children}</p>;
           },
           hr() {
-            return <hr className="my-2 border-charcoal-50/20" />;
+            return <hr className="my-2 border-border-default" />;
           },
         }}
       >
@@ -160,7 +160,7 @@ function ToolUseCard({ msg }: { msg: ParsedMessage }) {
     const first = keys[0];
     summary = first
       ? <span className="font-mono truncate">{first}: {String(input[first]).slice(0, 60)}</span>
-      : <span className="text-cream-500/40">no input</span>;
+      : <span className="text-text-muted/40">no input</span>;
   }
 
   // Icon based on tool type
@@ -194,7 +194,7 @@ function ToolUseCard({ msg }: { msg: ParsedMessage }) {
       defaultOpen={false}
     >
       {Object.keys(input).length > 0 && (
-        <pre className="max-h-60 overflow-auto bg-charcoal-500 p-3 text-xs font-mono text-cream-400 whitespace-pre-wrap">
+        <pre className="max-h-60 overflow-auto bg-bg-sunken p-3 text-xs font-mono text-text-secondary whitespace-pre-wrap">
           {JSON.stringify(input, null, 2)}
         </pre>
       )}
@@ -214,10 +214,10 @@ function ToolResultCard({ msg }: { msg: ParsedMessage }) {
   return (
     <ToolCallCard
       toolName="Result"
-      summary={<span className="text-cream-500/50 truncate">{preview}</span>}
+      summary={<span className="text-text-muted/50 truncate">{preview}</span>}
       defaultOpen={false}
     >
-      <pre className="max-h-60 overflow-auto bg-charcoal-500 p-3 text-xs font-mono text-cream-400/70 whitespace-pre-wrap break-all">
+      <pre className="max-h-60 overflow-auto bg-bg-sunken p-3 text-xs font-mono text-text-secondary/70 whitespace-pre-wrap break-all">
         {content}
       </pre>
     </ToolCallCard>
@@ -260,10 +260,10 @@ function eventToLogEntry(event: DaemonEvent): EventLogEntry | null {
 }
 
 const LOG_VARIANT_STYLES: Record<EventLogEntry["variant"], string> = {
-  info: "text-cream-400", warning: "text-yellow-400", success: "text-teal-400", error: "text-fennec-red-400",
+  info: "text-text-secondary", warning: "text-yellow-400", success: "text-teal-400", error: "text-fennec-red-400",
 };
 const LOG_VARIANT_DOT: Record<EventLogEntry["variant"], string> = {
-  info: "bg-cream-500/40", warning: "bg-yellow-400", success: "bg-teal-400", error: "bg-fennec-red-400",
+  info: "bg-text-muted/40", warning: "bg-yellow-400", success: "bg-teal-400", error: "bg-fennec-red-400",
 };
 
 /* ─── Historical message conversion ──────────────────────── */
@@ -394,18 +394,18 @@ function StreamingView({
       {/* Stage Badge */}
       {stage && (
         <div className="mb-2 flex items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STAGE_COLORS[stage] ?? "bg-cream-500/20 text-cream-400"}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${STAGE_COLORS[stage] ?? "bg-text-muted/20 text-text-secondary"}`}>
             {!isDone && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}
             {STAGE_LABELS[stage] ?? stage}
           </span>
           {isHistorical && (
-            <span className="text-[9px] text-cream-500/30">historical</span>
+            <span className="text-[9px] text-text-muted/30">historical</span>
           )}
           {isConnected && !isDone && !isHistorical && (
-            <span className="text-[9px] text-cream-500/30">streaming</span>
+            <span className="text-[9px] text-text-muted/30">streaming</span>
           )}
           {toolGroupCount > 0 && (
-            <span className="text-[9px] text-cream-500/30">{toolGroupCount} tool calls</span>
+            <span className="text-[9px] text-text-muted/30">{toolGroupCount} tool calls</span>
           )}
         </div>
       )}
@@ -417,10 +417,10 @@ function StreamingView({
       )}
 
       {/* Messages */}
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-3">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 rounded-lg border border-border-default bg-bg-page/50 p-3">
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
-            <span className="text-[11px] text-cream-500/30">
+            <span className="text-[11px] text-text-muted/30">
               {historyLoading ? "Loading history..." : isHistorical ? "No messages recorded" : isConnected ? "Waiting for agent output..." : "Connecting..."}
             </span>
           </div>
@@ -430,7 +430,7 @@ function StreamingView({
               switch (msg.type) {
                 case "assistant":
                   return (
-                    <div key={i} className="rounded-lg bg-charcoal-300/50 px-3.5 py-2.5">
+                    <div key={i} className="rounded-lg bg-bg-surface/50 px-3.5 py-2.5">
                       <AssistantMarkdown content={msg.content} />
                     </div>
                   );
@@ -443,7 +443,7 @@ function StreamingView({
                   if (msg.content.startsWith("init:") || msg.content.startsWith("{")) return null;
                   return (
                     <div key={i} className="flex justify-center py-1">
-                      <span className="rounded-full bg-charcoal-300 px-3 py-0.5 text-[10px] text-cream-500/50">
+                      <span className="rounded-full bg-bg-surface px-3 py-0.5 text-[10px] text-text-muted/50">
                         {msg.content}
                       </span>
                     </div>
@@ -497,15 +497,15 @@ function EventLogView({
   return (
     <div className="flex flex-1 min-h-0 flex-col">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">Live Activity</span>
+        <span className="text-[10px] font-medium uppercase tracking-wider text-text-muted/50">Live Activity</span>
         {eventLog.length > 0 && (
-          <button onClick={() => setEventLog([])} className="text-[10px] text-cream-500/40 hover:text-cream-500/60 transition-colors">Clear</button>
+          <button onClick={() => setEventLog([])} className="text-[10px] text-text-muted/40 hover:text-text-muted/60 transition-colors">Clear</button>
         )}
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto rounded-lg border border-charcoal-50/20 bg-charcoal-400/50 p-2">
+      <div className="flex-1 min-h-0 overflow-y-auto rounded-lg border border-border-default bg-bg-page/50 p-2">
         {eventLog.length === 0 ? (
           <div className="flex items-center justify-center h-full">
-            <span className="text-[11px] text-cream-500/30">Waiting for events...</span>
+            <span className="text-[11px] text-text-muted/30">Waiting for events...</span>
           </div>
         ) : (
           <div className="space-y-1">
@@ -513,7 +513,7 @@ function EventLogView({
               <div key={entry.id} className="flex items-start gap-2 py-0.5">
                 <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${LOG_VARIANT_DOT[entry.variant]}`} />
                 <span className={`flex-1 min-w-0 text-[11px] font-mono ${LOG_VARIANT_STYLES[entry.variant]}`}>{entry.message}</span>
-                <span className="shrink-0 text-[9px] font-mono text-cream-500/30 tabular-nums">
+                <span className="shrink-0 text-[9px] font-mono text-text-muted/30 tabular-nums">
                   {new Date(entry.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                 </span>
               </div>
@@ -612,7 +612,7 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
 
   if (!sessionId && !taskId) {
     return (
-      <div className="flex items-center justify-center p-8 text-sm text-cream-500">
+      <div className="flex items-center justify-center p-8 text-sm text-text-muted">
         No agent selected
       </div>
     );
@@ -623,8 +623,8 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-cream-100">Agent Theater</h3>
-          <span className="text-[10px] text-cream-500 font-mono">
+          <h3 className="text-sm font-semibold text-text-primary">Agent Theater</h3>
+          <span className="text-[10px] text-text-muted font-mono">
             {sessionId ? `Session: ${truncateId(sessionId)}` : `Task: ${truncateId(taskId!)}`}
           </span>
         </div>
@@ -642,14 +642,14 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
       </div>
 
       {/* Compact agent info */}
-      <div className="flex items-center gap-3 rounded-lg border border-charcoal-50/20 bg-charcoal-300 px-3 py-2 text-[11px]">
+      <div className="flex items-center gap-3 rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-[11px]">
         <StatusDot
           status={isDone ? "default" : agentStatusToDot(agent?.status)}
           pulse={!isDone && agent?.status === "running"}
         />
-        <span className="text-cream-300">{isDone ? "done" : (agent?.status ?? "running")}</span>
-        {agent?.pid && <span className="text-cream-500/40">PID {agent.pid}</span>}
-        <span className="ml-auto font-mono text-cream-500/40 tabular-nums">{elapsed || "--"}</span>
+        <span className="text-text-secondary">{isDone ? "done" : (agent?.status ?? "running")}</span>
+        {agent?.pid && <span className="text-text-muted/40">PID {agent.pid}</span>}
+        <span className="ml-auto font-mono text-text-muted/40 tabular-nums">{elapsed || "--"}</span>
       </div>
 
       {error && <p className="text-xs text-fennec-red-400">{error}</p>}
@@ -677,7 +677,7 @@ export function AgentTheaterPanel(props: Record<string, unknown>) {
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Send message to agent..."
           disabled={isDone}
-          className="flex-1 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors disabled:opacity-40"
+          className="flex-1 rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors disabled:opacity-40"
         />
         <Button type="submit" size="sm" variant="secondary" disabled={sending || !message.trim() || isDone}>
           {sending ? "..." : "Send"}

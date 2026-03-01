@@ -55,7 +55,7 @@ export function ToolRenderer({ message, defaultOpen = false }: ToolRendererProps
         summary={<span className="font-mono truncate text-amber-400/70">{formatFennecToolSummary(toolName, input)}</span>}
         defaultOpen={defaultOpen}
       >
-        <pre className="max-h-60 overflow-auto p-3 text-xs font-mono text-cream-400 whitespace-pre-wrap">
+        <pre className="max-h-60 overflow-auto p-3 text-xs font-mono text-text-secondary whitespace-pre-wrap">
           {message.content}
         </pre>
       </ToolCallCard>
@@ -87,7 +87,7 @@ export function ToolRenderer({ message, defaultOpen = false }: ToolRendererProps
           summary={<span className="font-mono truncate">{message.toolCallId ?? ""}</span>}
           defaultOpen={defaultOpen}
         >
-          <pre className="max-h-60 overflow-auto p-3 text-xs font-mono text-cream-400 whitespace-pre-wrap">
+          <pre className="max-h-60 overflow-auto p-3 text-xs font-mono text-text-secondary whitespace-pre-wrap">
             {message.content}
           </pre>
         </ToolCallCard>

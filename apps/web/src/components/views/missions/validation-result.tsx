@@ -48,17 +48,17 @@ export function ValidationResult({ result }: ValidationResultProps) {
       {/* Warnings */}
       {hasWarnings && (
         <div className="space-y-1">
-          <h4 className="text-[11px] font-medium uppercase tracking-wider text-cream-400">
+          <h4 className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
             Warnings ({result.warnings!.length})
           </h4>
           <ul className="space-y-1">
             {result.warnings!.map((warn, i) => (
               <li
                 key={i}
-                className="flex items-start gap-2 rounded-md bg-charcoal-50/20 border border-charcoal-50/15 px-3 py-1.5"
+                className="flex items-start gap-2 rounded-md bg-bg-sunken border border-border-subtle px-3 py-1.5"
               >
-                <span className="mt-0.5 shrink-0 text-[10px] text-cream-400">\u26a0</span>
-                <span className="text-xs text-cream-400 break-all">{warn}</span>
+                <span className="mt-0.5 shrink-0 text-[10px] text-text-secondary">\u26a0</span>
+                <span className="text-xs text-text-secondary break-all">{warn}</span>
               </li>
             ))}
           </ul>
@@ -68,7 +68,7 @@ export function ValidationResult({ result }: ValidationResultProps) {
       {/* Build output */}
       {result.buildOutput && (
         <CollapsibleBlock title="Build Output">
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-charcoal-300 p-3 font-mono text-[11px] text-cream-400 leading-relaxed">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-bg-surface p-3 font-mono text-[11px] text-text-secondary leading-relaxed">
             {result.buildOutput}
           </pre>
         </CollapsibleBlock>
@@ -77,7 +77,7 @@ export function ValidationResult({ result }: ValidationResultProps) {
       {/* Test output */}
       {result.testOutput && (
         <CollapsibleBlock title="Test Output">
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-charcoal-300 p-3 font-mono text-[11px] text-cream-400 leading-relaxed">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-bg-surface p-3 font-mono text-[11px] text-text-secondary leading-relaxed">
             {result.testOutput}
           </pre>
         </CollapsibleBlock>

@@ -17,8 +17,8 @@ const STATUS_ICON: Record<MilestoneStatus, string> = {
 
 const STATUS_CONFIG: Record<MilestoneStatus, { color: string; lineColor: string; variant: BadgeVariant }> = {
   pending: {
-    color: "text-cream-500/50 bg-charcoal-200 border-charcoal-50/30",
-    lineColor: "bg-charcoal-50/20",
+    color: "text-text-muted/50 bg-bg-surface border-border-default",
+    lineColor: "bg-bg-sunken",
     variant: "muted",
   },
   executing: {
@@ -27,8 +27,8 @@ const STATUS_CONFIG: Record<MilestoneStatus, { color: string; lineColor: string;
     variant: "teal",
   },
   validating: {
-    color: "text-cream-300 bg-charcoal-50/60 border-charcoal-50/40",
-    lineColor: "bg-cream-500/20",
+    color: "text-text-secondary bg-bg-elevated border-border-default",
+    lineColor: "bg-text-muted/20",
     variant: "outline",
   },
   passed: {
@@ -52,7 +52,7 @@ export function MilestoneTimeline({ milestones }: MilestoneTimelineProps) {
 
   if (milestones.length === 0) {
     return (
-      <p className="text-xs text-cream-500">No milestones defined yet.</p>
+      <p className="text-xs text-text-muted">No milestones defined yet.</p>
     );
   }
 
@@ -89,21 +89,21 @@ export function MilestoneTimeline({ milestones }: MilestoneTimelineProps) {
                 className="flex w-full items-center gap-2 text-left group"
                 onClick={() => setExpandedId(isExpanded ? null : milestone.id)}
               >
-                <span className="text-sm font-medium text-cream-200 truncate group-hover:text-cream-100 transition-colors">
+                <span className="text-sm font-medium text-text-primary truncate group-hover:text-text-primary transition-colors">
                   {milestone.title}
                 </span>
                 <Badge variant={config.variant} size="sm">
                   {milestone.status}
                 </Badge>
                 {taskCount > 0 && (
-                  <span className="rounded-full bg-charcoal-50/40 px-1.5 py-0.5 text-[10px] font-medium text-cream-500 tabular-nums">
+                  <span className="rounded-full bg-bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-text-muted tabular-nums">
                     {taskCount} task{taskCount !== 1 ? "s" : ""}
                   </span>
                 )}
               </button>
 
               {/* Timestamps */}
-              <div className="mt-0.5 flex items-center gap-3 text-[10px] text-cream-500/50">
+              <div className="mt-0.5 flex items-center gap-3 text-[10px] text-text-muted/50">
                 {milestone.startedAt && (
                   <span>Started {relativeTime(milestone.startedAt)}</span>
                 )}
@@ -118,9 +118,9 @@ export function MilestoneTimeline({ milestones }: MilestoneTimelineProps) {
                   {milestone.taskIds.map((taskId) => (
                     <div
                       key={taskId}
-                      className="flex items-center gap-2 rounded-md bg-charcoal-200/60 px-2.5 py-1.5"
+                      className="flex items-center gap-2 rounded-md bg-bg-surface/60 px-2.5 py-1.5"
                     >
-                      <span className="font-mono text-[11px] text-cream-400">
+                      <span className="font-mono text-[11px] text-text-secondary">
                         {taskId.slice(0, 12)}
                       </span>
                     </div>

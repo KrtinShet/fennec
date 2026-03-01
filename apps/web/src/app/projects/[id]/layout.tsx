@@ -58,22 +58,22 @@ export default function ProjectLayout({
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Project header */}
-      <div className="border-b border-charcoal-50/20 px-5 py-3">
+      <div className="border-b border-border-default px-5 py-3">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-lg font-semibold text-cream-100">
+            <h1 className="text-lg font-semibold text-text-primary">
               {project?.name ?? "Loading..."}
             </h1>
             {project && (
-              <p className="mt-0.5 font-mono text-xs text-cream-500/50">
+              <p className="mt-0.5 font-mono text-xs text-text-muted/50">
                 {project.repoPath}
               </p>
             )}
           </div>
           <div className="flex items-center gap-4 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="text-cream-500">Tasks</span>
-              <span className="font-mono font-medium text-cream-200 tabular-nums">
+              <span className="text-text-muted">Tasks</span>
+              <span className="font-mono font-medium text-text-primary tabular-nums">
                 {taskCount}
               </span>
             </div>
@@ -83,7 +83,7 @@ export default function ProjectLayout({
                 <span className="font-mono font-medium text-teal-300 tabular-nums">
                   {projectAgents.length}
                 </span>
-                <span className="text-cream-500">agents</span>
+                <span className="text-text-muted">agents</span>
               </div>
             )}
           </div>
@@ -104,14 +104,14 @@ export default function ProjectLayout({
                 href={href}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   isActive
-                    ? "bg-charcoal-50/40 text-cream-100"
-                    : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20"
+                    ? "bg-bg-elevated text-text-primary"
+                    : "text-text-muted hover:text-text-secondary hover:bg-bg-sunken"
                 }`}
               >
                 {tab.label}
                 {count != null && count > 0 && (
                   <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-mono tabular-nums leading-none ${
-                    isActive ? "bg-cream-500/20 text-cream-300" : "bg-charcoal-50/20 text-cream-500/60"
+                    isActive ? "bg-text-muted/20 text-text-secondary" : "bg-bg-sunken text-text-muted/60"
                   }`}>
                     {count}
                   </span>

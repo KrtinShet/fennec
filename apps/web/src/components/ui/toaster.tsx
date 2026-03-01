@@ -6,7 +6,7 @@ import type { ToastStore, Toast } from "@/hooks/use-toast";
 const VARIANT_STYLES = {
   success: "bg-teal-900/90 border-teal-500/30 text-teal-200",
   error: "bg-fennec-red-900/90 border-fennec-red-500/30 text-fennec-red-200",
-  info: "bg-charcoal-200/95 border-charcoal-50/30 text-cream-200",
+  info: "bg-bg-surface/95 border-border-default text-text-primary",
 } as const;
 
 const VARIANT_ICON = {

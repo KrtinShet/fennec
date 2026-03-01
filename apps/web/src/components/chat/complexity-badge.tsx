@@ -46,7 +46,7 @@ export function ComplexityBadge({ threadId, level, confidence }: ComplexityBadge
       </button>
 
       {showOverride && (
-        <div className="absolute top-full left-0 z-10 mt-1 flex gap-1 rounded-lg border border-charcoal-50/20 bg-charcoal-300 p-1.5 shadow-lg shadow-black/30 animate-fade-in">
+        <div className="absolute top-full left-0 z-10 mt-1 flex gap-1 rounded-lg border border-border-default bg-bg-surface p-1.5 shadow-lg shadow-black/30 animate-fade-in">
           {LEVELS.filter((l) => l !== level).map((l) => {
             const c = COMPLEXITY_CONFIG[l];
             return (

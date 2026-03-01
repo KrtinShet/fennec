@@ -29,7 +29,7 @@ export function MissionProgress({ progress }: MissionProgressProps) {
             fill="none"
             stroke="currentColor"
             strokeWidth="6"
-            className="text-charcoal-50/30"
+            className="text-border-default"
           />
           {/* Progress circle */}
           <circle
@@ -47,7 +47,7 @@ export function MissionProgress({ progress }: MissionProgressProps) {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-lg font-bold text-cream-100 tabular-nums">{percentage}%</span>
+          <span className="text-lg font-bold text-text-primary tabular-nums">{percentage}%</span>
         </div>
       </div>
 
@@ -55,23 +55,23 @@ export function MissionProgress({ progress }: MissionProgressProps) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2">
           <span className="inline-block h-2 w-2 rounded-full bg-teal-400" />
-          <span className="text-xs text-cream-300">Completed</span>
-          <span className="ml-auto font-mono text-xs text-cream-200 tabular-nums">{completedTasks}</span>
+          <span className="text-xs text-text-secondary">Completed</span>
+          <span className="ml-auto font-mono text-xs text-text-primary tabular-nums">{completedTasks}</span>
         </div>
         {failedTasks > 0 && (
           <div className="flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-fennec-red-400" />
-            <span className="text-xs text-cream-300">Failed</span>
-            <span className="ml-auto font-mono text-xs text-cream-200 tabular-nums">{failedTasks}</span>
+            <span className="text-xs text-text-secondary">Failed</span>
+            <span className="ml-auto font-mono text-xs text-text-primary tabular-nums">{failedTasks}</span>
           </div>
         )}
         <div className="flex items-center gap-2">
-          <span className="inline-block h-2 w-2 rounded-full bg-cream-500/40" />
-          <span className="text-xs text-cream-300">Remaining</span>
-          <span className="ml-auto font-mono text-xs text-cream-200 tabular-nums">{remaining}</span>
+          <span className="inline-block h-2 w-2 rounded-full bg-text-muted/40" />
+          <span className="text-xs text-text-secondary">Remaining</span>
+          <span className="ml-auto font-mono text-xs text-text-primary tabular-nums">{remaining}</span>
         </div>
-        <div className="mt-1 border-t border-charcoal-50/15 pt-1.5">
-          <div className="flex items-center gap-3 text-[10px] text-cream-500">
+        <div className="mt-1 border-t border-border-subtle pt-1.5">
+          <div className="flex items-center gap-3 text-[10px] text-text-muted">
             <span>{originalTasks} original</span>
             {followUpTasks > 0 && (
               <span>+ {followUpTasks} follow-up</span>

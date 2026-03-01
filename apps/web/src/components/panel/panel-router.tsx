@@ -30,10 +30,10 @@ const TaskTimelinePanel = dynamic(() => import("./task-timeline-panel").then(m =
 function PanelSkeleton() {
   return (
     <div className="flex flex-col gap-3 p-5 animate-fade-in">
-      <div className="h-5 w-2/3 rounded bg-charcoal-50/20 animate-shimmer" />
-      <div className="h-4 w-full rounded bg-charcoal-50/10 animate-shimmer" />
-      <div className="h-4 w-5/6 rounded bg-charcoal-50/10 animate-shimmer" />
-      <div className="h-32 w-full rounded bg-charcoal-50/10 animate-shimmer mt-2" />
+      <div className="h-5 w-2/3 rounded bg-bg-sunken animate-shimmer" />
+      <div className="h-4 w-full rounded bg-bg-sunken animate-shimmer" />
+      <div className="h-4 w-5/6 rounded bg-bg-sunken animate-shimmer" />
+      <div className="h-32 w-full rounded bg-bg-sunken animate-shimmer mt-2" />
     </div>
   );
 }
@@ -62,7 +62,7 @@ export function PanelRouter({ type, props }: PanelRouterProps) {
     default:
       return (
         <div className="flex items-center justify-center p-8">
-          <span className="text-sm text-cream-500">Panel type not supported</span>
+          <span className="text-sm text-text-muted">Panel type not supported</span>
         </div>
       );
   }

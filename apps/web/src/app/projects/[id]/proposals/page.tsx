@@ -71,18 +71,18 @@ export default function ProposalsPage({
                   <Card hover className="px-4 py-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-cream-200 truncate">
+                        <p className="text-sm font-medium text-text-primary truncate">
                           {proposal.title}
                         </p>
                         {proposal.description && (
-                          <p className="mt-0.5 text-xs text-cream-500 line-clamp-1">
+                          <p className="mt-0.5 text-xs text-text-muted line-clamp-1">
                             {proposal.description}
                           </p>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <Badge variant={badge.variant}>{badge.label}</Badge>
-                        <span className="font-mono text-[10px] text-cream-500/40 tabular-nums">
+                        <span className="font-mono text-[10px] text-text-muted/40 tabular-nums">
                           {relativeTime(proposal.createdAt)}
                         </span>
                       </div>

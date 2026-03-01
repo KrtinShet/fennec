@@ -159,7 +159,7 @@ export function TaskList({ projectId }: { projectId: string }) {
             {opt.label}
           </Pill>
         ))}
-        <span className="ml-auto font-mono text-[11px] text-cream-500/40 tabular-nums">
+        <span className="ml-auto font-mono text-[11px] text-text-muted/40 tabular-nums">
           {sorted.length}
         </span>
         <Button size="sm" onClick={() => openPanel("create-task", { projectId })}>
@@ -168,32 +168,32 @@ export function TaskList({ projectId }: { projectId: string }) {
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border border-charcoal-50/10 overflow-hidden">
+      <div className="rounded-lg border border-border-subtle overflow-hidden">
         {/* Header row */}
-        <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-2 bg-charcoal-300/60 backdrop-blur-sm border-b border-charcoal-50/10">
+        <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-2 bg-bg-surface/60 backdrop-blur-sm border-b border-border-subtle">
           <button
-            className="flex-1 min-w-0 text-left text-[10px] font-medium uppercase tracking-wider text-cream-500 hover:text-cream-300 transition-colors"
+            className="flex-1 min-w-0 text-left text-[10px] font-medium uppercase tracking-wider text-text-muted hover:text-text-secondary transition-colors"
             onClick={() => handleSort("title")}
           >
             Title{sortArrow("title")}
           </button>
           <button
-            className="w-[110px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-cream-500 hover:text-cream-300 transition-colors"
+            className="w-[110px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-text-muted hover:text-text-secondary transition-colors"
             onClick={() => handleSort("status")}
           >
             Status{sortArrow("status")}
           </button>
           <button
-            className="w-[100px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-cream-500 hover:text-cream-300 transition-colors"
+            className="w-[100px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-text-muted hover:text-text-secondary transition-colors"
             onClick={() => handleSort("priority")}
           >
             Priority{sortArrow("priority")}
           </button>
-          <div className="w-[140px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-cream-500">
+          <div className="w-[140px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-text-muted">
             Agent
           </div>
           <button
-            className="w-[100px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-cream-500 hover:text-cream-300 transition-colors"
+            className="w-[100px] shrink-0 text-left text-[10px] font-medium uppercase tracking-wider text-text-muted hover:text-text-secondary transition-colors"
             onClick={() => handleSort("createdAt")}
           >
             Created{sortArrow("createdAt")}
@@ -203,7 +203,7 @@ export function TaskList({ projectId }: { projectId: string }) {
 
         {/* Data rows */}
         {sorted.length === 0 ? (
-          <div className="px-4 py-8 text-center text-sm text-cream-500">
+          <div className="px-4 py-8 text-center text-sm text-text-muted">
             No tasks match the current filter.
           </div>
         ) : (
@@ -219,12 +219,12 @@ export function TaskList({ projectId }: { projectId: string }) {
             return (
               <div
                 key={task.id}
-                className="flex items-center gap-3 px-4 py-2.5 border-b border-charcoal-50/10 hover:bg-charcoal-200/40 cursor-pointer transition-colors"
+                className="flex items-center gap-3 px-4 py-2.5 border-b border-border-subtle hover:bg-bg-surface/40 cursor-pointer transition-colors"
                 onClick={() => openPanel("task-detail", { taskId: task.id })}
               >
                 {/* Title */}
                 <div className="flex-1 min-w-0">
-                  <span className="text-sm text-cream-100 truncate block">
+                  <span className="text-sm text-text-primary truncate block">
                     {task.title}
                   </span>
                 </div>
@@ -248,18 +248,18 @@ export function TaskList({ projectId }: { projectId: string }) {
                   {agentSessionId ? (
                     <>
                       <StatusDot status="active" pulse size="sm" />
-                      <span className="text-xs text-cream-400 truncate">
+                      <span className="text-xs text-text-secondary truncate">
                         {agentSessionId.slice(0, 8)}
                       </span>
                     </>
                   ) : (
-                    <span className="text-xs text-cream-600">--</span>
+                    <span className="text-xs text-text-muted">--</span>
                   )}
                 </div>
 
                 {/* Created */}
                 <div className="w-[100px] shrink-0">
-                  <span className="text-xs text-cream-500">
+                  <span className="text-xs text-text-muted">
                     {relativeTime(task.createdAt)}
                   </span>
                 </div>

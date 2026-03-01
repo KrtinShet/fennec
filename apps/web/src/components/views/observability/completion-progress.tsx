@@ -42,8 +42,8 @@ export function CompletionProgress({ data, isLoading }: CompletionProgressProps)
         {/* Overall progress */}
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="text-cream-300">Overall</span>
-            <span className="font-mono text-cream-200 tabular-nums">{overallPct}%</span>
+            <span className="text-text-secondary">Overall</span>
+            <span className="font-mono text-text-primary tabular-nums">{overallPct}%</span>
           </div>
           <ProgressBar value={overallPct} />
         </div>
@@ -57,26 +57,26 @@ export function CompletionProgress({ data, isLoading }: CompletionProgressProps)
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: STATUS_COLORS[status] ?? "#5c5c55" }}
                 />
-                <span className="text-cream-300 capitalize">{status.replace("_", " ")}</span>
+                <span className="text-text-secondary capitalize">{status.replace("_", " ")}</span>
               </div>
-              <span className="font-mono text-cream-400 tabular-nums">{count}</span>
+              <span className="font-mono text-text-secondary tabular-nums">{count}</span>
             </div>
           ))}
         </div>
 
         {/* Priority breakdown */}
-        <div className="border-t border-charcoal-50/15 pt-3">
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-cream-500">By Priority</p>
+        <div className="border-t border-border-subtle pt-3">
+          <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-text-muted">By Priority</p>
           <div className="flex gap-4">
             {Object.entries(data.tasksByPriority).map(([priority, count]) => (
               <div key={priority} className="flex items-center gap-1.5 text-xs">
                 <span className={`h-1.5 w-1.5 rounded-full ${
                   priority === "high" ? "bg-fennec-red-400" :
-                  priority === "medium" ? "bg-cream-400" :
-                  "bg-cream-500/40"
+                  priority === "medium" ? "bg-text-secondary" :
+                  "bg-text-muted/40"
                 }`} />
-                <span className="text-cream-400 capitalize">{priority}</span>
-                <span className="font-mono text-cream-500 tabular-nums">{count}</span>
+                <span className="text-text-secondary capitalize">{priority}</span>
+                <span className="font-mono text-text-muted tabular-nums">{count}</span>
               </div>
             ))}
           </div>

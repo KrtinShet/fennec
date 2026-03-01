@@ -11,11 +11,11 @@ interface BadgeProps {
 export function Badge({ variant = "default", size = "sm", dot = false, pulse = false, children }: BadgeProps) {
   const sizeClass = size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs";
   const variants = {
-    default: "bg-charcoal-50/80 text-cream-300",
+    default: "bg-bg-elevated text-text-secondary",
     red: "bg-fennec-red-900/60 text-fennec-red-300 border border-fennec-red-700/30",
     teal: "bg-teal-900/60 text-teal-300 border border-teal-700/30",
-    muted: "bg-charcoal-50/40 text-cream-500",
-    outline: "bg-transparent border border-charcoal-50/60 text-cream-400",
+    muted: "bg-bg-sunken text-text-muted",
+    outline: "bg-transparent border border-border-default text-text-secondary",
   };
 
   return (
@@ -24,7 +24,7 @@ export function Badge({ variant = "default", size = "sm", dot = false, pulse = f
         <span className={`inline-block h-1.5 w-1.5 rounded-full ${
           variant === "red" ? "bg-fennec-red-400" :
           variant === "teal" ? "bg-teal-400" :
-          "bg-cream-400"
+          "bg-text-secondary"
         } ${pulse ? "animate-pulse-dot" : ""}`} />
       )}
       {children}

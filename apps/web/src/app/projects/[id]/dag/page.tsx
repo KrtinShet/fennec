@@ -354,13 +354,13 @@ function DagFlow({
       />
       <Controls
         showInteractive={false}
-        className="!bg-charcoal-300 !border-charcoal-50/20 !shadow-lg [&>button]:!bg-charcoal-200 [&>button]:!border-charcoal-50/20 [&>button]:!text-cream-400 [&>button:hover]:!bg-charcoal-100"
+        className="!bg-bg-surface !border-border-default !shadow-lg [&>button]:!bg-bg-surface [&>button]:!border-border-default [&>button]:!text-text-secondary [&>button:hover]:!bg-bg-elevated"
       />
       <MiniMap
         nodeColor={minimapNodeColor}
         nodeStrokeWidth={0}
         maskColor="rgba(0, 0, 0, 0.6)"
-        className="!bg-charcoal-400 !border-charcoal-50/20"
+        className="!bg-bg-page !border-border-default"
         pannable
         zoomable
       />
@@ -409,11 +409,11 @@ export default function DagPage({
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-charcoal-50/10 px-5 py-2">
+      <div className="flex items-center justify-between border-b border-border-subtle px-5 py-2">
         <div className="flex items-center gap-4">
           <SectionHeader title="Task DAG" count={taskList.length} />
-          <div className="flex items-center gap-1.5 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-cream-500/40 shrink-0">
+          <div className="flex items-center gap-1.5 rounded-lg border border-border-default bg-bg-surface px-3 py-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-text-muted/40 shrink-0">
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
@@ -422,10 +422,10 @@ export default function DagPage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search tasks..."
-              className="w-40 bg-transparent text-xs text-cream-100 placeholder-cream-500/30 outline-none"
+              className="w-40 bg-transparent text-xs text-text-primary placeholder-text-muted/30 outline-none"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="text-cream-500/40 hover:text-cream-300 transition-colors">
+              <button onClick={() => setSearchQuery("")} className="text-text-muted/40 hover:text-text-secondary transition-colors">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -460,8 +460,8 @@ export default function DagPage({
       {tasksLoading ? (
         <div className="flex-1 flex items-center justify-center">
           <div className="flex flex-col items-center gap-3">
-            <div className="h-1.5 w-1.5 rounded-full bg-cream-500/40 animate-pulse-dot" />
-            <span className="text-xs text-cream-500/60">Loading graph...</span>
+            <div className="h-1.5 w-1.5 rounded-full bg-text-muted/40 animate-pulse-dot" />
+            <span className="text-xs text-text-muted/60">Loading graph...</span>
           </div>
         </div>
       ) : taskList.length === 0 ? (

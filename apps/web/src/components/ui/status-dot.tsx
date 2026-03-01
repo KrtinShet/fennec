@@ -8,12 +8,12 @@ interface StatusDotProps {
 
 const STATUS_DOT_COLORS: Record<StatusDotStatus, string> = {
   active: "bg-teal-400",
-  idle: "bg-cream-400",
+  idle: "bg-text-secondary",
   stuck: "bg-fennec-red-400",
   completed: "bg-teal-500/60",
   errored: "bg-fennec-red-500",
-  pending: "bg-cream-500/50",
-  default: "bg-charcoal-50",
+  pending: "bg-text-muted/50",
+  default: "bg-border-default",
 };
 
 export function StatusDot({ status, pulse, size = "sm" }: StatusDotProps) {

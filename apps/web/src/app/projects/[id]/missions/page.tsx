@@ -67,7 +67,7 @@ export default function MissionsPage({
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className="h-40 animate-pulse rounded-xl bg-charcoal-200 border border-charcoal-50/20"
+                className="h-40 animate-pulse rounded-xl bg-bg-surface border border-border-default"
               />
             ))}
           </div>

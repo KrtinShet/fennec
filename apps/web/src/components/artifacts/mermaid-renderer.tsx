@@ -58,15 +58,15 @@ export function MermaidRenderer({ chart }: MermaidRendererProps) {
 
   if (!svg) {
     return (
-      <div className="flex items-center justify-center rounded-lg border border-charcoal-50/20 bg-charcoal-400 py-16">
-        <span className="text-xs text-cream-500 animate-pulse-dot">Rendering diagram...</span>
+      <div className="flex items-center justify-center rounded-lg border border-border-default bg-bg-page py-16">
+        <span className="text-xs text-text-muted animate-pulse-dot">Rendering diagram...</span>
       </div>
     );
   }
 
   return (
     <div
-      className="overflow-x-auto rounded-lg border border-charcoal-50/20 bg-charcoal-400 p-4 [&_svg]:max-w-full"
+      className="overflow-x-auto rounded-lg border border-border-default bg-bg-page p-4 [&_svg]:max-w-full"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

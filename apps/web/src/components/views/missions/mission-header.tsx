@@ -48,7 +48,7 @@ export function MissionHeader({ mission }: MissionHeaderProps) {
     <div className="space-y-3">
       {/* Title + badges row */}
       <div className="flex items-start gap-3">
-        <h1 className="flex-1 min-w-0 text-lg font-semibold text-cream-100 truncate">
+        <h1 className="flex-1 min-w-0 text-lg font-semibold text-text-primary truncate">
           {mission.title}
         </h1>
         <div className="flex shrink-0 items-center gap-2">
@@ -62,12 +62,12 @@ export function MissionHeader({ mission }: MissionHeaderProps) {
       </div>
 
       {/* Intent */}
-      <p className="text-sm text-cream-400 leading-relaxed">
+      <p className="text-sm text-text-secondary leading-relaxed">
         {mission.intent}
       </p>
 
       {/* Meta row */}
-      <div className="flex items-center gap-4 text-[11px] text-cream-500">
+      <div className="flex items-center gap-4 text-[11px] text-text-muted">
         <span>
           Created {relativeTime(mission.createdAt)}
         </span>
@@ -77,7 +77,7 @@ export function MissionHeader({ mission }: MissionHeaderProps) {
           </span>
         )}
         {mission.groupId && (
-          <span className="font-mono text-cream-500/60">
+          <span className="font-mono text-text-muted/60">
             Group: {mission.groupId.slice(0, 8)}
           </span>
         )}

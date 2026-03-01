@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { inter, jetbrainsMono } from "@/lib/fonts";
+import { ThemeProvider } from "@/providers/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { PanelProvider } from "@/providers/panel-provider";
 import { ToastProvider } from "@/providers/toast-provider";
@@ -23,17 +24,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <body>
-        <QueryProvider>
-          <PanelProvider>
-            <ToastProvider>
-              <AppShell>
-                {children}
-              </AppShell>
-            </ToastProvider>
-          </PanelProvider>
-        </QueryProvider>
+        <ThemeProvider>
+          <QueryProvider>
+            <PanelProvider>
+              <ToastProvider>
+                <AppShell>
+                  {children}
+                </AppShell>
+              </ToastProvider>
+            </PanelProvider>
+          </QueryProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -45,7 +45,7 @@ export function AgentUtilization({ workload, dashboard, isLoading, maxSlots = 6 
               fill="none"
               stroke="currentColor"
               strokeWidth="8"
-              className="text-charcoal-50/30"
+              className="text-border-default"
             />
             <circle
               cx="50"
@@ -62,8 +62,8 @@ export function AgentUtilization({ workload, dashboard, isLoading, maxSlots = 6 
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-lg font-bold text-cream-100 tabular-nums">{activeCount}</span>
-            <span className="text-[10px] text-cream-500">/ {maxSlots}</span>
+            <span className="text-lg font-bold text-text-primary tabular-nums">{activeCount}</span>
+            <span className="text-[10px] text-text-muted">/ {maxSlots}</span>
           </div>
         </div>
 
@@ -73,7 +73,7 @@ export function AgentUtilization({ workload, dashboard, isLoading, maxSlots = 6 
             <div
               key={i}
               className={`h-4 w-4 rounded-sm transition-colors ${
-                active ? "bg-teal-500" : "bg-charcoal-50/30"
+                active ? "bg-teal-500" : "bg-bg-sunken"
               }`}
             />
           ))}
@@ -81,11 +81,11 @@ export function AgentUtilization({ workload, dashboard, isLoading, maxSlots = 6 
 
         {/* Agent list */}
         {workload && workload.length > 0 && (
-          <div className="w-full space-y-1 border-t border-charcoal-50/15 pt-3">
+          <div className="w-full space-y-1 border-t border-border-subtle pt-3">
             {workload.map((agent) => (
               <div key={agent.agentPlugin} className="flex items-center justify-between text-xs">
-                <span className="text-cream-300">{agent.agentPlugin}</span>
-                <span className="font-mono text-cream-500 tabular-nums">
+                <span className="text-text-secondary">{agent.agentPlugin}</span>
+                <span className="font-mono text-text-muted tabular-nums">
                   {agent.activeSessions} active / {agent.totalSessionsToday} today
                 </span>
               </div>

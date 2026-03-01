@@ -44,7 +44,7 @@ export function DocumentHeader({
   };
 
   return (
-    <div className="flex items-center gap-3 border-b border-charcoal-50/20 px-4 py-2.5">
+    <div className="flex items-center gap-3 border-b border-border-default px-4 py-2.5">
       {/* Title */}
       <div className="flex-1 min-w-0">
         {editing ? (
@@ -57,12 +57,12 @@ export function DocumentHeader({
               if (e.key === "Enter") commitTitle();
               if (e.key === "Escape") { setTitleDraft(document.title); setEditing(false); }
             }}
-            className="w-full bg-transparent text-sm font-medium text-cream-200 focus:outline-none border-b border-teal-500/40 pb-0.5"
+            className="w-full bg-transparent text-sm font-medium text-text-primary focus:outline-none border-b border-teal-500/40 pb-0.5"
           />
         ) : (
           <button
             onClick={() => { setTitleDraft(document.title); setEditing(true); }}
-            className="text-sm font-medium text-cream-200 hover:text-cream-100 truncate block"
+            className="text-sm font-medium text-text-primary hover:text-text-primary truncate block"
           >
             {document.title}
           </button>
@@ -74,7 +74,7 @@ export function DocumentHeader({
 
       <button
         onClick={onVersionsOpen}
-        className="text-[11px] font-mono text-cream-500/60 hover:text-cream-400 transition-colors"
+        className="text-[11px] font-mono text-text-muted/60 hover:text-text-secondary transition-colors"
       >
         v{document.version}
       </button>

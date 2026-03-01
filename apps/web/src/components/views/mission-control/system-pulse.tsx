@@ -65,7 +65,7 @@ export function SystemPulse({ agents, costSummary, tasks, projects, onAgentClick
             ))}
           </div>
         ) : (
-          <p className="mt-2 text-[11px] text-cream-500/50">No agents running</p>
+          <p className="mt-2 text-[11px] text-text-muted/50">No agents running</p>
         )}
       </Card>
 
@@ -77,7 +77,7 @@ export function SystemPulse({ agents, costSummary, tasks, projects, onAgentClick
           accent="red"
         />
         {costSummary && (
-          <p className="mt-1 font-mono text-[10px] text-cream-500/50">
+          <p className="mt-1 font-mono text-[10px] text-text-muted/50">
             {formatUsd(costSummary.totalCost)} total across {costSummary.eventCount} calls
           </p>
         )}
@@ -102,10 +102,10 @@ export function SystemPulse({ agents, costSummary, tasks, projects, onAgentClick
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
-                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left transition-colors hover:bg-charcoal-50/20"
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left transition-colors hover:bg-bg-sunken"
                 >
-                  <span className="text-xs font-medium text-cream-200 truncate">{project.name}</span>
-                  <span className="font-mono text-[10px] text-cream-500 tabular-nums">{count}</span>
+                  <span className="text-xs font-medium text-text-primary truncate">{project.name}</span>
+                  <span className="font-mono text-[10px] text-text-muted tabular-nums">{count}</span>
                 </Link>
               );
             })}

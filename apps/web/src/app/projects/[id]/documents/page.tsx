@@ -101,7 +101,7 @@ export default function DocumentsPage({
   return (
     <div className="flex h-full">
       {/* Sidebar */}
-      <div className="w-64 shrink-0 border-r border-charcoal-50/20 bg-charcoal-300/50">
+      <div className="w-64 shrink-0 border-r border-border-default bg-bg-surface/50">
         {isLoading ? (
           <div className="space-y-2 p-3">
             {[1, 2, 3].map((i) => (
@@ -158,7 +158,7 @@ export default function DocumentsPage({
                       value={editContent}
                       onChange={(e) => setEditContent(e.target.value)}
                       readOnly={!!viewingVersion}
-                      className="h-full w-full resize-none bg-transparent p-4 font-mono text-sm text-cream-300 placeholder:text-cream-500/40 focus:outline-none"
+                      className="h-full w-full resize-none bg-transparent p-4 font-mono text-sm text-text-secondary placeholder:text-text-muted/40 focus:outline-none"
                       placeholder="Enter mermaid diagram syntax..."
                       spellCheck={false}
                     />
@@ -174,7 +174,7 @@ export default function DocumentsPage({
 
               {/* Version history panel */}
               {showVersions && (
-                <div className="w-56 shrink-0 border-l border-charcoal-50/20 bg-charcoal-300/50">
+                <div className="w-56 shrink-0 border-l border-border-default bg-bg-surface/50">
                   <VersionHistory
                     versions={versions ?? []}
                     currentVersion={selectedDoc.version}
@@ -186,11 +186,11 @@ export default function DocumentsPage({
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between border-t border-charcoal-50/20 px-4 py-1.5">
-              <span className="font-mono text-[10px] text-cream-500/40">
+            <div className="flex items-center justify-between border-t border-border-default px-4 py-1.5">
+              <span className="font-mono text-[10px] text-text-muted/40">
                 v{selectedDoc.version}
               </span>
-              <span className="font-mono text-[10px] text-cream-500/40">
+              <span className="font-mono text-[10px] text-text-muted/40">
                 updated {relativeTime(selectedDoc.updatedAt)}
               </span>
             </div>

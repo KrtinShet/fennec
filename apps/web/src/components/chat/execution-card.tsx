@@ -17,7 +17,7 @@ export function ExecutionStartCard({ taskId, taskTitle }: ExecutionStartCardProp
         <p className="text-xs font-medium text-teal-300">
           Building {taskTitle ?? "Task"}
         </p>
-        <p className="text-[10px] text-cream-500 font-mono truncate">
+        <p className="text-[10px] text-text-muted font-mono truncate">
           {taskId}
         </p>
       </div>
@@ -54,7 +54,7 @@ export function ExecutionCompleteCard({ taskTitle, summary, success }: Execution
           {taskTitle ? `: ${taskTitle}` : ""}
         </span>
       </div>
-      <p className="mt-1.5 text-[11px] text-cream-400">
+      <p className="mt-1.5 text-[11px] text-text-secondary">
         {summary}
       </p>
     </div>

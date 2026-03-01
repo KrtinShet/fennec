@@ -4,6 +4,6 @@ interface SkeletonProps {
 
 export function Skeleton({ className = "" }: SkeletonProps) {
   return (
-    <div className={`animate-shimmer rounded bg-charcoal-50/30 ${className}`} />
+    <div className={`animate-shimmer rounded bg-bg-sunken ${className}`} />
   );
 }

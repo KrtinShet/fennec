@@ -68,7 +68,7 @@ export function EditTool({ input, defaultOpen = false }: EditToolProps) {
           </div>
         )}
         {!oldStr && !newStr && (
-          <span className="text-cream-500">No diff available</span>
+          <span className="text-text-muted">No diff available</span>
         )}
       </div>
     </ToolCallCard>

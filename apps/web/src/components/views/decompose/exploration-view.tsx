@@ -29,7 +29,7 @@ const STAGES: { id: DecompositionStage; label: string; icon: string }[] = [
 ];
 
 function StageIcon({ icon, active }: { icon: string; active?: boolean }) {
-  const cls = `w-3.5 h-3.5 ${active ? "text-teal-400" : "text-cream-500/40"}`;
+  const cls = `w-3.5 h-3.5 ${active ? "text-teal-400" : "text-text-muted/40"}`;
   switch (icon) {
     case "rocket":
       return (
@@ -88,7 +88,7 @@ function StagePipeline({ currentStage }: { currentStage: DecompositionStage | nu
         return (
           <div key={stage.id} className="flex items-center gap-0.5">
             {i > 0 && (
-              <div className={`h-px w-6 ${isPast ? "bg-teal-500/60" : "bg-charcoal-50/20"}`} />
+              <div className={`h-px w-6 ${isPast ? "bg-teal-500/60" : "bg-bg-sunken"}`} />
             )}
             <div
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-300 ${
@@ -96,7 +96,7 @@ function StagePipeline({ currentStage }: { currentStage: DecompositionStage | nu
                   ? "bg-teal-500/15 text-teal-400 ring-1 ring-teal-500/30"
                   : isPast
                     ? "text-teal-400/60"
-                    : "text-cream-500/30"
+                    : "text-text-muted/30"
               }`}
             >
               <StageIcon icon={stage.icon} active={isActive} />
@@ -153,7 +153,7 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <StatusDot status={isActive ? "active" : stage === "failed" ? "default" : "completed"} pulse={isActive} />
-            <h2 className="text-base font-semibold text-cream-100">
+            <h2 className="text-base font-semibold text-text-primary">
               {isActive ? "Agent is exploring your codebase..." : stage === "failed" ? "Decomposition failed" : "Exploration complete"}
             </h2>
           </div>
@@ -164,7 +164,7 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
                 Live
               </span>
             )}
-            <span className="font-mono text-xs text-cream-500 tabular-nums">{formatElapsed(elapsed)}</span>
+            <span className="font-mono text-xs text-text-muted tabular-nums">{formatElapsed(elapsed)}</span>
           </div>
         </div>
 
@@ -173,15 +173,15 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
       </div>
 
       {/* Stats strip */}
-      <div className="flex items-center gap-4 rounded-lg border border-charcoal-50/15 bg-charcoal-300/30 px-4 py-2.5">
+      <div className="flex items-center gap-4 rounded-lg border border-border-subtle bg-bg-surface/30 px-4 py-2.5">
         <Stat label="Tools Called" value={toolCallCount} />
-        <div className="h-4 w-px bg-charcoal-50/15" />
+        <div className="h-4 w-px bg-border-subtle" />
         <Stat label="Files Read" value={filesRead} />
-        <div className="h-4 w-px bg-charcoal-50/15" />
+        <div className="h-4 w-px bg-border-subtle" />
         <Stat label="Edits" value={edits} />
         {isActive && (
           <>
-            <div className="h-4 w-px bg-charcoal-50/15" />
+            <div className="h-4 w-px bg-border-subtle" />
             <div className="flex items-center gap-2 ml-auto">
               <div className="flex gap-0.5">
                 {[0, 1, 2].map((i) => (
@@ -192,7 +192,7 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
                   />
                 ))}
               </div>
-              <span className="text-[10px] text-cream-500/50">Processing</span>
+              <span className="text-[10px] text-text-muted/50">Processing</span>
             </div>
           </>
         )}
@@ -215,13 +215,13 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
 
       {/* Agent activity stream */}
       <Card className="overflow-hidden px-0 py-0">
-        <div className="flex items-center justify-between border-b border-charcoal-50/15 px-4 py-2.5">
+        <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <svg className="h-3.5 w-3.5 text-cream-500/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <svg className="h-3.5 w-3.5 text-text-muted/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
               <polyline points="14 2 14 8 20 8" />
             </svg>
-            <span className="text-xs font-medium text-cream-300">Agent Activity</span>
+            <span className="text-xs font-medium text-text-secondary">Agent Activity</span>
           </div>
           <div className="flex items-center gap-3">
             {!autoScroll && (
@@ -235,7 +235,7 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
                 Scroll to bottom
               </button>
             )}
-            <span className="text-[10px] text-cream-500/40 font-mono tabular-nums">{messages.length} events</span>
+            <span className="text-[10px] text-text-muted/40 font-mono tabular-nums">{messages.length} events</span>
           </div>
         </div>
         <div
@@ -254,7 +254,7 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
                   />
                 ))}
               </div>
-              <p className="text-sm text-cream-500/50">Waiting for agent to start...</p>
+              <p className="text-sm text-text-muted/50">Waiting for agent to start...</p>
             </div>
           ) : (
             <MessageRenderer messages={messages} />
@@ -268,8 +268,8 @@ export function ExplorationView({ messages, stage, elapsed, isConnected, error }
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="font-mono text-sm font-semibold text-cream-200 tabular-nums">{value}</span>
-      <span className="text-[10px] text-cream-500/50">{label}</span>
+      <span className="font-mono text-sm font-semibold text-text-primary tabular-nums">{value}</span>
+      <span className="text-[10px] text-text-muted/50">{label}</span>
     </div>
   );
 }

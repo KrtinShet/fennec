@@ -62,23 +62,23 @@ export function InterventionDialog({ missionId, open, onClose, onSubmit }: Inter
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-fade-in"
+        className="fixed inset-0 z-50 bg-bg-page/60 backdrop-blur-sm animate-fade-in"
         onClick={onClose}
       />
 
       {/* Dialog */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div
-          className="w-full max-w-md rounded-xl border border-charcoal-50/30 bg-charcoal-300 shadow-2xl animate-fade-in"
+          className="w-full max-w-md rounded-xl border border-border-default bg-bg-surface shadow-2xl animate-fade-in"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-charcoal-50/15 px-5 py-4">
-            <h2 className="text-sm font-semibold text-cream-100">Intervene in Mission</h2>
+          <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
+            <h2 className="text-sm font-semibold text-text-primary">Intervene in Mission</h2>
             <button
               onClick={onClose}
               aria-label="Close dialog"
-              className="rounded-lg p-1.5 text-cream-500 hover:text-cream-200 hover:bg-charcoal-50/30 transition-colors"
+              className="rounded-lg p-1.5 text-text-muted hover:text-text-primary hover:bg-bg-sunken transition-colors"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -90,7 +90,7 @@ export function InterventionDialog({ missionId, open, onClose, onSubmit }: Inter
           <div className="space-y-4 px-5 py-4">
             {/* Intervention type radio buttons */}
             <div>
-              <label className="mb-2 block text-xs font-medium text-cream-400">
+              <label className="mb-2 block text-xs font-medium text-text-secondary">
                 Intervention Type
               </label>
               <div className="space-y-1.5">
@@ -100,7 +100,7 @@ export function InterventionDialog({ missionId, open, onClose, onSubmit }: Inter
                     className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
                       type === opt.value
                         ? "border-teal-500/40 bg-teal-900/20"
-                        : "border-charcoal-50/20 bg-charcoal-200 hover:border-charcoal-50/40"
+                        : "border-border-default bg-bg-surface hover:border-border-default"
                     }`}
                   >
                     <input
@@ -113,11 +113,11 @@ export function InterventionDialog({ missionId, open, onClose, onSubmit }: Inter
                     />
                     <div className="flex-1 min-w-0">
                       <span className={`block text-xs font-medium ${
-                        type === opt.value ? "text-teal-300" : "text-cream-300"
+                        type === opt.value ? "text-teal-300" : "text-text-secondary"
                       }`}>
                         {opt.label}
                       </span>
-                      <span className="block text-[11px] text-cream-500/60 mt-0.5">
+                      <span className="block text-[11px] text-text-muted/60 mt-0.5">
                         {opt.description}
                       </span>
                     </div>
@@ -128,7 +128,7 @@ export function InterventionDialog({ missionId, open, onClose, onSubmit }: Inter
 
             {/* Description textarea */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-cream-400">
+              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
                 Description
               </label>
               <textarea
@@ -136,13 +136,13 @@ export function InterventionDialog({ missionId, open, onClose, onSubmit }: Inter
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe the change you want to make..."
                 rows={4}
-                className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-200 px-3 py-2 text-sm text-cream-200 placeholder:text-cream-500/40 focus:border-teal-500/50 focus:outline-none resize-none"
+                className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/40 focus:border-teal-500/50 focus:outline-none resize-none"
               />
             </div>
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-2 border-t border-charcoal-50/15 px-5 py-3">
+          <div className="flex items-center justify-end gap-2 border-t border-border-subtle px-5 py-3">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancel
             </Button>

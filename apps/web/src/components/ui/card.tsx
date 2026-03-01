@@ -9,12 +9,12 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 export function Card({ variant = "default", hover = false, children, className = "", ...props }: CardProps) {
   const base = "rounded-xl transition-all duration-200";
   const variants = {
-    default: "bg-charcoal-200 border border-charcoal-50/30",
+    default: "bg-bg-surface border border-border-default",
     glass: "glass",
-    outlined: "border border-charcoal-50/50 bg-transparent",
+    outlined: "border border-border-default bg-transparent",
   };
   const hoverClass = hover
-    ? "hover:border-charcoal-50/60 hover:bg-charcoal-100 hover:shadow-lg hover:shadow-black/20 cursor-pointer"
+    ? "hover:border-border-default hover:bg-bg-elevated hover:shadow-lg hover:shadow-black/20 cursor-pointer"
     : "";
 
   return (

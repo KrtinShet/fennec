@@ -58,20 +58,20 @@ export function ActiveDelegations({ data, isLoading, onTaskClick }: ActiveDelega
             return (
               <div
                 key={`${task.taskId}-${task.agentPlugin}`}
-                className="flex items-center gap-3 border-t border-charcoal-50/10 px-4 py-2.5 hover:bg-charcoal-50/10 transition-colors cursor-pointer"
+                className="flex items-center gap-3 border-t border-border-subtle px-4 py-2.5 hover:bg-bg-sunken transition-colors cursor-pointer"
                 onClick={() => onTaskClick?.(task.taskId)}
               >
                 <StatusDot status={isStuck ? "stuck" : "active"} pulse={!isStuck} />
-                <span className="text-[11px] font-medium text-cream-400 shrink-0 w-20 truncate">
+                <span className="text-[11px] font-medium text-text-secondary shrink-0 w-20 truncate">
                   {task.agentPlugin}
                 </span>
-                <span className="text-xs text-cream-200 truncate flex-1">
+                <span className="text-xs text-text-primary truncate flex-1">
                   {task.taskTitle}
                 </span>
                 <Badge variant={task.stage === "running" ? "teal" : "default"} size="sm">
                   {task.stage}
                 </Badge>
-                <span className="text-[11px] font-mono text-cream-500 tabular-nums shrink-0">
+                <span className="text-[11px] font-mono text-text-muted tabular-nums shrink-0">
                   {formatElapsed(task.startedAt)}
                 </span>
               </div>

@@ -94,11 +94,11 @@ export function MessageArea({ threadId, messages: externalMessages, isExecution 
   if (!threadId) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" className="text-cream-500/20 mb-4">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" className="text-text-muted/20 mb-4">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
-        <p className="text-sm text-cream-400">Select a thread or create a new one</p>
-        <p className="mt-1 text-xs text-cream-500/60">Your conversations will appear here</p>
+        <p className="text-sm text-text-secondary">Select a thread or create a new one</p>
+        <p className="mt-1 text-xs text-text-muted/60">Your conversations will appear here</p>
       </div>
     );
   }
@@ -125,8 +125,8 @@ export function MessageArea({ threadId, messages: externalMessages, isExecution 
       >
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <p className="text-sm text-cream-400">No messages yet</p>
-            <p className="mt-1 text-xs text-cream-500/60">Send a message to get started</p>
+            <p className="text-sm text-text-secondary">No messages yet</p>
+            <p className="mt-1 text-xs text-text-muted/60">Send a message to get started</p>
           </div>
         ) : (
           <div className="space-y-1">
@@ -171,7 +171,7 @@ export function MessageArea({ threadId, messages: externalMessages, isExecution 
       {showScrollButton && (
         <button
           onClick={scrollToBottom}
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-charcoal-200 border border-charcoal-50/30 px-3 py-1.5 text-xs text-cream-400 shadow-lg shadow-black/30 transition-all hover:bg-charcoal-100 hover:text-cream-200 animate-fade-in"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-bg-surface border border-border-default px-3 py-1.5 text-xs text-text-secondary shadow-lg shadow-black/30 transition-all hover:bg-bg-elevated hover:text-text-primary animate-fade-in"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
             <polyline points="6 9 12 15 18 9" />

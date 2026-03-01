@@ -32,7 +32,7 @@ export function ErrorBlock({ message, detail, onRetry }: ErrorBlockProps) {
           )}
 
           {showDetail && detail && (
-            <pre className="mt-2 max-h-40 overflow-auto rounded bg-charcoal-500/50 p-2 text-[10px] font-mono text-cream-400 whitespace-pre-wrap">
+            <pre className="mt-2 max-h-40 overflow-auto rounded bg-bg-sunken/50 p-2 text-[10px] font-mono text-text-secondary whitespace-pre-wrap">
               {detail}
             </pre>
           )}

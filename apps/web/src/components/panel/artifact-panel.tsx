@@ -28,7 +28,7 @@ const MarkdownEditorDynamic = dynamic(
 function LoadingSkeleton() {
   return (
     <div className="flex items-center justify-center py-16">
-      <span className="text-xs text-cream-500 animate-pulse-dot">Loading...</span>
+      <span className="text-xs text-text-muted animate-pulse-dot">Loading...</span>
     </div>
   );
 }
@@ -169,7 +169,7 @@ export function ArtifactPanel(props: Record<string, unknown>) {
         <span className="text-xs text-fennec-red-400">{error}</span>
         <button
           onClick={() => setError(null)}
-          className="text-[10px] text-cream-500 hover:text-cream-200 transition-colors"
+          className="text-[10px] text-text-muted hover:text-text-primary transition-colors"
         >
           Dismiss
         </button>
@@ -180,7 +180,7 @@ export function ArtifactPanel(props: Record<string, unknown>) {
   return (
     <div className="flex flex-col h-full">
       {/* Header bar */}
-      <div className="flex items-center justify-between border-b border-charcoal-50/15 px-5 py-3">
+      <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3">
         <div className="flex-1 min-w-0">
           {editing ? (
             <input
@@ -190,13 +190,13 @@ export function ArtifactPanel(props: Record<string, unknown>) {
                 setEditTitle(e.target.value);
                 setHasUnsavedChanges(true);
               }}
-              className="w-full bg-transparent text-sm font-semibold text-cream-100 placeholder:text-cream-500 focus:outline-none"
+              className="w-full bg-transparent text-sm font-semibold text-text-primary placeholder:text-text-muted focus:outline-none"
               placeholder="Artifact title..."
             />
           ) : (
-            <h3 className="truncate text-sm font-semibold text-cream-100">{savedTitle || "Artifact"}</h3>
+            <h3 className="truncate text-sm font-semibold text-text-primary">{savedTitle || "Artifact"}</h3>
           )}
-          <span className="text-[10px] font-mono text-cream-500">{type}</span>
+          <span className="text-[10px] font-mono text-text-muted">{type}</span>
         </div>
 
         <div className="flex items-center gap-2 ml-3">
@@ -208,7 +208,7 @@ export function ArtifactPanel(props: Record<string, unknown>) {
               }
               setEditing(!editing);
             }}
-            className="rounded-md border border-charcoal-50/30 px-2.5 py-1 text-[10px] text-cream-500 hover:text-cream-200 hover:border-charcoal-50/50 transition-colors"
+            className="rounded-md border border-border-default px-2.5 py-1 text-[10px] text-text-muted hover:text-text-primary hover:border-border-default transition-colors"
           >
             {editing ? "View" : "Edit"}
           </button>
@@ -243,7 +243,7 @@ export function ArtifactPanel(props: Record<string, unknown>) {
             <MarkdownRenderer content={savedContent} showToc />
           )
         ) : (
-          <div className="flex items-center justify-center py-12 text-sm text-cream-500">
+          <div className="flex items-center justify-center py-12 text-sm text-text-muted">
             No content to display
           </div>
         )}

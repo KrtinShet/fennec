@@ -17,10 +17,10 @@ function TaskStatusChanged({ data }: { data: Record<string, unknown> }) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs text-cream-300 truncate">{title}</span>
+      <span className="text-xs text-text-secondary truncate">{title}</span>
       <div className="flex items-center gap-1.5">
         <Badge variant="muted" size="sm">{from}</Badge>
-        <span className="text-cream-500/40 text-[10px]">&rarr;</span>
+        <span className="text-text-muted/40 text-[10px]">&rarr;</span>
         <Badge variant="teal" size="sm">{to}</Badge>
       </div>
     </div>
@@ -31,8 +31,8 @@ function TaskCreated({ data }: { data: Record<string, unknown> }) {
   const title = String(data["title"] ?? data["taskId"] ?? "unknown");
   return (
     <div className="animate-fade-in">
-      <span className="text-xs text-cream-300">New task: </span>
-      <span className="text-xs font-medium text-cream-100">{title}</span>
+      <span className="text-xs text-text-secondary">New task: </span>
+      <span className="text-xs font-medium text-text-primary">{title}</span>
     </div>
   );
 }
@@ -48,7 +48,7 @@ function AgentSpawned({ data, onAgentClick }: { data: Record<string, unknown>; o
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-teal-300">{sessionId.slice(0, 8)}</span>
-          {taskId && <span className="text-[10px] text-cream-500 truncate">task {taskId.slice(0, 8)}</span>}
+          {taskId && <span className="text-[10px] text-text-muted truncate">task {taskId.slice(0, 8)}</span>}
         </div>
       </div>
       <button
@@ -67,12 +67,12 @@ function AgentCompleted({ data }: { data: Record<string, unknown> }) {
   const duration = data["duration"] as number | undefined;
 
   return (
-    <div className="flex items-center gap-3 rounded-md bg-charcoal-100 border border-charcoal-50/20 px-3 py-2">
+    <div className="flex items-center gap-3 rounded-md bg-bg-elevated border border-border-default px-3 py-2">
       <StatusDot status="completed" />
-      <span className="font-mono text-xs text-cream-300">{sessionId}</span>
-      <span className="text-[10px] text-cream-500">completed</span>
+      <span className="font-mono text-xs text-text-secondary">{sessionId}</span>
+      <span className="text-[10px] text-text-muted">completed</span>
       {duration !== undefined && (
-        <span className="font-mono text-[10px] text-cream-500/50">{Math.round(duration / 1000)}s</span>
+        <span className="font-mono text-[10px] text-text-muted/50">{Math.round(duration / 1000)}s</span>
       )}
     </div>
   );
@@ -100,9 +100,9 @@ function AgentMessage({ data }: { data: Record<string, unknown> }) {
   return (
     <div
       onClick={() => setExpanded((e) => !e)}
-      className="cursor-pointer rounded-md bg-charcoal-200/60 px-3 py-1.5"
+      className="cursor-pointer rounded-md bg-bg-surface/60 px-3 py-1.5"
     >
-      <span className="font-mono text-[11px] text-cream-400">
+      <span className="font-mono text-[11px] text-text-secondary">
         {expanded ? message : short}
       </span>
     </div>
@@ -115,7 +115,7 @@ function CiStatus({ passed }: { passed: boolean }) {
       <span className={passed ? "text-teal-400" : "text-fennec-red-400"}>
         {passed ? "\u2713" : "\u2717"}
       </span>
-      <span className="text-xs text-cream-300">
+      <span className="text-xs text-text-secondary">
         {passed ? "CI passed" : "CI failed"}
       </span>
     </div>
@@ -129,14 +129,14 @@ function PrEvent({ data, type }: { data: Record<string, unknown>; type: "created
       <Badge variant={type === "merged" ? "teal" : "outline"} size="sm">
         PR {type}
       </Badge>
-      {taskId && <span className="font-mono text-[10px] text-cream-500">task {taskId}</span>}
+      {taskId && <span className="font-mono text-[10px] text-text-muted">task {taskId}</span>}
     </div>
   );
 }
 
 function GenericEvent({ event }: { event: DaemonEvent }) {
   return (
-    <span className="font-mono text-[11px] text-cream-500">
+    <span className="font-mono text-[11px] text-text-muted">
       {event.event}
     </span>
   );
@@ -202,11 +202,11 @@ function EventRow({
 
   return (
     <div className="flex items-start gap-3 py-2.5">
-      <span className="mt-0.5 shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+      <span className="mt-0.5 shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums">
         {formatTimestamp(ts)}
       </span>
       <div className="min-w-0 flex-1">{content}</div>
-      <span className="mt-0.5 shrink-0 text-[10px] text-cream-500/30">{relativeTime(ts)}</span>
+      <span className="mt-0.5 shrink-0 text-[10px] text-text-muted/30">{relativeTime(ts)}</span>
     </div>
   );
 }
@@ -250,7 +250,7 @@ export function LiveWorkStream({ events, onAgentClick, onTaskClick }: LiveWorkSt
         {filteredEvents.length === 0 ? (
           <EmptyState title="Waiting for events..." description={filter === "all" ? "Activity will appear here as agents work" : `No "${filter}" events yet`} />
         ) : (
-          <div className="divide-y divide-charcoal-50/10">
+          <div className="divide-y divide-border-subtle">
             {filteredEvents.map((event, i) => (
               <EventRow
                 key={`${event.ts}-${i}`}

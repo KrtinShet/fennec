@@ -22,7 +22,7 @@ export default function BoardPage({
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* View toggle */}
-      <div className="flex items-center gap-1 px-5 py-2 border-b border-charcoal-50/10">
+      <div className="flex items-center gap-1 px-5 py-2 border-b border-border-subtle">
         <Pill active={view === "kanban"} onClick={() => setView("kanban")}>
           Board
         </Pill>
@@ -79,7 +79,7 @@ function ImportForm({ projectId, onDone }: { projectId: string; onDone: () => vo
   return (
     <Card className="mx-5 mt-3 mb-2 p-4 space-y-3">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-cream-500">Format</span>
+        <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Format</span>
         <Pill active={format === "markdown"} onClick={() => setFormat("markdown")}>Markdown</Pill>
         <Pill active={format === "yaml"} onClick={() => setFormat("yaml")}>YAML</Pill>
       </div>
@@ -90,13 +90,13 @@ function ImportForm({ projectId, onDone }: { projectId: string; onDone: () => vo
           ? "- [ ] Task title\n- [ ] Another task\n  Description goes here"
           : "tasks:\n  - title: Task title\n    priority: high"}
         rows={6}
-        className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-xs font-mono text-cream-100 placeholder:text-cream-500/30 focus:border-teal-500/50 focus:outline-none resize-none"
+        className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-xs font-mono text-text-primary placeholder:text-text-muted/30 focus:border-teal-500/50 focus:outline-none resize-none"
       />
       <div className="flex items-center gap-2">
         <Button size="sm" onClick={() => void handleImport()} disabled={importing || !content.trim()}>
           {importing ? "Importing..." : "Import Tasks"}
         </Button>
-        <span className="text-[10px] text-cream-500/40">
+        <span className="text-[10px] text-text-muted/40">
           Paste markdown checkboxes or YAML task definitions
         </span>
       </div>

@@ -45,7 +45,7 @@ function computeCount(
 
 function Arrow() {
   return (
-    <svg width="20" height="12" viewBox="0 0 20 12" className="shrink-0 text-charcoal-50/30">
+    <svg width="20" height="12" viewBox="0 0 20 12" className="shrink-0 text-border-default">
       <line x1="0" y1="6" x2="14" y2="6" stroke="currentColor" strokeWidth="1.5" />
       <polyline points="12,2 17,6 12,10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -73,15 +73,15 @@ export function SDLCPipeline({ ideas, proposals, tasks, onStageClick }: SDLCPipe
                 flex flex-col items-center gap-1 rounded-lg border px-4 py-2.5
                 transition-all duration-200 relative
                 ${isMuted
-                  ? "border-charcoal-50/15 bg-transparent cursor-default"
-                  : "border-charcoal-50/30 bg-charcoal-200/60 hover:bg-charcoal-100 hover:border-charcoal-50/50 cursor-pointer"
+                  ? "border-border-subtle bg-transparent cursor-default"
+                  : "border-border-default bg-bg-surface/60 hover:bg-bg-elevated hover:border-border-default cursor-pointer"
                 }
                 ${isActive ? "ring-1 ring-teal-500/20" : ""}
               `}
             >
               <span
                 className={`text-[10px] font-medium uppercase tracking-wider ${
-                  isMuted ? "text-cream-500/30" : "text-cream-500"
+                  isMuted ? "text-text-muted/30" : "text-text-muted"
                 }`}
               >
                 {stage.label}
@@ -89,16 +89,16 @@ export function SDLCPipeline({ ideas, proposals, tasks, onStageClick }: SDLCPipe
               <span
                 className={`text-lg font-semibold tabular-nums font-mono leading-none ${
                   isMuted
-                    ? "text-cream-500/30"
+                    ? "text-text-muted/30"
                     : isActive
                       ? "text-teal-400"
-                      : "text-cream-200"
+                      : "text-text-primary"
                 }`}
               >
                 {count}
               </span>
               {!isMuted && pct > 0 && (
-                <span className="text-[9px] font-mono text-cream-500/40 tabular-nums">
+                <span className="text-[9px] font-mono text-text-muted/40 tabular-nums">
                   {pct}%
                 </span>
               )}

@@ -14,15 +14,15 @@ interface TabsProps {
 
 export function Tabs({ tabs, active, onChange }: TabsProps) {
   return (
-    <div className="flex items-center gap-1 border-b border-charcoal-50/20">
+    <div className="flex items-center gap-1 border-b border-border-subtle">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           onClick={() => onChange(tab.id)}
           className={`relative px-4 py-2.5 text-xs font-medium transition-colors ${
             active === tab.id
-              ? "text-cream-100"
-              : "text-cream-500 hover:text-cream-300"
+              ? "text-text-primary"
+              : "text-text-muted hover:text-text-secondary"
           }`}
         >
           <span className="flex items-center gap-2">
@@ -31,7 +31,7 @@ export function Tabs({ tabs, active, onChange }: TabsProps) {
               <span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
                 active === tab.id
                   ? "bg-teal-500/20 text-teal-300"
-                  : "bg-charcoal-50/40 text-cream-500"
+                  : "bg-bg-sunken text-text-muted"
               }`}>
                 {tab.count}
               </span>

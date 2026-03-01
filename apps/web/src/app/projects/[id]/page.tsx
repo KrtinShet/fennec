@@ -118,7 +118,7 @@ export default function ProjectOverviewPage({
                     onClick={() => openPanel("task-detail", { taskId: t.id })}
                   >
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
-                    <span className="text-sm text-cream-200 truncate flex-1 min-w-0">{t.title}</span>
+                    <span className="text-sm text-text-primary truncate flex-1 min-w-0">{t.title}</span>
                     <span className="text-[10px] text-amber-400 font-medium shrink-0">Stuck &gt;1h</span>
                   </div>
                 ))}
@@ -129,7 +129,7 @@ export default function ProjectOverviewPage({
                     onClick={() => router.push(`/projects/${id}/proposals`)}
                   >
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
-                    <span className="text-sm text-cream-200 truncate flex-1 min-w-0">{p.title}</span>
+                    <span className="text-sm text-text-primary truncate flex-1 min-w-0">{p.title}</span>
                     <span className="text-[10px] text-amber-400 font-medium shrink-0">Awaiting review</span>
                   </div>
                 ))}
@@ -189,12 +189,12 @@ export default function ProjectOverviewPage({
                   </span>
                 )}
                 {!!scanResult["testFramework"] && (
-                  <span className="rounded-full bg-cream-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cream-300">
+                  <span className="rounded-full bg-text-muted/10 px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
                     {String(scanResult["testFramework"])}
                   </span>
                 )}
                 {Array.isArray(scanResult["buildTools"]) && (scanResult["buildTools"] as string[]).map((tool) => (
-                  <span key={tool} className="rounded-full bg-charcoal-50/30 px-2.5 py-0.5 text-[11px] font-medium text-cream-400">
+                  <span key={tool} className="rounded-full bg-bg-sunken px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
                     {tool}
                   </span>
                 ))}
@@ -204,13 +204,13 @@ export default function ProjectOverviewPage({
                   </span>
                 ))}
                 {!!scanResult["monorepo"] && (
-                  <span className="rounded-full bg-cream-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cream-400">
+                  <span className="rounded-full bg-text-muted/10 px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
                     monorepo
                   </span>
                 )}
               </div>
               {!!scanResult["scannedAt"] && (
-                <p className="mt-2 text-[10px] text-cream-500/40">
+                <p className="mt-2 text-[10px] text-text-muted/40">
                   Last scanned {relativeTime(String(scanResult["scannedAt"]))}
                 </p>
               )}
@@ -252,8 +252,8 @@ export default function ProjectOverviewPage({
                     pulse={task.status === "in_progress"}
                     size="sm"
                   />
-                  <span className="flex-1 min-w-0 text-sm text-cream-200 truncate">{task.title}</span>
-                  <span className="shrink-0 text-[10px] text-cream-500/40 font-mono tabular-nums">
+                  <span className="flex-1 min-w-0 text-sm text-text-primary truncate">{task.title}</span>
+                  <span className="shrink-0 text-[10px] text-text-muted/40 font-mono tabular-nums">
                     {relativeTime(task.createdAt)}
                   </span>
                 </Card>
@@ -274,19 +274,19 @@ export default function ProjectOverviewPage({
                 return (
                   <Card
                     key={handle.sessionId}
-                    className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-charcoal-200/80 transition-colors"
+                    className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-bg-surface/80 transition-colors"
                     onClick={() => openPanel("agent-theater", { sessionId: handle.sessionId })}
                   >
                     <StatusDot status="active" pulse />
-                    <span className="font-mono text-xs text-cream-200 truncate">
+                    <span className="font-mono text-xs text-text-primary truncate">
                       {handle.sessionId.slice(0, 12)}
                     </span>
                     {task && (
-                      <span className="text-[11px] text-cream-500 truncate flex-1 min-w-0">
+                      <span className="text-[11px] text-text-muted truncate flex-1 min-w-0">
                         {task.title}
                       </span>
                     )}
-                    <span className="font-mono text-[10px] text-cream-500/40 tabular-nums shrink-0">
+                    <span className="font-mono text-[10px] text-text-muted/40 tabular-nums shrink-0">
                       {elapsed}
                     </span>
                     <Button
@@ -316,16 +316,16 @@ export default function ProjectOverviewPage({
                 <Card key={decision.id} className="px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-cream-200 truncate">
+                      <p className="text-sm font-medium text-text-primary truncate">
                         {decision.title}
                       </p>
                       {decision.rationale && (
-                        <p className="mt-0.5 text-xs text-cream-500 line-clamp-2">
+                        <p className="mt-0.5 text-xs text-text-muted line-clamp-2">
                           {decision.rationale}
                         </p>
                       )}
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+                    <span className="shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums">
                       {relativeTime(decision.createdAt)}
                     </span>
                   </div>

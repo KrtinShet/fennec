@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 
 const MarkdownRenderer = dynamic(
   () => import("./markdown-renderer").then(m => ({ default: m.MarkdownRenderer })),
-  { loading: () => <div className="flex items-center justify-center py-8"><span className="text-xs text-cream-500 animate-pulse-dot">Loading preview...</span></div> },
+  { loading: () => <div className="flex items-center justify-center py-8"><span className="text-xs text-text-muted animate-pulse-dot">Loading preview...</span></div> },
 );
 
 interface MarkdownEditorProps {
@@ -73,28 +73,28 @@ export function MarkdownEditor({ initialContent, onChange }: MarkdownEditorProps
   return (
     <div className="flex flex-col gap-2 h-full">
       {/* Toolbar */}
-      <div className="flex items-center gap-1 border-b border-charcoal-50/15 pb-2">
+      <div className="flex items-center gap-1 border-b border-border-subtle pb-2">
         {TOOLBAR_ACTIONS.map((action) => (
           <button
             key={action.label}
             onClick={() => insertToolbar(action)}
             title={action.label}
-            className="rounded px-1.5 py-0.5 text-[10px] font-mono font-bold text-cream-500 hover:bg-charcoal-50/30 hover:text-cream-200 transition-colors"
+            className="rounded px-1.5 py-0.5 text-[10px] font-mono font-bold text-text-muted hover:bg-bg-elevated hover:text-text-primary transition-colors"
           >
             {action.icon}
           </button>
         ))}
         <div className="flex-1" />
         {/* View mode toggle */}
-        <div className="flex items-center rounded-md border border-charcoal-50/20 text-[10px]">
+        <div className="flex items-center rounded-md border border-border-default text-[10px]">
           {(["edit", "split", "preview"] as const).map((m) => (
             <button
               key={m}
               onClick={() => setMode(m)}
               className={`px-2 py-0.5 capitalize transition-colors ${
                 mode === m
-                  ? "bg-charcoal-50/40 text-cream-200"
-                  : "text-cream-500 hover:text-cream-300"
+                  ? "bg-bg-elevated text-text-primary"
+                  : "text-text-muted hover:text-text-secondary"
               }`}
             >
               {m}
@@ -110,13 +110,13 @@ export function MarkdownEditor({ initialContent, onChange }: MarkdownEditorProps
             ref={textareaRef}
             value={code}
             onChange={(e) => handleChange(e.target.value)}
-            className={`${mode === "split" ? "w-1/2" : "w-full"} min-h-[200px] resize-none rounded-lg border border-charcoal-50/20 bg-charcoal-500 p-3 font-mono text-xs text-cream-200 placeholder:text-cream-500/50 focus:border-teal-500/40 focus:outline-none transition-colors`}
+            className={`${mode === "split" ? "w-1/2" : "w-full"} min-h-[200px] resize-none rounded-lg border border-border-default bg-bg-sunken p-3 font-mono text-xs text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/40 focus:outline-none transition-colors`}
             placeholder="Write markdown..."
             spellCheck={false}
           />
         )}
         {(mode === "preview" || mode === "split") && (
-          <div className={`${mode === "split" ? "w-1/2" : "w-full"} overflow-auto rounded-lg border border-charcoal-50/20 bg-charcoal-400 p-3`}>
+          <div className={`${mode === "split" ? "w-1/2" : "w-full"} overflow-auto rounded-lg border border-border-default bg-bg-page p-3`}>
             <MarkdownRenderer content={previewCode} />
           </div>
         )}

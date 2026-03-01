@@ -60,7 +60,7 @@ export function PRDiffViewer({ diff }: PRDiffViewerProps) {
 
   if (files.length === 0) {
     return (
-      <div className="py-8 text-center text-sm text-cream-500">
+      <div className="py-8 text-center text-sm text-text-muted">
         No diff content available
       </div>
     );
@@ -69,27 +69,27 @@ export function PRDiffViewer({ diff }: PRDiffViewerProps) {
   return (
     <div className="space-y-4">
       {files.map((file, fi) => (
-        <div key={fi} className="overflow-hidden rounded-lg border border-charcoal-50/30">
+        <div key={fi} className="overflow-hidden rounded-lg border border-border-default">
           {/* File header */}
-          <div className="border-b border-charcoal-50/20 bg-charcoal-200 px-4 py-2">
-            <span className="font-mono text-xs font-semibold text-cream-200">
+          <div className="border-b border-border-default bg-bg-surface px-4 py-2">
+            <span className="font-mono text-xs font-semibold text-text-primary">
               {extractFileName(file.header)}
             </span>
           </div>
 
           {/* Hunks */}
-          <div className="overflow-x-auto bg-charcoal-300">
+          <div className="overflow-x-auto bg-bg-surface">
             <pre className="text-xs leading-5">
               {file.hunks.map((hunk, hi) => (
                 <div key={hi}>
                   {/* Hunk header */}
-                  <div className="bg-charcoal-200/50 px-4 py-0.5 text-teal-400/70 select-none">
+                  <div className="bg-bg-surface/50 px-4 py-0.5 text-teal-400/70 select-none">
                     {hunk.header}
                   </div>
                   {/* Lines */}
                   {hunk.lines.map((line, li) => {
                     let bg = "";
-                    let textColor = "text-cream-400";
+                    let textColor = "text-text-secondary";
                     if (line.type === "add") {
                       bg = "bg-teal-900/20";
                       textColor = "text-teal-300";

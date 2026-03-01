@@ -48,10 +48,10 @@ function TypeIcon({ type }: { type: string }) {
       ? "text-teal-400"
       : type === "task_failed"
         ? "text-fennec-red-400"
-        : "text-cream-400";
+        : "text-text-secondary";
 
   return (
-    <span className={`flex h-6 w-6 items-center justify-center rounded-full bg-charcoal-300 text-xs ${colorClass}`}>
+    <span className={`flex h-6 w-6 items-center justify-center rounded-full bg-bg-surface text-xs ${colorClass}`}>
       {icon === "check" && (
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="20 6 9 17 4 12" />
@@ -93,17 +93,17 @@ function NotificationItem({
   return (
     <button
       onClick={() => onRead(notification)}
-      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-charcoal-300"
+      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-bg-surface"
     >
       <TypeIcon type={notification.type} />
       <div className="min-w-0 flex-1">
-        <p className={`text-xs truncate ${isUnread ? "text-cream-100 font-medium" : "text-cream-400"}`}>
+        <p className={`text-xs truncate ${isUnread ? "text-text-primary font-medium" : "text-text-secondary"}`}>
           {notification.title}
         </p>
         {notification.body && (
-          <p className="mt-0.5 text-[11px] text-cream-500 truncate">{notification.body}</p>
+          <p className="mt-0.5 text-[11px] text-text-muted truncate">{notification.body}</p>
         )}
-        <p className="mt-1 text-[10px] text-cream-600">{timeAgo(notification.createdAt)}</p>
+        <p className="mt-1 text-[10px] text-text-muted">{timeAgo(notification.createdAt)}</p>
       </div>
       {isUnread && (
         <span className="mt-1 h-2 w-2 flex-shrink-0 rounded-full bg-fennec-red-400" />
@@ -156,7 +156,7 @@ export function NotificationCenter() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="relative flex h-8 w-8 items-center justify-center rounded-lg text-cream-400 transition-colors hover:bg-charcoal-300 hover:text-cream-200"
+        className="relative flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-bg-surface hover:text-text-primary"
         title="Notifications"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -171,10 +171,10 @@ export function NotificationCenter() {
       </button>
 
       {open && (
-        <div className="absolute left-full top-0 z-50 ml-2 w-80 overflow-hidden rounded-xl border border-charcoal-50/20 bg-charcoal-400 shadow-2xl shadow-black/40">
+        <div className="absolute left-full top-0 z-50 ml-2 w-80 overflow-hidden rounded-xl border border-border-default bg-bg-page shadow-2xl shadow-black/40">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-charcoal-50/15 px-4 py-3">
-            <h3 className="text-sm font-semibold text-cream-100">Notifications</h3>
+          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+            <h3 className="text-sm font-semibold text-text-primary">Notifications</h3>
             {count > 0 && (
               <button
                 onClick={() => markAllRead.mutate()}
@@ -188,11 +188,11 @@ export function NotificationCenter() {
           {/* List */}
           <div className="max-h-96 overflow-y-auto">
             {items.length === 0 ? (
-              <div className="px-4 py-8 text-center text-xs text-cream-500">
+              <div className="px-4 py-8 text-center text-xs text-text-muted">
                 No notifications
               </div>
             ) : (
-              <div className="divide-y divide-charcoal-50/10">
+              <div className="divide-y divide-border-subtle">
                 {items.map((n) => (
                   <NotificationItem key={n.id} notification={n} onRead={handleRead} />
                 ))}

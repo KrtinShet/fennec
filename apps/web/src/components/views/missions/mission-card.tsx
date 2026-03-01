@@ -36,7 +36,7 @@ export function MissionCard({ mission, onClick }: MissionCardProps) {
     >
       {/* Top row: title + status */}
       <div className="flex items-start gap-2">
-        <h3 className="flex-1 min-w-0 text-sm font-medium text-cream-100 truncate">
+        <h3 className="flex-1 min-w-0 text-sm font-medium text-text-primary truncate">
           {mission.title}
         </h3>
         <Badge
@@ -50,7 +50,7 @@ export function MissionCard({ mission, onClick }: MissionCardProps) {
       </div>
 
       {/* Intent (truncated) */}
-      <p className="text-xs text-cream-500 line-clamp-2 leading-relaxed">
+      <p className="text-xs text-text-muted line-clamp-2 leading-relaxed">
         {mission.intent}
       </p>
 
@@ -61,7 +61,7 @@ export function MissionCard({ mission, onClick }: MissionCardProps) {
             value={percentage}
             color={progress.failedTasks > 0 ? "red" : "teal"}
           />
-          <div className="flex items-center justify-between text-[10px] text-cream-500/60 tabular-nums">
+          <div className="flex items-center justify-between text-[10px] text-text-muted/60 tabular-nums">
             <span>{progress.completedTasks}/{progress.totalTasks} tasks</span>
             <span>{percentage}%</span>
           </div>
@@ -69,11 +69,11 @@ export function MissionCard({ mission, onClick }: MissionCardProps) {
       )}
 
       {/* Footer meta */}
-      <div className="flex items-center gap-3 text-[10px] text-cream-500/50">
+      <div className="flex items-center gap-3 text-[10px] text-text-muted/50">
         <span className="font-mono tabular-nums">
           {relativeTime(mission.createdAt)}
         </span>
-        <span className="rounded-full bg-charcoal-50/30 px-1.5 py-0.5 text-[10px] font-medium text-cream-500">
+        <span className="rounded-full bg-bg-sunken px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
           {mission.strategy}
         </span>
         {progress && progress.totalTasks > 0 && (

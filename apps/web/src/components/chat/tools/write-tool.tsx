@@ -62,7 +62,7 @@ export function WriteTool({ input, defaultOpen = false }: WriteToolProps) {
         {content ? (
           <CodeBlock code={content} language={lang} />
         ) : (
-          <div className="p-3 text-xs text-cream-500/50 italic">No content</div>
+          <div className="p-3 text-xs text-text-muted/50 italic">No content</div>
         )}
       </div>
     </ToolCallCard>

@@ -39,7 +39,7 @@ export function TaskGroupCard({
     >
       {/* Title + status */}
       <div className="flex items-start gap-2">
-        <h3 className="flex-1 min-w-0 text-sm font-medium text-cream-100 truncate">
+        <h3 className="flex-1 min-w-0 text-sm font-medium text-text-primary truncate">
           {group.title}
         </h3>
         <Badge
@@ -54,7 +54,7 @@ export function TaskGroupCard({
 
       {/* Description */}
       {group.description && (
-        <p className="text-xs text-cream-500 line-clamp-2 leading-relaxed">
+        <p className="text-xs text-text-muted line-clamp-2 leading-relaxed">
           {group.description}
         </p>
       )}
@@ -66,7 +66,7 @@ export function TaskGroupCard({
             value={percentage}
             color={failedCount > 0 ? "red" : "teal"}
           />
-          <div className="flex items-center justify-between text-[10px] text-cream-500/60 tabular-nums">
+          <div className="flex items-center justify-between text-[10px] text-text-muted/60 tabular-nums">
             <span>{completedCount}/{taskCount} tasks</span>
             <span>{percentage}%</span>
           </div>
@@ -74,7 +74,7 @@ export function TaskGroupCard({
       )}
 
       {/* Footer */}
-      <div className="flex items-center gap-3 text-[10px] text-cream-500/50">
+      <div className="flex items-center gap-3 text-[10px] text-text-muted/50">
         <span className="font-mono tabular-nums">
           {relativeTime(group.createdAt)}
         </span>

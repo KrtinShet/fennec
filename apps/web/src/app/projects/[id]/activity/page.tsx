@@ -19,11 +19,11 @@ const EVENT_TYPE_FILTERS = [
 
 const TYPE_COLORS: Record<string, string> = {
   task: "bg-teal-500/20 text-teal-300 border-teal-500/30",
-  agent: "bg-cream-500/10 text-cream-300 border-cream-500/20",
+  agent: "bg-text-muted/10 text-text-secondary border-text-muted/20",
   ci: "bg-fennec-red-500/10 text-fennec-red-300 border-fennec-red-500/20",
   pr: "bg-teal-500/10 text-teal-400 border-teal-500/20",
-  review: "bg-cream-500/10 text-cream-400 border-cream-500/20",
-  knowledge: "bg-charcoal-50/30 text-cream-400 border-charcoal-50/40",
+  review: "bg-text-muted/10 text-text-secondary border-text-muted/20",
+  knowledge: "bg-bg-sunken text-text-secondary border-border-default",
 };
 
 function getTypePrefix(type: string): string {
@@ -142,7 +142,7 @@ export default function ActivityPage({
           <div className="space-y-1">
             {dedupedEvents.map((event) => {
               const prefix = getTypePrefix(event.type);
-              const colorClass = TYPE_COLORS[prefix] ?? "bg-charcoal-50/20 text-cream-500 border-charcoal-50/30";
+              const colorClass = TYPE_COLORS[prefix] ?? "bg-bg-sunken text-text-muted border-border-default";
               const isExpanded = expandedId === event.id;
 
               return (
@@ -156,7 +156,7 @@ export default function ActivityPage({
                     <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${colorClass}`}>
                       {event.type}
                     </span>
-                    <span className="flex-1 min-w-0 text-xs text-cream-400 truncate">
+                    <span className="flex-1 min-w-0 text-xs text-text-secondary truncate">
                       {summarizePayload(event.payload)}
                     </span>
                     {(("taskId" in event.payload) || ("sessionId" in event.payload)) && (
@@ -167,15 +167,15 @@ export default function ActivityPage({
                         Open
                       </button>
                     )}
-                    <span className="shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+                    <span className="shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums">
                       {relativeTime(event.timestamp)}
                     </span>
                   </div>
 
                   {/* Expanded payload */}
                   {isExpanded && (
-                    <div className="mt-2 rounded-lg bg-charcoal-300/50 p-3">
-                      <pre className="text-[11px] text-cream-400 font-mono whitespace-pre-wrap break-all">
+                    <div className="mt-2 rounded-lg bg-bg-surface/50 p-3">
+                      <pre className="text-[11px] text-text-secondary font-mono whitespace-pre-wrap break-all">
                         {JSON.stringify(event.payload, null, 2)}
                       </pre>
                     </div>

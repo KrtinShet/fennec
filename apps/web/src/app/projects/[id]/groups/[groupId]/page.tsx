@@ -98,9 +98,9 @@ export default function GroupDetailPage({
     return (
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-6 py-6 space-y-4">
-          <div className="h-6 w-1/3 rounded bg-charcoal-50/20 animate-shimmer" />
-          <div className="h-4 w-2/3 rounded bg-charcoal-50/10 animate-shimmer" />
-          <div className="h-40 w-full rounded bg-charcoal-50/10 animate-shimmer" />
+          <div className="h-6 w-1/3 rounded bg-bg-sunken animate-shimmer" />
+          <div className="h-4 w-2/3 rounded bg-bg-sunken animate-shimmer" />
+          <div className="h-40 w-full rounded bg-bg-sunken animate-shimmer" />
         </div>
       </div>
     );
@@ -132,7 +132,7 @@ export default function GroupDetailPage({
         {/* Header */}
         <div>
           <div className="flex items-start justify-between gap-4">
-            <h1 className="text-lg font-semibold text-cream-100">{group.title}</h1>
+            <h1 className="text-lg font-semibold text-text-primary">{group.title}</h1>
             <Badge
               variant={statusInfo.variant}
               dot
@@ -141,12 +141,12 @@ export default function GroupDetailPage({
               {statusInfo.label}
             </Badge>
           </div>
-          <div className="flex items-center gap-3 mt-1 text-xs text-cream-500">
+          <div className="flex items-center gap-3 mt-1 text-xs text-text-muted">
             <span className="font-mono">#{group.id.slice(0, 8)}</span>
             <span>{relativeTime(group.createdAt)}</span>
           </div>
           {group.description && (
-            <p className="mt-3 text-sm text-cream-400 leading-relaxed">
+            <p className="mt-3 text-sm text-text-secondary leading-relaxed">
               {group.description}
             </p>
           )}
@@ -193,9 +193,9 @@ export default function GroupDetailPage({
           <Card className="p-4 border-l-2 border-l-teal-500">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-cream-200">Pull Request</p>
+                <p className="text-sm font-medium text-text-primary">Pull Request</p>
                 {group.branchName && (
-                  <p className="mt-0.5 text-xs text-cream-500 font-mono">{group.branchName}</p>
+                  <p className="mt-0.5 text-xs text-text-muted font-mono">{group.branchName}</p>
                 )}
               </div>
               <a
@@ -212,7 +212,7 @@ export default function GroupDetailPage({
 
         {/* Task list */}
         <div className="space-y-2">
-          <h2 className="text-sm font-medium text-cream-300">
+          <h2 className="text-sm font-medium text-text-secondary">
             Tasks ({tasks.length})
           </h2>
 
@@ -236,7 +236,7 @@ export default function GroupDetailPage({
                       pulse={task.status === "in_progress"}
                       size="sm"
                     />
-                    <span className="flex-1 min-w-0 text-sm text-cream-200 truncate">
+                    <span className="flex-1 min-w-0 text-sm text-text-primary truncate">
                       {task.title}
                     </span>
                     {agent && (

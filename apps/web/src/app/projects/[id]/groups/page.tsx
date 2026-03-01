@@ -79,7 +79,7 @@ export default function GroupsPage({
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className="h-40 animate-pulse rounded-xl border border-charcoal-50/20 bg-charcoal-200"
+                className="h-40 animate-pulse rounded-xl border border-border-default bg-bg-surface"
               />
             ))}
           </div>

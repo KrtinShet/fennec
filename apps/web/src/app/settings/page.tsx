@@ -83,8 +83,8 @@ export default function SettingsPage() {
           <Card className="mt-3 p-5 space-y-4">
             {isLoading ? (
               <div className="flex items-center gap-2">
-                <div className="h-2.5 w-2.5 rounded-full bg-cream-500/30 animate-pulse" />
-                <span className="text-sm text-cream-500">Checking connection...</span>
+                <div className="h-2.5 w-2.5 rounded-full bg-text-muted/30 animate-pulse" />
+                <span className="text-sm text-text-muted">Checking connection...</span>
               </div>
             ) : error ? (
               <div className="flex items-center gap-2">
@@ -92,7 +92,7 @@ export default function SettingsPage() {
                 <span className="text-sm text-fennec-red-400">
                   Daemon unreachable
                 </span>
-                <span className="text-xs text-cream-500 ml-2">
+                <span className="text-xs text-text-muted ml-2">
                   ({error instanceof Error ? error.message : "Connection failed"})
                 </span>
               </div>
@@ -120,26 +120,26 @@ export default function SettingsPage() {
           <Card className="mt-3 p-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Daemon URL
                 </span>
-                <span className="font-mono text-sm text-cream-200">{daemonUrl}</span>
+                <span className="font-mono text-sm text-text-primary">{daemonUrl}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   WebSocket
                 </span>
-                <span className="font-mono text-sm text-cream-200">
+                <span className="font-mono text-sm text-text-primary">
                   {daemonUrl.replace(/^http/, "ws")}/ws/events
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Status
                 </span>
                 <div className="flex items-center gap-1.5">
                   <StatusDot status={health ? "active" : error ? "errored" : "pending"} />
-                  <span className="text-sm text-cream-300">
+                  <span className="text-sm text-text-secondary">
                     {health ? "Connected" : error ? "Disconnected" : "Checking..."}
                   </span>
                 </div>
@@ -152,23 +152,23 @@ export default function SettingsPage() {
         <section>
           <SectionHeader title="Notification Preferences" />
           <Card className="mt-3 p-5">
-            <p className="mb-4 text-[11px] text-cream-500">
+            <p className="mb-4 text-[11px] text-text-muted">
               Choose which notification types appear in the notification center.
             </p>
             <div className="space-y-2">
               {NOTIFICATION_TYPES.map(({ key, label }) => (
                 <label
                   key={key}
-                  className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-charcoal-300"
+                  className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-bg-surface"
                 >
-                  <span className="text-sm text-cream-200">{label}</span>
+                  <span className="text-sm text-text-primary">{label}</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={notifPrefs[key] !== false}
                     onClick={() => toggleNotifPref(key)}
                     className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full transition-colors ${
-                      notifPrefs[key] !== false ? "bg-teal-500" : "bg-charcoal-50/40"
+                      notifPrefs[key] !== false ? "bg-teal-500" : "bg-bg-elevated"
                     }`}
                   >
                     <span
@@ -207,7 +207,7 @@ export default function SettingsPage() {
               {Object.entries(plugins).map(([slot, list]) => (
                 <Card key={slot} className="px-4 py-3">
                   <div className="mb-2">
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
                       {slot}
                     </span>
                   </div>
@@ -218,12 +218,12 @@ export default function SettingsPage() {
                         className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
                           p.isDefault
                             ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
-                            : "bg-charcoal-50/30 text-cream-400 border border-charcoal-50/40"
+                            : "bg-bg-sunken text-text-secondary border border-border-default"
                         }`}
                         title={`v${p.version}${p.isDefault ? " (default)" : ""}`}
                       >
                         {p.name}{p.isDefault ? " (default)" : ""}
-                        <span className="ml-1 text-cream-500/50">v{p.version}</span>
+                        <span className="ml-1 text-text-muted/50">v{p.version}</span>
                       </span>
                     ))}
                   </div>
@@ -242,10 +242,10 @@ export default function SettingsPage() {
                 <Card key={project.id} className="px-4 py-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-cream-200 truncate">
+                      <p className="text-sm font-medium text-text-primary truncate">
                         {project.name}
                       </p>
-                      <p className="text-[11px] font-mono text-cream-500/50 truncate">
+                      <p className="text-[11px] font-mono text-text-muted/50 truncate">
                         {project.repoPath}
                       </p>
                     </div>
@@ -268,14 +268,14 @@ export default function SettingsPage() {
                 <Card key={agent.sessionId} className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <StatusDot status="active" pulse size="sm" />
-                    <span className="font-mono text-xs text-cream-200">
+                    <span className="font-mono text-xs text-text-primary">
                       {agent.sessionId.slice(0, 12)}
                     </span>
                     {agent.pid && (
                       <Badge variant="muted" size="sm">PID {agent.pid}</Badge>
                     )}
                     {agent.taskId && (
-                      <span className="text-[11px] text-cream-500 truncate flex-1 min-w-0">
+                      <span className="text-[11px] text-text-muted truncate flex-1 min-w-0">
                         Task: {agent.taskId.slice(0, 8)}
                       </span>
                     )}
@@ -292,22 +292,22 @@ export default function SettingsPage() {
           <Card className="mt-3 p-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Transport
                 </span>
-                <span className="text-sm text-cream-200">stdio</span>
+                <span className="text-sm text-text-primary">stdio</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Tools
                 </span>
-                <span className="text-sm text-cream-200">5 tools (code-mode)</span>
+                <span className="text-sm text-text-primary">5 tools (code-mode)</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Config
                 </span>
-                <span className="font-mono text-[11px] text-cream-400">
+                <span className="font-mono text-[11px] text-text-secondary">
                   ~/.claude/settings.local.json
                 </span>
               </div>
@@ -321,22 +321,22 @@ export default function SettingsPage() {
           <Card className="mt-3 p-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Engine
                 </span>
-                <span className="text-sm text-cream-200">PostgreSQL 16 + pgvector</span>
+                <span className="text-sm text-text-primary">PostgreSQL 16 + pgvector</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   ORM
                 </span>
-                <span className="text-sm text-cream-200">Drizzle ORM</span>
+                <span className="text-sm text-text-primary">Drizzle ORM</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-cream-500 uppercase tracking-wider font-medium">
+                <span className="text-xs text-text-muted uppercase tracking-wider font-medium">
                   Tables
                 </span>
-                <span className="text-sm text-cream-200">19</span>
+                <span className="text-sm text-text-primary">19</span>
               </div>
             </div>
           </Card>
@@ -345,7 +345,7 @@ export default function SettingsPage() {
         {/* Version */}
         <section>
           <Card className="p-5 text-center">
-            <p className="text-[11px] text-cream-500/40">
+            <p className="text-[11px] text-text-muted/40">
               fennec v3.0.0
             </p>
           </Card>

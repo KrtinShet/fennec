@@ -39,7 +39,7 @@ export function DocumentTree({ documents, selectedId, onSelect, onNew }: Documen
   return (
     <div className="flex h-full flex-col">
       {/* New button */}
-      <div className="border-b border-charcoal-50/20 px-3 py-3">
+      <div className="border-b border-border-default px-3 py-3">
         <div className="relative">
           <select
             className="w-full appearance-none rounded-lg bg-teal-500/15 px-3 py-1.5 text-xs font-medium text-teal-300 border border-teal-500/20 cursor-pointer hover:bg-teal-500/25 transition-colors"
@@ -61,13 +61,13 @@ export function DocumentTree({ documents, selectedId, onSelect, onNew }: Documen
       {/* Document tree */}
       <div className="flex-1 overflow-y-auto px-2 py-2">
         {sortedTypes.length === 0 ? (
-          <p className="px-2 py-8 text-center text-xs text-cream-500/60">No documents yet</p>
+          <p className="px-2 py-8 text-center text-xs text-text-muted/60">No documents yet</p>
         ) : (
           sortedTypes.map((type) => {
             const docs = grouped.get(type) ?? [];
             return (
               <div key={type} className="mb-3">
-                <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-cream-500/50">
+                <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted/50">
                   {TYPE_LABELS[type] ?? type}
                 </p>
                 {docs.map((doc) => (
@@ -76,8 +76,8 @@ export function DocumentTree({ documents, selectedId, onSelect, onNew }: Documen
                     onClick={() => onSelect(doc)}
                     className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
                       selectedId === doc.id
-                        ? "bg-charcoal-50/60 text-cream-200"
-                        : "text-cream-400 hover:bg-charcoal-50/30 hover:text-cream-300"
+                        ? "bg-bg-elevated text-text-primary"
+                        : "text-text-secondary hover:bg-bg-sunken hover:text-text-secondary"
                     }`}
                   >
                     <span className="flex-1 truncate">{doc.title}</span>

@@ -100,7 +100,7 @@ export function ControlButtons({ mission, onAction, loading = false, className =
 
       {/* planning → no action buttons (waiting for approval) */}
       {status === "planning" && (
-        <span className="text-xs text-cream-500/60">Planning in progress...</span>
+        <span className="text-xs text-text-muted/60">Planning in progress...</span>
       )}
 
       {/* validating → show status, no actions */}

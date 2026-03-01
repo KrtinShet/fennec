@@ -73,7 +73,7 @@ export function MessageRenderer({ messages }: MessageRendererProps) {
             return (
               <div key={i}>
                 {group.messages.map((msg, j) => (
-                  <p key={j} className="py-0.5 font-sans text-sm text-cream-300 whitespace-pre-wrap leading-relaxed">
+                  <p key={j} className="py-0.5 font-sans text-sm text-text-secondary whitespace-pre-wrap leading-relaxed">
                     {msg.content}
                   </p>
                 ))}
@@ -82,7 +82,7 @@ export function MessageRenderer({ messages }: MessageRendererProps) {
 
           case "system":
             return (
-              <p key={i} className="py-0.5 text-xs text-cream-500/60 italic font-sans">
+              <p key={i} className="py-0.5 text-xs text-text-muted/60 italic font-sans">
                 {group.messages[0]!.content}
               </p>
             );

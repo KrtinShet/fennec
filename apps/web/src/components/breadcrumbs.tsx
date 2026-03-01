@@ -61,16 +61,16 @@ export function Breadcrumbs() {
     <div className="flex items-center gap-2">
       {crumbs.map((crumb, i) => (
         <span key={crumb.href} className="flex items-center gap-2">
-          {i > 0 && <span className="text-[11px] text-cream-500/50">/</span>}
+          {i > 0 && <span className="text-[11px] text-text-muted/50">/</span>}
           {i < crumbs.length - 1 || isProjectRoute ? (
             <Link
               href={crumb.href}
-              className="text-[12px] text-cream-500 hover:text-cream-300 transition-colors"
+              className="text-[12px] text-text-muted hover:text-text-secondary transition-colors"
             >
               {crumb.label}
             </Link>
           ) : (
-            <span className="text-[13px] font-semibold text-cream-200">
+            <span className="text-[13px] font-semibold text-text-primary">
               {crumb.label}
             </span>
           )}
@@ -78,17 +78,17 @@ export function Breadcrumbs() {
       ))}
       {isProjectRoute && projectId && (
         <>
-          <span className="text-[11px] text-cream-500/50">/</span>
+          <span className="text-[11px] text-text-muted/50">/</span>
           <Link
             href={`/projects/${projectId}`}
-            className="text-[12px] text-cream-500 hover:text-cream-300 transition-colors"
+            className="text-[12px] text-text-muted hover:text-text-secondary transition-colors"
           >
             <ProjectCrumb projectId={projectId} />
           </Link>
           {segments[2] && PROJECT_SUB_LABELS[segments[2]] && (
             <>
-              <span className="text-[11px] text-cream-500/50">/</span>
-              <span className="text-[13px] font-semibold text-cream-200">
+              <span className="text-[11px] text-text-muted/50">/</span>
+              <span className="text-[13px] font-semibold text-text-primary">
                 {PROJECT_SUB_LABELS[segments[2]]}
               </span>
             </>

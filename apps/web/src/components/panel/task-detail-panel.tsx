@@ -224,7 +224,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
   // No task selected
   if (!taskId) {
     return (
-      <div className="flex items-center justify-center py-12 text-sm text-cream-500">
+      <div className="flex items-center justify-center py-12 text-sm text-text-muted">
         No task selected
       </div>
     );
@@ -234,16 +234,16 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
   if (isLoading && !task) {
     return (
       <div className="flex flex-col gap-4 p-5">
-        <div className="h-5 w-3/4 animate-pulse rounded bg-charcoal-50/40" />
-        <div className="h-3 w-1/3 animate-pulse rounded bg-charcoal-50/30" />
-        <div className="h-20 w-full animate-pulse rounded bg-charcoal-50/20" />
+        <div className="h-5 w-3/4 animate-pulse rounded bg-bg-sunken" />
+        <div className="h-3 w-1/3 animate-pulse rounded bg-bg-sunken" />
+        <div className="h-20 w-full animate-pulse rounded bg-bg-sunken" />
       </div>
     );
   }
 
   if (!task) {
     return (
-      <div className="flex items-center justify-center py-12 text-sm text-cream-500">
+      <div className="flex items-center justify-center py-12 text-sm text-text-muted">
         Task not found
       </div>
     );
@@ -265,17 +265,17 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
               autoFocus
-              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5 text-sm font-semibold text-cream-100 outline-none focus:border-teal-500/50 transition-colors"
+              className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-1.5 text-sm font-semibold text-text-primary outline-none focus:border-teal-500/50 transition-colors"
             />
           ) : (
-            <h3 className="text-sm font-semibold text-cream-100">{task.title}</h3>
+            <h3 className="text-sm font-semibold text-text-primary">{task.title}</h3>
           )}
-          <span className="text-[10px] text-cream-500 font-mono">#{taskId.slice(0, 8)}</span>
+          <span className="text-[10px] text-text-muted font-mono">#{taskId.slice(0, 8)}</span>
         </div>
         <button
           type="button"
           onClick={closePanel}
-          className="shrink-0 rounded p-1 text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/30 transition-colors"
+          className="shrink-0 rounded p-1 text-text-muted hover:text-text-secondary hover:bg-bg-sunken transition-colors"
           aria-label="Close"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
@@ -300,9 +300,9 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
                     ? p.value === "high"
                       ? "bg-fennec-red-500/20 text-fennec-red-300 border border-fennec-red-500/30"
                       : p.value === "medium"
-                        ? "bg-cream-400/15 text-cream-300 border border-cream-400/30"
-                        : "bg-charcoal-50/30 text-cream-400 border border-charcoal-50/40"
-                    : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20 border border-transparent"
+                        ? "bg-text-secondary/15 text-text-secondary border border-text-secondary/30"
+                        : "bg-bg-sunken text-text-secondary border border-border-subtle"
+                    : "text-text-muted hover:text-text-secondary hover:bg-bg-sunken border border-transparent"
                 }`}
               >
                 {p.label}
@@ -319,7 +319,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
 
       {/* Description */}
       <div>
-        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
           Description
         </label>
         {editing ? (
@@ -328,20 +328,20 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
             onChange={(e) => setEditDescription(e.target.value)}
             rows={4}
             placeholder="Task description..."
-            className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-xs text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors leading-relaxed"
+            className="w-full resize-none rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-xs text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors leading-relaxed"
           />
         ) : task.description ? (
           <div className="text-xs">
             <MarkdownRenderer content={task.description} />
           </div>
         ) : (
-          <p className="text-xs text-cream-500 italic">No description</p>
+          <p className="text-xs text-text-muted italic">No description</p>
         )}
       </div>
 
       {/* Acceptance Criteria */}
       <div>
-        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
           Acceptance Criteria
         </label>
         {editing ? (
@@ -350,21 +350,21 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
             onChange={(e) => setEditAcceptanceCriteria(e.target.value)}
             rows={3}
             placeholder="Define when this task is complete..."
-            className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-xs text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors leading-relaxed"
+            className="w-full resize-none rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-xs text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors leading-relaxed"
           />
         ) : task.acceptanceCriteria ? (
           <div className="text-xs">
             <MarkdownRenderer content={task.acceptanceCriteria} />
           </div>
         ) : (
-          <p className="text-xs text-cream-500 italic">None defined</p>
+          <p className="text-xs text-text-muted italic">None defined</p>
         )}
       </div>
 
       {/* Plugin Overrides */}
       {editing && plugins && (Object.keys(plugins).length > 0) ? (
-        <div className="border-t border-charcoal-50/20 pt-3">
-          <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <div className="border-t border-border-default pt-3">
+          <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
             Plugin Overrides
           </label>
           <div className="space-y-2">
@@ -374,8 +374,8 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
           </div>
         </div>
       ) : !editing && (task.agentPlugin || task.runtimePlugin || task.workspacePlugin) ? (
-        <div className="border-t border-charcoal-50/20 pt-3">
-          <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <div className="border-t border-border-default pt-3">
+          <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
             Plugin Overrides
           </label>
           <div className="flex flex-wrap gap-1.5">
@@ -400,10 +400,10 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
 
       {/* Dependencies */}
       {deps && (deps.dependsOn.length > 0 || deps.blockedBy.length > 0) && (
-        <div className="border-t border-charcoal-50/20 pt-3">
+        <div className="border-t border-border-default pt-3">
           {deps.dependsOn.length > 0 && (
             <div className="mb-2">
-              <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
                 Depends On
               </label>
               <div className="space-y-1">
@@ -412,10 +412,10 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
                     key={dep.id}
                     type="button"
                     onClick={() => { closePanel(); setTimeout(() => openPanel("task-detail", { taskId: dep.id }), 100); }}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-charcoal-50/20 transition-colors"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-bg-sunken transition-colors"
                   >
                     <StatusDot status={STATUS_DOT_MAP[dep.status]} size="sm" />
-                    <span className="text-xs text-cream-300 truncate">{dep.title}</span>
+                    <span className="text-xs text-text-secondary truncate">{dep.title}</span>
                   </button>
                 ))}
               </div>
@@ -423,7 +423,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
           )}
           {deps.blockedBy.length > 0 && (
             <div>
-              <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+              <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
                 Blocks
               </label>
               <div className="space-y-1">
@@ -432,10 +432,10 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
                     key={dep.id}
                     type="button"
                     onClick={() => { closePanel(); setTimeout(() => openPanel("task-detail", { taskId: dep.id }), 100); }}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-charcoal-50/20 transition-colors"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-bg-sunken transition-colors"
                   >
                     <StatusDot status={STATUS_DOT_MAP[dep.status]} size="sm" />
-                    <span className="text-xs text-cream-300 truncate">{dep.title}</span>
+                    <span className="text-xs text-text-secondary truncate">{dep.title}</span>
                   </button>
                 ))}
               </div>
@@ -446,15 +446,15 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
 
       {/* SDLC Context */}
       {task.groupId && (
-        <div className="border-t border-charcoal-50/20 pt-3">
-          <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <div className="border-t border-border-default pt-3">
+          <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
             Context
           </label>
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-              <span className="text-cream-400">Task Group</span>
-              <span className="font-mono text-cream-500/60">{task.groupId.slice(0, 8)}</span>
+              <span className="text-text-secondary">Task Group</span>
+              <span className="font-mono text-text-muted/60">{task.groupId.slice(0, 8)}</span>
             </div>
           </div>
         </div>
@@ -462,21 +462,21 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
 
       {/* Timestamps */}
       {task.createdAt && (
-        <div className="flex flex-col gap-1 border-t border-charcoal-50/20 pt-3">
+        <div className="flex flex-col gap-1 border-t border-border-default pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-cream-500">Created</span>
-            <span className="text-[10px] text-cream-400">{formatDate(task.createdAt)}</span>
+            <span className="text-[10px] text-text-muted">Created</span>
+            <span className="text-[10px] text-text-secondary">{formatDate(task.createdAt)}</span>
           </div>
           {task.updatedAt && task.updatedAt !== task.createdAt && (
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-cream-500">Updated</span>
-              <span className="text-[10px] text-cream-400">{formatDate(task.updatedAt)}</span>
+              <span className="text-[10px] text-text-muted">Updated</span>
+              <span className="text-[10px] text-text-secondary">{formatDate(task.updatedAt)}</span>
             </div>
           )}
           {task.assignedTo && (
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-cream-500">Assigned</span>
-              <span className="text-[10px] text-cream-400 font-mono">{task.assignedTo}</span>
+              <span className="text-[10px] text-text-muted">Assigned</span>
+              <span className="text-[10px] text-text-secondary font-mono">{task.assignedTo}</span>
             </div>
           )}
         </div>
@@ -487,7 +487,7 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
       {success && <p className="text-xs text-teal-400">{success}</p>}
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-charcoal-50/20 pt-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border-default pt-3">
         {editing ? (
           <>
             <Button

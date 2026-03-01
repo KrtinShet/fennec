@@ -20,7 +20,7 @@ export function PluginSelector({ label, plugins, value, onChange, compact }: Plu
   return (
     <div>
       {!compact && (
-        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
           {label}
         </label>
       )}
@@ -32,7 +32,7 @@ export function PluginSelector({ label, plugins, value, onChange, compact }: Plu
           className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
             selectedName === null
               ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
-              : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20 border border-transparent"
+              : "text-text-muted hover:text-text-secondary hover:bg-bg-elevated border border-transparent"
           }`}
         >
           Default{defaultPlugin ? ` (${defaultPlugin.name})` : ""}
@@ -46,8 +46,8 @@ export function PluginSelector({ label, plugins, value, onChange, compact }: Plu
             onClick={() => onChange(p.name)}
             className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
               selectedName === p.name
-                ? "bg-cream-400/15 text-cream-300 border border-cream-400/30"
-                : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20 border border-transparent"
+                ? "bg-text-secondary/15 text-text-secondary border border-text-secondary/30"
+                : "text-text-muted hover:text-text-secondary hover:bg-bg-elevated border border-transparent"
             }`}
             title={`v${p.version}`}
           >

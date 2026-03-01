@@ -13,14 +13,14 @@ const TYPE_ICONS: Record<AttentionItem["type"], string> = {
 
 const URGENCY_TEXT: Record<AttentionItem["urgency"], string> = {
   critical: "text-fennec-red-400",
-  high: "text-cream-200",
-  medium: "text-cream-400",
+  high: "text-text-primary",
+  medium: "text-text-secondary",
 };
 
 const URGENCY_BG: Record<AttentionItem["urgency"], string> = {
   critical: "bg-fennec-red-900/40 border-fennec-red-700/30",
-  high: "bg-charcoal-100 border-charcoal-50/40",
-  medium: "bg-charcoal-200 border-charcoal-50/30",
+  high: "bg-bg-elevated border-border-default",
+  medium: "bg-bg-surface border-border-default",
 };
 
 interface AttentionQueueProps {
@@ -36,15 +36,15 @@ export function AttentionQueue({ items, onItemClick }: AttentionQueueProps) {
 
   return (
     <div className="flex items-center gap-2 overflow-x-auto px-6 py-3 scrollbar-hide" style={{ maxHeight: "64px" }}>
-      <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-charcoal-300 border border-charcoal-50/20 px-3 py-1.5">
-        <span className="text-[10px] font-semibold text-cream-300">{items.length}</span>
+      <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-bg-surface border border-border-default px-3 py-1.5">
+        <span className="text-[10px] font-semibold text-text-secondary">{items.length}</span>
         {criticalCount > 0 && (
           <span className="rounded-full bg-fennec-red-500/20 px-1.5 py-0.5 text-[9px] font-bold text-fennec-red-400">
             {criticalCount}
           </span>
         )}
         {highCount > 0 && (
-          <span className="rounded-full bg-cream-400/10 px-1.5 py-0.5 text-[9px] font-bold text-cream-300">
+          <span className="rounded-full bg-text-secondary/10 px-1.5 py-0.5 text-[9px] font-bold text-text-secondary">
             {highCount}
           </span>
         )}
@@ -61,7 +61,7 @@ export function AttentionQueue({ items, onItemClick }: AttentionQueueProps) {
           <span className={`font-medium ${URGENCY_TEXT[item.urgency]}`}>
             {item.title}
           </span>
-          <span className="font-mono text-[10px] text-cream-500/50">
+          <span className="font-mono text-[10px] text-text-muted/50">
             {relativeTime(item.timestamp)}
           </span>
         </button>

@@ -82,10 +82,10 @@ export function TaskAgentPanel({ taskId, taskTitle, onClose }: TaskAgentPanelPro
     <SlidePanel open title={taskTitle} onClose={onClose} width="w-[560px]">
       <div className="flex flex-col h-full">
         {/* Status header */}
-        <div className="border-b border-charcoal-50/15 px-5 py-3">
+        <div className="border-b border-border-subtle px-5 py-3">
           {loading ? (
             <div className="flex items-center gap-2">
-              <div className="h-4 w-24 rounded bg-charcoal-50/30 animate-pulse" />
+              <div className="h-4 w-24 rounded bg-bg-sunken animate-pulse" />
             </div>
           ) : error ? (
             <div className="rounded-lg border border-fennec-red-700/30 bg-fennec-red-900/20 px-3 py-2">
@@ -99,7 +99,7 @@ export function TaskAgentPanel({ taskId, taskTitle, onClose }: TaskAgentPanelPro
               />
               <TaskStatusBadge status={execStatus.status} />
               {elapsed && (
-                <span className="font-mono text-xs text-cream-500 tabular-nums">{elapsed}</span>
+                <span className="font-mono text-xs text-text-muted tabular-nums">{elapsed}</span>
               )}
               {execStatus.sessionId && (
                 <Badge variant="muted" size="sm">
@@ -110,7 +110,7 @@ export function TaskAgentPanel({ taskId, taskTitle, onClose }: TaskAgentPanelPro
           ) : (
             <div className="flex items-center gap-2">
               <StatusDot status="pending" />
-              <span className="text-sm text-cream-500/60">No execution started</span>
+              <span className="text-sm text-text-muted/60">No execution started</span>
             </div>
           )}
         </div>
@@ -125,7 +125,7 @@ export function TaskAgentPanel({ taskId, taskTitle, onClose }: TaskAgentPanelPro
                 status={execStatus.status === "completed" ? "completed" : "errored"}
                 size="md"
               />
-              <p className="text-sm font-medium text-cream-300">
+              <p className="text-sm font-medium text-text-secondary">
                 {execStatus.status === "completed"
                   ? "Task completed"
                   : execStatus.status === "failed"
@@ -133,19 +133,19 @@ export function TaskAgentPanel({ taskId, taskTitle, onClose }: TaskAgentPanelPro
                     : `Task ${execStatus.status}`}
               </p>
               {elapsed && (
-                <span className="font-mono text-xs text-cream-500/50">Duration: {elapsed}</span>
+                <span className="font-mono text-xs text-text-muted/50">Duration: {elapsed}</span>
               )}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 gap-2">
-              <p className="text-sm text-cream-500/40">No active execution for this task</p>
+              <p className="text-sm text-text-muted/40">No active execution for this task</p>
             </div>
           )}
         </div>
 
         {/* Message input — only shown when agent is active */}
         {isActive && execStatus?.sessionId && (
-          <div className="border-t border-charcoal-50/15 px-5 py-3">
+          <div className="border-t border-border-subtle px-5 py-3">
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -154,7 +154,7 @@ export function TaskAgentPanel({ taskId, taskTitle, onClose }: TaskAgentPanelPro
                 onKeyDown={handleKeyDown}
                 placeholder="Send message to agent..."
                 disabled={sending}
-                className="flex-1 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder:text-cream-500/40 focus:border-teal-500/50 focus:outline-none disabled:opacity-50"
+                className="flex-1 rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/40 focus:border-teal-500/50 focus:outline-none disabled:opacity-50"
               />
               <Button
                 size="sm"

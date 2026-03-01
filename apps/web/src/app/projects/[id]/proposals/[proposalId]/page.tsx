@@ -101,9 +101,9 @@ export default function ProposalDetailPage({
     return (
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-6 py-6 space-y-4">
-          <div className="h-6 w-1/3 rounded bg-charcoal-50/20 animate-shimmer" />
-          <div className="h-4 w-2/3 rounded bg-charcoal-50/10 animate-shimmer" />
-          <div className="h-40 w-full rounded bg-charcoal-50/10 animate-shimmer" />
+          <div className="h-6 w-1/3 rounded bg-bg-sunken animate-shimmer" />
+          <div className="h-4 w-2/3 rounded bg-bg-sunken animate-shimmer" />
+          <div className="h-40 w-full rounded bg-bg-sunken animate-shimmer" />
         </div>
       </div>
     );
@@ -141,10 +141,10 @@ export default function ProposalDetailPage({
         {/* Header */}
         <div>
           <div className="flex items-start justify-between gap-4">
-            <h1 className="text-lg font-semibold text-cream-100">{proposal.title}</h1>
+            <h1 className="text-lg font-semibold text-text-primary">{proposal.title}</h1>
             <Badge variant={badge.variant}>{proposal.status}</Badge>
           </div>
-          <div className="flex items-center gap-3 mt-1 text-xs text-cream-500">
+          <div className="flex items-center gap-3 mt-1 text-xs text-text-muted">
             <span className="font-mono">#{proposal.id.slice(0, 8)}</span>
             <span>{relativeTime(proposal.createdAt)}</span>
             {proposal.ideaId && (
@@ -158,21 +158,21 @@ export default function ProposalDetailPage({
         {/* Content */}
         <Card className="p-5">
           {proposal.description ? (
-            <p className="text-sm text-cream-300 leading-relaxed whitespace-pre-wrap">
+            <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-wrap">
               {proposal.description}
             </p>
           ) : (
-            <p className="text-sm text-cream-500 italic">No description provided</p>
+            <p className="text-sm text-text-muted italic">No description provided</p>
           )}
         </Card>
 
         {/* Review note */}
         {proposal.reviewNote && (
           <Card className="p-5 border-l-2 border-l-teal-500/50">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-cream-500 block mb-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block mb-2">
               Review Note
             </span>
-            <p className="text-sm text-cream-300 leading-relaxed">{proposal.reviewNote}</p>
+            <p className="text-sm text-text-secondary leading-relaxed">{proposal.reviewNote}</p>
           </Card>
         )}
 
@@ -213,8 +213,8 @@ export default function ProposalDetailPage({
           <Card className="p-5 border-l-2 border-l-teal-500">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-cream-200">Ready to decompose</p>
-                <p className="text-xs text-cream-500 mt-0.5">Break this proposal into executable tasks for AI agents</p>
+                <p className="text-sm font-medium text-text-primary">Ready to decompose</p>
+                <p className="text-xs text-text-muted mt-0.5">Break this proposal into executable tasks for AI agents</p>
               </div>
               <Link
                 href={`/projects/${id}/decompose?intent=${encodeURIComponent(proposal.title + (proposal.description ? ": " + proposal.description.slice(0, 500) : ""))}&proposalId=${proposal.id}`}
@@ -229,14 +229,14 @@ export default function ProposalDetailPage({
         {/* Reject form */}
         {showRejectForm && (
           <Card className="p-4 space-y-3">
-            <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 block">
+            <label className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
               Rejection Reason
             </label>
             <textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               rows={3}
-              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-fennec-red-500/50 focus:outline-none resize-none"
+              className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-fennec-red-500/50 focus:outline-none resize-none"
               placeholder="Explain why this proposal is being rejected..."
             />
             <div className="flex items-center gap-2">

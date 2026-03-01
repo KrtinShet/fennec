@@ -57,10 +57,10 @@ export function ThreadSidebar({ projectId, activeThreadId, onThreadSelect }: Thr
   );
 
   return (
-    <div className="flex h-full w-[280px] flex-col border-r border-charcoal-50/20 bg-charcoal-500">
+    <div className="flex h-full w-[280px] flex-col border-r border-border-default bg-bg-sunken">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-charcoal-50/15 px-4 py-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-cream-500">
+      <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
           Threads
         </span>
         <Button
@@ -89,11 +89,11 @@ export function ThreadSidebar({ projectId, activeThreadId, onThreadSelect }: Thr
 
         {!isLoading && sortedThreads.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="text-cream-500/30 mb-3">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="text-text-muted/30 mb-3">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
-            <p className="text-xs text-cream-500">No threads yet</p>
-            <p className="mt-1 text-[11px] text-cream-500/60">Start a new conversation</p>
+            <p className="text-xs text-text-muted">No threads yet</p>
+            <p className="mt-1 text-[11px] text-text-muted/60">Start a new conversation</p>
           </div>
         )}
 
@@ -103,17 +103,17 @@ export function ThreadSidebar({ projectId, activeThreadId, onThreadSelect }: Thr
               onClick={() => onThreadSelect(thread.id)}
               className={`group flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors ${
                 activeThreadId === thread.id
-                  ? "bg-charcoal-200 border-l-2 border-l-fennec-red-400"
-                  : "hover:bg-charcoal-300 border-l-2 border-l-transparent"
+                  ? "bg-bg-surface border-l-2 border-l-fennec-red-400"
+                  : "hover:bg-bg-surface border-l-2 border-l-transparent"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className={`truncate text-sm font-medium ${
-                  activeThreadId === thread.id ? "text-cream-100" : "text-cream-300"
+                  activeThreadId === thread.id ? "text-text-primary" : "text-text-secondary"
                 }`}>
                   {thread.title}
                 </span>
-                <span className="shrink-0 text-[10px] text-cream-500">
+                <span className="shrink-0 text-[10px] text-text-muted">
                   {formatRelativeTime(thread.updatedAt)}
                 </span>
               </div>
@@ -144,7 +144,7 @@ export function ThreadSidebar({ projectId, activeThreadId, onThreadSelect }: Thr
                 </button>
                 <button
                   onClick={() => setDeleteConfirmId(null)}
-                  className="rounded px-2 py-0.5 text-[10px] font-medium text-cream-500 hover:text-cream-300 transition-colors"
+                  className="rounded px-2 py-0.5 text-[10px] font-medium text-text-muted hover:text-text-secondary transition-colors"
                 >
                   Cancel
                 </button>
@@ -152,7 +152,7 @@ export function ThreadSidebar({ projectId, activeThreadId, onThreadSelect }: Thr
             ) : (
               <button
                 onClick={() => setDeleteConfirmId(thread.id)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-cream-500/0 hover:text-cream-400 group-hover:text-cream-500/40 transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted/0 hover:text-text-secondary group-hover:text-text-muted/40 transition-colors"
                 title="Delete thread"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

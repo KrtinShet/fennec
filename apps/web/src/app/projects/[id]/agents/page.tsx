@@ -63,7 +63,7 @@ function SendForm({
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         placeholder="Send a message to this agent..."
-        className="flex-1 rounded-lg border border-charcoal-50/20 bg-charcoal-300/60 px-3 py-1.5 text-xs text-cream-200 placeholder:text-cream-500/40 outline-none focus:border-teal-500/40"
+        className="flex-1 rounded-lg border border-border-default bg-bg-surface/60 px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted/40 outline-none focus:border-teal-500/40"
       />
       <Button type="submit" size="sm" variant="secondary" disabled={sending || !message.trim()}>
         {sending ? "Sending..." : "Send"}
@@ -105,7 +105,7 @@ function AgentCard({
 
   return (
     <Card
-      className="px-5 py-4 cursor-pointer hover:border-cream-500/20 transition-colors"
+      className="px-5 py-4 cursor-pointer hover:border-border-default transition-colors"
       onClick={onOpenPanel}
     >
       <div className="flex items-start gap-3">
@@ -118,11 +118,11 @@ function AgentCard({
         <div className="flex-1 min-w-0 space-y-1.5">
           {/* Session ID */}
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-cream-100">
+            <span className="font-mono text-xs text-text-primary">
               {agent.sessionId.slice(0, 12)}
             </span>
             {agent.pid && (
-              <span className="font-mono text-[10px] text-cream-500/40">
+              <span className="font-mono text-[10px] text-text-muted/40">
                 PID {agent.pid}
               </span>
             )}
@@ -130,13 +130,13 @@ function AgentCard({
 
           {/* Task */}
           {taskTitle ? (
-            <p className="text-xs text-cream-500 truncate">{taskTitle}</p>
+            <p className="text-xs text-text-muted truncate">{taskTitle}</p>
           ) : (
-            <p className="text-xs text-cream-500/40 italic">No linked task</p>
+            <p className="text-xs text-text-muted/40 italic">No linked task</p>
           )}
 
           {/* Elapsed */}
-          <p className="font-mono text-[11px] tabular-nums text-cream-500/40">
+          <p className="font-mono text-[11px] tabular-nums text-text-muted/40">
             Running for {elapsed}
           </p>
 
@@ -214,7 +214,7 @@ export default function AgentsPage({
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-charcoal-400">
+    <div className="flex-1 overflow-y-auto bg-bg-page">
       <div className="mx-auto max-w-4xl space-y-5 px-6 py-6">
         <SectionHeader title="Active Agents" count={agents.length} />
 

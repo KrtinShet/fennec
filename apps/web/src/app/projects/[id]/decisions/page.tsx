@@ -75,7 +75,7 @@ export default function DecisionsPage({
         {showForm && (
           <Card className="p-4 space-y-3">
             <div>
-              <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 mb-1.5 block">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 block">
                 Title
               </label>
               <input
@@ -83,11 +83,11 @@ export default function DecisionsPage({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Decision title..."
-                className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none"
+                className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 mb-1.5 block">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 block">
                 Rationale
               </label>
               <textarea
@@ -95,11 +95,11 @@ export default function DecisionsPage({
                 onChange={(e) => setRationale(e.target.value)}
                 placeholder="Why was this decision made?"
                 rows={3}
-                className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none resize-none"
+                className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none resize-none"
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 mb-1.5 block">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 block">
                 Context
               </label>
               <textarea
@@ -107,7 +107,7 @@ export default function DecisionsPage({
                 onChange={(e) => setContext(e.target.value)}
                 placeholder="Alternatives considered, trade-offs, tags..."
                 rows={2}
-                className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none resize-none"
+                className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none resize-none"
               />
             </div>
             <div className="flex justify-end">
@@ -139,7 +139,7 @@ export default function DecisionsPage({
               return (
                 <Card
                   key={decision.id}
-                  className={`px-4 py-3 transition-colors ${hasDetails ? "cursor-pointer hover:bg-charcoal-200/50" : ""}`}
+                  className={`px-4 py-3 transition-colors ${hasDetails ? "cursor-pointer hover:bg-bg-surface/50" : ""}`}
                   onClick={() => { if (hasDetails) toggleExpand(decision.id); }}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -155,15 +155,15 @@ export default function DecisionsPage({
                             strokeWidth={2}
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            className={`shrink-0 text-cream-500/40 transition-transform ${isExpanded ? "rotate-90" : ""}`}
+                            className={`shrink-0 text-text-muted/40 transition-transform ${isExpanded ? "rotate-90" : ""}`}
                           >
                             <polyline points="9 18 15 12 9 6" />
                           </svg>
                         )}
-                        <p className="text-sm font-medium text-cream-200">{decision.title}</p>
+                        <p className="text-sm font-medium text-text-primary">{decision.title}</p>
                       </div>
                       {!isExpanded && decision.rationale && (
-                        <p className="mt-1 text-xs text-cream-500 line-clamp-1 pl-5">
+                        <p className="mt-1 text-xs text-text-muted line-clamp-1 pl-5">
                           {decision.rationale}
                         </p>
                       )}
@@ -171,20 +171,20 @@ export default function DecisionsPage({
                         <div className="mt-2 pl-5 space-y-2">
                           {decision.rationale && (
                             <div>
-                              <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
+                              <span className="text-[10px] font-medium uppercase tracking-wider text-text-muted/50">
                                 Rationale
                               </span>
-                              <p className="mt-0.5 text-xs text-cream-400 leading-relaxed whitespace-pre-wrap">
+                              <p className="mt-0.5 text-xs text-text-secondary leading-relaxed whitespace-pre-wrap">
                                 {decision.rationale}
                               </p>
                             </div>
                           )}
                           {decision.context && (
                             <div>
-                              <span className="text-[10px] font-medium uppercase tracking-wider text-cream-500/50">
+                              <span className="text-[10px] font-medium uppercase tracking-wider text-text-muted/50">
                                 Context
                               </span>
-                              <p className="mt-0.5 text-xs text-cream-400 leading-relaxed whitespace-pre-wrap">
+                              <p className="mt-0.5 text-xs text-text-secondary leading-relaxed whitespace-pre-wrap">
                                 {decision.context}
                               </p>
                             </div>
@@ -192,7 +192,7 @@ export default function DecisionsPage({
                         </div>
                       )}
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+                    <span className="shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums">
                       {relativeTime(decision.createdAt)}
                     </span>
                   </div>

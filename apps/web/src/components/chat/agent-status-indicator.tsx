@@ -9,9 +9,9 @@ interface AgentStatusIndicatorProps {
 
 const stateConfig: Record<ActivityState, { color: string; label: string; pulse: boolean }> = {
   active: { color: "bg-teal-400", label: "Active", pulse: true },
-  idle: { color: "bg-cream-500/60", label: "Idle", pulse: false },
+  idle: { color: "bg-text-muted/60", label: "Idle", pulse: false },
   stuck: { color: "bg-amber-400", label: "Stuck", pulse: true },
-  exited: { color: "bg-cream-500/30", label: "Exited", pulse: false },
+  exited: { color: "bg-text-muted/30", label: "Exited", pulse: false },
 };
 
 export function AgentStatusIndicator({ state, compact = false }: AgentStatusIndicatorProps) {
@@ -32,7 +32,7 @@ export function AgentStatusIndicator({ state, compact = false }: AgentStatusIndi
       <span className={`text-[10px] font-medium ${
         state === "active" ? "text-teal-400" :
         state === "stuck" ? "text-amber-400" :
-        "text-cream-500"
+        "text-text-muted"
       }`}>
         {config.label}
       </span>

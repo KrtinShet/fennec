@@ -40,15 +40,15 @@ export function BashTool({ input, output, defaultOpen = false }: BashToolProps) 
 
   return (
     <ToolCallCard toolName="Bash" summary={summary} icon={icon} defaultOpen={defaultOpen}>
-      <div className="max-h-96 overflow-auto bg-charcoal-500 p-3">
-        <div className="mb-2 flex items-center gap-2 text-xs text-cream-500">
+      <div className="max-h-96 overflow-auto bg-bg-sunken p-3">
+        <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
           <span className="text-teal-400">$</span>
-          <span className="font-mono text-cream-300">{command}</span>
+          <span className="font-mono text-text-secondary">{command}</span>
         </div>
         {output && (
           <>
             <div
-              className="font-mono text-xs leading-relaxed text-cream-400 whitespace-pre-wrap break-all"
+              className="font-mono text-xs leading-relaxed text-text-secondary whitespace-pre-wrap break-all"
               dangerouslySetInnerHTML={{ __html: htmlOutput }}
             />
             {isTruncated && (
@@ -70,7 +70,7 @@ export function BashTool({ input, output, defaultOpen = false }: BashToolProps) 
           </>
         )}
         {!output && (
-          <span className="text-xs text-cream-500/50 italic">No output</span>
+          <span className="text-xs text-text-muted/50 italic">No output</span>
         )}
       </div>
     </ToolCallCard>

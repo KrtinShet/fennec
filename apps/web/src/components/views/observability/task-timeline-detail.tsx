@@ -59,12 +59,12 @@ export function TaskTimelineDetail({ data, isLoading }: TaskTimelineDetailProps)
       <div className="mb-4">
         <SectionHeader title="Task Timeline" />
         <div className="mt-2 flex items-center gap-3">
-          <span className="text-sm text-cream-200 truncate">{data.taskTitle}</span>
+          <span className="text-sm text-text-primary truncate">{data.taskTitle}</span>
           <Badge variant={data.status === "completed" ? "teal" : data.status === "failed" ? "red" : "default"}>
             {data.status}
           </Badge>
-          <span className="text-xs text-cream-500">Attempt {data.attempt}</span>
-          <span className="ml-auto text-xs font-mono text-cream-400 tabular-nums">
+          <span className="text-xs text-text-muted">Attempt {data.attempt}</span>
+          <span className="ml-auto text-xs font-mono text-text-secondary tabular-nums">
             {formatDuration(data.totalDurationMs)}
           </span>
         </div>
@@ -80,10 +80,10 @@ export function TaskTimelineDetail({ data, isLoading }: TaskTimelineDetailProps)
 
           return (
             <div key={i} className="group flex items-center gap-3">
-              <span className="w-28 shrink-0 text-right text-[11px] text-cream-500 truncate">
+              <span className="w-28 shrink-0 text-right text-[11px] text-text-muted truncate">
                 {stage.stage.replace("_", " ")}
               </span>
-              <div className="relative flex-1 h-5 bg-charcoal-50/15 rounded overflow-hidden">
+              <div className="relative flex-1 h-5 bg-bg-sunken rounded overflow-hidden">
                 <div
                   className="h-full rounded transition-all duration-300"
                   style={{
@@ -99,7 +99,7 @@ export function TaskTimelineDetail({ data, isLoading }: TaskTimelineDetailProps)
                   </span>
                 </div>
               </div>
-              <span className="w-16 shrink-0 text-right text-[10px] font-mono text-cream-500 tabular-nums">
+              <span className="w-16 shrink-0 text-right text-[10px] font-mono text-text-muted tabular-nums">
                 {formatDuration(stage.durationMs)}
               </span>
             </div>

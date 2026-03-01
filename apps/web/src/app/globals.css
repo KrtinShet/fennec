@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+/* Semantic theme tokens — light mode defaults */
+:root {
+  --bg-page: #f8f6f4;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f0ede8;
+  --bg-sunken: #ede9e4;
+  --border-default: rgba(0,0,0,0.10);
+  --border-subtle: rgba(0,0,0,0.05);
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #a8a29e;
+  --text-on-accent: #ffffff;
+}
+
+/* Dark mode overrides */
+.dark {
+  --bg-page: #0f0f0f;
+  --bg-surface: #1a1a1a;
+  --bg-elevated: #242424;
+  --bg-sunken: #141414;
+  --border-default: rgba(255,255,255,0.12);
+  --border-subtle: rgba(255,255,255,0.06);
+  --text-primary: #f0ede8;
+  --text-secondary: #b8b0a4;
+  --text-muted: #7d7570;
+  --text-on-accent: #ffffff;
+}
+
 @theme {
   /* Fennec color palette */
   --color-cream: #f6f6f4;
@@ -41,6 +69,17 @@
   --color-teal-700: #155255;
   --color-teal-800: #134244;
   --color-teal-900: #0f3436;
+
+  /* Semantic theme colors */
+  --color-bg-page: var(--bg-page);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-bg-sunken: var(--bg-sunken);
+  --color-border-default: var(--border-default);
+  --color-border-subtle: var(--border-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
 
   /* Typography */
   --font-sans: var(--font-inter), "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;

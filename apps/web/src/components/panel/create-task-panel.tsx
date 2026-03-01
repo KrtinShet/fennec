@@ -63,7 +63,7 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
 
   if (!projectId) {
     return (
-      <div className="flex items-center justify-center p-8 text-sm text-cream-500">
+      <div className="flex items-center justify-center p-8 text-sm text-text-muted">
         No project context
       </div>
     );
@@ -73,7 +73,7 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
     <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4 p-5">
       {/* Title */}
       <div>
-        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
           Title
         </label>
         <input
@@ -82,13 +82,13 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What needs to be done?"
           autoFocus
-          className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+          className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors"
         />
       </div>
 
       {/* Description */}
       <div>
-        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
           Description
         </label>
         <textarea
@@ -96,13 +96,13 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Details, acceptance criteria, context..."
           rows={4}
-          className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+          className="w-full resize-none rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors"
         />
       </div>
 
       {/* Priority */}
       <div>
-        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
           Priority
         </label>
         <div className="flex items-center gap-1.5">
@@ -116,9 +116,9 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
                   ? p.value === "high"
                     ? "bg-fennec-red-500/20 text-fennec-red-300 border border-fennec-red-500/30"
                     : p.value === "medium"
-                      ? "bg-cream-400/15 text-cream-300 border border-cream-400/30"
-                      : "bg-charcoal-50/30 text-cream-400 border border-charcoal-50/40"
-                  : "text-cream-500 hover:text-cream-300 hover:bg-charcoal-50/20 border border-transparent"
+                      ? "bg-text-secondary/15 text-text-secondary border border-text-secondary/30"
+                      : "bg-bg-sunken text-text-secondary border border-border-subtle"
+                  : "text-text-muted hover:text-text-secondary hover:bg-bg-sunken border border-transparent"
               }`}
             >
               {p.label}
@@ -129,8 +129,8 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
 
       {/* Plugin Overrides */}
       {plugins && (Object.keys(plugins).length > 0) && (
-        <div className="border-t border-charcoal-50/20 pt-3">
-          <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+        <div className="border-t border-border-default pt-3">
+          <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
             Plugin Overrides
           </label>
           <div className="space-y-2">

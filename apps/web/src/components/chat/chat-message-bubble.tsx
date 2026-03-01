@@ -39,7 +39,7 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
   if (isSystem) {
     return (
       <div className="flex justify-center py-2 animate-fade-in">
-        <span className="rounded-full bg-charcoal-200 px-3 py-1 text-[11px] text-cream-500">
+        <span className="rounded-full bg-bg-surface px-3 py-1 text-[11px] text-text-muted">
           {message.content}
         </span>
       </div>
@@ -73,10 +73,10 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
         )}
         <div className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
           isUser
-            ? "bg-teal-500/15 text-cream-100 border border-teal-500/20"
+            ? "bg-teal-500/15 text-text-primary border border-teal-500/20"
             : isExecution
-              ? "bg-charcoal-200 text-cream-200 border border-amber-500/15"
-              : "bg-charcoal-200 text-cream-200 border border-charcoal-50/20"
+              ? "bg-bg-surface text-text-primary border border-amber-500/15"
+              : "bg-bg-surface text-text-primary border border-border-default"
         }`}>
           <div className="chat-markdown">
             <ReactMarkdown
@@ -92,7 +92,7 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
                   // Inline code (no language class, short content)
                   if (!match) {
                     return (
-                      <code className="rounded bg-charcoal-500 px-1.5 py-0.5 text-xs font-mono text-teal-300" {...props}>
+                      <code className="rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-mono text-teal-300" {...props}>
                         {children}
                       </code>
                     );
@@ -132,21 +132,21 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
                 },
                 th({ children }) {
                   return (
-                    <th className="border border-charcoal-50/20 bg-charcoal-300 px-3 py-1.5 text-left font-medium text-cream-300">
+                    <th className="border border-border-default bg-bg-surface px-3 py-1.5 text-left font-medium text-text-secondary">
                       {children}
                     </th>
                   );
                 },
                 td({ children }) {
                   return (
-                    <td className="border border-charcoal-50/20 px-3 py-1.5 text-cream-400">
+                    <td className="border border-border-default px-3 py-1.5 text-text-secondary">
                       {children}
                     </td>
                   );
                 },
                 blockquote({ children }) {
                   return (
-                    <blockquote className="my-2 border-l-2 border-teal-500/40 pl-3 text-cream-400 italic">
+                    <blockquote className="my-2 border-l-2 border-teal-500/40 pl-3 text-text-secondary italic">
                       {children}
                     </blockquote>
                   );
@@ -158,16 +158,16 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
                   return <ol className="my-1 list-decimal pl-4 space-y-0.5">{children}</ol>;
                 },
                 h1({ children }) {
-                  return <h1 className="mt-3 mb-1 text-lg font-bold text-cream-100">{children}</h1>;
+                  return <h1 className="mt-3 mb-1 text-lg font-bold text-text-primary">{children}</h1>;
                 },
                 h2({ children }) {
-                  return <h2 className="mt-3 mb-1 text-base font-semibold text-cream-100">{children}</h2>;
+                  return <h2 className="mt-3 mb-1 text-base font-semibold text-text-primary">{children}</h2>;
                 },
                 h3({ children }) {
-                  return <h3 className="mt-2 mb-1 text-sm font-semibold text-cream-200">{children}</h3>;
+                  return <h3 className="mt-2 mb-1 text-sm font-semibold text-text-primary">{children}</h3>;
                 },
                 hr() {
-                  return <hr className="my-3 border-charcoal-50/20" />;
+                  return <hr className="my-3 border-border-default" />;
                 },
                 p({ children }) {
                   return <p className="my-1">{children}</p>;
@@ -184,7 +184,7 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
                 type: "markdown",
                 panelTitle: "Document",
               })}
-              className="mt-2 flex items-center gap-1 rounded-md border border-charcoal-50/30 bg-charcoal-400/60 px-2 py-1 text-[10px] text-cream-500 transition-colors hover:text-cream-200 hover:border-charcoal-50/50"
+              className="mt-2 flex items-center gap-1 rounded-md border border-border-default bg-bg-page/60 px-2 py-1 text-[10px] text-text-muted transition-colors hover:text-text-primary hover:border-border-default"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" />
@@ -194,7 +194,7 @@ export function ChatMessageBubble({ message, isLastTool = false, isExecution = f
             </button>
           )}
         </div>
-        <span className="mt-1 block text-[10px] text-cream-500/50 opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="mt-1 block text-[10px] text-text-muted/50 opacity-0 transition-opacity group-hover:opacity-100">
           {formatTime(message.createdAt)}
         </span>
       </div>

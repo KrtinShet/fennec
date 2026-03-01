@@ -52,13 +52,13 @@ export function ProgressTimeline({ messages, isComplete = false }: ProgressTimel
   if (events.length === 0) return null;
 
   return (
-    <div className="my-2 rounded-lg border border-charcoal-50/15 bg-charcoal-300/30 px-4 py-3 animate-fade-in">
-      <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-cream-500">
+    <div className="my-2 rounded-lg border border-border-subtle bg-bg-surface/30 px-4 py-3 animate-fade-in">
+      <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-text-muted">
         Execution timeline
       </p>
       <div className="relative ml-2">
         {/* Vertical line */}
-        <div className="absolute left-[3px] top-1 bottom-1 w-px bg-charcoal-50/20" />
+        <div className="absolute left-[3px] top-1 bottom-1 w-px bg-border-default" />
 
         {events.map((event, i) => {
           const prev = i > 0 ? events[i - 1] : undefined;
@@ -71,7 +71,7 @@ export function ProgressTimeline({ messages, isComplete = false }: ProgressTimel
                 event.type === "spawn" ? "bg-teal-400 ring-2 ring-teal-400/20" :
                 event.type === "error" ? "bg-fennec-red-400 ring-2 ring-fennec-red-400/20" :
                 event.type === "complete" ? "bg-teal-400 ring-2 ring-teal-400/20" :
-                "bg-cream-500/40"
+                "bg-text-muted/40"
               }`} />
 
               {/* Content */}
@@ -79,15 +79,15 @@ export function ProgressTimeline({ messages, isComplete = false }: ProgressTimel
                 <span className={`truncate text-[11px] ${
                   event.type === "spawn" || event.type === "complete" ? "text-teal-400 font-medium" :
                   event.type === "error" ? "text-fennec-red-400" :
-                  "text-cream-400"
+                  "text-text-secondary"
                 }`}>
                   {event.label}
                 </span>
-                <span className="shrink-0 text-[9px] font-mono text-cream-500/50">
+                <span className="shrink-0 text-[9px] font-mono text-text-muted/50">
                   {formatTime(event.timestamp)}
                 </span>
                 {gap && (
-                  <span className="shrink-0 text-[9px] font-mono text-cream-500/30">
+                  <span className="shrink-0 text-[9px] font-mono text-text-muted/30">
                     {gap}
                   </span>
                 )}
@@ -105,7 +105,7 @@ export function ProgressTimeline({ messages, isComplete = false }: ProgressTimel
         ) : (
           <div className="relative flex items-start gap-3">
             <div className="relative z-10 mt-1 h-[7px] w-[7px] shrink-0 rounded-full bg-teal-400 animate-pulse-dot" />
-            <span className="text-[11px] text-cream-400">Running...</span>
+            <span className="text-[11px] text-text-secondary">Running...</span>
           </div>
         )}
       </div>

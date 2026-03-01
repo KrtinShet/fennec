@@ -66,8 +66,8 @@ export function EntityCard({ entityType, title, entityId, projectId }: EntityCar
           {config.label} Created
         </span>
       </div>
-      <p className="mt-1 text-sm font-medium text-cream-200">{title}</p>
-      <p className="mt-0.5 text-[10px] text-cream-500 font-mono">{entityId}</p>
+      <p className="mt-1 text-sm font-medium text-text-primary">{title}</p>
+      <p className="mt-0.5 text-[10px] text-text-muted font-mono">{entityId}</p>
       {link && (
         <Link
           href={link}

@@ -39,7 +39,7 @@ export function ExecutionBanner({ execution, onKill, onRestart }: ExecutionBanne
     <div className={`flex items-center gap-3 border-b px-4 py-2 text-xs ${
       isComplete
         ? "border-teal-500/20 bg-teal-900/10"
-        : "border-charcoal-50/15 bg-charcoal-300/50"
+        : "border-border-subtle bg-bg-surface/50"
     }`}>
       {/* Status indicator */}
       {isRunning && (
@@ -58,16 +58,16 @@ export function ExecutionBanner({ execution, onKill, onRestart }: ExecutionBanne
 
       {/* Task label */}
       <div className="flex flex-1 items-center gap-2 min-w-0">
-        <span className="shrink-0 rounded bg-charcoal-200 px-1.5 py-0.5 font-mono text-[10px] text-cream-400">
+        <span className="shrink-0 rounded bg-bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text-secondary">
           EXEC
         </span>
-        <span className="truncate text-cream-300">
+        <span className="truncate text-text-secondary">
           {execution.taskTitle ?? execution.taskId}
         </span>
       </div>
 
       {/* Elapsed time */}
-      <span className="shrink-0 font-mono text-cream-500">
+      <span className="shrink-0 font-mono text-text-muted">
         {formatElapsed(elapsed)}
       </span>
 

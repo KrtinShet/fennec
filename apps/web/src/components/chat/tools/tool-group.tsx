@@ -27,10 +27,10 @@ export function ToolGroup({ messages, isExecution }: ToolGroupProps) {
     <div className="my-2 animate-fade-in">
       <button
         onClick={() => setExpanded((e) => !e)}
-        className="flex w-full items-center gap-2 rounded-lg bg-charcoal-300 border border-charcoal-50/20 px-3 py-2 text-left transition-colors hover:bg-charcoal-200"
+        className="flex w-full items-center gap-2 rounded-lg bg-bg-surface border border-border-default px-3 py-2 text-left transition-colors hover:bg-bg-elevated"
       >
         <svg
-          className={`h-3 w-3 shrink-0 text-cream-500 transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
+          className={`h-3 w-3 shrink-0 text-text-muted transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -41,11 +41,11 @@ export function ToolGroup({ messages, isExecution }: ToolGroupProps) {
 
         <span className={`h-2 w-2 rounded-full ${isExecution ? "bg-amber-400" : "bg-teal-400"} animate-pulse-dot`} />
 
-        <span className="text-xs font-medium text-cream-300">
+        <span className="text-xs font-medium text-text-secondary">
           {isExecution ? "Building..." : "Working..."}
         </span>
 
-        <span className="text-[10px] text-cream-500">
+        <span className="text-[10px] text-text-muted">
           ({count} tool calls{isExecution ? summarizeToolCalls(messages) : ""})
         </span>
       </button>

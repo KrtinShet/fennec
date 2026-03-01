@@ -117,14 +117,14 @@ export default function IdeasPage({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Idea title..."
-              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none"
+              className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none"
             />
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Describe your idea (optional)..."
               rows={3}
-              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none resize-none"
+              className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none resize-none"
             />
             <div className="flex justify-end">
               <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !title.trim()}>
@@ -182,11 +182,11 @@ export default function IdeasPage({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-cream-200 truncate">
+                      <p className="text-sm font-medium text-text-primary truncate">
                         {idea.title}
                       </p>
                       {idea.content && (
-                        <p className="mt-0.5 text-xs text-cream-500 line-clamp-1">
+                        <p className="mt-0.5 text-xs text-text-muted line-clamp-1">
                           {idea.content}
                         </p>
                       )}
@@ -202,13 +202,13 @@ export default function IdeasPage({
                           View Proposal
                         </Link>
                       )}
-                      <span className="font-mono text-[10px] text-cream-500/40 tabular-nums">
+                      <span className="font-mono text-[10px] text-text-muted/40 tabular-nums">
                         {relativeTime(idea.createdAt)}
                       </span>
                       <button
                         onClick={(e) => void handleDelete(idea.id, e)}
                         disabled={deletingId === idea.id}
-                        className="rounded p-1 text-cream-500/30 hover:text-fennec-red-400 hover:bg-fennec-red-500/10 transition-colors"
+                        className="rounded p-1 text-text-muted/30 hover:text-fennec-red-400 hover:bg-fennec-red-500/10 transition-colors"
                         title="Delete idea"
                         aria-label="Delete idea"
                       >

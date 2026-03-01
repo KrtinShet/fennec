@@ -114,13 +114,13 @@ export default function ProjectSettingsPage({
 
         {/* General */}
         <Card className="space-y-5 p-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-cream-300">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
             General
           </h3>
 
           {/* Name */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            <label className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
               Project Name
             </label>
             <div className="flex items-center gap-2">
@@ -128,7 +128,7 @@ export default function ProjectSettingsPage({
                 type="text"
                 value={editedName}
                 onChange={(e) => setName(e.target.value)}
-                className="flex-1 rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50"
+                className="flex-1 rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50"
               />
               {nameChanged && (
                 <Button
@@ -144,20 +144,20 @@ export default function ProjectSettingsPage({
 
           {/* Repo Path */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            <label className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
               Repository Path
             </label>
-            <p className="rounded-lg border border-charcoal-50/15 bg-charcoal-400 px-3 py-2 font-mono text-sm text-cream-300">
+            <p className="rounded-lg border border-border-subtle bg-bg-page px-3 py-2 font-mono text-sm text-text-secondary">
               {project.repoPath}
             </p>
           </div>
 
           {/* Project ID */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            <label className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
               Project ID
             </label>
-            <p className="rounded-lg border border-charcoal-50/15 bg-charcoal-400 px-3 py-2 font-mono text-xs text-cream-500">
+            <p className="rounded-lg border border-border-subtle bg-bg-page px-3 py-2 font-mono text-xs text-text-muted">
               {project.id}
             </p>
           </div>
@@ -166,7 +166,7 @@ export default function ProjectSettingsPage({
         {/* Execution Defaults */}
         <Card className="space-y-5 p-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-cream-300">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
               Execution Defaults
             </h3>
             {defaultsChanged && (
@@ -179,7 +179,7 @@ export default function ProjectSettingsPage({
               </Button>
             )}
           </div>
-          <p className="text-[11px] text-cream-500">
+          <p className="text-[11px] text-text-muted">
             Default plugins used when executing tasks in this project. Individual tasks can override these.
           </p>
           <div className="space-y-4">
@@ -210,7 +210,7 @@ export default function ProjectSettingsPage({
         {/* Scan Results */}
         <Card className="space-y-5 p-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-cream-300">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
               Tech Stack
             </h3>
             <Button
@@ -248,14 +248,14 @@ export default function ProjectSettingsPage({
               {/* Build Tools */}
               {Array.isArray(scanResult["buildTools"]) && (scanResult["buildTools"] as string[]).length > 0 && (
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
                     Build Tools
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {(scanResult["buildTools"] as string[]).map((tool) => (
                       <span
                         key={tool}
-                        className="rounded-full bg-charcoal-50/30 px-2.5 py-0.5 text-[11px] font-medium text-cream-400"
+                        className="rounded-full bg-bg-sunken px-2.5 py-0.5 text-[11px] font-medium text-text-secondary"
                       >
                         {tool}
                       </span>
@@ -267,7 +267,7 @@ export default function ProjectSettingsPage({
               {/* Frameworks */}
               {Array.isArray(scanResult["frameworks"]) && (scanResult["frameworks"] as string[]).length > 0 && (
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
                     Frameworks
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -285,7 +285,7 @@ export default function ProjectSettingsPage({
 
               {/* Last scanned */}
               {!!scanResult["scannedAt"] && (
-                <p className="text-[10px] text-cream-500/40">
+                <p className="text-[10px] text-text-muted/40">
                   Last scanned {relativeTime(String(scanResult["scannedAt"]))}
                 </p>
               )}
@@ -317,10 +317,10 @@ export default function ProjectSettingsPage({
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
-      <label className="text-[10px] font-medium uppercase tracking-wider text-cream-500">
+      <label className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
         {label}
       </label>
-      <p className="text-sm text-cream-200">{value}</p>
+      <p className="text-sm text-text-primary">{value}</p>
     </div>
   );
 }

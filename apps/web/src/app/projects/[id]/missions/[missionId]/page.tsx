@@ -40,7 +40,7 @@ export default function MissionDetailPage({
         {/* Back link */}
         <Link
           href={`/projects/${id}/missions`}
-          className="inline-flex items-center gap-1.5 text-xs text-cream-500 hover:text-cream-300 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
         >
           &larr; Back to Missions
         </Link>
@@ -59,7 +59,7 @@ export default function MissionDetailPage({
               {mission.progress ? (
                 <MissionProgress progress={mission.progress} />
               ) : (
-                <p className="text-xs text-cream-500">No progress data available yet.</p>
+                <p className="text-xs text-text-muted">No progress data available yet.</p>
               )}
             </div>
           </Card>
@@ -95,18 +95,18 @@ export default function MissionDetailPage({
                 />
               </div>
             ) : (
-              <div className="max-h-96 overflow-y-auto divide-y divide-charcoal-50/10">
+              <div className="max-h-96 overflow-y-auto divide-y divide-border-subtle">
                 {mission.events.map((event) => (
                   <div key={event.id} className="flex items-start gap-3 px-4 py-2.5">
-                    <span className="mt-0.5 shrink-0 font-mono text-[10px] text-cream-500/40 tabular-nums">
+                    <span className="mt-0.5 shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums">
                       {relativeTime(event.createdAt)}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <span className="text-xs font-medium text-cream-300">
+                      <span className="text-xs font-medium text-text-secondary">
                         {event.type}
                       </span>
                       {Object.keys(event.payload).length > 0 && (
-                        <pre className="mt-0.5 font-mono text-[10px] text-cream-500/60 truncate">
+                        <pre className="mt-0.5 font-mono text-[10px] text-text-muted/60 truncate">
                           {JSON.stringify(event.payload)}
                         </pre>
                       )}

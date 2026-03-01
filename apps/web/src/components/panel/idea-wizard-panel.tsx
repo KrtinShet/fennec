@@ -75,7 +75,7 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
 
   if (!ideaId) {
     return (
-      <div className="flex items-center justify-center py-12 text-sm text-cream-500">
+      <div className="flex items-center justify-center py-12 text-sm text-text-muted">
         No idea selected
       </div>
     );
@@ -84,9 +84,9 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
   if (loading) {
     return (
       <div className="flex flex-col gap-3 p-5 animate-fade-in">
-        <div className="h-5 w-2/3 rounded bg-charcoal-50/20 animate-shimmer" />
-        <div className="h-4 w-full rounded bg-charcoal-50/10 animate-shimmer" />
-        <div className="h-32 w-full rounded bg-charcoal-50/10 animate-shimmer mt-2" />
+        <div className="h-5 w-2/3 rounded bg-bg-sunken animate-shimmer" />
+        <div className="h-4 w-full rounded bg-bg-sunken animate-shimmer" />
+        <div className="h-32 w-full rounded bg-bg-sunken animate-shimmer mt-2" />
       </div>
     );
   }
@@ -95,7 +95,7 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
     return (
       <div className="flex flex-col items-center gap-2 p-5">
         <span className="text-xs text-fennec-red-400">{error}</span>
-        <button onClick={() => setError(null)} className="text-[10px] text-cream-500 hover:text-cream-200">
+        <button onClick={() => setError(null)} className="text-[10px] text-text-muted hover:text-text-primary">
           Dismiss
         </button>
       </div>
@@ -108,10 +108,10 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="px-5 pt-5 pb-3">
-        <h3 className="text-sm font-semibold text-cream-100 truncate">{idea?.title ?? "Idea"}</h3>
+        <h3 className="text-sm font-semibold text-text-primary truncate">{idea?.title ?? "Idea"}</h3>
         {idea && (
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-[10px] text-cream-500 font-mono">#{idea.id.slice(0, 8)}</span>
+            <span className="text-[10px] text-text-muted font-mono">#{idea.id.slice(0, 8)}</span>
             <Badge variant="outline">{idea.status}</Badge>
           </div>
         )}
@@ -125,7 +125,7 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
           return (
             <div key={s} className="flex items-center">
               {i > 0 && (
-                <div className={`h-px w-5 ${isPast ? "bg-teal-500/60" : "bg-charcoal-50/30"}`} />
+                <div className={`h-px w-5 ${isPast ? "bg-teal-500/60" : "bg-border-default"}`} />
               )}
               <button
                 onClick={() => {
@@ -137,11 +137,11 @@ export function IdeaWizardPanel(props: Record<string, unknown>) {
                     ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
                     : isPast
                       ? "text-teal-400/60 bg-teal-500/5"
-                      : "text-cream-500/40 bg-charcoal-50/10"
+                      : "text-text-muted/40 bg-bg-sunken"
                 }`}
               >
                 <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ${
-                  isActive ? "bg-teal-500/30 text-teal-200" : isPast ? "bg-teal-500/20 text-teal-400" : "bg-charcoal-50/20 text-cream-500/30"
+                  isActive ? "bg-teal-500/30 text-teal-200" : isPast ? "bg-teal-500/20 text-teal-400" : "bg-bg-sunken text-text-muted/30"
                 }`}>
                   {isPast ? "\u2713" : i + 1}
                 </span>
@@ -218,29 +218,29 @@ function DescribeStep({
 
   return (
     <div className="space-y-4">
-      <p className="text-[11px] text-cream-500/70 leading-relaxed">
+      <p className="text-[11px] text-text-muted/70 leading-relaxed">
         Describe your idea. The more detail you provide, the better Claude can elaborate and plan it.
       </p>
       <div>
-        <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 mb-1.5 block">
+        <label className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 block">
           Title
         </label>
         <input
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none"
+          className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none"
         />
       </div>
       <div>
-        <label className="text-[11px] font-medium uppercase tracking-wider text-cream-500 mb-1.5 block">
+        <label className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 block">
           Description
         </label>
         <textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
           rows={6}
-          className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-2 text-sm text-cream-100 placeholder:text-cream-500/50 focus:border-teal-500/50 focus:outline-none resize-none"
+          className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500/50 focus:outline-none resize-none"
           placeholder="Describe the idea in detail — what problem does it solve? What's the expected outcome? Any technical constraints?"
         />
       </div>
@@ -307,7 +307,7 @@ function ElaborateStep({
     return (
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-20 rounded-lg bg-charcoal-50/10 animate-shimmer" />
+          <div key={i} className="h-20 rounded-lg bg-bg-sunken animate-shimmer" />
         ))}
       </div>
     );
@@ -327,8 +327,8 @@ function ElaborateStep({
             </svg>
           </div>
           <div>
-            <p className="text-sm font-medium text-cream-200">Let Claude elaborate this idea</p>
-            <p className="text-xs text-cream-500 mt-1 leading-relaxed max-w-[240px]">
+            <p className="text-sm font-medium text-text-primary">Let Claude elaborate this idea</p>
+            <p className="text-xs text-text-muted mt-1 leading-relaxed max-w-[240px]">
               Claude will analyze your description, generate targeted questions, answer them, and prepare a summary — automatically.
             </p>
           </div>
@@ -354,24 +354,24 @@ function ElaborateStep({
           {summary && (
             <div className="rounded-lg border border-teal-500/20 bg-teal-500/5 p-4">
               <p className="text-[11px] font-medium uppercase tracking-wider text-teal-400 mb-2">AI Summary</p>
-              <p className="text-xs text-cream-300 leading-relaxed">{summary}</p>
+              <p className="text-xs text-text-secondary leading-relaxed">{summary}</p>
             </div>
           )}
 
           {answeredRounds.map((round) => (
             <div key={round.id} className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-cream-500">Elaboration round</span>
+                <span className="text-[11px] text-text-muted">Elaboration round</span>
                 <Badge variant="teal">{round.status}</Badge>
               </div>
               {round.questions.map((q) => (
-                <div key={q.id} className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-3 space-y-1.5">
+                <div key={q.id} className="rounded-lg border border-border-default bg-bg-elevated/50 p-3 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs text-cream-300">{q.text}</p>
-                    <span className="shrink-0 text-[10px] text-cream-500/50 bg-charcoal-50/20 px-1.5 py-0.5 rounded">{q.category}</span>
+                    <p className="text-xs text-text-secondary">{q.text}</p>
+                    <span className="shrink-0 text-[10px] text-text-muted/50 bg-bg-sunken px-1.5 py-0.5 rounded">{q.category}</span>
                   </div>
                   {q.answer && (
-                    <div className="pt-1 border-t border-charcoal-50/15">
+                    <div className="pt-1 border-t border-border-subtle">
                       {q.answer.selectedOption && (
                         <p className="text-[11px] text-teal-300">
                           Selected: <span className="font-medium">
@@ -380,7 +380,7 @@ function ElaborateStep({
                         </p>
                       )}
                       {q.answer.customText && (
-                        <p className="text-[11px] text-cream-400 leading-relaxed mt-0.5">{q.answer.customText}</p>
+                        <p className="text-[11px] text-text-secondary leading-relaxed mt-0.5">{q.answer.customText}</p>
                       )}
                     </div>
                   )}
@@ -448,24 +448,24 @@ function ProposeStep({
   }
 
   if (loading) {
-    return <div className="h-20 rounded-lg bg-charcoal-50/10 animate-shimmer" />;
+    return <div className="h-20 rounded-lg bg-bg-sunken animate-shimmer" />;
   }
 
   if (proposals.length > 0) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center gap-2 text-xs text-cream-500">
+        <div className="flex items-center gap-2 text-xs text-text-muted">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
           <span>Proposal ready for review</span>
         </div>
         {proposals.map((p) => (
-          <div key={p.id} className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-4 space-y-2">
+          <div key={p.id} className="rounded-lg border border-border-default bg-bg-elevated/50 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-cream-200">{p.title}</span>
+              <span className="text-sm font-medium text-text-primary">{p.title}</span>
               <Badge variant={p.status === "approved" ? "teal" : p.status === "rejected" ? "red" : "outline"}>{p.status}</Badge>
             </div>
             {p.description && (
-              <p className="text-xs text-cream-400 leading-relaxed line-clamp-4">{p.description}</p>
+              <p className="text-xs text-text-secondary leading-relaxed line-clamp-4">{p.description}</p>
             )}
             <Link
               href={`/projects/${idea.projectId}/proposals/${p.id}`}
@@ -488,8 +488,8 @@ function ProposeStep({
         </svg>
       </div>
       <div>
-        <p className="text-sm font-medium text-cream-200">Synthesize a proposal</p>
-        <p className="text-xs text-cream-500 mt-1 leading-relaxed max-w-[240px]">
+        <p className="text-sm font-medium text-text-primary">Synthesize a proposal</p>
+        <p className="text-xs text-text-muted mt-1 leading-relaxed max-w-[240px]">
           Claude will read the elaboration answers and write a formal implementation proposal with title, scope, and acceptance criteria.
         </p>
       </div>
@@ -517,18 +517,18 @@ function ProposeStep({
 function ReviewStep({ idea }: { idea: Idea }) {
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-charcoal-50/20 bg-charcoal-200/50 p-4">
+      <div className="rounded-lg border border-border-default bg-bg-elevated/50 p-4">
         <div className="flex items-center gap-2 mb-2">
           <Badge variant={idea.status === "completed" ? "teal" : "muted"}>
             {idea.status}
           </Badge>
         </div>
-        <h4 className="text-sm font-medium text-cream-200">{idea.title}</h4>
+        <h4 className="text-sm font-medium text-text-primary">{idea.title}</h4>
         {idea.content && (
-          <p className="mt-2 text-xs text-cream-400 leading-relaxed">{idea.content}</p>
+          <p className="mt-2 text-xs text-text-secondary leading-relaxed">{idea.content}</p>
         )}
       </div>
-      <span className="text-xs text-cream-500/60">
+      <span className="text-xs text-text-muted/60">
         This idea has been {idea.status === "completed" ? "completed" : "closed"}.
       </span>
     </div>

@@ -12,18 +12,18 @@ export function Metric({ label, value, sub, accent = "default", icon }: MetricPr
   const accentColor = {
     red: "text-fennec-red-400",
     teal: "text-teal-400",
-    default: "text-cream-50",
+    default: "text-text-primary",
   };
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-cream-500">{label}</span>
+      <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{label}</span>
       <div className="flex items-baseline gap-2">
-        {icon && <span className="text-cream-400">{icon}</span>}
+        {icon && <span className="text-text-secondary">{icon}</span>}
         <span className={`text-2xl font-semibold tabular-nums ${accentColor[accent]}`}>
           {value}
         </span>
-        {sub && <span className="text-xs text-cream-500">{sub}</span>}
+        {sub && <span className="text-xs text-text-muted">{sub}</span>}
       </div>
     </div>
   );

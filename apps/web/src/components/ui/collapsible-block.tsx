@@ -14,13 +14,13 @@ export function CollapsibleBlock({ title, badge, defaultOpen = false, children, 
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className={`rounded-lg border border-charcoal-50/20 ${className}`}>
+    <div className={`rounded-lg border border-border-subtle ${className}`}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-cream-400 hover:text-cream-200 transition-colors"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-text-secondary hover:text-text-primary transition-colors"
       >
         <svg
-          className={`h-3.5 w-3.5 shrink-0 text-cream-500 transition-transform duration-150 ${open ? "rotate-90" : ""}`}
+          className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform duration-150 ${open ? "rotate-90" : ""}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -32,7 +32,7 @@ export function CollapsibleBlock({ title, badge, defaultOpen = false, children, 
         {badge}
       </button>
       {open && (
-        <div className="border-t border-charcoal-50/15 px-3 py-2 animate-fade-in">
+        <div className="border-t border-border-subtle px-3 py-2 animate-fade-in">
           {children}
         </div>
       )}

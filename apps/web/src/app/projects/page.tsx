@@ -25,7 +25,7 @@ export default function ProjectsPage() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-charcoal-50/20 px-5 py-3">
+      <div className="flex items-center justify-between border-b border-border-default px-5 py-3">
         <SectionHeader title="Projects" count={projectList.length} />
         <Button size="sm" onClick={() => setShowForm(true)}>
           + New Project
@@ -112,7 +112,7 @@ function CreateProjectForm({
       <form onSubmit={(e) => void handleSubmit(e)}>
         <div className="flex items-end gap-3">
           <div className="flex-1">
-            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
               Project Name
             </label>
             <input
@@ -121,11 +121,11 @@ function CreateProjectForm({
               onChange={(e) => setName(e.target.value)}
               placeholder="My Project"
               autoFocus
-              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+              className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-1.5 text-sm text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors"
             />
           </div>
           <div className="flex-1">
-            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-text-muted">
               Repository Path
             </label>
             <input
@@ -133,7 +133,7 @@ function CreateProjectForm({
               value={path}
               onChange={(e) => setPath(e.target.value)}
               placeholder="/path/to/repo"
-              className="w-full rounded-lg border border-charcoal-50/30 bg-charcoal-300 px-3 py-1.5 text-sm text-cream-200 placeholder-cream-500/30 outline-none focus:border-teal-500/50 transition-colors"
+              className="w-full rounded-lg border border-border-default bg-bg-surface px-3 py-1.5 text-sm text-text-primary placeholder-text-muted/30 outline-none focus:border-teal-500/50 transition-colors"
             />
           </div>
           <Button type="submit" size="sm" disabled={saving || scanning || !name.trim() || !path.trim()}>
@@ -171,17 +171,17 @@ function ProjectCard({
       <Card hover className="px-5 py-4">
         <div className="mb-3 flex items-start justify-between">
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-sm font-medium text-cream-100">
+            <h3 className="truncate text-sm font-medium text-text-primary">
               {project.name}
             </h3>
-            <p className="mt-0.5 truncate font-mono text-xs text-cream-500/50">
+            <p className="mt-0.5 truncate font-mono text-xs text-text-muted/50">
               {project.repoPath}
             </p>
           </div>
         </div>
 
         {project.description && (
-          <p className="mb-3 line-clamp-2 text-xs text-cream-400">
+          <p className="mb-3 line-clamp-2 text-xs text-text-secondary">
             {project.description}
           </p>
         )}
@@ -206,12 +206,12 @@ function ProjectCard({
           );
         })()}
 
-        <div className="mt-auto flex items-center gap-3 border-t border-charcoal-50/15 pt-3">
-          <StatBadge label="Open" count={openCount} color="text-cream-300" />
+        <div className="mt-auto flex items-center gap-3 border-t border-border-subtle pt-3">
+          <StatBadge label="Open" count={openCount} color="text-text-secondary" />
           <StatBadge label="Active" count={activeCount} color="text-teal-400" />
-          <StatBadge label="Done" count={doneCount} color="text-cream-500" />
+          <StatBadge label="Done" count={doneCount} color="text-text-muted" />
           <div className="flex-1" />
-          <span className="font-mono text-[10px] text-cream-500/40">
+          <span className="font-mono text-[10px] text-text-muted/40">
             {relativeTime(project.createdAt)}
           </span>
         </div>
@@ -234,7 +234,7 @@ function StatBadge({
   return (
     <div className="flex items-center gap-1">
       <span className={`font-mono text-xs font-medium tabular-nums ${color}`}>{count}</span>
-      <span className="text-[10px] text-cream-500/50">{label}</span>
+      <span className="text-[10px] text-text-muted/50">{label}</span>
     </div>
   );
 }

@@ -33,12 +33,12 @@ export function PRCard({ pr, isSelected, onClick }: PRCardProps) {
   return (
     <Card
       hover
-      className={`p-4 ${isSelected ? "border-teal-500/50 bg-charcoal-100" : ""}`}
+      className={`p-4 ${isSelected ? "border-teal-500/50 bg-bg-elevated" : ""}`}
       onClick={onClick}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-medium text-cream-100">
+          <h3 className="truncate text-sm font-medium text-text-primary">
             {pr.groupTitle}
           </h3>
           <div className="mt-1 flex items-center gap-2">
@@ -51,7 +51,7 @@ export function PRCard({ pr, isSelected, onClick }: PRCardProps) {
             >
               {extractPRNumber(pr.prUrl)}
             </a>
-            <span className="text-[11px] text-cream-500">
+            <span className="text-[11px] text-text-muted">
               {timeAgo(pr.createdAt)}
             </span>
           </div>
@@ -70,7 +70,7 @@ export function PRCard({ pr, isSelected, onClick }: PRCardProps) {
         </div>
       </div>
 
-      <div className="mt-2 flex items-center gap-3 text-[11px] text-cream-500">
+      <div className="mt-2 flex items-center gap-3 text-[11px] text-text-muted">
         <span className="font-mono tabular-nums">
           {pr.taskCount} task{pr.taskCount !== 1 ? "s" : ""}
         </span>

@@ -67,13 +67,13 @@ function ToolCard({ use, result }: { use: ParsedMessage; result?: ParsedMessage 
       return <SearchRenderer message={msg} />;
     default:
       return (
-        <div className="rounded-lg border border-charcoal-50/20 px-3 py-2">
+        <div className="rounded-lg border border-border-default px-3 py-2">
           <div className="flex items-center gap-2">
             <Badge variant="muted" size="sm">{use.toolName ?? "tool"}</Badge>
-            {use.filePath && <span className="truncate font-mono text-[11px] text-cream-400">{use.filePath}</span>}
+            {use.filePath && <span className="truncate font-mono text-[11px] text-text-secondary">{use.filePath}</span>}
           </div>
           {result && result.content && (
-            <pre className="mt-1.5 max-h-[100px] overflow-auto font-mono text-[10px] text-cream-500/50 whitespace-pre-wrap">
+            <pre className="mt-1.5 max-h-[100px] overflow-auto font-mono text-[10px] text-text-muted/50 whitespace-pre-wrap">
               {result.content.slice(0, 500)}
             </pre>
           )}

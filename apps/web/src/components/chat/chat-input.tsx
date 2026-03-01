@@ -42,7 +42,7 @@ export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = fa
   }, []);
 
   return (
-    <div className="border-t border-charcoal-50/15 bg-charcoal-300 px-4 py-3">
+    <div className="border-t border-border-subtle bg-bg-surface px-4 py-3">
       {/* Streaming indicator */}
       {isStreaming && (
         <div className="mb-2 flex items-center gap-2 text-xs text-teal-400">
@@ -65,10 +65,10 @@ export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = fa
                 : "Type a message... (Enter to send, Shift+Enter for newline)"
             }
             rows={1}
-            className="w-full resize-none rounded-lg border border-charcoal-50/30 bg-charcoal-400 px-3 py-2.5 text-sm text-cream-100 placeholder:text-cream-500/60 outline-none transition-colors focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full resize-none rounded-lg border border-border-default bg-bg-page px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/60 outline-none transition-colors focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
           />
           {value.length > 500 && (
-            <span className="absolute bottom-1 right-2 text-[10px] text-cream-500/50">
+            <span className="absolute bottom-1 right-2 text-[10px] text-text-muted/50">
               {value.length}
             </span>
           )}

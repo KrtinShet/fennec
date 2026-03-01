@@ -222,7 +222,7 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
         onThreadSelect={handleThreadSelect}
       />
 
-      <div className="flex flex-1 flex-col overflow-hidden bg-charcoal-400">
+      <div className="flex flex-1 flex-col overflow-hidden bg-bg-page">
         {/* Thread title header */}
         {threadId && thread && (
           <ThreadHeader
@@ -248,7 +248,7 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
               <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
               <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
             </svg>
-            <span className="text-amber-300">Agent appears stuck (no output for 5+ minutes)</span>
+            <span className="text-amber-300">Agent appears stuck (no output for 5+ min)</span>
             <div className="ml-auto flex items-center gap-2">
               <button
                 onClick={handleNudge}
@@ -264,7 +264,7 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
               </button>
               <button
                 onClick={() => setStuckWarning(false)}
-                className="rounded px-2 py-0.5 text-[10px] text-cream-500 hover:text-cream-300 transition-colors"
+                className="rounded px-2 py-0.5 text-[10px] text-text-muted hover:text-text-secondary transition-colors"
               >
                 Wait longer
               </button>
@@ -352,7 +352,7 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
 
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-charcoal-50/15 px-4 py-2">
+      <div className="flex items-center gap-2 border-b border-border-subtle px-4 py-2">
         {editing ? (
           <input
             autoFocus
@@ -363,12 +363,12 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
               if (e.key === "Enter") handleSubmit();
               if (e.key === "Escape") { setTitle(thread.title); setEditing(false); }
             }}
-            className="flex-1 rounded bg-charcoal-300 px-2 py-1 text-sm text-cream-100 outline-none border border-teal-500/30 focus:border-teal-500/60"
+            className="flex-1 rounded bg-bg-surface px-2 py-1 text-sm text-text-primary outline-none border border-teal-500/30 focus:border-teal-500/60"
           />
         ) : (
           <button
             onClick={() => setEditing(true)}
-            className="flex-1 truncate text-left text-sm font-medium text-cream-200 hover:text-cream-100 transition-colors"
+            className="flex-1 truncate text-left text-sm font-medium text-text-primary hover:text-text-primary transition-colors"
             title="Click to rename"
           >
             {thread.title}
@@ -403,12 +403,12 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
               </span>
             )}
             {thread.runtimePlugin && (
-              <span className="rounded-full bg-cream-400/10 px-2 py-0.5 text-[10px] font-medium text-cream-400" title={`Runtime: ${thread.runtimePlugin}`}>
+              <span className="rounded-full bg-text-secondary/10 px-2 py-0.5 text-[10px] font-medium text-text-secondary" title={`Runtime: ${thread.runtimePlugin}`}>
                 {thread.runtimePlugin}
               </span>
             )}
             {thread.workspacePlugin && (
-              <span className="rounded-full bg-cream-400/10 px-2 py-0.5 text-[10px] font-medium text-cream-400" title={`Workspace: ${thread.workspacePlugin}`}>
+              <span className="rounded-full bg-text-secondary/10 px-2 py-0.5 text-[10px] font-medium text-text-secondary" title={`Workspace: ${thread.workspacePlugin}`}>
                 {thread.workspacePlugin}
               </span>
             )}
@@ -427,7 +427,7 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
         <svg
           width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-          className="shrink-0 text-cream-500/40 cursor-pointer hover:text-cream-300 transition-colors"
+          className="shrink-0 text-text-muted/40 cursor-pointer hover:text-text-secondary transition-colors"
           onClick={() => setEditing(true)}
         >
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -437,8 +437,8 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
 
       {/* Entity breadcrumb */}
       {createdEntities.length > 0 && (
-        <div className="flex items-center gap-1.5 border-b border-charcoal-50/10 px-4 py-1.5 overflow-x-auto">
-          <span className="shrink-0 text-[10px] text-cream-500">Created:</span>
+        <div className="flex items-center gap-1.5 border-b border-border-subtle px-4 py-1.5 overflow-x-auto">
+          <span className="shrink-0 text-[10px] text-text-muted">Created:</span>
           {createdEntities.map((entity) => {
             const colors = {
               idea: "bg-amber-500/15 text-amber-300",
@@ -474,7 +474,7 @@ function ThreadHeader({ thread, createdEntities = [], agentStatus }: {
             </button>
             <button
               onClick={() => setShowModeConfirm(false)}
-              className="rounded px-3 py-1 text-xs font-medium text-cream-400 hover:text-cream-200 transition-colors"
+              className="rounded px-3 py-1 text-xs font-medium text-text-secondary hover:text-text-primary transition-colors"
             >
               Cancel
             </button>

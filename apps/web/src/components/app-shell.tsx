@@ -14,7 +14,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useKeyboardNav();
 
   return (
-    <div className="flex h-screen flex-col bg-charcoal-400">
+    <div className="flex h-screen flex-col bg-bg-page">
       <CommandBar />
 
       <div className="flex flex-1 overflow-hidden">
@@ -22,13 +22,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className="flex flex-1 flex-col overflow-hidden">
           {/* Header */}
-          <header className="flex h-12 items-center justify-between border-b border-charcoal-50/15 px-5">
+          <header className="flex h-12 items-center justify-between border-b border-border-subtle px-5">
             <Breadcrumbs />
 
             <div className="flex items-center gap-2">
               <button
                 onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
-                className="flex items-center gap-1.5 rounded-md border border-charcoal-50/30 bg-charcoal-300 px-2.5 py-1 text-[11px] text-cream-500 transition-colors hover:border-charcoal-50/50 hover:text-cream-300"
+                className="flex items-center gap-1.5 rounded-md border border-border-default bg-bg-surface px-2.5 py-1 text-[11px] text-text-muted transition-colors hover:border-border-default hover:text-text-secondary"
                 aria-label="Open command bar"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
 
           {/* Content */}
-          <div className="flex flex-1 flex-col overflow-hidden bg-charcoal-400">
+          <div className="flex flex-1 flex-col overflow-hidden bg-bg-page">
             {children}
           </div>
         </main>

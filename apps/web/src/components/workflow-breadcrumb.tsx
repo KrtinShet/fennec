@@ -58,7 +58,7 @@ export function WorkflowBreadcrumb({
         return (
           <span key={stage.id} className="flex items-center gap-1">
             {i > 0 && (
-              <svg width="10" height="10" viewBox="0 0 10 10" className={isPast || isCurrent ? "text-cream-500/40" : "text-cream-500/20"}>
+              <svg width="10" height="10" viewBox="0 0 10 10" className={isPast || isCurrent ? "text-text-muted/40" : "text-text-muted/20"}>
                 <path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             )}
@@ -75,10 +75,10 @@ export function WorkflowBreadcrumb({
             ) : (
               <span className={
                 isCurrent
-                  ? "font-medium text-cream-100"
+                  ? "font-medium text-text-primary"
                   : isPast
                     ? "text-teal-400/60"
-                    : "text-cream-500/30"
+                    : "text-text-muted/30"
               }>
                 {stage.label}
               </span>

@@ -113,7 +113,7 @@ export function AgentStream({ taskId, sessionId, className = "" }: AgentStreamPr
   if (!sessionId) {
     return (
       <Card className={`px-4 py-8 text-center ${className}`}>
-        <p className="text-sm text-cream-500/60">No active agent session</p>
+        <p className="text-sm text-text-muted/60">No active agent session</p>
       </Card>
     );
   }
@@ -126,13 +126,13 @@ export function AgentStream({ taskId, sessionId, className = "" }: AgentStreamPr
           status={connectionState === "connected" ? "active" : connectionState === "error" ? "errored" : "pending"}
           pulse={connectionState === "connected"}
         />
-        <span className="text-[11px] font-medium text-cream-400">
+        <span className="text-[11px] font-medium text-text-secondary">
           {connectionState === "connected" && "Agent active"}
           {connectionState === "connecting" && "Connecting..."}
           {connectionState === "disconnected" && "Disconnected"}
           {connectionState === "error" && "Connection lost"}
         </span>
-        <span className="ml-auto font-mono text-[10px] text-cream-500/40">
+        <span className="ml-auto font-mono text-[10px] text-text-muted/40">
           {messages.length} events
         </span>
       </div>
@@ -151,7 +151,7 @@ export function AgentStream({ taskId, sessionId, className = "" }: AgentStreamPr
           className="max-h-[500px] overflow-y-auto p-3 space-y-1 font-mono text-[12px]"
         >
           {messages.length === 0 ? (
-            <p className="py-8 text-center text-sm text-cream-500/40">
+            <p className="py-8 text-center text-sm text-text-muted/40">
               Waiting for agent output...
             </p>
           ) : (

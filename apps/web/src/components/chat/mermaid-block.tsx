@@ -69,8 +69,8 @@ export function MermaidBlock({ chart }: MermaidBlockProps) {
 
   if (!svg) {
     return (
-      <div className="my-2 flex items-center justify-center rounded-lg border border-charcoal-50/20 bg-charcoal-300 py-8">
-        <span className="text-xs text-cream-500 animate-pulse-dot">Rendering diagram...</span>
+      <div className="my-2 flex items-center justify-center rounded-lg border border-border-default bg-bg-surface py-8">
+        <span className="text-xs text-text-muted animate-pulse-dot">Rendering diagram...</span>
       </div>
     );
   }
@@ -79,12 +79,12 @@ export function MermaidBlock({ chart }: MermaidBlockProps) {
     <div className="my-2 group/mermaid relative">
       <div
         ref={containerRef}
-        className="overflow-x-auto rounded-lg border border-charcoal-50/20 bg-charcoal-300 p-4"
+        className="overflow-x-auto rounded-lg border border-border-default bg-bg-surface p-4"
         dangerouslySetInnerHTML={{ __html: svg }}
       />
       <button
         onClick={handleOpenInPanel}
-        className="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-charcoal-400/90 px-2 py-1 text-[10px] text-cream-500 opacity-0 transition-opacity hover:text-cream-200 group-hover/mermaid:opacity-100 border border-charcoal-50/30"
+        className="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-bg-page/90 px-2 py-1 text-[10px] text-text-muted opacity-0 transition-opacity hover:text-text-primary group-hover/mermaid:opacity-100 border border-border-default"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" />
