@@ -82,7 +82,7 @@ export const api = {
     get: (id: string) => request<Project>(`/projects/${id}`),
     create: (data: { name: string; path: string }) =>
       request<Project>("/projects", { method: "POST", body: JSON.stringify(data) }),
-    update: (id: string, data: Partial<Pick<Project, "name" | "description">>) =>
+    update: (id: string, data: Partial<Pick<Project, "name" | "description" | "config">>) =>
       request<Project>(`/projects/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     scan: (id: string) =>
       request<Record<string, unknown>>(`/projects/${id}/scan`, { method: "POST" }),
@@ -323,7 +323,7 @@ export const api = {
   /* ─── Decompose ─────────────────────────────────────── */
 
   decompose: {
-    start: (projectId: string, data: { intent: string; strategy?: DecompositionStrategy }) =>
+    start: (projectId: string, data: { intent: string; strategy?: DecompositionStrategy; proposalId?: string }) =>
       request<{ planId: string; status: string }>(`/projects/${projectId}/decompose`, {
         method: "POST",
         body: JSON.stringify(data),

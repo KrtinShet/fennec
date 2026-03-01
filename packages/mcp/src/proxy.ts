@@ -439,7 +439,7 @@ export interface FennecProxy {
     scan(id: string): Promise<unknown>;
     onboard(data: { name: string; path: string }): Promise<{ project: unknown; scanResult: unknown }>;
     /** Start async decomposition — returns planId immediately, stream via SSE for progress */
-    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; status: string }>;
+    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto"; proposalId?: string }): Promise<{ planId: string; status: string }>;
     /** Poll decomposition status. Returns { status: "running" | "completed", plan? } */
     getDecomposition(id: string, planId: string): Promise<{ planId: string; status: string; plan?: unknown }>;
     /** Approve decomposition plan — creates tasks, group, dependencies, and logs decision */

@@ -45,6 +45,7 @@ export interface DecompositionPlan {
   rationale: string;
   estimatedComplexity: string;
   warnings: string[];
+  proposalId?: string;
 }
 
 export interface MaterializationResult {
@@ -263,7 +264,7 @@ export interface DecomposerTaskStore {
 }
 
 export interface DecomposerTaskGroupStore {
-  create(data: { projectId: string; title: string; description?: string }): Promise<{ id: string }>;
+  create(data: { projectId: string; title: string; description?: string; proposalId?: string }): Promise<{ id: string }>;
 }
 
 export interface DecomposerDecisionStore {
@@ -316,6 +317,7 @@ export interface TaskDecomposer {
     projectId: string;
     intent: string;
     strategy?: DecompositionStrategy;
+    proposalId?: string;
   }): Promise<DecompositionSession>;
 
   /** Get a running or completed decomposition session by planId. */
@@ -638,8 +640,9 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     projectId: string;
     intent: string;
     strategy?: DecompositionStrategy;
+    proposalId?: string;
   }): Promise<DecompositionSession> {
-    const { projectId, intent, strategy = "auto" } = input;
+    const { projectId, intent, strategy = "auto", proposalId } = input;
 
     // 1. Fetch project
     const project = await projectStore.getProject(projectId);
@@ -696,6 +699,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
         const rawOutput = collectAgentOutput(agent, sessionId);
         const plan = parseAgentOutput(rawOutput, projectId, intent, strategy);
+        if (proposalId) plan.proposalId = proposalId;
 
         // Cache plan with TTL
         cleanExpired();
@@ -729,6 +733,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
       projectId: plan.projectId,
       title: plan.intent,
       description: plan.rationale,
+      proposalId: plan.proposalId,
     });
 
     // 2. Phase 1: Create all tasks

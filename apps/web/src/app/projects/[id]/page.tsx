@@ -91,9 +91,53 @@ export default function ProjectOverviewPage({
     return `${hours}h ${mins}m`;
   }
 
+  // Attention items
+  const stuckTasks = taskList.filter((t) => {
+    if (t.status !== "in_progress") return false;
+    const updated = new Date(t.updatedAt).getTime();
+    return Date.now() - updated > 60 * 60 * 1000; // >1 hour
+  });
+  const pendingProposals = proposalList.filter((p) => p.status === "pending");
+  const hasAttention = stuckTasks.length > 0 || pendingProposals.length > 0;
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-6 px-6 py-6">
+        {/* 0. Attention Required */}
+        {hasAttention && (
+          <section>
+            <Card className="border-amber-500/30 bg-amber-500/5 px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-400 mb-2">
+                Attention Required
+              </p>
+              <div className="space-y-1.5">
+                {stuckTasks.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex items-center gap-2 cursor-pointer hover:bg-amber-500/5 rounded px-2 py-1 -mx-2 transition-colors"
+                    onClick={() => openPanel("task-detail", { taskId: t.id })}
+                  >
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
+                    <span className="text-sm text-cream-200 truncate flex-1 min-w-0">{t.title}</span>
+                    <span className="text-[10px] text-amber-400 font-medium shrink-0">Stuck &gt;1h</span>
+                  </div>
+                ))}
+                {pendingProposals.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-2 cursor-pointer hover:bg-amber-500/5 rounded px-2 py-1 -mx-2 transition-colors"
+                    onClick={() => router.push(`/projects/${id}/proposals`)}
+                  >
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
+                    <span className="text-sm text-cream-200 truncate flex-1 min-w-0">{p.title}</span>
+                    <span className="text-[10px] text-amber-400 font-medium shrink-0">Awaiting review</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </section>
+        )}
+
         {/* 1. Stats bar */}
         <section>
           <div className="flex items-center gap-6">
@@ -265,7 +309,7 @@ export default function ProjectOverviewPage({
           <div className="mt-3 space-y-1.5">
             {recentDecisions.length === 0 ? (
               <Card className="px-4 py-8">
-                <EmptyState title="No decisions logged" description="Decisions will appear here as the project evolves" />
+                <EmptyState title="No decisions logged" description="Decisions are automatically logged when proposals are approved or decompositions are created" />
               </Card>
             ) : (
               recentDecisions.map((decision) => (

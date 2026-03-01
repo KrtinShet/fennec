@@ -18,6 +18,7 @@ export interface ProjectStore {
   listProjects(): Promise<unknown[]>;
   getProject(id: string): Promise<ProjectRecord | null>;
   createProject(data: { name: string; path: string }): Promise<unknown>;
+  updateProject(id: string, data: { name?: string; description?: string | null; config?: Record<string, unknown> }): Promise<unknown | null>;
   updateProjectConfig(id: string, config: Record<string, unknown>): Promise<unknown | null>;
 }
 
@@ -26,9 +27,16 @@ const createProjectSchema = z.object({
   path: z.string().min(1, "path is required"),
 });
 
+const updateProjectSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().nullable().optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+});
+
 const decomposeSchema = z.object({
   intent: z.string().min(1, "intent is required"),
   strategy: z.enum(["parallel", "sequential", "auto"]).optional(),
+  proposalId: z.string().uuid().optional(),
 });
 
 export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer): Hono {
@@ -55,6 +63,33 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
     }
     const project = await store.createProject(parsed.data);
     return c.json(project, 201);
+  });
+
+  app.patch("/api/projects/:id", async (c) => {
+    const id = c.req.param("id");
+    const project = await store.getProject(id);
+    if (!project) {
+      return c.json({ error: "Project not found" }, 404);
+    }
+
+    const body = await c.req.json();
+    const parsed = updateProjectSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" }, 400);
+    }
+
+    const data = parsed.data;
+
+    // Merge config with existing config if provided
+    const updatePayload: { name?: string; description?: string | null; config?: Record<string, unknown> } = {};
+    if (data.name !== undefined) updatePayload.name = data.name;
+    if (data.description !== undefined) updatePayload.description = data.description;
+    if (data.config !== undefined) {
+      updatePayload.config = { ...(project.config ?? {}), ...data.config };
+    }
+
+    const updated = await store.updateProject(id, updatePayload);
+    return c.json(updated);
   });
 
   app.post("/api/projects/:id/scan", async (c) => {
@@ -121,6 +156,7 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
           projectId,
           intent: parsed.data.intent,
           strategy: parsed.data.strategy,
+          proposalId: parsed.data.proposalId,
         });
 
         return c.json({ planId: session.planId, status: "running" }, 202);

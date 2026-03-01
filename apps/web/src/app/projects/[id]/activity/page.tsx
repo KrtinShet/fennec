@@ -136,7 +136,7 @@ export default function ActivityPage({
         ) : dedupedEvents.length === 0 ? (
           <EmptyState
             title="No activity"
-            description={filter === "all" ? "Events will appear here as work is done" : `No "${filter}" events found`}
+            description={filter === "all" ? "Events are recorded as tasks execute, agents run, CI reports results, and PRs are created. Start by creating and executing a task." : `No "${filter}" events found. Try selecting a different filter or waiting for new events.`}
           />
         ) : (
           <div className="space-y-1">

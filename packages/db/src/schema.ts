@@ -126,6 +126,7 @@ export const taskGroups = pgTable(
     title: text("title").notNull(),
     description: text("description"),
     status: taskGroupStatusEnum("status").notNull().default("open"),
+    proposalId: uuid("proposal_id").references(() => proposals.id, { onDelete: "set null" }),
     branchName: text("branch_name"),
     prUrl: text("pr_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

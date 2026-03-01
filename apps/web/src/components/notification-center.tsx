@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   useNotifications,
@@ -9,6 +9,16 @@ import {
   useMarkAllRead,
 } from "@/hooks/use-notifications";
 import type { AppNotification } from "@/lib/types";
+
+const NOTIF_PREFS_KEY = "fennec:notification-prefs";
+
+function getNotifPrefs(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(NOTIF_PREFS_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, boolean>;
+  } catch { /* ignore */ }
+  return {};
+}
 
 function timeAgo(dateStr: string): string {
   const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
@@ -136,8 +146,11 @@ export function NotificationCenter() {
     }
   };
 
+  // Re-read prefs whenever dropdown opens
+  const prefs = useMemo(() => (open ? getNotifPrefs() : {}), [open]);
+  const allItems = notifications ?? [];
+  const items = allItems.filter((n) => prefs[n.type] !== false);
   const count = unreadCount.data ?? 0;
-  const items = notifications ?? [];
 
   return (
     <div ref={ref} className="relative">

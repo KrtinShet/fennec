@@ -50,7 +50,7 @@ export default function DecomposePage({
   const handleSubmit = useCallback(async (intent: string, strategy: DecompositionStrategy) => {
     setSubmitting(true);
     try {
-      const result = await api.decompose.start(id, { intent, strategy });
+      const result = await api.decompose.start(id, { intent, strategy, proposalId });
       setPlanId(result.planId);
       setPhase("exploring");
     } catch (err) {
@@ -58,7 +58,7 @@ export default function DecomposePage({
     } finally {
       setSubmitting(false);
     }
-  }, [id, toast]);
+  }, [id, proposalId, toast]);
 
   const handleApprove = useCallback(async () => {
     if (!planId) return;

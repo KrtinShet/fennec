@@ -128,7 +128,7 @@ export default function DecisionsPage({
         ) : decisionList.length === 0 ? (
           <EmptyState
             title="No decisions logged"
-            description="Decisions will appear here as the project evolves"
+            description="Decisions are automatically logged when proposals are approved, decompositions are created, or architectural choices are made. You can also manually log decisions using the button above."
           />
         ) : (
           <div className="space-y-1.5">

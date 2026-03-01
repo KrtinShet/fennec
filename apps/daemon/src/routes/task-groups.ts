@@ -5,7 +5,7 @@ export interface TaskGroupStoreRoutes {
   list(filter?: { projectId?: string; status?: string }): Promise<unknown[]>;
   get(id: string): Promise<unknown | null>;
   getWithTasks(id: string): Promise<unknown | null>;
-  create(data: { projectId: string; title: string; description?: string }): Promise<unknown>;
+  create(data: { projectId: string; title: string; description?: string; proposalId?: string }): Promise<unknown>;
   update(id: string, data: Record<string, unknown>): Promise<unknown | null>;
   addTask(taskId: string, groupId: string): Promise<unknown | null>;
   removeTask(taskId: string): Promise<unknown | null>;

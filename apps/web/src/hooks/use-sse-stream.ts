@@ -8,8 +8,13 @@ export interface UseSSEStreamOptions {
 
 export interface UseSSEStreamReturn {
   isConnected: boolean;
+  reconnecting: boolean;
   error: string | null;
 }
+
+const INITIAL_RETRY_DELAY = 1000;
+const MAX_RETRY_DELAY = 30000;
+const MAX_RETRIES = 10;
 
 /**
  * Shared SSE stream hook. Handles:
@@ -19,6 +24,7 @@ export interface UseSSEStreamReturn {
  * - Line buffering (split on \n, keep incomplete last line)
  * - SSE event parsing: event: line, data: line (multi-line), empty line dispatches
  * - isConnected state and error handling
+ * - Exponential backoff reconnection (1s initial, 2x each retry, max 30s, 10 max retries)
  *
  * Pass `null` as url to disconnect.
  */
@@ -27,10 +33,22 @@ export function useSSEStream(
   options: UseSSEStreamOptions,
 ): UseSSEStreamReturn {
   const [isConnected, setIsConnected] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const onEventRef = useRef(options.onEvent);
   onEventRef.current = options.onEvent;
+  const retryCountRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const urlRef = useRef(url);
+  urlRef.current = url;
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
 
   const connect = useCallback((streamUrl: string) => {
     abortRef.current?.abort();
@@ -39,7 +57,6 @@ export function useSSEStream(
     abortRef.current = controller;
 
     setError(null);
-    setIsConnected(false);
 
     void (async () => {
       try {
@@ -51,10 +68,13 @@ export function useSSEStream(
         if (!response.ok) {
           const text = await response.text().catch(() => "");
           setError(`Stream error: ${response.status} ${text}`);
+          scheduleReconnect(streamUrl);
           return;
         }
 
         setIsConnected(true);
+        setReconnecting(false);
+        retryCountRef.current = 0;
 
         const reader = response.body?.getReader();
         if (!reader) {
@@ -88,31 +108,70 @@ export function useSSEStream(
             }
           }
         }
+
+        // Stream ended cleanly — attempt reconnect if URL is still active
+        setIsConnected(false);
+        if (urlRef.current === streamUrl) {
+          scheduleReconnect(streamUrl);
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Stream failed");
-      } finally {
+        const message = err instanceof Error ? err.message : "Stream failed";
+        setError(message);
         setIsConnected(false);
+        if (urlRef.current === streamUrl) {
+          scheduleReconnect(streamUrl);
+        }
       }
     })();
+
+    function scheduleReconnect(retryUrl: string) {
+      if (retryCountRef.current >= MAX_RETRIES) {
+        setReconnecting(false);
+        setError("Connection lost. Maximum reconnect attempts reached.");
+        return;
+      }
+
+      const delay = Math.min(
+        INITIAL_RETRY_DELAY * Math.pow(2, retryCountRef.current),
+        MAX_RETRY_DELAY,
+      );
+      retryCountRef.current += 1;
+      setReconnecting(true);
+
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        if (urlRef.current === retryUrl) {
+          connect(retryUrl);
+        }
+      }, delay);
+    }
   }, []);
 
   useEffect(() => {
     if (!url) {
       abortRef.current?.abort();
       abortRef.current = null;
+      clearRetryTimer();
+      setReconnecting(false);
+      retryCountRef.current = 0;
       return;
     }
 
+    retryCountRef.current = 0;
+    setReconnecting(false);
     connect(url);
 
     return () => {
       abortRef.current?.abort();
       abortRef.current = null;
+      clearRetryTimer();
+      setReconnecting(false);
+      retryCountRef.current = 0;
     };
-  }, [url, connect]);
+  }, [url, connect, clearRetryTimer]);
 
-  return { isConnected, error };
+  return { isConnected, reconnecting, error };
 }
 
 /**

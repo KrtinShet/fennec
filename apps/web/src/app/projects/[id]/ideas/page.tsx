@@ -3,7 +3,7 @@
 import { use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { useIdeas } from "@/hooks/use-queries";
+import { useIdeas, useProposals } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
@@ -63,6 +63,17 @@ export default function IdeasPage({
     projectId: id,
     status: filter === "all" ? undefined : filter,
   });
+  const { data: proposals } = useProposals({ projectId: id });
+
+  // Build ideaId → proposalId lookup
+  const ideaProposalMap = new Map<string, string>();
+  if (proposals) {
+    for (const p of proposals) {
+      if (p.ideaId) {
+        ideaProposalMap.set(p.ideaId, p.id);
+      }
+    }
+  }
 
   const ideaList = ideas ?? [];
 
@@ -182,9 +193,9 @@ export default function IdeasPage({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge variant={badge.variant}>{badge.label}</Badge>
-                      {idea.status === "proposal_created" && (
+                      {idea.status === "proposal_created" && ideaProposalMap.has(idea.id) && (
                         <Link
-                          href={`/projects/${id}/proposals`}
+                          href={`/projects/${id}/proposals/${ideaProposalMap.get(idea.id)}`}
                           onClick={(e) => e.stopPropagation()}
                           className="text-[10px] text-teal-400 hover:text-teal-300 transition-colors"
                         >

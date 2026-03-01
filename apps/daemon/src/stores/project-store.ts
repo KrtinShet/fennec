@@ -28,6 +28,19 @@ export class DrizzleProjectStore implements ProjectStore {
     return rows[0]!;
   }
 
+  async updateProject(id: string, data: { name?: string; description?: string | null; config?: Record<string, unknown> }) {
+    const setData: Record<string, unknown> = { updatedAt: new Date() };
+    if (data.name !== undefined) setData["name"] = data.name;
+    if (data.description !== undefined) setData["description"] = data.description;
+    if (data.config !== undefined) setData["config"] = data.config;
+    const rows = await this.db
+      .update(projects)
+      .set(setData)
+      .where(eq(projects.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
   async updateProjectConfig(id: string, config: Record<string, unknown>) {
     const rows = await this.db
       .update(projects)

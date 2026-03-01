@@ -249,7 +249,7 @@ describe("approve", () => {
     let taskCounter = 0;
     const createdTasks: Record<string, unknown>[] = [];
     const createdDeps: [string, string][] = [];
-    let createdGroup: { projectId: string; title: string; description?: string } | null = null;
+    let createdGroup: { projectId: string; title: string; description?: string; proposalId?: string } | null = null;
     let createdDecision: { projectId: string; title: string; rationale?: string; context?: string } | null = null;
     let decisionCallbackCalled = false;
 

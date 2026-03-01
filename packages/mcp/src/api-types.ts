@@ -49,7 +49,7 @@ declare const fennec: {
     /** Register + scan in one step */
     onboard(data: { name: string; path: string }): Promise<{ project: Project; scanResult: ScanResult }>;
     /** Start async decomposition — returns planId immediately. Use getDecomposition() to poll or stream via SSE at GET /api/projects/:id/decompose/:planId/stream */
-    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto" }): Promise<{ planId: string; status: string }>;
+    decompose(id: string, data: { intent: string; strategy?: "parallel" | "sequential" | "auto"; proposalId?: string }): Promise<{ planId: string; status: string }>;
     /** Poll decomposition status. Returns status "running" or "completed" with plan */
     getDecomposition(id: string, planId: string): Promise<{ planId: string; status: string; plan?: DecompositionPlan }>;
     /** Approve decomposition plan — creates tasks, group, dependencies, and logs decision */

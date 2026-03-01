@@ -16,6 +16,7 @@ function makeStore(overrides?: Partial<ProjectStore>): ProjectStore {
     listProjects: vi.fn().mockResolvedValue([PROJECT_1]),
     getProject: vi.fn().mockResolvedValue(PROJECT_1),
     createProject: vi.fn().mockResolvedValue(PROJECT_1),
+    updateProject: vi.fn().mockResolvedValue({ ...PROJECT_1, name: "updated" }),
     updateProjectConfig: vi.fn().mockResolvedValue({ ...PROJECT_1, config: { scanResult: {} } }),
     ...overrides,
   };
@@ -73,6 +74,48 @@ describe("projectRoutes", () => {
       });
       expect(res.status).toBe(201);
       expect(store.createProject).toHaveBeenCalledWith({ name: "new-project", path: "/tmp/new" });
+    });
+  });
+
+  describe("PATCH /api/projects/:id", () => {
+    it("updates project name", async () => {
+      const store = makeStore();
+      const app = projectRoutes(store);
+      const res = await app.request("/api/projects/p1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "new-name" }),
+      });
+      expect(res.status).toBe(200);
+      expect(store.updateProject).toHaveBeenCalledWith("p1", { name: "new-name" });
+    });
+
+    it("updates project config with merge", async () => {
+      const projectWithConfig = { ...PROJECT_1, config: { existing: "value" } };
+      const store = makeStore({
+        getProject: vi.fn().mockResolvedValue(projectWithConfig),
+      });
+      const app = projectRoutes(store);
+      const res = await app.request("/api/projects/p1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: { defaultAgent: "claude-code" } }),
+      });
+      expect(res.status).toBe(200);
+      expect(store.updateProject).toHaveBeenCalledWith("p1", {
+        config: { existing: "value", defaultAgent: "claude-code" },
+      });
+    });
+
+    it("returns 404 for missing project", async () => {
+      const store = makeStore({ getProject: vi.fn().mockResolvedValue(null) });
+      const app = projectRoutes(store);
+      const res = await app.request("/api/projects/missing", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "x" }),
+      });
+      expect(res.status).toBe(404);
     });
   });
 

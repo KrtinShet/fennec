@@ -1,8 +1,43 @@
 "use client";
 
+import { useState, useEffect, useCallback } from "react";
 import { useHealth, useProjects, useAgents, useCostSummary, usePlugins } from "@/hooks/use-queries";
 import { Card, Metric, SectionHeader, StatusDot, Badge } from "@/components/ui";
 import { formatUsd } from "@/lib/format";
+
+const NOTIFICATION_TYPES = [
+  { key: "task_completed", label: "Task Completed" },
+  { key: "task_failed", label: "Task Failed" },
+  { key: "agent_spawned", label: "Agent Spawned" },
+  { key: "agent_completed", label: "Agent Completed" },
+  { key: "proposal_approved", label: "Proposal Approved" },
+  { key: "proposal_rejected", label: "Proposal Rejected" },
+  { key: "ci_failed", label: "CI Failed" },
+  { key: "pr_created", label: "PR Created" },
+  { key: "decomposition_ready", label: "Decomposition Ready" },
+] as const;
+
+const STORAGE_KEY = "fennec:notification-prefs";
+
+type NotificationPrefs = Record<string, boolean>;
+
+function loadNotificationPrefs(): NotificationPrefs {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as NotificationPrefs;
+  } catch { /* ignore */ }
+  // Default: all enabled
+  const defaults: NotificationPrefs = {};
+  for (const t of NOTIFICATION_TYPES) {
+    defaults[t.key] = true;
+  }
+  return defaults;
+}
+
+function saveNotificationPrefs(prefs: NotificationPrefs) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+}
 
 export default function SettingsPage() {
   const { data: health, isLoading, error } = useHealth();
@@ -10,6 +45,20 @@ export default function SettingsPage() {
   const { data: agents } = useAgents();
   const { data: costSummary } = useCostSummary();
   const { data: plugins } = usePlugins();
+
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>({});
+
+  useEffect(() => {
+    setNotifPrefs(loadNotificationPrefs());
+  }, []);
+
+  const toggleNotifPref = useCallback((key: string) => {
+    setNotifPrefs((prev) => {
+      const updated = { ...prev, [key]: !prev[key] };
+      saveNotificationPrefs(updated);
+      return updated;
+    });
+  }, []);
 
   function formatUptime(seconds: number): string {
     if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -95,6 +144,41 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
+            </div>
+          </Card>
+        </section>
+
+        {/* Notification Preferences */}
+        <section>
+          <SectionHeader title="Notification Preferences" />
+          <Card className="mt-3 p-5">
+            <p className="mb-4 text-[11px] text-cream-500">
+              Choose which notification types appear in the notification center.
+            </p>
+            <div className="space-y-2">
+              {NOTIFICATION_TYPES.map(({ key, label }) => (
+                <label
+                  key={key}
+                  className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-charcoal-300"
+                >
+                  <span className="text-sm text-cream-200">{label}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={notifPrefs[key] !== false}
+                    onClick={() => toggleNotifPref(key)}
+                    className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full transition-colors ${
+                      notifPrefs[key] !== false ? "bg-teal-500" : "bg-charcoal-50/40"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        notifPrefs[key] !== false ? "translate-x-4.5" : "translate-x-0.5"
+                      } mt-0.5`}
+                    />
+                  </button>
+                </label>
+              ))}
             </div>
           </Card>
         </section>

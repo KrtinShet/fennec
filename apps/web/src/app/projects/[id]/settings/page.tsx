@@ -2,11 +2,11 @@
 
 import { use, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useProject } from "@/hooks/use-queries";
+import { useProject, usePlugins } from "@/hooks/use-queries";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
-import { Button, Card, EmptyState, SectionHeader } from "@/components/ui";
+import { Button, Card, EmptyState, PluginSelector, SectionHeader } from "@/components/ui";
 
 export default function ProjectSettingsPage({
   params,
@@ -16,11 +16,16 @@ export default function ProjectSettingsPage({
   const { id } = use(params);
   const queryClient = useQueryClient();
   const { data: project, isLoading } = useProject(id);
+  const { data: plugins } = usePlugins();
   const toast = useToast();
 
   const [name, setName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [savingDefaults, setSavingDefaults] = useState(false);
+  const [defaultAgent, setDefaultAgent] = useState<string | null | undefined>(undefined);
+  const [defaultRuntime, setDefaultRuntime] = useState<string | null | undefined>(undefined);
+  const [defaultWorkspace, setDefaultWorkspace] = useState<string | null | undefined>(undefined);
 
   if (isLoading || !project) {
     return (
@@ -37,6 +42,41 @@ export default function ProjectSettingsPage({
   const nameChanged = editedName !== project.name;
 
   const scanResult = project.config?.["scanResult"] as Record<string, unknown> | undefined;
+
+  // Read current execution defaults from project config
+  const currentAgent = (project.config?.["defaultAgent"] as string | undefined) ?? null;
+  const currentRuntime = (project.config?.["defaultRuntime"] as string | undefined) ?? null;
+  const currentWorkspace = (project.config?.["defaultWorkspace"] as string | undefined) ?? null;
+
+  const editedAgent = defaultAgent === undefined ? currentAgent : defaultAgent;
+  const editedRuntime = defaultRuntime === undefined ? currentRuntime : defaultRuntime;
+  const editedWorkspace = defaultWorkspace === undefined ? currentWorkspace : defaultWorkspace;
+
+  const defaultsChanged =
+    editedAgent !== currentAgent ||
+    editedRuntime !== currentRuntime ||
+    editedWorkspace !== currentWorkspace;
+
+  async function handleSaveDefaults() {
+    if (!defaultsChanged) return;
+    setSavingDefaults(true);
+    try {
+      const config: Record<string, unknown> = {};
+      if (editedAgent !== currentAgent) config["defaultAgent"] = editedAgent;
+      if (editedRuntime !== currentRuntime) config["defaultRuntime"] = editedRuntime;
+      if (editedWorkspace !== currentWorkspace) config["defaultWorkspace"] = editedWorkspace;
+      await api.projects.update(id, { config });
+      setDefaultAgent(undefined);
+      setDefaultRuntime(undefined);
+      setDefaultWorkspace(undefined);
+      void queryClient.invalidateQueries({ queryKey: ["projects", id] });
+      toast.success("Execution defaults saved");
+    } catch {
+      toast.error("Failed to save execution defaults");
+    } finally {
+      setSavingDefaults(false);
+    }
+  }
 
   async function handleSaveName() {
     if (!nameChanged || !editedName.trim()) return;
@@ -120,6 +160,50 @@ export default function ProjectSettingsPage({
             <p className="rounded-lg border border-charcoal-50/15 bg-charcoal-400 px-3 py-2 font-mono text-xs text-cream-500">
               {project.id}
             </p>
+          </div>
+        </Card>
+
+        {/* Execution Defaults */}
+        <Card className="space-y-5 p-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-cream-300">
+              Execution Defaults
+            </h3>
+            {defaultsChanged && (
+              <Button
+                size="sm"
+                onClick={() => void handleSaveDefaults()}
+                disabled={savingDefaults}
+              >
+                {savingDefaults ? "Saving..." : "Save"}
+              </Button>
+            )}
+          </div>
+          <p className="text-[11px] text-cream-500">
+            Default plugins used when executing tasks in this project. Individual tasks can override these.
+          </p>
+          <div className="space-y-4">
+            <PluginSelector
+              label="Agent"
+              slot="agent"
+              plugins={plugins?.["agent"]}
+              value={editedAgent}
+              onChange={(v) => setDefaultAgent(v)}
+            />
+            <PluginSelector
+              label="Runtime"
+              slot="runtime"
+              plugins={plugins?.["runtime"]}
+              value={editedRuntime}
+              onChange={(v) => setDefaultRuntime(v)}
+            />
+            <PluginSelector
+              label="Workspace"
+              slot="workspace"
+              plugins={plugins?.["workspace"]}
+              value={editedWorkspace}
+              onChange={(v) => setDefaultWorkspace(v)}
+            />
           </div>
         </Card>
 

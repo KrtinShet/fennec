@@ -45,13 +45,14 @@ export class DrizzleTaskGroupStore implements TaskGroupStoreRoutes {
     return { ...group, tasks: groupTasks };
   }
 
-  async create(data: { projectId: string; title: string; description?: string }) {
+  async create(data: { projectId: string; title: string; description?: string; proposalId?: string }) {
     const rows = await this.db
       .insert(taskGroups)
       .values({
         projectId: data.projectId,
         title: data.title,
         description: data.description ?? null,
+        proposalId: data.proposalId ?? null,
       })
       .returning();
     return rows[0]!;
@@ -65,6 +66,7 @@ export class DrizzleTaskGroupStore implements TaskGroupStoreRoutes {
     if ("status" in data) values["status"] = data["status"];
     if ("branchName" in data) values["branchName"] = data["branchName"];
     if ("prUrl" in data) values["prUrl"] = data["prUrl"];
+    if ("proposalId" in data) values["proposalId"] = data["proposalId"];
 
     const rows = await this.db
       .update(taskGroups)
