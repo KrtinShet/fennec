@@ -847,12 +847,16 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
         );
 
         emitter.emit("done", { planId, plan });
+        // Give SSE streams a moment to flush the done event before cleanup
+        await new Promise((r) => setTimeout(r, 500));
         return plan;
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
         log.error({ err, planId, projectId, intent }, "Decomposition pipeline failed");
         await killAgent(handle, agent);
         emitter.emit("fail", { error: errorMsg });
+        // Give SSE streams a moment to flush the error event before cleanup
+        await new Promise((r) => setTimeout(r, 500));
         throw err;
       } finally {
         unsubscribe?.();

@@ -174,7 +174,7 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
       const cachedPlan = decomposer.getPlan(planId);
       if (cachedPlan) {
         return streamSSE(c, async (stream) => {
-          void stream.writeSSE({ event: "done", data: JSON.stringify({ planId, plan: cachedPlan }) });
+          await stream.writeSSE({ event: "done", data: JSON.stringify({ planId, plan: cachedPlan }) });
         });
       }
 
@@ -208,17 +208,21 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
           const onDone = (result: unknown) => {
             if (closed) return;
             closed = true;
-            void stream.writeSSE({ event: "done", data: JSON.stringify(result) });
-            cleanup();
-            resolve();
+            // Await the write before closing — otherwise the done event
+            // may not flush before the stream is closed.
+            void stream.writeSSE({ event: "done", data: JSON.stringify(result) }).then(() => {
+              cleanup();
+              resolve();
+            });
           };
 
           const onError = (error: unknown) => {
             if (closed) return;
             closed = true;
-            void stream.writeSSE({ event: "error", data: JSON.stringify(error) });
-            cleanup();
-            resolve();
+            void stream.writeSSE({ event: "error", data: JSON.stringify(error) }).then(() => {
+              cleanup();
+              resolve();
+            });
           };
 
           function cleanup() {
