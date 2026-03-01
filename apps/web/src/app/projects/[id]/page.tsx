@@ -158,27 +158,15 @@ export default function ProjectOverviewPage({
           </div>
         </section>
 
-        {/* 2. Quick Actions */}
+        {/* 2. Chat Hero */}
         <section>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Link href={`/projects/${id}/chat`}>
-              <Button size="sm">Open Chat</Button>
-            </Link>
-            <Link href={`/projects/${id}/board`}>
-              <Button size="sm" variant="ghost">Board</Button>
-            </Link>
-            <Button size="sm" variant="ghost" onClick={() => openPanel("create-task", { projectId: id })}>
-              + Task
-            </Button>
-            <Link href={`/projects/${id}/ideas`}>
-              <Button size="sm" variant="ghost">Ideas</Button>
-            </Link>
-            <Link href={`/projects/${id}/decompose`}>
-              <Button size="sm" variant="secondary">Decompose</Button>
-            </Link>
-            <Button size="sm" variant="ghost" onClick={() => void handleScan()} disabled={scanning}>
-              {scanning ? "Scanning..." : "Scan Project"}
-            </Button>
+          <ChatHeroWidget projectId={id} />
+          <div className="mt-3 flex items-center gap-2 flex-wrap">
+            <Link href={`/projects/${id}/board`}><Button size="sm" variant="ghost">Board</Button></Link>
+            <Button size="sm" variant="ghost" onClick={() => openPanel("create-task", { projectId: id })}>+ Task</Button>
+            <Link href={`/projects/${id}/ideas`}><Button size="sm" variant="ghost">Ideas</Button></Link>
+            <Link href={`/projects/${id}/decompose`}><Button size="sm" variant="secondary">Decompose</Button></Link>
+            <Button size="sm" variant="ghost" onClick={() => void handleScan()} disabled={scanning}>{scanning ? "Scanning..." : "Scan Project"}</Button>
           </div>
         </section>
 
@@ -373,5 +361,56 @@ function AgentCard({
         {confirmKill ? "Confirm kill?" : "Kill"}
       </button>
     </Card>
+  );
+}
+
+/* ─── Chat Hero Widget ─────────────────────────────────────── */
+
+function ChatHeroWidget({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState("");
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = value.trim();
+    if (!trimmed) {
+      router.push(`/projects/${projectId}/chat`);
+      return;
+    }
+    router.push(`/projects/${projectId}/chat?message=${encodeURIComponent(trimmed)}`);
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="flex items-center gap-3 rounded-xl border border-border-default bg-bg-surface px-4 py-3 shadow-sm hover:border-teal-500/30 transition-colors focus-within:border-teal-500/50"
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="shrink-0 text-text-muted/50"
+      >
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Tell Fennec what to build..."
+        className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted/40 outline-none"
+      />
+      <button
+        type="submit"
+        className="shrink-0 rounded-lg bg-fennec-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-fennec-red-600 transition-colors cursor-pointer"
+      >
+        Chat →
+      </button>
+    </form>
   );
 }

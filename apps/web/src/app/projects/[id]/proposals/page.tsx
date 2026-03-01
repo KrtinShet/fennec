@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useProposals } from "@/hooks/use-queries";
 import { relativeTime } from "@/lib/format";
 import { Badge, Card, EmptyState, Pill, SectionHeader } from "@/components/ui";
+import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
 import type { ProposalStatus } from "@/lib/types";
 
 const STATUS_FILTERS: { id: ProposalStatus | "all"; label: string }[] = [
@@ -38,6 +39,9 @@ export default function ProposalsPage({
 
   return (
     <div className="flex-1 overflow-y-auto">
+      <div className="px-5 pt-4 pb-2 border-b border-border-subtle">
+        <WorkflowBreadcrumb currentStage="proposal" projectId={id} />
+      </div>
       <div className="mx-auto max-w-4xl space-y-5 px-6 py-6">
         <SectionHeader title="Proposals" count={proposalList.length} />
 
