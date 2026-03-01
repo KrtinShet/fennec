@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { EventBus } from "@fennec/core";
 import { elaborateIdeaWithAI, synthesizeProposalWithAI } from "../services/idea-ai.js";
 
 export interface ElaborationQuestion {
@@ -51,7 +52,7 @@ export interface ProposalCreateStore {
   create(data: { projectId: string; title: string; ideaId?: string; description?: string }): Promise<unknown>;
 }
 
-export function ideaRoutes(store: IdeaStore, elaborationStore: ElaborationStore, proposalStore?: ProposalCreateStore): Hono {
+export function ideaRoutes(store: IdeaStore, elaborationStore: ElaborationStore, proposalStore?: ProposalCreateStore, eventBus?: EventBus): Hono {
   const app = new Hono();
 
   app.get("/api/ideas", async (c) => {
@@ -78,14 +79,31 @@ export function ideaRoutes(store: IdeaStore, elaborationStore: ElaborationStore,
       return c.json({ error: "title is required" }, 400);
     }
     const idea = await store.create(body);
+    if (eventBus) {
+      void eventBus.emit("idea.created", {
+        ideaId: (idea as { id: string }).id,
+        projectId: body.projectId,
+        title: body.title,
+      });
+    }
     return c.json(idea, 201);
   });
 
   app.patch("/api/ideas/:id", async (c) => {
+    const id = c.req.param("id");
     const body = await c.req.json<Record<string, unknown>>();
-    const idea = await store.update(c.req.param("id"), body);
+    const original = eventBus && body.status ? await store.get(id) : null;
+    const idea = await store.update(id, body);
     if (!idea) {
       return c.json({ error: "Idea not found" }, 404);
+    }
+    if (eventBus && body.status && original && (original as { status?: string }).status !== body.status) {
+      void eventBus.emit("idea.status_changed", {
+        ideaId: id,
+        oldStatus: (original as { status: string }).status,
+        newStatus: body.status as string,
+        title: (idea as { title?: string }).title,
+      });
     }
     return c.json(idea);
   });

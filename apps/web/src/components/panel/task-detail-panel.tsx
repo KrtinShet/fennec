@@ -444,6 +444,22 @@ export function TaskDetailPanel(props: Record<string, unknown>) {
         </div>
       )}
 
+      {/* SDLC Context */}
+      {task.groupId && (
+        <div className="border-t border-charcoal-50/20 pt-3">
+          <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-cream-500">
+            Context
+          </label>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              <span className="text-cream-400">Task Group</span>
+              <span className="font-mono text-cream-500/60">{task.groupId.slice(0, 8)}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Timestamps */}
       {task.createdAt && (
         <div className="flex flex-col gap-1 border-t border-charcoal-50/20 pt-3">

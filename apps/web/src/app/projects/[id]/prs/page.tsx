@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import Link from "next/link";
 import { usePRs, usePR, usePRDiff, usePRChecks } from "@/hooks/use-prs";
 import { SectionHeader } from "@/components/ui/section-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -103,11 +104,12 @@ export default function PRsPage({
             </h3>
             <div className="space-y-1.5">
               {detail.tasks.map((task) => (
-                <div
+                <Link
                   key={task.id}
-                  className="flex items-center justify-between rounded-lg bg-charcoal-200 px-3 py-2"
+                  href={`/projects/${projectId}/board?taskId=${task.id}`}
+                  className="flex items-center justify-between rounded-lg bg-charcoal-200 px-3 py-2 hover:bg-charcoal-50/30 transition-colors group"
                 >
-                  <span className="text-sm text-cream-200">{task.title}</span>
+                  <span className="text-sm text-cream-200 group-hover:text-cream-100">{task.title}</span>
                   <div className="flex items-center gap-2">
                     <Badge
                       variant={
@@ -120,7 +122,7 @@ export default function PRsPage({
                     </Badge>
                     <Badge variant="outline">{task.priority}</Badge>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>

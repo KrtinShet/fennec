@@ -8,6 +8,7 @@ import { relativeTime } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
 import type { Proposal, ProposalStatus } from "@/lib/types";
+import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
 
 const STATUS_BADGE: Record<ProposalStatus, { variant: "teal" | "red" | "muted" | "default" | "outline" }> = {
   draft: { variant: "muted" },
@@ -129,14 +130,13 @@ export default function ProposalDetailPage({
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-3xl px-6 py-6 space-y-6">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-cream-500">
-          <Link href={`/projects/${id}/proposals`} className="hover:text-cream-300 transition-colors">
-            Proposals
-          </Link>
-          <span>/</span>
-          <span className="text-cream-400 truncate">{proposal.title}</span>
-        </div>
+        {/* SDLC Breadcrumb */}
+        <WorkflowBreadcrumb
+          currentStage="proposal"
+          projectId={id}
+          ideaId={proposal.ideaId ?? undefined}
+          proposalId={proposal.id}
+        />
 
         {/* Header */}
         <div>
@@ -148,7 +148,9 @@ export default function ProposalDetailPage({
             <span className="font-mono">#{proposal.id.slice(0, 8)}</span>
             <span>{relativeTime(proposal.createdAt)}</span>
             {proposal.ideaId && (
-              <span>Idea: <span className="font-mono">{proposal.ideaId.slice(0, 8)}</span></span>
+              <Link href={`/projects/${id}/ideas`} className="hover:text-teal-400 transition-colors">
+                Idea: <span className="font-mono">{proposal.ideaId.slice(0, 8)}</span>
+              </Link>
             )}
           </div>
         </div>
@@ -205,6 +207,24 @@ export default function ProposalDetailPage({
             </>
           )}
         </div>
+
+        {/* Next Step: Decompose */}
+        {proposal.status === "approved" && (
+          <Card className="p-5 border-l-2 border-l-teal-500">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-cream-200">Ready to decompose</p>
+                <p className="text-xs text-cream-500 mt-0.5">Break this proposal into executable tasks for AI agents</p>
+              </div>
+              <Link
+                href={`/projects/${id}/decompose?intent=${encodeURIComponent(proposal.title + (proposal.description ? ": " + proposal.description.slice(0, 500) : ""))}&proposalId=${proposal.id}`}
+                className="shrink-0 rounded-lg bg-teal-600 px-4 py-2 text-xs font-medium text-white hover:bg-teal-500 transition-colors"
+              >
+                Decompose into Tasks
+              </Link>
+            </div>
+          </Card>
+        )}
 
         {/* Reject form */}
         {showRejectForm && (

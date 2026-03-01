@@ -394,8 +394,8 @@ export async function createDaemon(
   }
   if (knowledgeSearchStore) app.route("", knowledgeRoutes(knowledgeSearchStore));
   if (eventStore) app.route("", eventApiRoutes(eventStore));
-  if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore, proposalStore));
-  if (proposalStore) app.route("", proposalRoutes(proposalStore));
+  if (ideaStore && elaborationStore) app.route("", ideaRoutes(ideaStore, elaborationStore, proposalStore, eventBus));
+  if (proposalStore) app.route("", proposalRoutes(proposalStore, eventBus));
   if (workflowStore) app.route("", workflowRoutes(workflowStore, workflowEngine));
   if (taskGroupStore) app.route("", taskGroupRoutes(taskGroupStore, taskExecutor));
   // Chat routes with optional agent bridge — pass agent registry for unified /api/agents visibility

@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useState } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIdeas } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
@@ -181,6 +182,15 @@ export default function IdeasPage({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {idea.status === "proposal_created" && (
+                        <Link
+                          href={`/projects/${id}/proposals`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[10px] text-teal-400 hover:text-teal-300 transition-colors"
+                        >
+                          View Proposal
+                        </Link>
+                      )}
                       <span className="font-mono text-[10px] text-cream-500/40 tabular-nums">
                         {relativeTime(idea.createdAt)}
                       </span>

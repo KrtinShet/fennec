@@ -7,6 +7,7 @@ import { Card, Button, Pill } from "@/components/ui";
 interface IntentFormProps {
   onSubmit: (intent: string, strategy: DecompositionStrategy) => void;
   loading?: boolean;
+  defaultIntent?: string;
 }
 
 const strategies: { value: DecompositionStrategy; label: string; desc: string }[] = [
@@ -15,8 +16,8 @@ const strategies: { value: DecompositionStrategy; label: string; desc: string }[
   { value: "sequential", label: "Sequential", desc: "Dependency chain" },
 ];
 
-export function IntentForm({ onSubmit, loading = false }: IntentFormProps) {
-  const [intent, setIntent] = useState("");
+export function IntentForm({ onSubmit, loading = false, defaultIntent = "" }: IntentFormProps) {
+  const [intent, setIntent] = useState(defaultIntent);
   const [strategy, setStrategy] = useState<DecompositionStrategy>("auto");
 
   return (

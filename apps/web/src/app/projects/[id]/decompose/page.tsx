@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { DecompositionPlan, DecompositionStrategy } from "@/lib/types";
@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { IntentForm } from "@/components/views/decompose/intent-form";
 import { ExplorationView } from "@/components/views/decompose/exploration-view";
 import { PlanReview } from "@/components/views/decompose/plan-review";
+import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
 
 type Phase = "input" | "exploring" | "review";
 
@@ -20,8 +21,12 @@ export default function DecomposePage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const toast = useToast();
+
+  const prefillIntent = searchParams.get("intent") ?? "";
+  const proposalId = searchParams.get("proposalId") ?? undefined;
 
   const [phase, setPhase] = useState<Phase>("input");
   const [planId, setPlanId] = useState<string | null>(null);
@@ -81,8 +86,16 @@ export default function DecomposePage({
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-6 py-6">
+        <div className="mb-4">
+          <WorkflowBreadcrumb
+            currentStage="decompose"
+            projectId={id}
+            proposalId={proposalId}
+          />
+        </div>
+
         {phase === "input" && (
-          <IntentForm onSubmit={handleSubmit} loading={submitting} />
+          <IntentForm onSubmit={handleSubmit} loading={submitting} defaultIntent={prefillIntent} />
         )}
 
         {phase === "exploring" && (

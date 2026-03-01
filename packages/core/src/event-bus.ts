@@ -39,6 +39,13 @@ export interface EventMap {
   "knowledge.indexed": { entry: KnowledgeEntry };
   "notification.send": { notification: Notification };
   "notification.created": { id: number; type: string; title: string };
+  "idea.created": { ideaId: string; projectId: string; title: string };
+  "idea.status_changed": { ideaId: string; oldStatus: string; newStatus: string; title?: string };
+  "proposal.created": { proposalId: string; projectId: string; title: string; ideaId?: string };
+  "proposal.submitted": { proposalId: string; title: string };
+  "proposal.approved": { proposalId: string; title: string };
+  "proposal.rejected": { proposalId: string; title: string; reason: string };
+  "decomposition.completed": { projectId: string; planId: string; taskCount: number };
 }
 
 export type EventName = keyof EventMap;

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { EventBus } from "@fennec/core";
 
 export interface ProposalStore {
   list(filter?: { projectId?: string; status?: string }): Promise<unknown[]>;
@@ -10,7 +11,7 @@ export interface ProposalStore {
   reject(id: string, reviewNote: string): Promise<unknown | null>;
 }
 
-export function proposalRoutes(store: ProposalStore): Hono {
+export function proposalRoutes(store: ProposalStore, eventBus?: EventBus): Hono {
   const app = new Hono();
 
   app.get("/api/proposals", async (c) => {
@@ -42,6 +43,14 @@ export function proposalRoutes(store: ProposalStore): Hono {
       return c.json({ error: "title is required" }, 400);
     }
     const proposal = await store.create(body);
+    if (eventBus) {
+      void eventBus.emit("proposal.created", {
+        proposalId: (proposal as { id: string }).id,
+        projectId: body.projectId,
+        title: body.title,
+        ideaId: body.ideaId,
+      });
+    }
     return c.json(proposal, 201);
   });
 
@@ -59,6 +68,12 @@ export function proposalRoutes(store: ProposalStore): Hono {
     if (!proposal) {
       return c.json({ error: "Proposal not found" }, 404);
     }
+    if (eventBus) {
+      void eventBus.emit("proposal.submitted", {
+        proposalId: (proposal as { id: string }).id,
+        title: (proposal as { title: string }).title,
+      });
+    }
     return c.json(proposal);
   });
 
@@ -67,6 +82,12 @@ export function proposalRoutes(store: ProposalStore): Hono {
     const proposal = await store.approve(c.req.param("id"), body.reviewNote);
     if (!proposal) {
       return c.json({ error: "Proposal not found" }, 404);
+    }
+    if (eventBus) {
+      void eventBus.emit("proposal.approved", {
+        proposalId: (proposal as { id: string }).id,
+        title: (proposal as { title: string }).title,
+      });
     }
     return c.json(proposal);
   });
@@ -79,6 +100,13 @@ export function proposalRoutes(store: ProposalStore): Hono {
     const proposal = await store.reject(c.req.param("id"), body.reviewNote);
     if (!proposal) {
       return c.json({ error: "Proposal not found" }, 404);
+    }
+    if (eventBus) {
+      void eventBus.emit("proposal.rejected", {
+        proposalId: (proposal as { id: string }).id,
+        title: (proposal as { title: string }).title,
+        reason: body.reviewNote,
+      });
     }
     return c.json(proposal);
   });

@@ -13,6 +13,7 @@ export interface Task {
   workflowType: "full" | "light";
   acceptanceCriteria: string | null;
   assignedTo: string | null;
+  groupId: string | null;
   agentPlugin: string | null;
   runtimePlugin: string | null;
   workspacePlugin: string | null;
