@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Use class-based dark mode (next-themes sets .dark on <html>) */
+@variant dark (&:where(.dark, .dark *));
+
 /* Semantic theme tokens — light mode defaults */
 :root {
   --bg-page: #f8f6f4;
@@ -93,8 +96,8 @@ html {
 }
 
 body {
-  background-color: #1e1d1e;
-  color: #f6f6f4;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
 }
 
 /* Scrollbar styling */
@@ -108,12 +111,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3d3c3d;
+  background: var(--border-default);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4a494a;
+  background: var(--text-muted);
 }
 
 /* Animations */
@@ -174,16 +177,24 @@ body {
 
 /* Glass morphism */
 .glass {
-  background: rgba(40, 39, 40, 0.7);
+  background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.dark .glass {
+  background: rgba(40, 39, 40, 0.7);
   border: 1px solid rgba(246, 246, 244, 0.06);
 }
 
 .glass-subtle {
-  background: rgba(40, 39, 40, 0.4);
+  background: rgba(255, 255, 255, 0.4);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+.dark .glass-subtle {
+  background: rgba(40, 39, 40, 0.4);
   border: 1px solid rgba(246, 246, 244, 0.04);
 }
 
