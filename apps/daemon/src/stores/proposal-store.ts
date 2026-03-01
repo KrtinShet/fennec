@@ -5,13 +5,16 @@ import type { ProposalStore } from "../routes/proposals.js";
 export class DrizzleProposalStore implements ProposalStore {
   constructor(private db: Database) {}
 
-  async list(filter?: { projectId?: string; status?: string }) {
+  async list(filter?: { projectId?: string; status?: string; ideaId?: string }) {
     const conditions = [];
     if (filter?.projectId) {
       conditions.push(eq(proposals.projectId, filter.projectId));
     }
     if (filter?.status) {
       conditions.push(eq(proposals.status, filter.status as typeof proposals.status.enumValues[number]));
+    }
+    if (filter?.ideaId) {
+      conditions.push(eq(proposals.ideaId, filter.ideaId));
     }
 
     if (conditions.length === 0) {

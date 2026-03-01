@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { EventBus } from "@fennec/core";
 
 export interface ProposalStore {
-  list(filter?: { projectId?: string; status?: string }): Promise<unknown[]>;
+  list(filter?: { projectId?: string; status?: string; ideaId?: string }): Promise<unknown[]>;
   get(id: string): Promise<unknown | null>;
   create(data: { projectId: string; title: string; ideaId?: string; description?: string }): Promise<unknown>;
   update(id: string, data: Record<string, unknown>): Promise<unknown | null>;
@@ -17,7 +17,8 @@ export function proposalRoutes(store: ProposalStore, eventBus?: EventBus): Hono 
   app.get("/api/proposals", async (c) => {
     const projectId = c.req.query("projectId");
     const status = c.req.query("status");
-    const proposals = await store.list({ projectId, status });
+    const ideaId = c.req.query("ideaId");
+    const proposals = await store.list({ projectId, status, ideaId });
     return c.json(proposals);
   });
 
