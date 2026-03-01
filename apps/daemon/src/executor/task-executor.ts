@@ -286,6 +286,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     resolvedAgent: AgentPlugin = agentPlugin,
     resolvedRuntime: RuntimePlugin | undefined = runtimePlugin,
   ): Promise<void> {
+    log.debug({ sessionId: handle.sessionId, pid: handle.pid, via: resolvedRuntime ? "runtime" : "agent" }, "Killing agent");
     if (resolvedRuntime) {
       // Reconstruct a RuntimeHandle from the AgentHandle's data
       const rh: RuntimeHandle = {
@@ -297,6 +298,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     } else {
       await resolvedAgent.kill(handle);
     }
+    log.debug({ sessionId: handle.sessionId }, "Agent killed");
   }
 
   async function waitForAgent(
@@ -305,15 +307,23 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     signal: AbortSignal,
     resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<void> {
+    let pollCount = 0;
+    const waitStartTime = Date.now();
+    log.debug({ taskId, pid: handle.pid, pollIntervalMs }, "Waiting for agent to complete");
+
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
+        log.info({ taskId }, "Execution already cancelled before agent wait");
         reject(new Error("Execution cancelled"));
         return;
       }
 
       const timer = setInterval(async () => {
+        pollCount++;
+
         if (signal.aborted) {
           clearInterval(timer);
+          log.info({ taskId, pollCount }, "Execution cancelled during agent wait");
           reject(new Error("Execution cancelled"));
           return;
         }
@@ -322,9 +332,11 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           const activity = await resolvedAgent.getActivity(handle);
           if (activity === "exited") {
             clearInterval(timer);
+            log.debug({ taskId, pid: handle.pid, pollCount, waitDuration: Date.now() - waitStartTime }, "Agent poll: exited");
             resolve();
           } else if (activity === "stuck") {
             clearInterval(timer);
+            log.warn({ taskId, pid: handle.pid, pollCount, waitDuration: Date.now() - waitStartTime }, "Agent poll: stuck — no output for extended period");
             void eventBus.emit("agent.stuck", {
               handle,
               taskId,
@@ -332,14 +344,16 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             });
             reject(new AgentStuckError(taskId));
           }
-        } catch {
+        } catch (err) {
           clearInterval(timer);
+          log.error({ err, taskId, pid: handle.pid, pollCount }, "Failed to poll agent activity");
           reject(new Error("Failed to poll agent activity"));
         }
       }, pollIntervalMs);
 
       signal.addEventListener("abort", () => {
         clearInterval(timer);
+        log.info({ taskId, pollCount }, "Abort signal received during agent wait");
         reject(new Error("Execution cancelled"));
       }, { once: true });
     });
@@ -356,8 +370,12 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     ]);
 
     if (!statusOut.trim()) {
+      log.info({ taskId: task.id }, "No changes to commit");
       return { hasChanges: false, commitSha: null };
     }
+
+    const changedFiles = statusOut.trim().split("\n").length;
+    log.debug({ taskId: task.id, changedFiles }, "Staging and committing changes");
 
     // Stage all changes
     await gitInWorktree(worktreePath, ["add", "-A"]);
@@ -372,6 +390,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       "HEAD",
     ]);
 
+    log.info({ taskId: task.id, commitSha: sha.trim(), changedFiles }, "Changes committed");
     return { hasChanges: true, commitSha: sha.trim() };
   }
 
@@ -381,6 +400,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     task: TaskInput,
   ): Promise<string | undefined> {
     if (!scmPlugin) {
+      log.info({ taskId: task.id }, "PR creation skipped — no SCM plugin loaded");
       void eventBus.emit("task.executing", {
         taskId: task.id,
         stage: "pr_skipped: no SCM plugin loaded",
@@ -389,6 +409,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     }
 
     const repoRef = buildRepoRef(project, workspace.path);
+    log.debug({ taskId: task.id, branch: workspace.branch, owner: repoRef.owner, repo: repoRef.repo }, "Pushing branch to remote");
 
     // Push branch to remote
     try {
@@ -398,8 +419,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         "origin",
         workspace.branch,
       ]);
+      log.info({ taskId: task.id, branch: workspace.branch }, "Branch pushed to remote");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      log.error({ taskId: task.id, branch: workspace.branch, error: msg.slice(0, 500) }, "Failed to push branch");
       void eventBus.emit("task.executing", {
         taskId: task.id,
         stage: `push_failed: ${msg.slice(0, 200)}`,
@@ -409,6 +432,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
     // Detect default branch for PR base
     const baseBranch = await detectDefaultBranch(workspace.path);
+    log.debug({ taskId: task.id, baseBranch, headBranch: workspace.branch }, "Creating pull request");
 
     // Create PR
     try {
@@ -419,10 +443,12 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         base: baseBranch,
       });
 
+      log.info({ taskId: task.id, prUrl: prHandle.url, head: workspace.branch, base: baseBranch }, "Pull request created");
       void eventBus.emit("pr.created", { pr: prHandle, taskId: task.id });
       return prHandle.url;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      log.error({ taskId: task.id, error: msg.slice(0, 500), head: workspace.branch, base: baseBranch }, "Failed to create pull request");
       void eventBus.emit("task.executing", {
         taskId: task.id,
         stage: `pr_creation_failed: ${msg.slice(0, 200)}`,
@@ -435,7 +461,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     sessionId: string,
     parsed: ParsedOutput,
   ): Promise<void> {
-    if (!costStore || !parsed.cost) return;
+    if (!costStore || !parsed.cost) {
+      log.debug({ sessionId, hasCostStore: !!costStore, hasCost: !!parsed.cost }, "Cost event skipped");
+      return;
+    }
 
     await costStore.createCostEvent({
       sessionId,
@@ -444,6 +473,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       cost: String(parsed.cost.costUsd),
       model: parsed.cost.model,
     });
+    log.debug({ sessionId, inputTokens: parsed.cost.inputTokens, outputTokens: parsed.cost.outputTokens, costUsd: parsed.cost.costUsd, model: parsed.cost.model }, "Cost event recorded");
   }
 
   // Duck-typed extended plugin interface (avoids modifying core types.ts)
@@ -516,6 +546,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     const launchCmd = ext.getLaunchCommand(session);
     const env = ext.getEnvironment();
 
+    log.debug({ sessionId: session.sessionId, command: launchCmd.command, args: launchCmd.args, hasInitialStdin: !!launchCmd.initialStdin }, "Launching agent via runtime plugin");
+
     const runtimeHandle = await runtimePluginRef.create({
       sessionId: session.sessionId,
       workspacePath: session.workspacePath,
@@ -534,6 +566,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
     const pid = runtimeHandle.data["pid"] as number | undefined;
     const handle: AgentHandle = { sessionId: session.sessionId, pid };
+    log.debug({ sessionId: session.sessionId, pid }, "Runtime agent launched");
 
     return { handle, runtimeHandle };
   }
@@ -579,6 +612,9 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     let handle: AgentHandle;
     let runtimeHandle: RuntimeHandle | undefined;
 
+    const spawnMethod = resolvedRuntime && ext.attachToRuntime ? "runtime" : "legacy";
+    log.info({ taskId, sessionId, attempt: execStatus.attempt, spawnMethod, worktreePath, promptLength: contextPrompt.length, rulesCount: rules?.length ?? 0 }, "Spawning agent");
+
     // Use runtime plugin if available (new orchestration path)
     if (resolvedRuntime && ext.attachToRuntime) {
       const result = await spawnViaRuntime(session, resolvedRuntime, ext);
@@ -588,6 +624,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       // Legacy path: agent plugin spawns directly
       handle = await spawnLegacy(session, ext, resolvedAgent);
     }
+
+    log.info({ taskId, sessionId, pid: handle.pid, agentPlugin: execStatus.resolvedAgentName }, "Agent spawned — monitoring");
 
     // Enrich handle with taskId/startedAt so it appears in agent listings filtered by project.
     const enriched = handle as AgentHandle & { taskId?: string; startedAt?: number };
@@ -612,9 +650,12 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     void eventBus.emit("agent.spawned", { session, handle });
 
     setStage(taskId, "running");
+    const agentStartTime = Date.now();
 
     try {
       await waitForAgent(handle, taskId, signal, resolvedAgent);
+      const agentDuration = Date.now() - agentStartTime;
+      log.info({ taskId, sessionId, pid: handle.pid, agentDuration }, "Agent exited normally");
       // Agent exited normally — mark session completed
       if (agentSessionStore) {
         void agentSessionStore.updateSession(sessionId, {
@@ -631,7 +672,9 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       }
     }
 
+    log.debug({ taskId, sessionId }, "Collecting agent output");
     const rawOutput = await collectAgentOutput(handle, resolvedAgent);
+    log.debug({ taskId, outputLength: rawOutput.length }, "Agent output collected — parsing");
     return parseAgentOutput(rawOutput);
   }
 
@@ -675,32 +718,46 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     const testCmd = (config["testCommand"] as string | undefined)
       ?? inferTestCommand(scanResult);
 
+    log.info({ projectId: project.id, buildCmd: buildCmd ?? "none", testCmd: testCmd ?? "none", worktreePath }, "Running verification");
+
     const errors: string[] = [];
 
     if (buildCmd) {
+      log.debug({ projectId: project.id, buildCmd }, "Running build command");
       try {
         await execFileAsync("sh", ["-c", buildCmd], {
           cwd: worktreePath,
           timeout: 120_000,
           env: { ...process.env, CI: "true" },
         });
+        log.info({ projectId: project.id }, "Build passed");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        log.warn({ projectId: project.id, error: msg.slice(0, 500) }, "Build failed");
         errors.push(`Build failed: ${msg}`);
       }
     }
 
     if (testCmd) {
+      log.debug({ projectId: project.id, testCmd }, "Running test command");
       try {
         await execFileAsync("sh", ["-c", testCmd], {
           cwd: worktreePath,
           timeout: 180_000,
           env: { ...process.env, CI: "true" },
         });
+        log.info({ projectId: project.id }, "Tests passed");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        log.warn({ projectId: project.id, error: msg.slice(0, 500) }, "Tests failed");
         errors.push(`Tests failed: ${msg}`);
       }
+    }
+
+    if (errors.length === 0) {
+      log.info({ projectId: project.id }, "Verification passed");
+    } else {
+      log.warn({ projectId: project.id, errorCount: errors.length }, "Verification completed with failures");
     }
 
     return errors.length > 0 ? errors.join("\n") : null;
@@ -720,7 +777,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         throw new Error(`Task ${taskId} is already being executed.`);
       }
 
-      log.info({ taskId }, "Starting task execution");
+      log.info({ taskId, activeExecutions: executions.size, maxConcurrency }, "Starting task execution");
 
       const startedAt = Date.now();
       const abortController = new AbortController();
@@ -742,15 +799,19 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // 1. Get task from DB, validate
         const rawTask = await taskStore.getTask(taskId);
         if (!rawTask) {
+          log.error({ taskId }, "Task not found in database");
           throw new Error(`Task ${taskId} not found`);
         }
         const task = rawTask as TaskInput;
+        log.debug({ taskId, title: task.title, projectId: task.projectId }, "Task loaded from DB");
 
         // 2. Get project
         const project = await projectStore.getProject(task.projectId);
         if (!project) {
+          log.error({ taskId, projectId: task.projectId }, "Project not found");
           throw new Error(`Project ${task.projectId} not found for task ${taskId}`);
         }
+        log.debug({ taskId, projectName: project.name, repoPath: project.repoPath }, "Project loaded");
 
         // 2b. Resolve plugins for this execution (per-task overrides > project defaults > daemon defaults)
         const taskRecord = task as unknown as Record<string, unknown>;
@@ -765,14 +826,17 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           status.resolvedAgent = resolved.agent;
           status.resolvedAgentName = resolved.agentName;
           resolvedWs = resolved.workspace;
+          log.info({ taskId, agentPlugin: resolved.agentName, workspacePlugin: resolved.workspaceName, hasRuntime: !!resolved.runtime, overrides: taskPluginSelection }, "Plugins resolved");
         } else {
           status.resolvedAgent = agentPlugin;
           status.resolvedAgentName = "claude-code";
+          log.debug({ taskId, agentPlugin: "claude-code" }, "Using default plugins — no plugin loader");
         }
 
         // 3. Create worktree
         setStage(taskId, "creating_workspace");
         const baseBranch = await detectDefaultBranch(project.repoPath);
+        log.debug({ taskId, repoPath: project.repoPath, baseBranch }, "Creating workspace");
         workspace = await resolvedWs.create({
           repoPath: project.repoPath,
           taskId,
@@ -780,12 +844,14 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         });
         status.workspace = workspace;
         const worktreePath = resolvedWs.getPath(workspace);
-        log.debug({ taskId, branch: workspace.branch, path: worktreePath }, "Workspace created");
+        log.info({ taskId, branch: workspace.branch, worktreePath, baseBranch }, "Workspace created");
 
         // 4. Build context
         setStage(taskId, "building_context");
+        log.debug({ taskId }, "Building agent context");
         const contextProject = { ...project, config: project.config ?? {} };
         const agentContext = await contextBuilder.build(task, contextProject);
+        log.debug({ taskId, promptLength: agentContext.taskPrompt.length, rulesCount: agentContext.rules?.length ?? 0 }, "Agent context built");
 
         // Update task status to in_progress with startedAt timestamp
         await taskStore.updateTask(taskId, { status: "in_progress", startedAt: new Date() });
@@ -1029,18 +1095,23 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
       const group = await taskGroupStore.get(groupId);
       if (!group) {
+        log.error({ groupId }, "Task group not found");
         throw new Error(`Task group ${groupId} not found`);
       }
 
       const groupTasks = await taskGroupStore.getGroupTasks(groupId);
       if (groupTasks.length === 0) {
+        log.error({ groupId }, "Task group has no tasks");
         throw new Error(`Task group ${groupId} has no tasks`);
       }
 
       const project = await projectStore.getProject(group.projectId);
       if (!project) {
+        log.error({ groupId, projectId: group.projectId }, "Project not found for group");
         throw new Error(`Project ${group.projectId} not found for group ${groupId}`);
       }
+
+      log.info({ groupId, groupTitle: group.title, projectId: project.id, projectName: project.name, taskCount: groupTasks.length, tasks: groupTasks.map((t) => ({ id: t.id, title: t.title })) }, "Group loaded — preparing execution");
 
       // Update group status
       await taskGroupStore.update(groupId, { status: "executing" });
@@ -1056,16 +1127,19 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         groupWs = resolved.workspace;
         groupAgent = resolved.agent;
         groupAgentName = resolved.agentName;
+        log.debug({ groupId, agentPlugin: groupAgentName }, "Plugins resolved for group");
       }
 
       // Create ONE workspace for the entire group
       const baseBranch = await detectDefaultBranch(project.repoPath);
+      log.debug({ groupId, baseBranch, repoPath: project.repoPath }, "Creating shared workspace for group");
       const workspace = await groupWs.create({
         repoPath: project.repoPath,
         taskId: `group-${groupId}`,
         baseBranch,
       });
       const worktreePath = groupWs.getPath(workspace);
+      log.info({ groupId, branch: workspace.branch, worktreePath }, "Shared workspace created for group");
 
       // Store branch name on group record
       await taskGroupStore.update(groupId, { branchName: workspace.branch });
@@ -1092,6 +1166,9 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           executions.set(task.id, taskStatus);
 
           try {
+            const taskIndex = groupTasks.indexOf(task) + 1;
+            log.info({ groupId, taskId: task.id, taskTitle: task.title, taskIndex, totalTasks: groupTasks.length }, "Starting group task");
+
             // Build context for this specific task
             setStage(task.id, "building_context");
             const contextProject = { ...project, config: project.config ?? {} };
@@ -1164,6 +1241,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
             await taskStore.updateTask(task.id, { status: "done", completedAt: new Date() });
             setStage(task.id, "completed");
+            log.info({ groupId, taskId: task.id, duration, filesChanged: parsed.filesChanged.length, cost: result.cost }, "Group task completed");
 
             if (taskStatus.handle) agentRegistry?.unregister(taskStatus.handle.sessionId);
             void eventBus.emit("task.completed", result);
@@ -1174,6 +1252,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             // Individual task failed — stop group execution
             const duration = Date.now() - taskStartedAt;
             const error = err instanceof Error ? err.message : String(err);
+            log.error({ groupId, taskId: task.id, error, duration }, "Group task failed — stopping group execution");
             const result: ExecutionResult = {
               taskId: task.id,
               status: "failed",
@@ -1203,6 +1282,9 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // After all tasks: push + create PR if any tasks succeeded with changes
         const anySucceeded = results.some((r) => r.status === "completed");
         const allSucceeded = results.every((r) => r.status === "completed");
+        const succeededCount = results.filter((r) => r.status === "completed").length;
+        const failedCount = results.filter((r) => r.status === "failed").length;
+        log.info({ groupId, succeededCount, failedCount, allSucceeded }, "All group tasks processed — creating PR");
         let prUrl: string | undefined;
 
         if (anySucceeded) {
@@ -1280,12 +1362,14 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
       // Kill agent if running
       if (status.handle) {
+        log.debug({ taskId, pid: status.handle.pid }, "Killing agent for cancelled task");
         agentRegistry?.unregister(status.handle.sessionId);
         await killAgent(status.handle, status.resolvedAgent, runtimePlugin);
       }
 
       // Cleanup workspace — use default workspace plugin for cancel since resolved is not stored
       if (status.workspace) {
+        log.debug({ taskId, branch: status.workspace.branch }, "Cleaning up workspace for cancelled task");
         await workspacePlugin.cleanup(status.workspace);
       }
 
@@ -1298,12 +1382,15 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // Best-effort
       }
 
+      const duration = Date.now() - status.startedAt;
+      log.info({ taskId, duration, stage: status.stage }, "Task execution cancelled");
+
       const cancelResult = {
         taskId,
         status: "failed" as const,
         filesChanged: [],
         cost: { inputTokens: 0, outputTokens: 0, totalUsd: 0 },
-        duration: Date.now() - status.startedAt,
+        duration,
         error: "Cancelled by user",
       };
       void eventBus.emit("task.failed", cancelResult);

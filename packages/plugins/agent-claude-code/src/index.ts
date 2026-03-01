@@ -11,6 +11,7 @@ import type {
   PluginManifest,
   PluginModule,
 } from "@fennec/core";
+import { type PluginLogger, noopLogger } from "@fennec/shared";
 import { parseChunk, type ParsedMessage } from "./parser.js";
 
 export {
@@ -21,6 +22,9 @@ export {
   type CostInfo,
   type SessionInfo,
 } from "./parser.js";
+
+// Re-export logger type for consumers
+export type { PluginLogger } from "@fennec/shared";
 
 // --- Configuration ---
 
@@ -33,6 +37,8 @@ export interface ClaudeCodeConfig {
   killGracePeriod?: number;
   /** Extra CLI args passed to every spawn. */
   extraArgs?: string[];
+  /** Optional structured logger. Defaults to noop (silent). */
+  log?: PluginLogger;
 }
 
 const DEFAULT_STUCK_TIMEOUT = 5 * 60 * 1000; // 5 minutes
@@ -112,6 +118,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
   const stuckTimeout = config.stuckTimeout ?? DEFAULT_STUCK_TIMEOUT;
   const killGracePeriod = config.killGracePeriod ?? DEFAULT_KILL_GRACE;
   const extraArgs = config.extraArgs ?? [];
+  const log = config.log ?? noopLogger;
 
   const processes = new Map<string, ProcessState>();
   const runtimeAttachments = new Map<string, RuntimeAttachment>();
@@ -124,9 +131,12 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
     return state;
   }
 
-  function processBuffer(state: Pick<ProcessState, "buffer" | "messages" | "emitter">): void {
+  function processBuffer(state: Pick<ProcessState, "buffer" | "messages" | "emitter">, sessionId: string): void {
     const { messages, remainder } = parseChunk(state.buffer);
     state.buffer = remainder;
+    if (messages.length > 0) {
+      log.debug({ sessionId, lineCount: messages.length }, "processed NDJSON buffer batch");
+    }
     for (const msg of messages) {
       state.messages.push(msg);
       state.emitter.emit("message", msg);
@@ -144,6 +154,11 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
       "--dangerously-skip-permissions",
       ...extraArgs,
     ];
+
+    log.info(
+      { sessionId: session.sessionId, command: cliBin, args, cwd: session.workspacePath, interactive: !closeStdinAfterPrompt },
+      "spawning claude agent process",
+    );
 
     const proc = cpSpawn(cliBin, args, {
       cwd: session.workspacePath,
@@ -164,16 +179,23 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
 
     processes.set(session.sessionId, state);
 
+    log.info(
+      { sessionId: session.sessionId, pid: proc.pid },
+      "agent process spawned",
+    );
+
     // Send initial prompt via stdin (required for --input-format stream-json)
     const initMsg = JSON.stringify({
       type: "user",
       message: { role: "user", content: session.context },
     });
     proc.stdin?.write(initMsg + "\n");
+    log.debug({ sessionId: session.sessionId }, "initial prompt sent via stdin");
 
     if (closeStdinAfterPrompt) {
       // Single-turn: close stdin so the process exits after responding.
       proc.stdin?.end();
+      log.debug({ sessionId: session.sessionId }, "stdin closed (single-turn mode)");
     }
     // Interactive: stdin stays open for send() calls. Call closeStdin() when done.
 
@@ -181,7 +203,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
     proc.stdout?.on("data", (chunk: Buffer) => {
       state.lastOutputAt = Date.now();
       state.buffer += chunk.toString();
-      processBuffer(state);
+      processBuffer(state, session.sessionId);
     });
 
     // Stream stderr — treat as system messages
@@ -198,16 +220,18 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
     proc.on("exit", (code) => {
       state.exited = true;
       state.exitCode = code;
+      log.info({ sessionId: session.sessionId, pid: proc.pid, exitCode: code }, "agent process exited");
       // Flush remaining buffer
       if (state.buffer.trim()) {
         state.buffer += "\n";
-        processBuffer(state);
+        processBuffer(state, session.sessionId);
       }
     });
 
     proc.on("error", (err) => {
       state.exited = true;
       state.exitCode = -1;
+      log.error({ sessionId: session.sessionId, error: err.message }, "agent process error");
       const msg: ParsedMessage = {
         type: "system",
         content: `Process error: ${err.message}`,
@@ -253,9 +277,15 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
 
     getMessages(sessionId: string): ParsedMessage[] {
       const procState = processes.get(sessionId);
-      if (procState) return [...procState.messages];
+      if (procState) {
+        log.debug({ sessionId, messageCount: procState.messages.length }, "returning messages (process)");
+        return [...procState.messages];
+      }
       const rtState = runtimeAttachments.get(sessionId);
-      if (rtState) return [...rtState.messages];
+      if (rtState) {
+        log.debug({ sessionId, messageCount: rtState.messages.length }, "returning messages (runtime)");
+        return [...rtState.messages];
+      }
       return [];
     },
 
@@ -263,13 +293,25 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
       const procState = processes.get(sessionId);
       const rtState = runtimeAttachments.get(sessionId);
       const emitter = procState?.emitter ?? rtState?.emitter;
-      if (!emitter) return () => {};
+      if (!emitter) {
+        log.debug({ sessionId }, "onEvent called for unknown session, returning noop");
+        return () => {};
+      }
+      log.debug({ sessionId }, "event subscriber added");
       const listener = (msg: ParsedMessage) => callback(msg);
       emitter.on("message", listener);
-      return () => { emitter.off("message", listener); };
+      return () => {
+        emitter.off("message", listener);
+        log.debug({ sessionId }, "event subscriber removed");
+      };
     },
 
     attachToRuntime(sessionId: string, runtimePlugin: RuntimePlugin, runtimeHandle: RuntimeHandle): void {
+      log.info(
+        { sessionId, runtimeName: runtimeHandle.runtimeName, runtimeId: runtimeHandle.id },
+        "attaching to runtime-managed process",
+      );
+
       const attachment: RuntimeAttachment = {
         sessionId,
         runtimePlugin,
@@ -290,7 +332,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
           attachment.lastOutputAt = Date.now();
           if (stream === "stdout") {
             attachment.buffer += data;
-            processBuffer(attachment);
+            processBuffer(attachment, sessionId);
           } else {
             // stderr — treat as system messages
             const text = data.trim();
@@ -301,6 +343,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
             }
           }
         });
+        log.debug({ sessionId }, "subscribed to runtime output events");
       }
 
       // Subscribe to process exit
@@ -308,12 +351,14 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
         attachment.unsubExit = runtimePlugin.onExit(runtimeHandle, (code: number | null) => {
           attachment.exited = true;
           attachment.exitCode = code;
+          log.info({ sessionId, exitCode: code }, "runtime-attached process exited");
           // Flush remaining buffer
           if (attachment.buffer.trim()) {
             attachment.buffer += "\n";
-            processBuffer(attachment);
+            processBuffer(attachment, sessionId);
           }
         });
+        log.debug({ sessionId }, "subscribed to runtime exit events");
       }
     },
 
@@ -329,6 +374,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
       const state = processes.get(handle.sessionId);
       if (state && !state.exited && state.proc.stdin?.writable) {
         state.proc.stdin.end();
+        log.debug({ sessionId: handle.sessionId }, "stdin explicitly closed");
       }
     },
 
@@ -337,12 +383,14 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
       const rtState = runtimeAttachments.get(handle.sessionId);
       if (rtState) {
         if (rtState.exited) {
+          log.warn({ sessionId: handle.sessionId }, "attempted send to exited runtime session");
           throw new Error(`Process for session ${handle.sessionId} has already exited`);
         }
         const msg = JSON.stringify({
           type: "user",
           message: { role: "user", content: message },
         });
+        log.debug({ sessionId: handle.sessionId, messageLength: message.length }, "sending message via runtime");
         await rtState.runtimePlugin.sendMessage(rtState.runtimeHandle, msg + "\n");
         return;
       }
@@ -350,9 +398,11 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
       // Fall back to direct process
       const state = getState(handle);
       if (state.exited) {
+        log.warn({ sessionId: handle.sessionId }, "attempted send to exited process");
         throw new Error(`Process for session ${handle.sessionId} has already exited`);
       }
       if (!state.proc.stdin?.writable) {
+        log.warn({ sessionId: handle.sessionId }, "stdin not writable");
         throw new Error(`stdin not writable for session ${handle.sessionId}`);
       }
       // Format as stream-json user message
@@ -360,6 +410,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
         type: "user",
         message: { role: "user", content: message },
       });
+      log.debug({ sessionId: handle.sessionId, messageLength: message.length }, "sending message via stdin");
       state.proc.stdin.write(msg + "\n");
     },
 
@@ -367,32 +418,48 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
       // Check runtime attachment first
       const rtState = runtimeAttachments.get(handle.sessionId);
       if (rtState) {
-        if (rtState.exited) return "exited";
+        if (rtState.exited) {
+          log.debug({ sessionId: handle.sessionId, state: "exited" }, "activity check (runtime)");
+          return "exited";
+        }
         const elapsed = Date.now() - rtState.lastOutputAt;
-        if (elapsed > stuckTimeout) return "stuck";
-        if (elapsed < 30_000) return "active";
-        return "idle";
+        if (elapsed > stuckTimeout) {
+          log.warn({ sessionId: handle.sessionId, elapsedMs: elapsed, stuckTimeout }, "agent appears stuck (runtime)");
+          return "stuck";
+        }
+        const activity: ActivityState = elapsed < 30_000 ? "active" : "idle";
+        log.debug({ sessionId: handle.sessionId, state: activity, elapsedMs: elapsed }, "activity check (runtime)");
+        return activity;
       }
 
       // Fall back to direct process
       const state = processes.get(handle.sessionId);
       if (!state) return "exited";
-      if (state.exited) return "exited";
+      if (state.exited) {
+        log.debug({ sessionId: handle.sessionId, state: "exited" }, "activity check (process)");
+        return "exited";
+      }
 
       const elapsed = Date.now() - state.lastOutputAt;
-      if (elapsed > stuckTimeout) return "stuck";
-      if (elapsed < 30_000) return "active";
-      return "idle";
+      if (elapsed > stuckTimeout) {
+        log.warn({ sessionId: handle.sessionId, elapsedMs: elapsed, stuckTimeout }, "agent appears stuck (process)");
+        return "stuck";
+      }
+      const activity: ActivityState = elapsed < 30_000 ? "active" : "idle";
+      log.debug({ sessionId: handle.sessionId, state: activity, elapsedMs: elapsed }, "activity check (process)");
+      return activity;
     },
 
     async kill(handle: AgentHandle): Promise<void> {
       // Check runtime attachment first
       const rtState = runtimeAttachments.get(handle.sessionId);
       if (rtState) {
+        log.info({ sessionId: handle.sessionId }, "killing runtime-attached session");
         rtState.unsubOutput?.();
         rtState.unsubExit?.();
         rtState.emitter.removeAllListeners();
         runtimeAttachments.delete(handle.sessionId);
+        log.debug({ sessionId: handle.sessionId }, "runtime attachment cleaned up");
         return;
       }
 
@@ -403,14 +470,18 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
           state.emitter.removeAllListeners();
           processes.delete(handle.sessionId);
         }
+        log.debug({ sessionId: handle.sessionId }, "kill called on already-exited or unknown session");
         return;
       }
 
+      const pid = state.proc.pid;
+      log.info({ sessionId: handle.sessionId, pid }, "sending SIGTERM to agent process");
       state.proc.kill("SIGTERM");
 
       await new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
           if (!state.exited) {
+            log.warn({ sessionId: handle.sessionId, pid, gracePeriodMs: killGracePeriod }, "SIGTERM timed out, escalating to SIGKILL");
             state.proc.kill("SIGKILL");
           }
           resolve();
@@ -422,6 +493,7 @@ function createPlugin(config: ClaudeCodeConfig = {}): ClaudeCodePlugin {
         } else {
           state.proc.once("exit", () => {
             clearTimeout(timer);
+            log.info({ sessionId: handle.sessionId, pid, exitCode: state.exitCode }, "agent process terminated after SIGTERM");
             resolve();
           });
         }

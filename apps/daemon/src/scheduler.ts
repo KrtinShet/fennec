@@ -76,12 +76,34 @@ export class Scheduler {
 
     try {
       const available = this.pool.availableSlots();
-      if (available <= 0) return;
 
       const pending = await this.store.listPendingTasks();
+
+      this.log.debug(
+        { availableSlots: available, pendingTasks: pending.length },
+        "Scheduler tick fired",
+      );
+
+      if (available <= 0) {
+        this.log.debug("No available slots, skipping tick");
+        return;
+      }
+
       // Skip tasks that belong to a group — they're executed via executeGroup()
       const standalone = pending.filter((t) => !t.groupId);
+      const skippedGroupCount = pending.length - standalone.length;
       const schedulable = await this.filterReady(standalone);
+
+      this.log.debug(
+        {
+          pendingTotal: pending.length,
+          standalone: standalone.length,
+          skippedDueToGroup: skippedGroupCount,
+          schedulable: schedulable.length,
+          blockedByDeps: standalone.length - schedulable.length,
+        },
+        "Tick filtering complete",
+      );
 
       // Sort by priority (high > medium > low), then creation order
       const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
@@ -99,9 +121,29 @@ export class Scheduler {
       for (const task of sorted) {
         if (toSchedule.length >= available) break;
         const count = perProject.get(task.projectId) ?? 0;
-        if (count >= maxPerProject) continue;
+        if (count >= maxPerProject) {
+          this.log.debug(
+            { taskId: task.id, projectId: task.projectId, maxPerProject },
+            "Task skipped due to fair-share cap",
+          );
+          continue;
+        }
         perProject.set(task.projectId, count + 1);
         toSchedule.push(task);
+      }
+
+      if (toSchedule.length > 0) {
+        const fairShareSummary = Object.fromEntries(perProject);
+        this.log.debug(
+          {
+            selectedCount: toSchedule.length,
+            availableSlots: available,
+            maxPerProject,
+            perProject: fairShareSummary,
+            selectedTaskIds: toSchedule.map((t) => t.id),
+          },
+          "Fair-share scheduling decision",
+        );
       }
 
       for (const task of toSchedule) {
@@ -140,6 +182,10 @@ export class Scheduler {
       for (const depId of task.deps) {
         const depStatus = await this.store!.getTaskStatus(depId);
         if (depStatus !== "done" && depStatus !== "verified") {
+          this.log.debug(
+            { taskId: task.id, blockedByDepId: depId, depStatus: depStatus ?? "not_found" },
+            "Task blocked by unresolved dependency",
+          );
           allResolved = false;
           break;
         }

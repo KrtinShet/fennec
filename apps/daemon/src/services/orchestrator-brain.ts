@@ -8,6 +8,8 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import pino from "pino";
+import type { Logger } from "../logger.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -70,6 +72,7 @@ export interface MissionContext {
 export interface OrchestratorBrainDeps {
   model?: string;
   maxRetries?: number;
+  log?: Logger;
 }
 
 // ── Valid actions set ──────────────────────────────────
@@ -89,10 +92,12 @@ export class OrchestratorBrain {
   private model: string;
   private maxRetries: number;
   private taskRetryCount = new Map<string, number>();
+  private log: Logger;
 
   constructor(deps?: OrchestratorBrainDeps) {
     this.model = deps?.model ?? "sonnet";
     this.maxRetries = deps?.maxRetries ?? 2;
+    this.log = deps?.log ?? pino({ name: "orchestrator-brain", level: "info" });
   }
 
   /**
@@ -101,15 +106,47 @@ export class OrchestratorBrain {
    * Falls back to "escalate" if anything goes wrong.
    */
   async decide(context: MissionContext): Promise<OrchestratorDecision> {
+    this.log.info(
+      {
+        missionId: context.missionId,
+        taskCount: context.tasks.length,
+        milestoneCount: context.milestones.length,
+        hasFailedTask: !!context.failedTask,
+        hasIntervention: !!context.intervention,
+      },
+      "Deciding on mission context",
+    );
+
     try {
       const prompt = this.buildPrompt(context);
+      this.log.debug({ promptLength: prompt.length }, "Built LLM prompt");
+
       const raw = await this.callClaude(prompt);
       const decision = this.parseDecision(raw);
+
+      this.log.info(
+        {
+          action: decision.action,
+          reason: decision.reason,
+          modifiedTaskCount: decision.modifiedTasks?.length ?? 0,
+          hasContextInjection: !!decision.contextInjection,
+        },
+        "Decision parsed successfully",
+      );
 
       // If the brain suggests retry but we've exceeded max retries, override
       if (decision.action === "retry" && context.failedTask) {
         const retryCount = this.getRetryCount(context.failedTask.id);
         if (retryCount >= this.maxRetries) {
+          this.log.warn(
+            {
+              failedTaskId: context.failedTask.id,
+              failedTaskTitle: context.failedTask.title,
+              retryCount,
+              maxRetries: this.maxRetries,
+            },
+            "Overriding retry decision — retry limit exceeded, escalating",
+          );
           return {
             action: "escalate",
             reason: `Task "${context.failedTask.title}" has already been retried ${retryCount} time(s) (max: ${this.maxRetries}). Escalating for human review.`,
@@ -122,6 +159,7 @@ export class OrchestratorBrain {
     } catch (err) {
       // LLM failures must not crash the mission — fall back to escalate
       const errorMsg = err instanceof Error ? err.message : "Unknown error";
+      this.log.error({ err, missionId: context.missionId }, "Failed to produce decision — falling back to escalate");
       return {
         action: "escalate",
         reason: `OrchestratorBrain failed to produce a decision: ${errorMsg}`,
@@ -136,12 +174,34 @@ export class OrchestratorBrain {
   async decideOnFailure(context: MissionContext): Promise<OrchestratorDecision> {
     // If no failed task provided, delegate to generic decide
     if (!context.failedTask) {
+      this.log.debug({ missionId: context.missionId }, "decideOnFailure called without failedTask — delegating to generic decide");
       return this.decide(context);
     }
 
-    // Pre-check: if retries exhausted, skip LLM call entirely
     const retryCount = this.getRetryCount(context.failedTask.id);
+    this.log.info(
+      {
+        missionId: context.missionId,
+        failedTaskId: context.failedTask.id,
+        failedTaskTitle: context.failedTask.title,
+        retryCount,
+        maxRetries: this.maxRetries,
+        hasError: !!context.failedTask.error,
+      },
+      "Deciding on task failure",
+    );
+
+    // Pre-check: if retries exhausted, skip LLM call entirely
     if (retryCount >= this.maxRetries) {
+      this.log.warn(
+        {
+          failedTaskId: context.failedTask.id,
+          failedTaskTitle: context.failedTask.title,
+          retryCount,
+          maxRetries: this.maxRetries,
+        },
+        "Retries exhausted — escalating without LLM call",
+      );
       return {
         action: "escalate",
         reason: `Task "${context.failedTask.title}" has failed ${retryCount + 1} time(s) and exhausted all ${this.maxRetries} retry attempt(s). Human intervention required.`,
@@ -175,8 +235,18 @@ export class OrchestratorBrain {
    */
   async decideOnIntervention(context: MissionContext): Promise<OrchestratorDecision> {
     if (!context.intervention) {
+      this.log.debug({ missionId: context.missionId }, "decideOnIntervention called without intervention — delegating to generic decide");
       return this.decide(context);
     }
+
+    this.log.info(
+      {
+        missionId: context.missionId,
+        interventionType: context.intervention.type,
+        interventionDescription: context.intervention.description.slice(0, 200),
+      },
+      "Deciding on user intervention",
+    );
 
     // Add an intervention event to the recent events for LLM awareness
     const enhancedContext: MissionContext = {
@@ -203,7 +273,9 @@ export class OrchestratorBrain {
    */
   recordRetry(taskId: string): void {
     const current = this.taskRetryCount.get(taskId) ?? 0;
-    this.taskRetryCount.set(taskId, current + 1);
+    const next = current + 1;
+    this.taskRetryCount.set(taskId, next);
+    this.log.info({ taskId, retryCount: next, maxRetries: this.maxRetries }, "Recorded retry attempt");
   }
 
   /**
@@ -326,6 +398,8 @@ export class OrchestratorBrain {
   // ── Private: parse LLM response ─────────────────────
 
   private parseDecision(raw: string): OrchestratorDecision {
+    this.log.debug({ rawLength: raw.length }, "Parsing LLM decision response");
+
     // claude --print --output-format json returns a JSON array of content blocks
     let text = raw.trim();
 
@@ -339,6 +413,7 @@ export class OrchestratorBrain {
         );
         if (textBlock && typeof textBlock === "object" && "text" in textBlock) {
           text = (textBlock as { text: string }).text;
+          this.log.debug("Extracted text from JSON array content blocks");
         }
       }
     } catch {
@@ -349,6 +424,7 @@ export class OrchestratorBrain {
     const jsonMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
     if (jsonMatch?.[1]) {
       text = jsonMatch[1];
+      this.log.debug("Extracted JSON from markdown code block");
     }
 
     // Try to extract a JSON object if text has surrounding content
@@ -356,20 +432,33 @@ export class OrchestratorBrain {
       const objMatch = /(\{[\s\S]*\})/.exec(text);
       if (objMatch?.[1]) {
         text = objMatch[1];
+        this.log.debug("Extracted JSON object from surrounding text");
       }
     }
 
-    const decision = JSON.parse(text) as Record<string, unknown>;
+    let decision: Record<string, unknown>;
+    try {
+      decision = JSON.parse(text) as Record<string, unknown>;
+      this.log.debug("JSON parsed successfully");
+    } catch (err) {
+      this.log.error(
+        { err, rawExcerpt: raw.slice(0, 500) },
+        "Failed to parse LLM response as JSON",
+      );
+      throw err;
+    }
 
     // Validate action
     const action = decision["action"];
     if (typeof action !== "string" || !VALID_ACTIONS.has(action as DecisionAction)) {
+      this.log.error({ action, rawExcerpt: raw.slice(0, 500) }, "Invalid action in LLM response");
       throw new Error(`Invalid action: ${String(action)}`);
     }
 
     // Validate reason
     const reason = decision["reason"];
     if (!reason || typeof reason !== "string" || reason.trim().length === 0) {
+      this.log.error({ rawExcerpt: raw.slice(0, 500) }, "Missing or invalid reason in LLM response");
       throw new Error("Missing or invalid reason");
     }
 
@@ -378,6 +467,7 @@ export class OrchestratorBrain {
     const rawTasks = decision["modifiedTasks"];
     if (rawTasks !== undefined && rawTasks !== null) {
       if (!Array.isArray(rawTasks)) {
+        this.log.error({ modifiedTasksType: typeof rawTasks }, "modifiedTasks is not an array");
         throw new Error("modifiedTasks must be an array");
       }
       modifiedTasks = (rawTasks as Array<Record<string, unknown>>).map((t) => {
@@ -402,6 +492,10 @@ export class OrchestratorBrain {
             : undefined,
         };
       });
+      this.log.debug(
+        { modifiedTaskCount: modifiedTasks.length, titles: modifiedTasks.map((t) => t.title) },
+        "Parsed follow-up / modified tasks",
+      );
     }
 
     // Validate optional contextInjection
@@ -430,17 +524,36 @@ export class OrchestratorBrain {
       }
     }
 
-    const { stdout } = await execFileAsync("claude", [
-      "--print",
-      "--model", this.model,
-      "--output-format", "json",
-      "-p", prompt,
-    ], {
-      timeout: 60_000,
-      env,
-      maxBuffer: 1024 * 1024,
-    });
+    const args = ["--print", "--model", this.model, "--output-format", "json", "-p", prompt];
+    const timeout = 60_000;
 
-    return stdout;
+    this.log.info(
+      { model: this.model, promptLength: prompt.length, timeout },
+      "Invoking Claude CLI",
+    );
+
+    const start = Date.now();
+    try {
+      const { stdout } = await execFileAsync("claude", args, {
+        timeout,
+        env,
+        maxBuffer: 1024 * 1024,
+      });
+
+      const duration = Date.now() - start;
+      this.log.info(
+        { responseLength: stdout.length, duration },
+        "Claude CLI responded",
+      );
+
+      return stdout;
+    } catch (err) {
+      const duration = Date.now() - start;
+      this.log.error(
+        { err, duration, model: this.model },
+        "Claude CLI invocation failed",
+      );
+      throw err;
+    }
   }
 }

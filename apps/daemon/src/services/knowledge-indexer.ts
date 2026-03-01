@@ -13,6 +13,7 @@ export class KnowledgeIndexerService {
   start(): void {
     // Index completed tasks
     this.eventBus.on("task.completed", (data) => {
+      this.log.debug({ taskId: data.taskId, filesChanged: data.filesChanged.length, costUsd: data.cost.totalUsd }, "Indexing task completion");
       void this.indexTaskCompletion(data).catch((err: unknown) => {
         this.log.error({ err, taskId: data.taskId }, "Failed to index task completion");
       });
@@ -20,12 +21,13 @@ export class KnowledgeIndexerService {
 
     // Index PR creation
     this.eventBus.on("pr.created", (data) => {
+      this.log.debug({ taskId: data.taskId, prId: data.pr.id, prUrl: data.pr.url }, "Indexing PR creation");
       void this.indexPRCreation(data).catch((err: unknown) => {
         this.log.error({ err, taskId: data.taskId }, "Failed to index PR creation");
       });
     });
 
-    this.log.info("Knowledge indexer started");
+    this.log.info("Knowledge indexer started — listening for task.completed and pr.created events");
   }
 
   async indexTaskCompletion(data: {
@@ -93,6 +95,7 @@ export class KnowledgeIndexerService {
     rationale: string | null;
     context: string | null;
   }): Promise<void> {
+    this.log.debug({ decisionId: decision.id, projectId: decision.projectId, title: decision.title }, "Indexing decision");
     const parts = [decision.title];
     if (decision.rationale) parts.push(`Rationale: ${decision.rationale}`);
     if (decision.context) parts.push(`Context: ${decision.context}`);
@@ -109,6 +112,6 @@ export class KnowledgeIndexerService {
     };
 
     await this.indexer.index(entry);
-    this.log.debug({ entryId: entry.id }, "Indexed decision");
+    this.log.info({ entryId: entry.id, projectId: decision.projectId }, "Decision indexed into knowledge base");
   }
 }

@@ -1,4 +1,5 @@
 import type { EventBus } from "@fennec/core";
+import { type PluginLogger, noopLogger } from "@fennec/shared";
 import type {
   Workflow,
   WorkflowType,
@@ -25,12 +26,14 @@ import {
  */
 export class WorkflowEngine {
   private readonly bus: EventBus;
+  private readonly log: PluginLogger;
   private readonly workflows = new Map<string, Workflow>();
   /** Reverse lookup: taskId → workflowId. */
   private readonly taskIndex = new Map<string, string>();
 
-  constructor(bus: EventBus) {
+  constructor(bus: EventBus, log?: PluginLogger) {
     this.bus = bus;
+    this.log = log ?? noopLogger;
   }
 
   /**
@@ -58,6 +61,7 @@ export class WorkflowEngine {
 
     this.workflows.set(workflow.id, workflow);
     this.taskIndex.set(input.taskId, workflow.id);
+    this.log.info({ workflowId: workflow.id, type, taskId: input.taskId, projectId: input.projectId, stepCount: workflow.steps.length }, "Workflow created");
 
     return workflow;
   }
@@ -77,6 +81,7 @@ export class WorkflowEngine {
       throw new Error(`Workflow ${workflowId} has no steps`);
     }
 
+    this.log.info({ workflowId, firstStep: firstStep.name }, "Starting workflow");
     await this.transitionStep(workflow, firstStep.name, "active");
     return workflow;
   }
@@ -100,12 +105,16 @@ export class WorkflowEngine {
       step.metadata = { ...step.metadata, ...metadata };
     }
 
+    this.log.info({ workflowId, stepName, taskId: workflow.taskId }, "Completing workflow step");
     await this.transitionStep(workflow, stepName, "completed");
 
     // Auto-advance to next step
     const nextStepName = findNextStep(workflow.steps);
     if (nextStepName) {
+      this.log.debug({ workflowId, nextStep: nextStepName }, "Auto-advancing to next step");
       await this.transitionStep(workflow, nextStepName, "active");
+    } else {
+      this.log.debug({ workflowId }, "No next step — workflow may be complete");
     }
 
     return workflow;
@@ -125,6 +134,7 @@ export class WorkflowEngine {
       );
     }
 
+    this.log.info({ workflowId, stepName, taskId: workflow.taskId }, "Skipping workflow step");
     await this.transitionStep(workflow, stepName, "skipped");
     return workflow;
   }
@@ -148,6 +158,7 @@ export class WorkflowEngine {
       step.metadata = { ...step.metadata, ...metadata };
     }
 
+    this.log.warn({ workflowId, stepName, taskId: workflow.taskId }, "Workflow step failed");
     await this.transitionStep(workflow, stepName, "failed");
     return workflow;
   }
@@ -166,6 +177,7 @@ export class WorkflowEngine {
       );
     }
 
+    this.log.info({ workflowId, stepName, taskId: workflow.taskId }, "Retrying failed workflow step");
     await this.transitionStep(workflow, stepName, "active");
     return workflow;
   }
@@ -185,6 +197,7 @@ export class WorkflowEngine {
     workflow.currentStep = null;
     workflow.updatedAt = new Date().toISOString();
 
+    this.log.info({ workflowId, taskId: workflow.taskId, from: oldStatus, to: "cancelled" }, "Workflow cancelled");
     await this.emitStatusChange(workflow, oldStatus, "cancelled");
     return workflow;
   }
@@ -243,10 +256,12 @@ export class WorkflowEngine {
     const fromStatus = step.status;
 
     if (!isValidStepTransition(fromStatus, toStatus)) {
+      this.log.error({ workflowId: workflow.id, stepName, from: fromStatus, to: toStatus }, "Invalid step transition attempted");
       throw new Error(
         `Invalid step transition for "${stepName}": "${fromStatus}" → "${toStatus}"`,
       );
     }
+    this.log.debug({ workflowId: workflow.id, stepName, from: fromStatus, to: toStatus, taskId: workflow.taskId }, "Step transition");
 
     const now = new Date().toISOString();
     step.status = toStatus;
@@ -274,6 +289,7 @@ export class WorkflowEngine {
 
     // Emit workflow-level status change if it changed
     if (oldWorkflowStatus !== newWorkflowStatus) {
+      this.log.info({ workflowId: workflow.id, from: oldWorkflowStatus, to: newWorkflowStatus, taskId: workflow.taskId }, "Workflow status changed");
       await this.emitStatusChange(workflow, oldWorkflowStatus, newWorkflowStatus);
     }
   }

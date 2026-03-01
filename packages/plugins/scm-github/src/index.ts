@@ -12,8 +12,17 @@ import type {
   ReviewComment,
   ScmPlugin,
 } from "@fennec/core";
+import { type PluginLogger, noopLogger } from "@fennec/shared";
 
 const execFileAsync = promisify(execFile);
+
+// Re-export logger type for consumers
+export type { PluginLogger } from "@fennec/shared";
+
+export interface GitHubPluginConfig {
+  /** Optional structured logger. Defaults to noop (silent). */
+  log?: PluginLogger;
+}
 
 export const manifest: PluginManifest = {
   name: "github",
@@ -21,24 +30,28 @@ export const manifest: PluginManifest = {
   version: "0.1.0",
 };
 
-async function git(
+async function gitCmd(
   cwd: string,
   args: string[],
+  log: PluginLogger,
 ): Promise<{ stdout: string; stderr: string }> {
+  log.debug({ cwd, command: "git", args }, "executing git command");
   try {
     return await execFileAsync("git", args, { cwd });
   } catch (err: unknown) {
     const e = err as Error & { stderr?: string };
-    throw new Error(
-      `git ${args.join(" ")} failed: ${e.stderr?.trim() ?? e.message}`,
-    );
+    const errorMsg = `git ${args.join(" ")} failed: ${e.stderr?.trim() ?? e.message}`;
+    log.error({ cwd, args, error: e.stderr?.trim() ?? e.message }, "git command failed");
+    throw new Error(errorMsg);
   }
 }
 
-async function gh(
+async function ghCmd(
   cwd: string,
   args: string[],
+  log: PluginLogger,
 ): Promise<{ stdout: string; stderr: string }> {
+  log.debug({ cwd, command: "gh", args }, "executing gh CLI command");
   try {
     return await execFileAsync("gh", args, { cwd, timeout: 30_000 });
   } catch (err: unknown) {
@@ -46,6 +59,7 @@ async function gh(
     const msg = e.stderr?.trim() ?? e.message;
 
     if (msg.includes("rate limit") || msg.includes("API rate")) {
+      log.error({ args, error: msg }, "GitHub API rate limited");
       throw new Error(`GitHub API rate limited: ${msg}`);
     }
     if (
@@ -53,10 +67,12 @@ async function gh(
       msg.includes("auth") ||
       msg.includes("401")
     ) {
+      log.error({ args, error: msg }, "GitHub authentication failed");
       throw new Error(
         `GitHub authentication failed. Run 'gh auth login' to authenticate: ${msg}`,
       );
     }
+    log.error({ args, error: msg }, "gh command failed");
     throw new Error(`gh ${args.join(" ")} failed: ${msg}`);
   }
 }
@@ -77,15 +93,25 @@ function mapPRState(
   return "open";
 }
 
-function createGitHubPlugin(_config: unknown): ScmPlugin {
+function createGitHubPlugin(config: unknown): ScmPlugin {
+  const opts = (config ?? {}) as GitHubPluginConfig;
+  const log = opts.log ?? noopLogger;
+
   return {
     async createBranch(repo: RepoRef, name: string): Promise<void> {
+      log.info({ owner: repo.owner, repo: repo.repo, branch: name }, "creating remote branch");
       // Push the local branch to origin
-      await git(repo.path, ["push", "origin", `HEAD:refs/heads/${name}`]);
+      await gitCmd(repo.path, ["push", "origin", `HEAD:refs/heads/${name}`], log);
+      log.info({ branch: name }, "remote branch created");
     },
 
     async createPR(repo: RepoRef, pr: PRConfig): Promise<PRHandle> {
-      const { stdout } = await gh(repo.path, [
+      log.info(
+        { owner: repo.owner, repo: repo.repo, head: pr.head, base: pr.base, title: pr.title },
+        "creating pull request",
+      );
+
+      const { stdout } = await ghCmd(repo.path, [
         "pr",
         "create",
         "--title",
@@ -98,9 +124,14 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
         pr.base,
         "--json",
         "number,url",
-      ]);
+      ], log);
 
       const result = JSON.parse(stdout) as { number: number; url: string };
+
+      log.info(
+        { owner: repo.owner, repo: repo.repo, prNumber: result.number, url: result.url },
+        "pull request created",
+      );
 
       return {
         id: result.number,
@@ -111,22 +142,24 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
     },
 
     async getPRStatus(pr: PRHandle): Promise<PRStatus> {
-      const { stdout } = await gh(".", [
+      log.debug({ owner: pr.owner, repo: pr.repo, prNumber: pr.id }, "fetching PR status");
+
+      const { stdout } = await ghCmd(".", [
         "api",
         `repos/${pr.owner}/${pr.repo}/pulls/${String(pr.id)}`,
         "--jq",
         ".state",
-      ]);
+      ], log);
 
       const apiState = stdout.trim().toUpperCase();
 
       // Also fetch reviews
-      const { stdout: reviewsRaw } = await gh(".", [
+      const { stdout: reviewsRaw } = await ghCmd(".", [
         "api",
         `repos/${pr.owner}/${pr.repo}/pulls/${String(pr.id)}/reviews`,
         "--jq",
         "[.[] | {state: .state}]",
-      ]);
+      ], log);
 
       const reviews = JSON.parse(reviewsRaw || "[]") as Array<{
         state: string;
@@ -138,32 +171,37 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
 
       // Check if merged via merge_commit
       if (normalizedState === "CLOSED") {
-        const { stdout: mergedRaw } = await gh(".", [
+        const { stdout: mergedRaw } = await ghCmd(".", [
           "api",
           `repos/${pr.owner}/${pr.repo}/pulls/${String(pr.id)}`,
           "--jq",
           ".merged",
-        ]);
+        ], log);
         if (mergedRaw.trim() === "true") {
+          log.debug({ prNumber: pr.id, status: "merged" }, "PR status resolved");
           return "merged";
         }
       }
 
-      return mapPRState(normalizedState, reviews);
+      const status = mapPRState(normalizedState, reviews);
+      log.debug({ prNumber: pr.id, status, apiState: normalizedState, reviewCount: reviews.length }, "PR status resolved");
+      return status;
     },
 
     async getCIStatus(pr: PRHandle): Promise<CIStatus> {
-      const { stdout } = await gh(".", [
+      log.debug({ owner: pr.owner, repo: pr.repo, prNumber: pr.id }, "fetching CI status");
+
+      const { stdout } = await ghCmd(".", [
         "api",
         `repos/${pr.owner}/${pr.repo}/commits/$(gh api repos/${pr.owner}/${pr.repo}/pulls/${String(pr.id)} --jq .head.sha)/check-runs`,
         "--jq",
         ".check_runs",
-      ]);
+      ], log);
 
       // Fallback: use pr checks JSON
       let jobs: CIJob[] = [];
       try {
-        const { stdout: checksRaw } = await gh(".", [
+        const { stdout: checksRaw } = await ghCmd(".", [
           "pr",
           "checks",
           String(pr.id),
@@ -171,7 +209,7 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
           `${pr.owner}/${pr.repo}`,
           "--json",
           "name,state,completedAt,detailsUrl,event,headSha,link,startedAt,status,workflow,bucket",
-        ]);
+        ], log);
 
         const checks = JSON.parse(checksRaw || "[]") as Array<{
           name: string;
@@ -203,38 +241,44 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
             conclusion: mapCheckConclusion(c.conclusion),
           }));
         } catch {
+          log.warn({ prNumber: pr.id }, "failed to parse CI status from both methods");
           return { state: "unknown", jobs: [] };
         }
       }
 
       const state = deriveOverallState(jobs);
+      log.info({ prNumber: pr.id, ciState: state, jobCount: jobs.length }, "CI status resolved");
       return { state, jobs };
     },
 
     async getCILogs(pr: PRHandle, jobId: string): Promise<string> {
+      log.debug({ owner: pr.owner, repo: pr.repo, prNumber: pr.id, jobId }, "fetching CI logs");
       try {
         // List runs for the PR's head branch, then get logs for the failed job
-        const { stdout } = await gh(".", [
+        const { stdout } = await ghCmd(".", [
           "run",
           "view",
           jobId,
           "--repo",
           `${pr.owner}/${pr.repo}`,
           "--log-failed",
-        ]);
+        ], log);
+        log.debug({ jobId, logLength: stdout.length }, "CI failed logs retrieved");
         return stdout;
       } catch (err: unknown) {
         const msg = (err as Error).message;
         // If --log-failed yields nothing, try full log
         if (msg.includes("no failed jobs")) {
-          const { stdout } = await gh(".", [
+          log.debug({ jobId }, "no failed jobs, fetching full log");
+          const { stdout } = await ghCmd(".", [
             "run",
             "view",
             jobId,
             "--repo",
             `${pr.owner}/${pr.repo}`,
             "--log",
-          ]);
+          ], log);
+          log.debug({ jobId, logLength: stdout.length }, "CI full logs retrieved");
           return stdout;
         }
         throw err;
@@ -242,20 +286,22 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
     },
 
     async getReviewComments(pr: PRHandle): Promise<ReviewComment[]> {
+      log.debug({ owner: pr.owner, repo: pr.repo, prNumber: pr.id }, "fetching review comments");
+
       // Fetch both review comments (on diffs) and issue comments
-      const { stdout: reviewCommentsRaw } = await gh(".", [
+      const { stdout: reviewCommentsRaw } = await ghCmd(".", [
         "api",
         `repos/${pr.owner}/${pr.repo}/pulls/${String(pr.id)}/comments`,
         "--jq",
         "[.[] | {id: .id, author: .user.login, body: .body, path: .path, line: .line, createdAt: .created_at}]",
-      ]);
+      ], log);
 
-      const { stdout: issueCommentsRaw } = await gh(".", [
+      const { stdout: issueCommentsRaw } = await ghCmd(".", [
         "api",
         `repos/${pr.owner}/${pr.repo}/issues/${String(pr.id)}/comments`,
         "--jq",
         "[.[] | {id: .id, author: .user.login, body: .body, path: null, line: null, createdAt: .created_at}]",
-      ]);
+      ], log);
 
       const reviewComments = JSON.parse(reviewCommentsRaw || "[]") as Array<{
         id: number;
@@ -276,6 +322,11 @@ function createGitHubPlugin(_config: unknown): ScmPlugin {
       }>;
 
       const all = [...reviewComments, ...issueComments];
+
+      log.info(
+        { prNumber: pr.id, reviewCommentCount: reviewComments.length, issueCommentCount: issueComments.length, totalComments: all.length },
+        "review comments fetched",
+      );
 
       return all.map((c) => ({
         id: c.id,

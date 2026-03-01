@@ -10,6 +10,10 @@
  */
 
 import { spawn } from "node:child_process";
+import pino from "pino";
+import type { Logger } from "../logger.js";
+
+const log: Logger = pino({ name: "idea-ai", level: "info" });
 
 export interface GeneratedQuestion {
   text: string;
@@ -43,6 +47,8 @@ async function runClaude(prompt: string, cwd?: string): Promise<string> {
     }
   }
 
+  log.debug({ promptLength: prompt.length, cwd: cwd ?? process.cwd() }, "Running claude --print");
+
   return new Promise<string>((resolve, reject) => {
     const proc = spawn("claude", args, {
       cwd: cwd ?? process.cwd(),
@@ -65,14 +71,18 @@ async function runClaude(prompt: string, cwd?: string): Promise<string> {
     });
 
     proc.on("error", (err) => {
+      log.error({ err: err.message }, "Failed to spawn claude process");
       reject(new Error(`Failed to spawn claude: ${err.message}`));
     });
 
     proc.on("exit", (code) => {
       if (code !== 0) {
+        log.error({ exitCode: code, stderrLength: stderr.length }, "Claude exited with non-zero code");
         reject(new Error(`claude exited with code ${code}: ${stderr.slice(0, 500)}`));
         return;
       }
+
+      log.debug({ stdoutLength: stdout.length }, "Claude process exited normally");
 
       // stream-json emits JSONL — parse all lines and find the result/assistant content
       const lines = stdout.split("\n").filter((l) => l.trim());
@@ -106,9 +116,10 @@ async function runClaude(prompt: string, cwd?: string): Promise<string> {
       }
 
       if (!resultText) {
-        // Fallback: return raw stdout if parsing failed
+        log.warn({ stdoutLength: stdout.length }, "Could not parse result from stream-json — falling back to raw stdout");
         resolve(stdout.trim());
       } else {
+        log.debug({ resultLength: resultText.length }, "Parsed result from claude response");
         resolve(resultText);
       }
     });
@@ -173,13 +184,16 @@ Respond with ONLY a valid JSON object in this exact format (no markdown, no expl
 Categories to use: functional, scope, technical_context, user_scenario, non_functional
 Make options specific to the idea content. Answer each question thoughtfully.`;
 
+  log.info({ title, hasContent: !!content }, "Starting AI elaboration");
   const raw = await runClaude(prompt);
   const parsed = extractJson(raw) as ElaborationResult;
 
   if (!parsed.questions || !Array.isArray(parsed.questions)) {
+    log.error({ rawLength: raw.length }, "Invalid elaboration result — missing questions array");
     throw new Error("Invalid elaboration result: missing questions array");
   }
 
+  log.info({ questionCount: parsed.questions.length, summaryLength: parsed.summary?.length ?? 0 }, "AI elaboration completed");
   return parsed;
 }
 
@@ -211,12 +225,15 @@ Write a concise implementation proposal. Respond with ONLY a valid JSON object (
   "description": "2-4 paragraphs covering: what will be built, why it matters, key technical decisions, and acceptance criteria. Be concrete and actionable."
 }`;
 
+  log.info({ title, hasContent: !!content, questionCount: questions.length }, "Starting AI proposal synthesis");
   const raw = await runClaude(prompt);
   const parsed = extractJson(raw) as ProposalSynthesisResult;
 
   if (!parsed.title || !parsed.description) {
+    log.error({ rawLength: raw.length }, "Invalid synthesis result — missing title or description");
     throw new Error("Invalid synthesis result: missing title or description");
   }
 
+  log.info({ proposalTitle: parsed.title, descriptionLength: parsed.description.length }, "AI proposal synthesis completed");
   return parsed;
 }

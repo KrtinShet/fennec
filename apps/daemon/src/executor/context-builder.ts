@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import pino from "pino";
+import type { Logger } from "../logger.js";
 
 // --- Types matching DB schema (packages/db/src/schema.ts) ---
 
@@ -220,10 +222,14 @@ export function createContextBuilder(
   knowledgeSearch?: KnowledgeSearchFn,
   skillRegistry?: SkillRegistryLike,
   invocationCallback?: SkillInvocationCallback,
+  log?: Logger,
 ): ContextBuilder {
+  const ctxLog = log ?? pino({ name: "context-builder", level: "info" });
   return {
     async build(task: TaskInput, project: ProjectRecord): Promise<AgentContext> {
+      ctxLog.debug({ taskId: task.id, projectId: project.id, projectName: project.name }, "Building agent context");
       const claudeMd = await readClaudeMd(project.repoPath);
+      ctxLog.debug({ taskId: task.id, hasClaudeMd: !!claudeMd, claudeMdLength: claudeMd?.length ?? 0 }, "CLAUDE.md read");
 
       // Query knowledge base for relevant past context
       let knowledgeContext = "";
@@ -233,17 +239,18 @@ export function createContextBuilder(
             `${task.title} ${task.description ?? ""}`.trim(),
             { projectId: project.id, limit: 5 },
           );
-          if (results.length > 0) {
-            const items = results
-              .filter((r) => r.score > 0.3)
+          const relevant = results.filter((r) => r.score > 0.3);
+          ctxLog.debug({ taskId: task.id, totalResults: results.length, relevantResults: relevant.length }, "Knowledge search completed");
+          if (relevant.length > 0) {
+            const items = relevant
               .map((r) => `- [${r.entry.type}] ${r.entry.content}`)
               .join("\n");
             if (items) {
               knowledgeContext = "\n\n# Relevant Past Context\n\nThe following past work may be relevant:\n" + items;
             }
           }
-        } catch {
-          // Non-fatal — proceed without knowledge context
+        } catch (err: unknown) {
+          ctxLog.warn({ err, taskId: task.id }, "Knowledge search failed — proceeding without context");
         }
       }
 
@@ -258,6 +265,7 @@ export function createContextBuilder(
           );
           // Filter to autoInvocable, limit to 3 to avoid prompt bloat
           const autoSkills = matched.filter(s => s.autoInvocable).slice(0, 3);
+          ctxLog.debug({ taskId: task.id, totalMatched: matched.length, autoInvocable: autoSkills.length }, "Skill matching completed");
           if (autoSkills.length > 0) {
             const skillSections = autoSkills.map(s => {
               const parts: string[] = [`### ${s.name}`];
@@ -276,9 +284,10 @@ export function createContextBuilder(
             });
             skillContext = "\n\n# Available Skills\n\nThe following skills are relevant to this task. Follow their guidance:\n\n" + skillSections.join("\n\n---\n\n");
             injectedSkillIds.push(...autoSkills.map(s => s.id));
+            ctxLog.info({ taskId: task.id, skillIds: injectedSkillIds, skillNames: autoSkills.map(s => s.name) }, "Skills injected into agent context");
           }
-        } catch {
-          // Non-fatal — proceed without skill context
+        } catch (err: unknown) {
+          ctxLog.warn({ err, taskId: task.id }, "Skill matching failed — proceeding without skills");
         }
       }
 
@@ -286,11 +295,24 @@ export function createContextBuilder(
         invocationCallback.onSkillsInjected(task.id, injectedSkillIds);
       }
 
+      const systemPrompt = buildSystemPrompt(project, claudeMd) + knowledgeContext + skillContext;
+      const taskPrompt = buildTaskPrompt(task);
+      const rules = extractRules(claudeMd);
+
+      ctxLog.info({
+        taskId: task.id,
+        systemPromptLength: systemPrompt.length,
+        taskPromptLength: taskPrompt.length,
+        rulesCount: rules?.length ?? 0,
+        hasKnowledge: knowledgeContext.length > 0,
+        injectedSkillCount: injectedSkillIds.length,
+      }, "Agent context built");
+
       return {
-        systemPrompt: buildSystemPrompt(project, claudeMd) + knowledgeContext + skillContext,
-        taskPrompt: buildTaskPrompt(task),
+        systemPrompt,
+        taskPrompt,
         workspacePath: project.repoPath,
-        rules: extractRules(claudeMd),
+        rules,
         injectedSkillIds: injectedSkillIds.length > 0 ? injectedSkillIds : undefined,
       };
     },

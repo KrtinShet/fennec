@@ -459,22 +459,30 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
   async function readClaudeMd(repoPath: string): Promise<string | null> {
     try {
-      return await readFile(join(repoPath, "CLAUDE.md"), "utf-8");
+      const content = await readFile(join(repoPath, "CLAUDE.md"), "utf-8");
+      log.debug({ repoPath, length: content.length }, "Read CLAUDE.md");
+      return content;
     } catch {
+      log.debug({ repoPath }, "No CLAUDE.md found");
       return null;
     }
   }
 
   async function queryKnowledge(intent: string, projectId: string): Promise<string> {
-    if (!knowledgeSearch) return "";
+    if (!knowledgeSearch) {
+      log.debug("Knowledge search not available — skipping context enrichment");
+      return "";
+    }
     try {
       const results = await knowledgeSearch.search(intent, { projectId, limit: 5 });
-      const items = results
-        .filter((r) => r.score > 0.3)
+      const relevant = results.filter((r) => r.score > 0.3);
+      log.debug({ totalResults: results.length, relevantResults: relevant.length }, "Knowledge search completed");
+      const items = relevant
         .map((r) => `- [${r.entry.type}] ${r.entry.content}`)
         .join("\n");
       return items || "";
-    } catch {
+    } catch (err) {
+      log.warn({ err }, "Knowledge search failed — continuing without context");
       return "";
     }
   }
@@ -487,6 +495,8 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   ): Promise<{ handle: AgentHandle; runtimeHandle: RuntimeHandle }> {
     const launchCmd = agent.getLaunchCommand(session);
     const env = agent.getEnvironment();
+
+    log.debug({ sessionId: session.sessionId, command: launchCmd.command, args: launchCmd.args }, "Spawning agent via runtime plugin");
 
     const runtimeHandle = await runtimePlugin.create({
       sessionId: session.sessionId,
@@ -506,6 +516,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
     const pid = runtimeHandle.data["pid"] as number | undefined;
     const handle: AgentHandle = { sessionId: session.sessionId, pid };
+    log.info({ sessionId: session.sessionId, pid }, "Agent spawned via runtime");
 
     return { handle, runtimeHandle };
   }
@@ -515,23 +526,33 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     session: AgentSession,
     agent: InteractivePlugin,
   ): Promise<AgentHandle> {
-    return agent.spawnInteractive
-      ? agent.spawnInteractive(session)
-      : agent.spawn(session);
+    log.debug({ sessionId: session.sessionId, method: agent.spawnInteractive ? "interactive" : "standard" }, "Spawning agent via legacy path");
+    const handle = agent.spawnInteractive
+      ? await agent.spawnInteractive(session)
+      : await agent.spawn(session);
+    log.info({ sessionId: session.sessionId, pid: handle.pid }, "Agent spawned via legacy path");
+    return handle;
   }
 
   /** Wait for agent to exit, with timeout */
   async function waitForAgent(
     handle: AgentHandle,
     agent: AgentPlugin,
+    planId: string,
     timeoutMs: number = AGENT_TIMEOUT_MS,
   ): Promise<void> {
     const deadline = Date.now() + timeoutMs;
+    let pollCount = 0;
+
+    log.debug({ planId, timeoutMs, pid: handle.pid }, "Waiting for agent to complete");
 
     return new Promise((resolve, reject) => {
       const timer = setInterval(async () => {
+        pollCount++;
+
         if (Date.now() > deadline) {
           clearInterval(timer);
+          log.error({ planId, pid: handle.pid, pollCount, timeoutMs }, "Agent timed out — exceeded deadline");
           reject(new Error("Decomposition agent timed out"));
           return;
         }
@@ -540,13 +561,16 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
           const activity = await agent.getActivity(handle);
           if (activity === "exited") {
             clearInterval(timer);
+            log.info({ planId, pid: handle.pid, pollCount, elapsed: Date.now() - (deadline - timeoutMs) }, "Agent exited normally");
             resolve();
           } else if (activity === "stuck") {
             clearInterval(timer);
+            log.warn({ planId, pid: handle.pid, pollCount }, "Agent appears stuck — no output for extended period");
             reject(new Error("Decomposition agent appears stuck"));
           }
-        } catch {
+        } catch (err) {
           clearInterval(timer);
+          log.error({ err, planId, pid: handle.pid, pollCount }, "Failed to poll agent activity");
           reject(new Error("Failed to poll decomposition agent"));
         }
       }, POLL_INTERVAL_MS);
@@ -555,16 +579,22 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
   /** Collect agent output via getMessages (duck-typed, same pattern as TaskExecutor) */
   function collectAgentOutput(agent: InteractivePlugin, sessionId: string): string {
-    if (!agent.getMessages) return "";
+    if (!agent.getMessages) {
+      log.warn({ sessionId }, "Agent plugin does not support getMessages — no output to collect");
+      return "";
+    }
 
     const messages = agent.getMessages(sessionId);
-    return messages
+    const output = messages
       .map((m) => {
         if (typeof m.raw === "string") return m.raw;
         try { return JSON.stringify(m.raw); } catch { return ""; }
       })
       .filter(Boolean)
       .join("\n");
+
+    log.debug({ sessionId, messageCount: messages.length, outputLength: output.length }, "Collected agent output");
+    return output;
   }
 
   /** Kill agent after completion or on error */
@@ -573,6 +603,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     agent: AgentPlugin,
     runtimePlugin: RuntimePlugin | undefined,
   ): Promise<void> {
+    log.debug({ sessionId: handle.sessionId, pid: handle.pid, via: runtimePlugin ? "runtime" : "agent" }, "Killing agent");
     try {
       if (runtimePlugin) {
         const rh: RuntimeHandle = {
@@ -584,8 +615,9 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
       } else {
         await agent.kill(handle);
       }
-    } catch {
-      // Best effort cleanup
+      log.debug({ sessionId: handle.sessionId }, "Agent killed successfully");
+    } catch (err) {
+      log.warn({ err, sessionId: handle.sessionId }, "Failed to kill agent — best effort cleanup");
     }
   }
 
@@ -610,24 +642,46 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     strategy: DecompositionStrategy,
   ): DecompositionPlan {
     if (!rawOutput) {
+      log.error({ projectId }, "Decomposition agent produced no output");
       throw new Error("Decomposition agent produced no output");
     }
+
+    log.debug({ projectId, outputLength: rawOutput.length }, "Parsing agent output");
 
     const parsed = extractJson(rawOutput);
     const validated = decompositionOutputSchema.safeParse(parsed);
     if (!validated.success) {
-      throw new Error(
-        `Agent output failed validation: ${validated.error.issues.map((i) => i.message).join("; ")}`,
-      );
+      const issues = validated.error.issues.map((i) => i.message).join("; ");
+      log.error({ projectId, issues }, "Agent output failed Zod validation");
+      throw new Error(`Agent output failed validation: ${issues}`);
     }
 
     const { warnings: validationWarnings, errors: validationErrors } = validateDecomposition(validated.data.tasks);
 
     if (validationErrors.length > 0) {
+      log.error({ projectId, errors: validationErrors }, "Decomposition has structural errors");
       throw new Error(`Decomposition has structural errors:\n${validationErrors.join("\n")}`);
     }
 
+    if (validationWarnings.length > 0) {
+      log.warn({ projectId, warnings: validationWarnings }, "Decomposition has structural warnings");
+    }
+
     const allWarnings = [...(validated.data.warnings ?? []), ...validationWarnings];
+
+    log.info(
+      {
+        projectId,
+        taskCount: validated.data.tasks.length,
+        complexity: validated.data.estimatedComplexity,
+        taskIds: validated.data.tasks.map((t) => t.id),
+        fileScopes: validated.data.tasks.map((t) => ({ id: t.id, scope: t.fileScope })),
+        dependencies: validated.data.tasks.filter((t) => t.dependsOn.length > 0).map((t) => ({ id: t.id, dependsOn: t.dependsOn })),
+        parallelGroups: [...new Set(validated.data.tasks.map((t) => t.parallelGroup))].length,
+        warningCount: allWarnings.length,
+      },
+      "Decomposition plan validated",
+    );
 
     return {
       projectId,
@@ -650,26 +704,33 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   }): Promise<DecompositionSession> {
     const { projectId, intent, strategy = "auto", proposalId } = input;
 
+    log.info({ projectId, intent, strategy, proposalId }, "Starting decomposition");
+
     // 1. Fetch project
     const project = await projectStore.getProject(projectId);
     if (!project) {
+      log.error({ projectId }, "Project not found");
       throw new Error(`Project ${projectId} not found`);
     }
+    log.debug({ projectId, projectName: project.name, repoPath: project.repoPath }, "Project loaded");
 
     // 2. Resolve plugins
     const resolved = resolvePlugins(pluginLoader, {});
     const agent = resolved.agent as InteractivePlugin;
     const runtimePlugin = resolved.runtime;
+    log.info({ agentPlugin: resolved.agentName, hasRuntime: !!runtimePlugin }, "Plugins resolved for decomposition");
 
     // 3. Gather context
     const config = project.config ?? {};
     const scanResult = config["scanResult"] as Record<string, unknown> | undefined;
+    log.debug({ hasScanResult: !!scanResult }, "Gathering project context");
     const claudeMd = await readClaudeMd(project.repoPath);
     const knowledgeContext = await queryKnowledge(intent, projectId);
 
     // 4. Build prompts
     const taskPrompt = buildTaskPrompt(intent, strategy, project, scanResult, claudeMd, knowledgeContext);
     const fullPrompt = DECOMPOSITION_SYSTEM_PROMPT + "\n\n---\n\n" + taskPrompt;
+    log.debug({ promptLength: fullPrompt.length, hasClaudeMd: !!claudeMd, hasKnowledge: !!knowledgeContext }, "Prompts built");
 
     // 5. Create agent session
     const sessionId = `decompose-${projectId}-${Date.now()}`;
@@ -682,6 +743,9 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
     // 6. Spawn agent
     let handle: AgentHandle;
+    const spawnMethod = runtimePlugin && agent.attachToRuntime ? "runtime" : "legacy";
+    log.info({ sessionId, spawnMethod, workspacePath: project.repoPath }, "Spawning decomposition agent");
+
     if (runtimePlugin && agent.attachToRuntime) {
       const result = await spawnViaRuntime(agentSession, runtimePlugin, agent);
       handle = result.handle;
@@ -696,39 +760,52 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     emitter.on("error", () => { /* intentional no-op */ });
     const unsubscribe = subscribeAgentEvents(agent, sessionId, emitter);
 
-    log.info({ planId, projectId, intent, strategy }, "Decomposition started");
+    log.info({ planId, projectId, intent, strategy, pid: handle.pid }, "Decomposition agent running");
 
     // 8. Build the async pipeline: wait → collect → parse → cache → emit done/fail
     const done = (async (): Promise<DecompositionPlan> => {
       try {
+        log.debug({ planId }, "Pipeline stage: exploring — agent is exploring codebase");
         emitter.emit("stage", { stage: "exploring", message: "Agent is exploring the codebase..." });
 
-        await waitForAgent(handle, agent);
+        await waitForAgent(handle, agent, planId);
 
+        log.debug({ planId }, "Pipeline stage: parsing — collecting and parsing agent output");
         emitter.emit("stage", { stage: "parsing", message: "Parsing agent output..." });
 
         const rawOutput = collectAgentOutput(agent, sessionId);
         const plan = parseAgentOutput(rawOutput, projectId, intent, strategy);
         if (proposalId) plan.proposalId = proposalId;
 
-        log.info({ planId, taskCount: plan.tasks.length, warnings: plan.warnings }, "Decomposition plan parsed");
-
         // Cache plan with TTL
         cleanExpired();
         planCache.set(planId, { plan, expiresAt: Date.now() + PLAN_TTL_MS });
+        log.info(
+          {
+            planId,
+            projectId,
+            taskCount: plan.tasks.length,
+            complexity: plan.estimatedComplexity,
+            tasks: plan.tasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, fileScope: t.fileScope })),
+            warnings: plan.warnings,
+            cacheTtlMs: PLAN_TTL_MS,
+          },
+          "Decomposition complete — plan cached and ready for approval",
+        );
 
         emitter.emit("done", { planId, plan });
         return plan;
       } catch (err) {
-        log.error({ err, planId }, "Decomposition failed");
-        await killAgent(handle, agent, runtimePlugin);
         const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
+        log.error({ err, planId, projectId, intent }, "Decomposition pipeline failed");
+        await killAgent(handle, agent, runtimePlugin);
         emitter.emit("fail", { error: errorMsg });
         throw err;
       } finally {
         unsubscribe?.();
         emitter.removeAllListeners();
         sessions.delete(planId);
+        log.debug({ planId }, "Decomposition session cleaned up");
       }
     })();
 
@@ -741,7 +818,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   // ── approve ──
 
   async function approve(plan: DecompositionPlan): Promise<MaterializationResult> {
-    log.info({ projectId: plan.projectId, intent: plan.intent, taskCount: plan.tasks.length }, "Approving decomposition plan");
+    log.info({ projectId: plan.projectId, intent: plan.intent, taskCount: plan.tasks.length, strategy: plan.strategy }, "Approving decomposition plan — starting materialization");
 
     // 1. Create task group
     const group = await taskGroupStore.create({
@@ -750,6 +827,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
       description: plan.rationale,
       proposalId: plan.proposalId,
     });
+    log.info({ groupId: group.id, projectId: plan.projectId, title: plan.intent }, "Task group created");
 
     // 2. Phase 1: Create all tasks
     const idMap = new Map<string, string>();
@@ -778,7 +856,9 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
       idMap.set(task.id, created.id);
       createdTasks.push({ id: created.id, title: created.title, localId: task.id });
+      log.debug({ localId: task.id, dbId: created.id, title: task.title, priority: task.priority, fileScope: task.fileScope, groupId: group.id }, "Task created");
     }
+    log.info({ groupId: group.id, taskCount: createdTasks.length }, "All tasks created");
 
     // 3. Phase 2: Wire dependencies
     let dependenciesCreated = 0;
@@ -788,11 +868,18 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
 
       for (const depLocalId of task.dependsOn) {
         const depDbId = idMap.get(depLocalId);
-        if (!depDbId) continue; // dangling — skip (should have been caught in validation)
+        if (!depDbId) {
+          log.warn({ taskId: task.id, missingDep: depLocalId }, "Dangling dependency reference — skipping");
+          continue;
+        }
 
         await taskStore.addDependency(taskDbId, depDbId);
         dependenciesCreated++;
+        log.debug({ taskId: taskDbId, dependsOn: depDbId, localTaskId: task.id, localDepId: depLocalId }, "Dependency wired");
       }
+    }
+    if (dependenciesCreated > 0) {
+      log.info({ groupId: group.id, dependenciesCreated }, "Dependencies wired");
     }
 
     // 4. Log decision
@@ -816,12 +903,22 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
         warnings: plan.warnings,
       }),
     });
+    log.debug({ decisionId: decision.id }, "Decision logged");
 
     if (onDecisionCreated) {
       onDecisionCreated(decision);
     }
 
-    log.info({ groupId: group.id, taskCount: createdTasks.length, dependenciesCreated }, "Decomposition materialized");
+    log.info(
+      {
+        groupId: group.id,
+        taskCount: createdTasks.length,
+        dependenciesCreated,
+        decisionId: decision.id,
+        tasks: createdTasks.map((t) => ({ id: t.id, localId: t.localId, title: t.title })),
+      },
+      "Decomposition materialized — tasks ready for execution",
+    );
 
     return {
       groupId: group.id,

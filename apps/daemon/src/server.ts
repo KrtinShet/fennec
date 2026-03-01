@@ -130,7 +130,7 @@ export async function createDaemon(
   const modelRouter = new ModelRouter(roleConfigService);
 
   // SDLC workflow engine
-  const workflowEngine = new WorkflowEngine(eventBus);
+  const workflowEngine = new WorkflowEngine(eventBus, log.child({ service: "workflow-engine" }));
 
   // Wire scheduler to task store if available
   if (taskStore && "listPendingTasks" in taskStore) {
@@ -235,7 +235,7 @@ export async function createDaemon(
             to: "building_context",
           });
         },
-      } : undefined),
+      } : undefined, log.child({ service: "context-builder" })),
       agentRegistry: agentManager && "register" in agentManager
         ? agentManager as typeof agentManager & { register: (h: { sessionId: string; pid?: number }) => void; unregister: (id: string) => void }
         : undefined,
@@ -252,6 +252,7 @@ export async function createDaemon(
   const orchestratorBrain = new OrchestratorBrain({
     model: roleConfigService.getRole("orchestrator").model ?? "sonnet",
     maxRetries: 2,
+    log: log.child({ service: "orchestrator-brain" }),
   });
 
   // Validation runner — merges worktrees and runs build/test at milestone boundaries
@@ -259,6 +260,7 @@ export async function createDaemon(
     ? new ValidationRunner({
         projectStore: projectStore as { getProject(id: string): Promise<{ id: string; repoPath: string; config: Record<string, unknown> | null } | null> },
         missionStore,
+        log: log.child({ service: "validation-runner" }),
       })
     : undefined;
 
@@ -353,7 +355,7 @@ export async function createDaemon(
   // Notification service — creates in-app notifications from EventBus events
   let notificationService: NotificationService | undefined;
   if (notificationStore) {
-    notificationService = new NotificationService(notificationStore, eventBus);
+    notificationService = new NotificationService(notificationStore, eventBus, log.child({ service: "notification" }));
     notificationService.start();
   }
 
