@@ -216,31 +216,51 @@ export function validateDecomposition(
 
 /**
  * Extract JSON from agent output text.
- * Tries: raw parse → markdown ```json block → regex for object/array.
+ * Tries: raw parse → last ```json block → brace-balanced extraction from end.
  */
 export function extractJson(text: string): unknown {
-  // Try raw first
+  // Try raw first (entire text is valid JSON)
   try {
     return JSON.parse(text.trim());
   } catch {
-    // Try extracting from ```json ... ``` block
-    const match = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
-    if (match?.[1]) {
-      try {
-        return JSON.parse(match[1].trim());
-      } catch {
-        // Fall through
+    // Try the LAST ```json ... ``` block (agents often produce multiple text
+    // blocks; the final one contains the plan)
+    const codeBlocks = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)];
+    for (let i = codeBlocks.length - 1; i >= 0; i--) {
+      const block = codeBlocks[i]?.[1];
+      if (block) {
+        try {
+          return JSON.parse(block.trim());
+        } catch {
+          // Try next block
+        }
       }
     }
-    // Try to find a JSON object or array anywhere in the text
-    const objMatch = /(\{[\s\S]*\})/.exec(text);
-    if (objMatch?.[1]) {
-      try {
-        return JSON.parse(objMatch[1]);
-      } catch {
-        // Fall through
+
+    // Try brace-balanced extraction — find the last top-level '{' ... '}' pair
+    // by scanning from the end. This avoids the greedy regex that matches from
+    // the first '{' to the last '}' across unrelated JSON fragments.
+    const lastBrace = text.lastIndexOf("}");
+    if (lastBrace !== -1) {
+      let depth = 0;
+      let start = -1;
+      for (let i = lastBrace; i >= 0; i--) {
+        if (text[i] === "}") depth++;
+        if (text[i] === "{") depth--;
+        if (depth === 0) {
+          start = i;
+          break;
+        }
+      }
+      if (start !== -1) {
+        try {
+          return JSON.parse(text.slice(start, lastBrace + 1));
+        } catch {
+          // Fall through
+        }
       }
     }
+
     throw new Error(`Could not extract JSON from agent output (${text.length} chars)`);
   }
 }
@@ -289,7 +309,7 @@ export interface DecomposerElaborationStore {
 // ── Agent interaction types (duck-typed to avoid modifying core types) ──
 
 type InteractivePlugin = AgentPlugin & {
-  getMessages?: (sessionId: string) => Array<{ raw: unknown }>;
+  getMessages?: (sessionId: string) => Array<{ type: string; content: string; raw: unknown }>;
   onEvent?: (sessionId: string, callback: (msg: unknown) => void) => () => void;
 };
 
@@ -598,7 +618,10 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     });
   }
 
-  /** Collect agent output via getMessages (duck-typed, same pattern as TaskExecutor) */
+  /** Collect agent output via getMessages — extract only assistant text content.
+   *  The raw messages include system, tool_use, tool_result, text_delta, result
+   *  types that are internal protocol noise. The decomposition plan JSON lives
+   *  in the "assistant" type messages' `content` field. */
   function collectAgentOutput(agent: InteractivePlugin, sessionId: string): string {
     if (!agent.getMessages) {
       log.warn({ sessionId }, "Agent plugin does not support getMessages — no output to collect");
@@ -606,15 +629,18 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     }
 
     const messages = agent.getMessages(sessionId);
-    const output = messages
-      .map((m) => {
-        if (typeof m.raw === "string") return m.raw;
-        try { return JSON.stringify(m.raw); } catch { return ""; }
-      })
-      .filter(Boolean)
-      .join("\n");
 
-    log.debug({ sessionId, messageCount: messages.length, outputLength: output.length }, "Collected agent output");
+    // Extract only assistant text — skip tool_use, tool_result, system, result, text_delta
+    const assistantTexts = messages
+      .filter((m) => m.type === "assistant" && m.content)
+      .map((m) => m.content);
+
+    const output = assistantTexts.join("\n");
+
+    log.debug(
+      { sessionId, totalMessages: messages.length, assistantMessages: assistantTexts.length, outputLength: output.length },
+      "Collected agent output (assistant text only)",
+    );
     return output;
   }
 
