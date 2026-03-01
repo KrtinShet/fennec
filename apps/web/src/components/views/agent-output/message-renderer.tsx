@@ -1,7 +1,7 @@
 "use client";
 
-import type { ParsedMessage } from "@/lib/types.js";
-import { ToolGroup } from "./tool-group.js";
+import type { ParsedMessage } from "@/lib/types";
+import { ToolGroup } from "./tool-group";
 
 interface MessageRendererProps {
   messages: ParsedMessage[];

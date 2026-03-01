@@ -426,7 +426,7 @@ function buildTaskPrompt(
 // ── Implementation ─────────────────────────────────────
 
 const POLL_INTERVAL_MS = 5000;
-const AGENT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+const AGENT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
 const PLAN_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {

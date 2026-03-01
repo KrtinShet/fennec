@@ -1,12 +1,12 @@
 "use client";
 
-import type { ParsedMessage } from "@/lib/types.js";
-import { Badge, CollapsibleBlock } from "@/components/ui/index.js";
-import { ReadRenderer } from "./read-renderer.js";
-import { EditRenderer } from "./edit-renderer.js";
-import { BashRenderer } from "./bash-renderer.js";
-import { WriteRenderer } from "./write-renderer.js";
-import { SearchRenderer } from "./search-renderer.js";
+import type { ParsedMessage } from "@/lib/types";
+import { Badge, CollapsibleBlock } from "@/components/ui/index";
+import { ReadRenderer } from "./read-renderer";
+import { EditRenderer } from "./edit-renderer";
+import { BashRenderer } from "./bash-renderer";
+import { WriteRenderer } from "./write-renderer";
+import { SearchRenderer } from "./search-renderer";
 
 interface ToolGroupProps {
   pairs: Array<{ use: ParsedMessage; result?: ParsedMessage }>;

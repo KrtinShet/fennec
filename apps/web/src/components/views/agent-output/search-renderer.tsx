@@ -1,6 +1,6 @@
 "use client";
 
-import type { ParsedMessage } from "@/lib/types.js";
+import type { ParsedMessage } from "@/lib/types";
 
 interface SearchRendererProps {
   message: ParsedMessage;
