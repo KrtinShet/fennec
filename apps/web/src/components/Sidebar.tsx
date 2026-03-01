@@ -92,12 +92,14 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
 /* ─── Sidebar ───────────────────────────────────────────── */
 
 export function Sidebar() {
-  const [expanded, setExpanded] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const { data: projects } = useProjects();
   const { theme, setTheme } = useTheme();
 
+  const expanded = pinned || hovered;
   const isProjectRoute = pathname.startsWith("/projects/");
   const projectList = projects ?? [];
 
@@ -108,15 +110,15 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`flex flex-col border-r border-charcoal-50/20 bg-charcoal-500 transition-all duration-200 ease-out ${
+      className={`relative flex flex-col border-r border-charcoal-50/20 bg-charcoal-500 transition-all duration-200 ease-out ${
         expanded ? "w-52" : "w-[60px]"
       }`}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       {/* Logo + Notifications */}
       <div className="flex h-14 items-center gap-3 px-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-fennec-red-500 shadow-lg shadow-fennec-red-500/25">
+        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-fennec-red-500 shadow-lg shadow-fennec-red-500/25">
           <span className="text-xs font-bold text-white">F</span>
         </div>
         <span
@@ -126,8 +128,21 @@ export function Sidebar() {
         >
           fennec
         </span>
-        <div className={`ml-auto transition-opacity duration-200 ${expanded ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+        <div className={`ml-auto flex items-center gap-1 transition-opacity duration-200 ${expanded ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
           <NotificationCenter />
+          {/* Pin toggle */}
+          <button
+            onClick={() => setPinned((p) => !p)}
+            title={pinned ? "Unpin sidebar" : "Pin sidebar open"}
+            className={`flex h-6 w-6 items-center justify-center rounded transition-colors ${
+              pinned ? "text-teal-400 hover:text-teal-300" : "text-cream-500/50 hover:text-cream-300"
+            }`}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill={pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="17" x2="12" y2="22" />
+              <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -155,7 +170,7 @@ export function Sidebar() {
       {/* Recent projects */}
       {!isProjectRoute && expanded && projectList.length > 0 && (
         <div className="mx-2 mb-2">
-          <p className="px-3 pb-1 text-[9px] font-medium uppercase tracking-widest text-cream-500/40">
+          <p className="px-3 pb-1 text-[10px] font-medium uppercase tracking-widest text-cream-500/40">
             Projects
           </p>
           <div className="space-y-0.5">
