@@ -31,7 +31,7 @@ export function PluginSelector({ label, plugins, value, onChange, compact }: Plu
           onClick={() => onChange(null)}
           className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
             selectedName === null
-              ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
+              ? "bg-teal-100 text-teal-700 border border-teal-300 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-500/30"
               : "text-text-muted hover:text-text-secondary hover:bg-bg-elevated border border-transparent"
           }`}
         >
@@ -46,7 +46,7 @@ export function PluginSelector({ label, plugins, value, onChange, compact }: Plu
             onClick={() => onChange(p.name)}
             className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
               selectedName === p.name
-                ? "bg-text-secondary/15 text-text-secondary border border-text-secondary/30"
+                ? "bg-stone-200 text-stone-700 border border-stone-300 dark:bg-text-secondary/15 dark:text-text-secondary dark:border-text-secondary/30"
                 : "text-text-muted hover:text-text-secondary hover:bg-bg-elevated border border-transparent"
             }`}
             title={`v${p.version}`}

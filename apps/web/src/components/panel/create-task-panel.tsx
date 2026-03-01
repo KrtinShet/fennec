@@ -114,10 +114,10 @@ export function CreateTaskPanel(props: Record<string, unknown>) {
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                 priority === p.value
                   ? p.value === "high"
-                    ? "bg-fennec-red-500/20 text-fennec-red-300 border border-fennec-red-500/30"
+                    ? "bg-red-100 text-red-700 border border-red-200 dark:bg-fennec-red-500/20 dark:text-fennec-red-300 dark:border-fennec-red-500/30"
                     : p.value === "medium"
-                      ? "bg-text-secondary/15 text-text-secondary border border-text-secondary/30"
-                      : "bg-bg-sunken text-text-secondary border border-border-subtle"
+                      ? "bg-stone-200 text-stone-700 border border-stone-300 dark:bg-text-secondary/15 dark:text-text-secondary dark:border-text-secondary/30"
+                      : "bg-bg-sunken text-text-secondary border border-border-default"
                   : "text-text-muted hover:text-text-secondary hover:bg-bg-sunken border border-transparent"
               }`}
             >
