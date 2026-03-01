@@ -1,0 +1,1426 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fennec — Pitch Deck</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --orange: #ff6b2b;
+        --orange-glow: rgba(255, 107, 43, 0.15);
+        --dark: #0a0a0b;
+        --dark-2: #111113;
+        --dark-3: #1a1a1d;
+        --gray-1: #27272a;
+        --gray-2: #3f3f46;
+        --gray-3: #71717a;
+        --gray-4: #a1a1aa;
+        --white: #fafafa;
+        --white-2: #e4e4e7;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html {
+        font-size: 16px;
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          sans-serif;
+        background: var(--dark);
+        color: var(--white);
+        overflow-x: hidden;
+      }
+
+      .slide {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 64px 80px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .slide-inner {
+        max-width: 1200px;
+        width: 100%;
+        position: relative;
+        z-index: 2;
+      }
+
+      .eyebrow {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: var(--orange);
+        margin-bottom: 16px;
+      }
+
+      h1 {
+        font-size: clamp(2.5rem, 5vw, 4.5rem);
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+      }
+
+      h2 {
+        font-size: clamp(2rem, 4vw, 3.2rem);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+
+      h3 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+
+      .subtitle {
+        font-size: clamp(1.1rem, 2vw, 1.4rem);
+        color: var(--gray-4);
+        line-height: 1.6;
+        max-width: 640px;
+        margin-top: 20px;
+        font-weight: 300;
+      }
+
+      .accent {
+        color: var(--orange);
+      }
+
+      .glow-tl {
+        position: absolute;
+        top: -200px;
+        left: -200px;
+        width: 600px;
+        height: 600px;
+        background: radial-gradient(
+          circle,
+          var(--orange-glow) 0%,
+          transparent 70%
+        );
+        pointer-events: none;
+      }
+
+      .glow-br {
+        position: absolute;
+        bottom: -200px;
+        right: -200px;
+        width: 500px;
+        height: 500px;
+        background: radial-gradient(
+          circle,
+          rgba(255, 107, 43, 0.08) 0%,
+          transparent 70%
+        );
+        pointer-events: none;
+      }
+
+      .grid-bg {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+        background-size: 64px 64px;
+        pointer-events: none;
+      }
+
+      .divider {
+        width: 64px;
+        height: 3px;
+        background: var(--orange);
+        border-radius: 2px;
+        margin: 24px 0;
+      }
+
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 24px;
+        margin-top: 48px;
+      }
+
+      .card {
+        background: var(--dark-2);
+        border: 1px solid var(--gray-1);
+        border-radius: 16px;
+        padding: 32px;
+        transition: border-color 0.2s;
+      }
+
+      .card:hover {
+        border-color: var(--orange);
+      }
+
+      .card-icon {
+        width: 48px;
+        height: 48px;
+        background: var(--orange-glow);
+        border: 1px solid rgba(255, 107, 43, 0.25);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        margin-bottom: 20px;
+      }
+
+      .card h3 {
+        margin-bottom: 10px;
+      }
+      .card p {
+        color: var(--gray-4);
+        line-height: 1.6;
+        font-size: 0.95rem;
+      }
+
+      .stat-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 32px;
+        margin-top: 48px;
+      }
+
+      .stat-num {
+        font-size: 3.5rem;
+        font-weight: 800;
+        color: var(--orange);
+        line-height: 1;
+      }
+
+      .stat-label {
+        color: var(--gray-4);
+        margin-top: 8px;
+        font-size: 0.95rem;
+        line-height: 1.5;
+      }
+
+      .compare-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 40px;
+        font-size: 0.95rem;
+      }
+
+      .compare-table th {
+        text-align: left;
+        padding: 14px 20px;
+        border-bottom: 2px solid var(--gray-1);
+        color: var(--gray-3);
+        font-weight: 500;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .compare-table th:first-child {
+        color: var(--white);
+      }
+
+      .compare-table td {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--gray-1);
+        color: var(--gray-4);
+      }
+
+      .compare-table tr td:first-child {
+        color: var(--white);
+        font-weight: 500;
+      }
+
+      .compare-table .fennec-col {
+        color: var(--orange);
+        font-weight: 600;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 64px;
+        align-items: center;
+      }
+
+      .tag {
+        display: inline-block;
+        background: var(--dark-3);
+        border: 1px solid var(--gray-1);
+        border-radius: 100px;
+        padding: 6px 16px;
+        font-size: 0.8rem;
+        color: var(--gray-4);
+        margin: 4px;
+        font-weight: 500;
+      }
+
+      .tag.orange {
+        background: var(--orange-glow);
+        border-color: rgba(255, 107, 43, 0.3);
+        color: var(--orange);
+      }
+
+      .timeline {
+        margin-top: 48px;
+      }
+
+      .timeline-item {
+        display: flex;
+        gap: 24px;
+        padding-bottom: 40px;
+        position: relative;
+      }
+
+      .timeline-item::before {
+        content: "";
+        position: absolute;
+        left: 19px;
+        top: 44px;
+        bottom: 0;
+        width: 2px;
+        background: var(--gray-1);
+      }
+
+      .timeline-item:last-child::before {
+        display: none;
+      }
+
+      .timeline-dot {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--dark-3);
+        border: 2px solid var(--gray-2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        flex-shrink: 0;
+        font-weight: 700;
+        color: var(--orange);
+      }
+
+      .timeline-content h3 {
+        margin-bottom: 6px;
+        font-size: 1.15rem;
+      }
+      .timeline-content p {
+        color: var(--gray-4);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .slide-cover {
+        background: var(--dark);
+      }
+      .slide-alt {
+        background: var(--dark-2);
+      }
+
+      .logo-text {
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--orange);
+      }
+
+      .big-quote {
+        font-size: clamp(1.5rem, 3vw, 2.2rem);
+        font-weight: 300;
+        line-height: 1.5;
+        font-style: italic;
+        color: var(--white-2);
+        border-left: 3px solid var(--orange);
+        padding-left: 28px;
+        margin-top: 32px;
+        max-width: 700px;
+      }
+
+      .cta-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--orange);
+        color: var(--dark);
+        padding: 16px 36px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 1.05rem;
+        text-decoration: none;
+        margin-top: 32px;
+        transition: transform 0.15s;
+      }
+
+      .cta-btn:hover {
+        transform: translateY(-2px);
+      }
+
+      .footnote {
+        position: absolute;
+        bottom: 32px;
+        left: 80px;
+        font-size: 0.75rem;
+        color: var(--gray-2);
+      }
+
+      .slide-number {
+        position: absolute;
+        bottom: 32px;
+        right: 80px;
+        font-size: 0.75rem;
+        color: var(--gray-2);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── Leak Diagram ── */
+      .leak-visual {
+        display: flex;
+        align-items: stretch;
+        gap: 0;
+        margin-top: 48px;
+      }
+
+      .leak-tool {
+        flex: 1;
+        padding: 20px 16px;
+        text-align: center;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--gray-4);
+        background: var(--dark-3);
+        border: 1px solid var(--gray-1);
+      }
+
+      .leak-tool:first-child {
+        border-radius: 12px 0 0 12px;
+      }
+      .leak-tool:last-child {
+        border-radius: 0 12px 12px 0;
+      }
+
+      .leak-gap {
+        width: 3px;
+        background: repeating-linear-gradient(
+          180deg,
+          var(--orange) 0px,
+          var(--orange) 4px,
+          transparent 4px,
+          transparent 8px
+        );
+        flex-shrink: 0;
+        position: relative;
+      }
+
+      .leak-label {
+        position: absolute;
+        bottom: -28px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.65rem;
+        color: var(--orange);
+        white-space: nowrap;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+      }
+
+      /* ── Scenario blocks ── */
+      .scenario {
+        background: var(--dark-3);
+        border: 1px solid var(--gray-1);
+        border-radius: 16px;
+        padding: 28px 32px;
+        margin-top: 20px;
+      }
+
+      .scenario-label {
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--orange);
+        margin-bottom: 12px;
+      }
+
+      .scenario p {
+        color: var(--gray-4);
+        font-size: 0.95rem;
+        line-height: 1.65;
+      }
+
+      .scenario strong {
+        color: var(--white);
+        font-weight: 600;
+      }
+
+      /* ── Workflow respect ── */
+      .workflow-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 32px;
+      }
+
+      .wf-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 24px;
+        background: var(--dark-3);
+        border: 1px solid var(--gray-1);
+        border-radius: 12px;
+      }
+
+      .wf-icon {
+        font-size: 1.1rem;
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--dark-2);
+        border: 1px solid var(--gray-1);
+        border-radius: 8px;
+        flex-shrink: 0;
+        font-weight: 700;
+        color: var(--gray-4);
+      }
+
+      .wf-text {
+        flex: 1;
+        font-size: 0.9rem;
+        color: var(--gray-4);
+      }
+
+      .wf-text strong {
+        color: var(--white);
+      }
+
+      .wf-badge {
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 4px 12px;
+        border-radius: 100px;
+        flex-shrink: 0;
+      }
+
+      .wf-badge.keep {
+        background: rgba(34, 197, 94, 0.1);
+        border: 1px solid rgba(34, 197, 94, 0.25);
+        color: #22c55e;
+      }
+
+      .wf-badge.add {
+        background: var(--orange-glow);
+        border: 1px solid rgba(255, 107, 43, 0.25);
+        color: var(--orange);
+      }
+
+      @media (max-width: 768px) {
+        .slide {
+          padding: 40px 24px;
+        }
+        .two-col {
+          grid-template-columns: 1fr;
+          gap: 32px;
+        }
+        .compare-table {
+          font-size: 0.8rem;
+        }
+        .compare-table th,
+        .compare-table td {
+          padding: 10px 12px;
+        }
+        .footnote,
+        .slide-number {
+          left: 24px;
+          right: 24px;
+        }
+        .leak-visual {
+          flex-direction: column;
+        }
+        .leak-gap {
+          width: 100%;
+          height: 3px;
+          background: repeating-linear-gradient(
+            90deg,
+            var(--orange) 0px,
+            var(--orange) 4px,
+            transparent 4px,
+            transparent 8px
+          );
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 01 — COVER                             -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-cover">
+      <div class="glow-tl"></div>
+      <div class="grid-bg"></div>
+      <div class="slide-inner">
+        <div class="logo-text">Fennec</div>
+        <h1 style="margin-top: 24px">
+          Ship faster by<br />knowing more<span class="accent">.</span>
+        </h1>
+        <p class="subtitle">
+          Fennec captures the context that gets lost between conversations,
+          decisions, and code — so your team and your AI agents can move at full
+          speed.
+        </p>
+        <div style="margin-top: 32px">
+          <span class="tag orange">AI-Native</span>
+          <span class="tag orange">Zero Context Loss</span>
+          <span class="tag orange">Your Tools, Amplified</span>
+        </div>
+      </div>
+      <span class="footnote">Confidential — February 2026</span>
+      <span class="slide-number">01</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 02 — THE PROBLEM: CONTEXT LEAKS        -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-alt">
+      <div class="glow-br"></div>
+      <div class="slide-inner">
+        <p class="eyebrow">The Problem</p>
+        <h2>Every handoff <span class="accent">leaks knowledge.</span></h2>
+        <p class="subtitle">
+          A client says what they want. A PM writes it down. A developer
+          interprets it. An AI tool gets a partial prompt. By the time code
+          ships, half the intent is gone.
+        </p>
+
+        <div class="leak-visual">
+          <div class="leak-tool">Client<br />conversation</div>
+          <div class="leak-gap">
+            <span class="leak-label">intent lost</span>
+          </div>
+          <div class="leak-tool">Meeting<br />notes</div>
+          <div class="leak-gap">
+            <span class="leak-label">nuance lost</span>
+          </div>
+          <div class="leak-tool">Jira<br />tickets</div>
+          <div class="leak-gap">
+            <span class="leak-label">context lost</span>
+          </div>
+          <div class="leak-tool">IDE +<br />AI copilot</div>
+          <div class="leak-gap">
+            <span class="leak-label">decisions lost</span>
+          </div>
+          <div class="leak-tool">Shipped<br />code</div>
+        </div>
+
+        <div class="stat-row" style="margin-top: 64px">
+          <div>
+            <div class="stat-num">40%</div>
+            <div class="stat-label">
+              of developer time spent<br />re-gathering lost context
+            </div>
+          </div>
+          <div>
+            <div class="stat-num">8+</div>
+            <div class="stat-label">
+              disconnected tools in a<br />typical delivery pipeline
+            </div>
+          </div>
+          <div>
+            <div class="stat-num">62%</div>
+            <div class="stat-label">
+              of rework caused by<br />misunderstood requirements
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="slide-number">02</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 03 — THE SOLUTION: CONTEXT ENGINE      -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide">
+      <div class="glow-tl"></div>
+      <div class="grid-bg"></div>
+      <div class="slide-inner">
+        <p class="eyebrow">The Solution</p>
+        <h2>
+          Fennec is the <span class="accent">context layer</span><br />between
+          thinking and shipping.
+        </h2>
+        <p class="subtitle">
+          We capture every conversation, decision, and requirement in one place
+          — then make it available to your people and your AI agents, exactly
+          when they need it.
+        </p>
+
+        <div class="big-quote">
+          "The best code comes from the best understanding.<br />Fennec makes
+          sure nothing gets lost along the way."
+        </div>
+
+        <div
+          class="card-grid"
+          style="margin-top: 48px; grid-template-columns: repeat(3, 1fr)"
+        >
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <circle cx="11" cy="11" r="9" />
+                <path d="M11 7v4l3 2" />
+              </svg>
+            </div>
+            <h3>Capture</h3>
+            <p>
+              Client calls, brainstorms, voice memos, specs — everything enters
+              one surface. No transcription, no re-typing.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <path d="M3 11h5l3-8 4 16 3-8h4" />
+              </svg>
+            </div>
+            <h3>Structure</h3>
+            <p>
+              AI reads what you put in and turns it into clear, actionable work
+              — with the original intent preserved.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <path d="M5 12l5 5L20 6" />
+              </svg>
+            </div>
+            <h3>Execute</h3>
+            <p>
+              Work gets done by AI agents or humans — both with full context of
+              why it matters and what "done" looks like.
+            </p>
+          </div>
+        </div>
+      </div>
+      <span class="slide-number">03</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 04 — NOT ANOTHER CODING PLATFORM       -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-alt">
+      <div class="slide-inner">
+        <p class="eyebrow">Our Philosophy</p>
+        <h2>We're not another <span class="accent">terminal.</span></h2>
+        <p class="subtitle">
+          Developers already have great coding tools. They don't want another
+          IDE. They want the context that makes their existing tools 10x more
+          effective.
+        </p>
+
+        <div class="two-col" style="margin-top: 48px">
+          <div>
+            <h3 style="margin-bottom: 20px">Fennec respects your workflow.</h3>
+            <div class="workflow-stack">
+              <div class="wf-row">
+                <span class="wf-icon">VS</span>
+                <span class="wf-text"
+                  ><strong>VS Code / Cursor</strong> — keep coding where you're
+                  comfortable</span
+                >
+                <span class="wf-badge keep">Keep</span>
+              </div>
+              <div class="wf-row">
+                <span class="wf-icon">AI</span>
+                <span class="wf-text"
+                  ><strong>Claude / ChatGPT</strong> — use your own AI
+                  subscription</span
+                >
+                <span class="wf-badge keep">Keep</span>
+              </div>
+              <div class="wf-row">
+                <span class="wf-icon">G</span>
+                <span class="wf-text"
+                  ><strong>Git / GitHub</strong> — your repos, your PRs, your
+                  flow</span
+                >
+                <span class="wf-badge keep">Keep</span>
+              </div>
+              <div class="wf-row" style="border-color: rgba(255, 107, 43, 0.3)">
+                <span
+                  class="wf-icon"
+                  style="
+                    color: var(--orange);
+                    border-color: rgba(255, 107, 43, 0.3);
+                  "
+                  >F</span
+                >
+                <span class="wf-text"
+                  ><strong style="color: var(--orange)">Fennec</strong> — the
+                  context layer that connects everything</span
+                >
+                <span class="wf-badge add">Add</span>
+              </div>
+            </div>
+            <p
+              style="
+                color: var(--gray-3);
+                font-size: 0.85rem;
+                margin-top: 20px;
+                line-height: 1.6;
+              "
+            >
+              When human intervention is needed, developers stay in their
+              familiar environment — but now with full project context at their
+              fingertips.
+            </p>
+          </div>
+          <div>
+            <div class="card" style="border-color: var(--orange)">
+              <h3 style="margin-bottom: 16px">The context advantage</h3>
+              <p style="margin-bottom: 20px">
+                Every AI agent and every developer on your project has access
+                to:
+              </p>
+              <div style="display: flex; flex-direction: column; gap: 10px">
+                <div
+                  style="
+                    padding: 12px 16px;
+                    background: var(--dark-3);
+                    border-radius: 8px;
+                    color: var(--gray-4);
+                    font-size: 0.9rem;
+                  "
+                >
+                  The original conversation that started the work
+                </div>
+                <div
+                  style="
+                    padding: 12px 16px;
+                    background: var(--dark-3);
+                    border-radius: 8px;
+                    color: var(--gray-4);
+                    font-size: 0.9rem;
+                  "
+                >
+                  Every decision made and why
+                </div>
+                <div
+                  style="
+                    padding: 12px 16px;
+                    background: var(--dark-3);
+                    border-radius: 8px;
+                    color: var(--gray-4);
+                    font-size: 0.9rem;
+                  "
+                >
+                  What "done" actually looks like
+                </div>
+                <div
+                  style="
+                    padding: 12px 16px;
+                    background: var(--dark-3);
+                    border-radius: 8px;
+                    color: var(--gray-4);
+                    font-size: 0.9rem;
+                  "
+                >
+                  What other work depends on this
+                </div>
+                <div
+                  style="
+                    padding: 12px 16px;
+                    background: var(--dark-3);
+                    border-radius: 8px;
+                    color: var(--gray-4);
+                    font-size: 0.9rem;
+                  "
+                >
+                  Real-time cost, progress, and budget
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="slide-number">04</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 05 — WHO IT'S FOR (HUMAN SCENARIOS)    -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide">
+      <div class="glow-br"></div>
+      <div class="grid-bg"></div>
+      <div class="slide-inner">
+        <p class="eyebrow">Who It's For</p>
+        <h2>
+          Built for the people who<br /><span class="accent"
+            >turn ideas into products.</span
+          >
+        </h2>
+
+        <div class="scenario">
+          <div class="scenario-label">Agency Owner / Service Company</div>
+          <p>
+            You just finished a client call. You drop the notes into Fennec.
+            Within seconds, AI identifies what needs to be built, estimates
+            effort and cost, and proposes a plan. You adjust, approve, and
+            <strong>agents start working</strong>. When the client asks for a
+            status update, you open their workspace —
+            <strong>every dollar, every task, every decision is tracked</strong
+            >.
+          </p>
+        </div>
+
+        <div class="scenario">
+          <div class="scenario-label">Technical Founder / Product Builder</div>
+          <p>
+            You're brainstorming a new feature with your co-founder. The
+            conversation naturally evolves into a spec. You don't need to
+            rewrite it somewhere else —
+            <strong>the conversation itself becomes the source of truth</strong
+            >. AI agents pick up the work. When you need to step in and code
+            something yourself, you open your IDE and
+            <strong>the full context is already there</strong>.
+          </p>
+        </div>
+
+        <div class="scenario">
+          <div class="scenario-label">Solo Developer</div>
+          <p>
+            You describe what you need in plain English. Fennec breaks it into
+            tasks, estimates the cost, and runs AI agents in parallel. You
+            <strong>review results, not write boilerplate</strong>. Your Claude
+            or ChatGPT subscription does the heavy lifting — Fennec makes sure
+            it has the right context to do it well.
+          </p>
+        </div>
+      </div>
+      <span class="slide-number">05</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 06 — WHAT YOU CAN DO TODAY             -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-alt">
+      <div class="slide-inner">
+        <p class="eyebrow">Product Today</p>
+        <h2>What you can do with <span class="accent">Fennec today.</span></h2>
+
+        <div class="card-grid">
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <path
+                  d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"
+                />
+              </svg>
+            </div>
+            <h3>Talk, don't type tickets</h3>
+            <p>
+              Drop a conversation, a voice note, or a rough idea. AI turns it
+              into structured, actionable work with clear acceptance criteria.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <circle cx="11" cy="11" r="9" />
+                <path d="M11 7v4l3 2" />
+              </svg>
+            </div>
+            <h3>See everything, decide fast</h3>
+            <p>
+              A single dashboard shows what's running, what it costs, and what
+              needs your attention. No tab-switching, no status meetings.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="12" y="12" width="7" height="7" rx="1" />
+                <path d="M10 6.5h5.5V12" />
+              </svg>
+            </div>
+            <h3>Keep clients separate, stay sane</h3>
+            <p>
+              Each client or product gets a fully isolated workspace — its own
+              projects, costs, conversations, and AI configuration.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <path
+                  d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+                />
+              </svg>
+            </div>
+            <h3>Know where every dollar goes</h3>
+            <p>
+              Real-time cost tracking per task and per workspace. Bill clients
+              transparently. Understand your true AI spend.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <path d="M1 12s4-8 10-8 10 8 10 8-4 8-10 8S1 12 1 12z" />
+                <circle cx="11" cy="12" r="3" />
+              </svg>
+            </div>
+            <h3>Watch agents work, step in when needed</h3>
+            <p>
+              Real-time visibility into what AI is doing. Pause, redirect, or
+              take over — without losing any context.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">
+              <svg
+                width="22"
+                height="22"
+                fill="none"
+                stroke="var(--orange)"
+                stroke-width="2"
+              >
+                <path d="M4 4l7 7-7 7" />
+                <path d="M12 18h7" />
+              </svg>
+            </div>
+            <h3>Your AI, your choice</h3>
+            <p>
+              Bring your own Claude, ChatGPT, or any model. Fennec orchestrates
+              them — you keep control of your subscription and spend.
+            </p>
+          </div>
+        </div>
+      </div>
+      <span class="slide-number">06</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 07 — COMPETITIVE LANDSCAPE             -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide">
+      <div class="glow-tl"></div>
+      <div class="grid-bg"></div>
+      <div class="slide-inner">
+        <p class="eyebrow">Competitive Landscape</p>
+        <h2>
+          Others build tools.<br />We build the
+          <span class="accent">connective tissue.</span>
+        </h2>
+        <p class="subtitle">
+          Every competitor solves one slice. Fennec is the layer that makes all
+          the slices work together without losing knowledge.
+        </p>
+
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>What matters</th>
+              <th>Linear / Jira</th>
+              <th>Cursor / Copilot</th>
+              <th>Devin / Replit Agent</th>
+              <th class="fennec-col">Fennec</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Preserves original intent</td>
+              <td>Partial</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+            <tr>
+              <td>Works with your existing tools</td>
+              <td>Yes</td>
+              <td>Replaces IDE</td>
+              <td>Replaces IDE</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+            <tr>
+              <td>Conversation to execution</td>
+              <td>—</td>
+              <td>—</td>
+              <td>Partial</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+            <tr>
+              <td>BYO AI model</td>
+              <td>—</td>
+              <td>Locked in</td>
+              <td>Locked in</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+            <tr>
+              <td>Per-task cost visibility</td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+            <tr>
+              <td>Client workspace isolation</td>
+              <td>Partial</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+            <tr>
+              <td>Human handoff with full context</td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="fennec-col">Yes</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <span class="slide-number">07</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 08 — THE INVERSE EFFECT                -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-alt">
+      <div class="slide-inner">
+        <p class="eyebrow">The Paradigm Shift</p>
+        <h2>The <span class="accent">Inverse Effect.</span></h2>
+        <p class="subtitle">
+          Most tools add overhead as you grow. Fennec inverts this — more usage
+          means better context, faster decisions, lower cost per feature.
+        </p>
+
+        <div class="two-col" style="margin-top: 48px">
+          <div>
+            <h3 style="color: var(--gray-3); margin-bottom: 24px">
+              Without Fennec
+            </h3>
+            <div
+              style="color: var(--gray-4); line-height: 1.8; font-size: 0.95rem"
+            >
+              <span style="color: var(--white); font-weight: 600"
+                >More clients</span
+              >
+              → more context-switching, more mistakes<br />
+              <span style="color: var(--white); font-weight: 600"
+                >More features</span
+              >
+              → more miscommunication, more rework<br />
+              <span style="color: var(--white); font-weight: 600"
+                >More AI tools</span
+              >
+              → more prompt re-writing, more waste<br />
+              <span style="color: var(--white); font-weight: 600"
+                >More people</span
+              >
+              → more meetings to stay aligned
+            </div>
+            <div
+              style="
+                font-size: 2.5rem;
+                font-weight: 800;
+                color: var(--gray-2);
+                margin-top: 24px;
+              "
+            >
+              Slower. Costlier.
+            </div>
+          </div>
+          <div>
+            <h3 style="color: var(--orange); margin-bottom: 24px">
+              With Fennec
+            </h3>
+            <div
+              style="color: var(--gray-4); line-height: 1.8; font-size: 0.95rem"
+            >
+              <span style="color: var(--white); font-weight: 600"
+                >More clients</span
+              >
+              → each workspace self-contained<br />
+              <span style="color: var(--white); font-weight: 600"
+                >More features</span
+              >
+              → AI has richer context, better output<br />
+              <span style="color: var(--white); font-weight: 600"
+                >Your AI tools</span
+              >
+              → better prompts automatically<br />
+              <span style="color: var(--white); font-weight: 600"
+                >Fewer meetings</span
+              >
+              → context is already captured
+            </div>
+            <div
+              style="
+                font-size: 2.5rem;
+                font-weight: 800;
+                color: var(--orange);
+                margin-top: 24px;
+              "
+            >
+              Faster. Cheaper.
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="slide-number">08</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 09 — BEYOND CODE                       -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide">
+      <div class="glow-br"></div>
+      <div class="grid-bg"></div>
+      <div class="slide-inner">
+        <p class="eyebrow">Vision</p>
+        <h2>
+          From idea to business.<br /><span class="accent"
+            >AI-native, end to end.</span
+          >
+        </h2>
+        <p class="subtitle">
+          Fennec is designed to support the entire journey of building a product
+          — not just the coding part.
+        </p>
+
+        <div class="card-grid" style="grid-template-columns: repeat(4, 1fr)">
+          <div class="card" style="text-align: center; padding: 24px">
+            <div
+              style="
+                font-size: 1.5rem;
+                margin-bottom: 12px;
+                color: var(--orange);
+              "
+            >
+              01
+            </div>
+            <h3 style="font-size: 1.1rem">Discover</h3>
+            <p style="font-size: 0.85rem">
+              Gather business needs, market insights, and client requirements
+            </p>
+          </div>
+          <div class="card" style="text-align: center; padding: 24px">
+            <div
+              style="
+                font-size: 1.5rem;
+                margin-bottom: 12px;
+                color: var(--orange);
+              "
+            >
+              02
+            </div>
+            <h3 style="font-size: 1.1rem">Prototype</h3>
+            <p style="font-size: 0.85rem">
+              Turn conversations into working prototypes in minutes, not weeks
+            </p>
+          </div>
+          <div class="card" style="text-align: center; padding: 24px">
+            <div
+              style="
+                font-size: 1.5rem;
+                margin-bottom: 12px;
+                color: var(--orange);
+              "
+            >
+              03
+            </div>
+            <h3 style="font-size: 1.1rem">Deliver</h3>
+            <p style="font-size: 0.85rem">
+              AI agents execute, humans review. Compressed delivery cycles.
+            </p>
+          </div>
+          <div class="card" style="text-align: center; padding: 24px">
+            <div
+              style="
+                font-size: 1.5rem;
+                margin-bottom: 12px;
+                color: var(--orange);
+              "
+            >
+              04
+            </div>
+            <h3 style="font-size: 1.1rem">Measure</h3>
+            <p style="font-size: 0.85rem">
+              Track cost, velocity, and quality. Know your true ROI per feature.
+            </p>
+          </div>
+        </div>
+
+        <div class="big-quote" style="margin-top: 48px">
+          "We're building the operating system for AI-native companies — where
+          running a business is as fluid as having a conversation."
+        </div>
+      </div>
+      <span class="slide-number">09</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 10 — ROADMAP                           -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-alt">
+      <div class="slide-inner">
+        <p class="eyebrow">Roadmap</p>
+        <h2>Where we're <span class="accent">heading.</span></h2>
+
+        <div class="timeline">
+          <div class="timeline-item">
+            <div
+              class="timeline-dot"
+              style="
+                border-color: var(--orange);
+                background: var(--orange-glow);
+              "
+            >
+              Q1
+            </div>
+            <div class="timeline-content">
+              <h3>
+                Context Foundation
+                <span class="tag orange" style="font-size: 0.7rem">Now</span>
+              </h3>
+              <p>
+                Core experience: capture conversations, structure work, track
+                costs, manage client workspaces. Full UI with mock backend.
+              </p>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot">Q2</div>
+            <div class="timeline-content">
+              <h3>Agent Orchestration</h3>
+              <p>
+                Connect your AI subscriptions. Agents run in sandboxed
+                environments with full project context. Real-time progress
+                streaming.
+              </p>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot">Q3</div>
+            <div class="timeline-content">
+              <h3>Smart Context</h3>
+              <p>
+                AI that learns your codebase, your patterns, and your client
+                preferences. Better suggestions, fewer back-and-forths.
+              </p>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot">Q4</div>
+            <div class="timeline-content">
+              <h3>Team &amp; Ecosystem</h3>
+              <p>
+                Multi-user collaboration. Custom automation flows. Enterprise
+                features. Public launch.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="slide-number">10</span>
+    </section>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- 11 — CLOSING / CTA                     -->
+    <!-- ═══════════════════════════════════════ -->
+    <section class="slide slide-cover" style="text-align: center">
+      <div class="glow-tl"></div>
+      <div class="glow-br"></div>
+      <div class="grid-bg"></div>
+      <div
+        class="slide-inner"
+        style="display: flex; flex-direction: column; align-items: center"
+      >
+        <div class="logo-text" style="font-size: 0.85rem">Fennec</div>
+        <h1 style="margin-top: 24px">
+          Context is the<br />competitive advantage<span class="accent">.</span>
+        </h1>
+        <p
+          class="subtitle"
+          style="text-align: center; margin-left: auto; margin-right: auto"
+        >
+          The teams that ship fastest aren't the ones with the best AI
+          models.<br />
+          They're the ones that lose the least knowledge along the way.
+        </p>
+        <a href="#" class="cta-btn">Get Early Access →</a>
+        <div style="margin-top: 48px; color: var(--gray-3); font-size: 0.85rem">
+          fennec.dev &nbsp;·&nbsp; hello@fennec.dev
+        </div>
+      </div>
+      <span class="slide-number">11</span>
+    </section>
+  </body>
+</html>
