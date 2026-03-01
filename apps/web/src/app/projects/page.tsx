@@ -3,15 +3,16 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Project, Task } from "@/lib/types";
+import type { AgentHandle, Project, Task } from "@/lib/types";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
-import { useProjects, useTasks } from "@/hooks/use-queries";
+import { useProjects, useTasks, useAgents } from "@/hooks/use-queries";
 import { Button, Card, EmptyState, SectionHeader } from "@/components/ui";
 
 export default function ProjectsPage() {
   const { data: projects } = useProjects();
   const { data: tasks } = useTasks();
+  const { data: agents } = useAgents();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
 
@@ -61,6 +62,7 @@ export default function ProjectsPage() {
                 key={project.id}
                 project={project}
                 tasks={(tasks ?? []).filter((t) => t.projectId === project.id)}
+                agents={agents ?? []}
               />
             ))}
           </div>
@@ -156,15 +158,20 @@ function CreateProjectForm({
 function ProjectCard({
   project,
   tasks,
+  agents,
 }: {
   project: Project;
   tasks: Task[];
+  agents: AgentHandle[];
 }) {
   const openCount = tasks.filter((t) => t.status === "open").length;
   const activeCount = tasks.filter(
     (t) => t.status === "in_progress" || t.status === "assigned",
   ).length;
   const doneCount = tasks.filter((t) => t.status === "done").length;
+  const activeAgents = agents.filter(
+    (a) => a.taskId && tasks.some((t) => t.id === a.taskId)
+  ).length;
 
   return (
     <Link href={`/projects/${project.id}`}>
@@ -210,6 +217,13 @@ function ProjectCard({
           <StatBadge label="Open" count={openCount} color="text-text-secondary" />
           <StatBadge label="Active" count={activeCount} color="text-teal-400" />
           <StatBadge label="Done" count={doneCount} color="text-text-muted" />
+          {activeAgents > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-teal-400 animate-pulse-dot" />
+              <span className="font-mono text-xs font-medium tabular-nums text-teal-400">{activeAgents}</span>
+              <span className="text-[10px] text-text-muted/50">live</span>
+            </div>
+          )}
           <div className="flex-1" />
           <span className="font-mono text-[10px] text-text-muted/40">
             {relativeTime(project.createdAt)}

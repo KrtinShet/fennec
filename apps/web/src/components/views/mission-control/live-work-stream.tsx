@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import type { DaemonEvent } from "@/lib/types";
+import type { DaemonEvent, Task } from "@/lib/types";
 import { formatTimestamp, relativeTime } from "@/lib/format";
 import { Badge, EmptyState, Pill, SectionHeader, StatusDot } from "@/components/ui";
+import { useTasks } from "@/hooks/use-queries";
 
 const MAX_EVENTS = 100;
 
@@ -37,18 +38,17 @@ function TaskCreated({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-function AgentSpawned({ data, onAgentClick }: { data: Record<string, unknown>; onAgentClick: (sid: string) => void }) {
+function AgentSpawned({ data, onAgentClick, taskTitle }: { data: Record<string, unknown>; onAgentClick: (sid: string) => void; taskTitle?: string }) {
   const handle = data["handle"] as Record<string, unknown> | undefined;
   const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "");
-  const taskId = String(data["taskId"] ?? handle?.["taskId"] ?? "");
+  const label = taskTitle ?? sessionId.slice(0, 8);
 
   return (
-    <div className="flex items-center gap-3 rounded-md bg-teal-900/20 border border-teal-700/20 px-3 py-2">
+    <div className="flex items-center gap-3 rounded-md bg-teal-900/20 border border-teal-700/20 px-3 py-2" title={sessionId}>
       <StatusDot status="active" pulse />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs text-teal-300">{sessionId.slice(0, 8)}</span>
-          {taskId && <span className="text-[10px] text-text-muted truncate">task {taskId.slice(0, 8)}</span>}
+          <span className="text-xs text-teal-300 truncate">{label}</span>
         </div>
       </div>
       <button
@@ -61,15 +61,16 @@ function AgentSpawned({ data, onAgentClick }: { data: Record<string, unknown>; o
   );
 }
 
-function AgentCompleted({ data }: { data: Record<string, unknown> }) {
+function AgentCompleted({ data, taskTitle }: { data: Record<string, unknown>; taskTitle?: string }) {
   const handle = data["handle"] as Record<string, unknown> | undefined;
-  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "").slice(0, 8);
+  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "");
+  const label = taskTitle ?? sessionId.slice(0, 8);
   const duration = data["duration"] as number | undefined;
 
   return (
-    <div className="flex items-center gap-3 rounded-md bg-bg-elevated border border-border-default px-3 py-2">
+    <div className="flex items-center gap-3 rounded-md bg-bg-elevated border border-border-default px-3 py-2" title={sessionId}>
       <StatusDot status="completed" />
-      <span className="font-mono text-xs text-text-secondary">{sessionId}</span>
+      <span className="text-xs text-text-secondary truncate">{label}</span>
       <span className="text-[10px] text-text-muted">completed</span>
       {duration !== undefined && (
         <span className="font-mono text-[10px] text-text-muted/50">{Math.round(duration / 1000)}s</span>
@@ -78,15 +79,16 @@ function AgentCompleted({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-function AgentStuck({ data }: { data: Record<string, unknown> }) {
+function AgentStuck({ data, taskTitle }: { data: Record<string, unknown>; taskTitle?: string }) {
   const handle = data["handle"] as Record<string, unknown> | undefined;
-  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "").slice(0, 8);
+  const sessionId = String(handle?.["sessionId"] ?? data["sessionId"] ?? "");
+  const label = taskTitle ?? sessionId.slice(0, 8);
   const reason = String(data["reason"] ?? "");
 
   return (
-    <div className="flex items-center gap-3 rounded-md bg-fennec-red-900/20 border border-fennec-red-700/20 px-3 py-2">
+    <div className="flex items-center gap-3 rounded-md bg-fennec-red-900/20 border border-fennec-red-700/20 px-3 py-2" title={sessionId}>
       <StatusDot status="stuck" pulse />
-      <span className="font-mono text-xs text-fennec-red-300">{sessionId}</span>
+      <span className="text-xs text-fennec-red-300 truncate">{label}</span>
       <span className="text-[10px] text-fennec-red-400 truncate">{reason || "Agent stuck"}</span>
     </div>
   );
@@ -148,13 +150,18 @@ function EventRow({
   event,
   onAgentClick,
   onTaskClick,
+  tasks,
 }: {
   event: DaemonEvent;
   onAgentClick: (sessionId: string) => void;
   onTaskClick: (taskId: string) => void;
+  tasks: Task[];
 }) {
   const { event: name, data = {}, ts } = event;
   const taskId = String(data["taskId"] ?? "");
+  const handle = data["handle"] as Record<string, unknown> | undefined;
+  const agentTaskId = String(data["taskId"] ?? handle?.["taskId"] ?? "");
+  const taskTitle = agentTaskId ? tasks.find((t) => t.id === agentTaskId)?.title : undefined;
 
   let content: ReactNode;
   switch (name) {
@@ -173,13 +180,13 @@ function EventRow({
       );
       break;
     case "agent.spawned":
-      content = <AgentSpawned data={data} onAgentClick={onAgentClick} />;
+      content = <AgentSpawned data={data} onAgentClick={onAgentClick} taskTitle={taskTitle} />;
       break;
     case "agent.completed":
-      content = <AgentCompleted data={data} />;
+      content = <AgentCompleted data={data} taskTitle={taskTitle} />;
       break;
     case "agent.stuck":
-      content = <AgentStuck data={data} />;
+      content = <AgentStuck data={data} taskTitle={taskTitle} />;
       break;
     case "agent.message":
       content = <AgentMessage data={data} />;
@@ -229,6 +236,8 @@ const STREAM_FILTERS = [
 
 export function LiveWorkStream({ events, onAgentClick, onTaskClick }: LiveWorkStreamProps) {
   const [filter, setFilter] = useState("all");
+  const { data: tasks } = useTasks();
+  const taskList = tasks ?? [];
 
   const filteredEvents = useMemo(() => {
     const list = events.slice(0, MAX_EVENTS);
@@ -257,6 +266,7 @@ export function LiveWorkStream({ events, onAgentClick, onTaskClick }: LiveWorkSt
                 event={event}
                 onAgentClick={onAgentClick}
                 onTaskClick={onTaskClick}
+                tasks={taskList}
               />
             ))}
           </div>

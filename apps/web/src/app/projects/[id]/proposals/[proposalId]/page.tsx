@@ -32,6 +32,8 @@ export default function ProposalDetailPage({
   const [acting, setActing] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectForm, setShowRejectForm] = useState(false);
+  const [confirmApprove, setConfirmApprove] = useState(false);
+  const [confirmReject, setConfirmReject] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -193,17 +195,42 @@ export default function ProposalDetailPage({
 
           {proposal.status === "pending" && (
             <>
-              <Button size="sm" variant="secondary" onClick={() => void handleApprove()} disabled={acting}>
-                {acting ? "Approving..." : "Approve"}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => setShowRejectForm(!showRejectForm)}
+              <button
+                onClick={() => {
+                  if (!confirmApprove) {
+                    setConfirmApprove(true);
+                    setTimeout(() => setConfirmApprove(false), 3000);
+                    return;
+                  }
+                  void handleApprove();
+                }}
                 disabled={acting}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  confirmApprove
+                    ? "bg-teal-500 text-white animate-pulse"
+                    : "bg-teal-500/10 text-teal-400 hover:bg-teal-500/20 border border-teal-500/20"
+                }`}
               >
-                Reject
-              </Button>
+                {confirmApprove ? "Confirm approve?" : "Approve"}
+              </button>
+              <button
+                onClick={() => {
+                  if (!confirmReject) {
+                    setConfirmReject(true);
+                    setTimeout(() => setConfirmReject(false), 3000);
+                    return;
+                  }
+                  setShowRejectForm(!showRejectForm);
+                }}
+                disabled={acting}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  confirmReject
+                    ? "bg-fennec-red-500 text-white animate-pulse"
+                    : "bg-fennec-red-500/10 text-fennec-red-400 hover:bg-fennec-red-500/20 border border-fennec-red-500/20"
+                }`}
+              >
+                {confirmReject ? "Confirm reject?" : "Reject"}
+              </button>
             </>
           )}
         </div>

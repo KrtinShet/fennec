@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { AttentionItem, DaemonEvent } from "@/lib/types";
 import { useProjects, useTasks, useAgents, useProposals, useCostSummary } from "@/hooks/use-queries";
 import { useDaemonEvents } from "@/hooks/use-daemon-events";
 import { usePanelState } from "@/hooks/use-panel";
+import { Button } from "@/components/ui";
 import { AttentionQueue } from "@/components/views/mission-control/attention-queue";
 import { LiveWorkStream } from "@/components/views/mission-control/live-work-stream";
 import { SystemPulse } from "@/components/views/mission-control/system-pulse";
@@ -38,6 +40,14 @@ export default function DashboardPage() {
   const taskList = tasks ?? [];
   const agentList = agents ?? [];
   const proposalList = proposals ?? [];
+
+  // Redirect to onboarding if no projects (only after data has loaded)
+  const projectsLoaded = projects !== undefined;
+  useEffect(() => {
+    if (projectsLoaded && projectList.length === 0) {
+      router.push("/onboarding");
+    }
+  }, [projectsLoaded, projectList.length, router]);
 
   /* ─── Attention items ──────────────────────────────── */
 
@@ -136,6 +146,14 @@ export default function DashboardPage() {
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Attention Queue -- full width top bar */}
       <AttentionQueue items={attentionItems} onItemClick={handleAttentionClick} />
+
+      {/* Header bar with New Project CTA */}
+      <div className="flex items-center justify-between px-6 pt-4 pb-0">
+        <span className="text-xs text-text-muted/50">Mission Control</span>
+        <Link href="/onboarding">
+          <Button size="sm" variant="secondary">+ Connect repo</Button>
+        </Link>
+      </div>
 
       {/* Main content: stream + pulse */}
       <div className="flex flex-1 gap-6 overflow-hidden px-6 pb-6 pt-3">

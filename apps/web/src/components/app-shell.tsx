@@ -8,6 +8,7 @@ import { StatusBar } from "@/components/status-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CommandBar } from "@/components/command-bar";
 import { ContextPanel } from "@/components/panel/context-panel";
+import { KeyboardHelpModal } from "@/components/keyboard-help-modal";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { connected } = useRealtimeSync();
@@ -59,6 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <ContextPanel />
       <StatusBar connected={connected} />
+      <KeyboardHelpModal />
     </div>
   );
 }

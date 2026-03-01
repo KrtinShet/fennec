@@ -103,9 +103,15 @@ export function Sidebar() {
   const isProjectRoute = pathname.startsWith("/projects/");
   const projectList = projects ?? [];
 
+  // Extract project ID from pathname when in project context
+  const projectIdFromPath = isProjectRoute ? (pathname.split("/")[2] ?? null) : null;
+
   function isActive(item: NavItem): boolean {
-    if (item.href === "/") return pathname === "/";
-    return pathname.startsWith(item.href);
+    const href = item.id === "chat" && projectIdFromPath
+      ? `/projects/${projectIdFromPath}/chat`
+      : item.href;
+    if (href === "/") return pathname === "/";
+    return pathname.startsWith(href);
   }
 
   return (
@@ -150,7 +156,7 @@ export function Sidebar() {
       {isProjectRoute && (
         <div className="mx-2 mb-1">
           <Link
-            href="/"
+            href="/projects"
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-charcoal-300"
           >
             <span className="flex-shrink-0 text-cream-500">
@@ -191,11 +197,14 @@ export function Sidebar() {
       {/* Nav items */}
       <nav className="flex-1 space-y-0.5 px-2 py-3">
         {GLOBAL_NAV.map((item) => {
+          const effectiveHref = item.id === "chat" && projectIdFromPath
+            ? `/projects/${projectIdFromPath}/chat`
+            : item.href;
           const active = isActive(item);
           return (
             <Link
               key={item.id}
-              href={item.href}
+              href={effectiveHref}
               title={!expanded ? item.label : undefined}
               className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-all duration-150 ${
                 active

@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
  *   g $  → Costs
  *
  * Single-key:
- *   ?    → Toggle command bar (same as Cmd+K)
+ *   ?    → Show keyboard shortcuts help
  *
  * Ignored when focus is in an input, textarea, or contentEditable element.
  */
@@ -57,12 +57,10 @@ export function useKeyboardNav() {
 
       const key = e.key;
 
-      // ? → open command bar
+      // ? → open keyboard help modal
       if (key === "?") {
         e.preventDefault();
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "k", metaKey: true }),
-        );
+        document.dispatchEvent(new CustomEvent("fennec:show-keyboard-help"));
         resetPending();
         return;
       }

@@ -18,11 +18,12 @@ import { ChatInput } from "./chat-input";
 interface ChatLayoutProps {
   projectId?: string;
   threadId?: string;
+  initialMessage?: string;
 }
 
 const STUCK_POLL_INTERVAL = 10_000; // Poll agent status every 10s
 
-export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
+export function ChatLayout({ projectId, threadId, initialMessage }: ChatLayoutProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: project } = useProject(projectId ?? "");
@@ -290,6 +291,7 @@ export function ChatLayout({ projectId, threadId }: ChatLayoutProps) {
           onCancel={isStreaming ? handleCancel : undefined}
           disabled={isSending}
           isStreaming={isStreaming}
+          initialMessage={initialMessage}
         />
       </div>
     </div>

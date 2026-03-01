@@ -6,6 +6,7 @@ import { KanbanBoard } from "@/components/views/project-cockpit/kanban-board";
 import { TaskList } from "@/components/views/project-cockpit/task-list";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import Link from "next/link";
 import { Button, Card, Pill } from "@/components/ui";
 
 type ViewMode = "kanban" | "list";
@@ -29,10 +30,13 @@ export default function BoardPage({
         <Pill active={view === "list"} onClick={() => setView("list")}>
           List
         </Pill>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
           <Button size="sm" variant="ghost" onClick={() => setShowImport(!showImport)}>
             {showImport ? "Cancel" : "Import"}
           </Button>
+          <Link href={`/projects/${id}/dag`}>
+            <Button size="sm" variant="ghost">DAG</Button>
+          </Link>
         </div>
       </div>
 

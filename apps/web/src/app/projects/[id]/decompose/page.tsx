@@ -11,6 +11,7 @@ import { IntentForm } from "@/components/views/decompose/intent-form";
 import { ExplorationView } from "@/components/views/decompose/exploration-view";
 import { PlanReview } from "@/components/views/decompose/plan-review";
 import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
+import { Button } from "@/components/ui";
 
 type Phase = "input" | "exploring" | "review";
 
@@ -99,13 +100,24 @@ export default function DecomposePage({
         )}
 
         {phase === "exploring" && (
-          <ExplorationView
-            messages={stream.messages}
-            stage={stream.stage}
-            elapsed={stream.elapsed}
-            isConnected={stream.isConnected}
-            error={stream.error}
-          />
+          <div className="space-y-4">
+            <ExplorationView
+              messages={stream.messages}
+              stage={stream.stage}
+              elapsed={stream.elapsed}
+              isConnected={stream.isConnected}
+              error={stream.error}
+            />
+            <div className="flex justify-center">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleStartOver}
+              >
+                &larr; Cancel, start over
+              </Button>
+            </div>
+          </div>
         )}
 
         {phase === "review" && finalPlan && (

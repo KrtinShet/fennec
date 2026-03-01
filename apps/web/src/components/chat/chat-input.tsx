@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 interface ChatInputProps {
@@ -8,10 +8,20 @@ interface ChatInputProps {
   onCancel?: () => void;
   disabled?: boolean;
   isStreaming?: boolean;
+  initialMessage?: string;
 }
 
-export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = false }: ChatInputProps) {
-  const [value, setValue] = useState("");
+export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = false, initialMessage }: ChatInputProps) {
+  const [value, setValue] = useState(initialMessage ?? "");
+  const initializedRef = useRef(false);
+
+  // Prefill from initialMessage on mount
+  useEffect(() => {
+    if (initialMessage && !initializedRef.current) {
+      initializedRef.current = true;
+      setValue(initialMessage);
+    }
+  }, [initialMessage]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSend = useCallback(() => {

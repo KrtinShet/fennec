@@ -49,15 +49,20 @@ export function StatusBar({ connected }: { connected: boolean }) {
       {/* Mini agent strip */}
       {agentList.length > 0 && (
         <div className="flex items-center gap-2 border-l border-charcoal-50/20 pl-3">
-          {agentList.slice(0, 3).map((agent) => (
-            <span
-              key={agent.sessionId}
-              className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[10px]"
-            >
-              <StatusDot status="active" pulse size="sm" />
-              <span className="font-mono text-cream-400">{agent.sessionId.slice(0, 4)}</span>
-            </span>
-          ))}
+          {agentList.slice(0, 3).map((agent) => {
+            const task = (tasks ?? []).find((t) => t.id === agent.taskId);
+            const label = task ? task.title.slice(0, 20) : agent.sessionId.slice(0, 8);
+            return (
+              <span
+                key={agent.sessionId}
+                title={agent.sessionId}
+                className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[10px]"
+              >
+                <StatusDot status="active" pulse size="sm" />
+                <span className="font-mono text-cream-400 truncate max-w-[80px]">{label}</span>
+              </span>
+            );
+          })}
           {agentList.length > 3 && (
             <span className="font-mono text-[10px] text-cream-500/40">+{agentList.length - 3}</span>
           )}

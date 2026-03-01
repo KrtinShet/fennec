@@ -53,16 +53,20 @@ export function SystemPulse({ agents, costSummary, tasks, projects, onAgentClick
         />
         {agents.length > 0 ? (
           <div className="mt-3 flex items-center gap-2">
-            {agents.map((a) => (
-              <button
-                key={a.sessionId}
-                onClick={() => onAgentClick?.(a.sessionId)}
-                title={`Agent ${a.sessionId.slice(0, 8)}${a.taskId ? ` — task ${a.taskId.slice(0, 8)}` : ""}`}
-                className="group relative rounded-full p-0.5 transition-colors hover:bg-teal-500/20"
-              >
-                <StatusDot status="active" pulse size="md" />
-              </button>
-            ))}
+            {agents.map((a) => {
+              const task = tasks.find((t) => t.id === a.taskId);
+              const tooltip = task ? `${task.title} (${a.sessionId.slice(0, 8)})` : `Agent ${a.sessionId.slice(0, 8)}`;
+              return (
+                <button
+                  key={a.sessionId}
+                  onClick={() => onAgentClick?.(a.sessionId)}
+                  title={tooltip}
+                  className="group relative rounded-full p-0.5 transition-colors hover:bg-teal-500/20"
+                >
+                  <StatusDot status="active" pulse size="md" />
+                </button>
+              );
+            })}
           </div>
         ) : (
           <p className="mt-2 text-[11px] text-text-muted/50">No agents running</p>
