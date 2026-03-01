@@ -22,6 +22,7 @@ import type {
 } from "@fennec/core";
 import { resolvePlugins } from "../plugin-resolver.js";
 import type { DecisionRecord } from "../routes/decisions.js";
+import type { ElaborationRound } from "../routes/ideas.js";
 import type { Logger } from "../logger.js";
 
 // ── Types ──────────────────────────────────────────────
@@ -279,6 +280,14 @@ export interface KnowledgeSearchFn {
   search(query: string, options?: { projectId?: string; limit?: number }): Promise<Array<{ entry: { type: string; content: string }; score: number }>>;
 }
 
+export interface DecomposerProposalStore {
+  get(id: string): Promise<{ id: string; title: string; description: string | null; ideaId: string | null } | null>;
+}
+
+export interface DecomposerElaborationStore {
+  getRoundsForIdea(ideaId: string): Promise<ElaborationRound[]>;
+}
+
 // ── Agent interaction types (duck-typed to avoid modifying core types) ──
 
 type InteractivePlugin = AgentPlugin & {
@@ -299,6 +308,8 @@ export interface TaskDecomposerDeps {
   taskGroupStore: DecomposerTaskGroupStore;
   decisionStore: DecomposerDecisionStore;
   knowledgeSearch?: KnowledgeSearchFn;
+  proposalStore?: DecomposerProposalStore;
+  elaborationStore?: DecomposerElaborationStore;
   onDecisionCreated?: (decision: DecisionRecord) => void;
   log?: Logger;
 }
@@ -376,6 +387,15 @@ After exploring, your FINAL response must contain ONLY a JSON code block with th
 
 IMPORTANT: The JSON code block must be your final output. Do not add text after it.`;
 
+interface ProposalContext {
+  title: string;
+  description: string | null;
+}
+
+interface ElaborationContext {
+  rounds: ElaborationRound[];
+}
+
 function buildTaskPrompt(
   intent: string,
   strategy: DecompositionStrategy,
@@ -383,6 +403,8 @@ function buildTaskPrompt(
   scanResult: Record<string, unknown> | undefined,
   claudeMd: string | null,
   knowledgeContext: string,
+  proposal?: ProposalContext,
+  elaboration?: ElaborationContext,
 ): string {
   const parts: string[] = [];
 
@@ -404,6 +426,32 @@ function buildTaskPrompt(
     }
     if (techStack.length > 0) {
       parts.push(`TECH STACK: ${techStack.join(" | ")}`);
+    }
+  }
+
+  // Full proposal context (fetched from DB, not truncated URL)
+  if (proposal) {
+    parts.push("");
+    parts.push("PROPOSAL:");
+    parts.push(`Title: ${proposal.title}`);
+    if (proposal.description) {
+      parts.push(`Description: ${proposal.description}`);
+    }
+  }
+
+  // Elaboration Q&A — all rounds with questions and answers
+  if (elaboration && elaboration.rounds.length > 0) {
+    parts.push("");
+    parts.push("ELABORATION Q&A (user's design decisions and clarifications):");
+    for (const round of elaboration.rounds) {
+      for (const q of round.questions) {
+        if (!q.answer) continue;
+        const answerText = q.answer.customText
+          ?? q.answer.selectedOption
+          ?? "(no answer)";
+        parts.push(`- Q: ${q.text}`);
+        parts.push(`  A: ${answerText}`);
+      }
     }
   }
 
@@ -440,6 +488,8 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     taskGroupStore,
     decisionStore,
     knowledgeSearch,
+    proposalStore,
+    elaborationStore,
     onDecisionCreated,
     log: injectedLog,
   } = deps;
@@ -534,7 +584,18 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     return handle;
   }
 
-  /** Wait for agent to exit, with timeout */
+  /** Check if a process is still alive via signal 0 (no actual signal sent) */
+  function isProcessAlive(pid: number | undefined): boolean {
+    if (!pid) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Wait for agent to exit, with timeout and process liveness check */
   async function waitForAgent(
     handle: AgentHandle,
     agent: AgentPlugin,
@@ -543,6 +604,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   ): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     let pollCount = 0;
+    let stuckSince: number | null = null;
 
     log.debug({ planId, timeoutMs, pid: handle.pid }, "Waiting for agent to complete");
 
@@ -564,9 +626,21 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
             log.info({ planId, pid: handle.pid, pollCount, elapsed: Date.now() - (deadline - timeoutMs) }, "Agent exited normally");
             resolve();
           } else if (activity === "stuck") {
-            clearInterval(timer);
-            log.warn({ planId, pid: handle.pid, pollCount }, "Agent appears stuck — no output for extended period");
-            reject(new Error("Decomposition agent appears stuck"));
+            // Process liveness check — don't kill if the process is still alive
+            const alive = isProcessAlive(handle.pid);
+            if (!alive) {
+              clearInterval(timer);
+              log.error({ planId, pid: handle.pid, pollCount }, "Agent process is dead but never reported exit — treating as crash");
+              reject(new Error("Decomposition agent process died unexpectedly"));
+              return;
+            }
+            // Process alive but quiet — log warning and keep polling
+            if (!stuckSince) stuckSince = Date.now();
+            const quietMs = Date.now() - stuckSince;
+            log.warn({ planId, pid: handle.pid, pollCount, quietMs, processAlive: true }, "Agent quiet but process alive — still waiting");
+          } else {
+            // Reset stuck tracker on any non-stuck activity
+            stuckSince = null;
           }
         } catch (err) {
           clearInterval(timer);
@@ -727,10 +801,33 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     const claudeMd = await readClaudeMd(project.repoPath);
     const knowledgeContext = await queryKnowledge(intent, projectId);
 
+    // 3b. Fetch proposal + elaboration context if proposalId provided
+    let proposalContext: ProposalContext | undefined;
+    let elaborationContext: ElaborationContext | undefined;
+
+    if (proposalId && proposalStore) {
+      const proposal = await proposalStore.get(proposalId);
+      if (proposal) {
+        proposalContext = { title: proposal.title, description: proposal.description };
+        log.info({ proposalId, title: proposal.title, hasDescription: !!proposal.description, ideaId: proposal.ideaId }, "Fetched proposal context");
+
+        if (proposal.ideaId && elaborationStore) {
+          const rounds = await elaborationStore.getRoundsForIdea(proposal.ideaId);
+          if (rounds.length > 0) {
+            elaborationContext = { rounds };
+            const answeredCount = rounds.reduce((sum, r) => sum + r.questions.filter((q) => q.answer).length, 0);
+            log.info({ ideaId: proposal.ideaId, roundCount: rounds.length, answeredQuestions: answeredCount }, "Fetched elaboration context");
+          }
+        }
+      } else {
+        log.warn({ proposalId }, "Proposal not found — decomposing without proposal context");
+      }
+    }
+
     // 4. Build prompts
-    const taskPrompt = buildTaskPrompt(intent, strategy, project, scanResult, claudeMd, knowledgeContext);
+    const taskPrompt = buildTaskPrompt(intent, strategy, project, scanResult, claudeMd, knowledgeContext, proposalContext, elaborationContext);
     const fullPrompt = DECOMPOSITION_SYSTEM_PROMPT + "\n\n---\n\n" + taskPrompt;
-    log.debug({ promptLength: fullPrompt.length, hasClaudeMd: !!claudeMd, hasKnowledge: !!knowledgeContext }, "Prompts built");
+    log.debug({ promptLength: fullPrompt.length, hasClaudeMd: !!claudeMd, hasKnowledge: !!knowledgeContext, hasProposal: !!proposalContext, hasElaboration: !!elaborationContext }, "Prompts built");
 
     // 5. Create agent session
     const sessionId = `decompose-${projectId}-${Date.now()}`;

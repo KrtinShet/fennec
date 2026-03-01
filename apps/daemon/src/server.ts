@@ -377,6 +377,8 @@ export async function createDaemon(
       taskGroupStore: taskGroupStore as DrizzleTaskGroupStore,
       decisionStore,
       knowledgeSearch: semanticSearch,
+      proposalStore: proposalStore as import("./services/task-decomposer.js").DecomposerProposalStore | undefined,
+      elaborationStore,
       log,
       onDecisionCreated: knowledgeIndexer
         ? (d) => { void knowledgeIndexer!.indexDecision(d); }

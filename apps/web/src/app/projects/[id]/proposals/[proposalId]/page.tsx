@@ -244,7 +244,7 @@ export default function ProposalDetailPage({
                 <p className="text-xs text-text-muted mt-0.5">Break this proposal into executable tasks for AI agents</p>
               </div>
               <Link
-                href={`/projects/${id}/decompose?intent=${encodeURIComponent(proposal.title + (proposal.description ? ": " + proposal.description.slice(0, 500) : ""))}&proposalId=${proposal.id}`}
+                href={`/projects/${id}/decompose?intent=${encodeURIComponent(proposal.title)}&proposalId=${proposal.id}`}
                 className="shrink-0 rounded-lg bg-teal-600 px-4 py-2 text-xs font-medium text-white hover:bg-teal-500 transition-colors"
               >
                 Decompose into Tasks
