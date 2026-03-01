@@ -84,6 +84,20 @@ export class Lifecycle {
 
     process.on("SIGTERM", () => void shutdown());
     process.on("SIGINT", () => void shutdown());
+
+    process.on("uncaughtException", (err, origin) => {
+      this.log.fatal({ err, origin }, "Uncaught exception — process will exit");
+      // Give pino transport time to flush before exiting
+      setTimeout(() => process.exit(1), 150);
+    });
+
+    process.on("unhandledRejection", (reason) => {
+      this.log.error(
+        { err: reason instanceof Error ? reason : new Error(String(reason)) },
+        "Unhandled promise rejection",
+      );
+      // Do NOT exit — unhandled rejections are recoverable
+    });
   }
 
   private readPid(): number | null {

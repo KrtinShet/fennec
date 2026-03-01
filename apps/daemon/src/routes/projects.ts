@@ -225,13 +225,13 @@ export function projectRoutes(store: ProjectStore, decomposer?: TaskDecomposer):
             emitter.off("output", onOutput);
             emitter.off("stage", onStage);
             emitter.off("done", onDone);
-            emitter.off("error", onError);
+            emitter.off("fail", onError);
           }
 
           emitter.on("output", onOutput);
           emitter.on("stage", onStage);
           emitter.on("done", onDone);
-          emitter.on("error", onError);
+          emitter.on("fail", onError);
 
           stream.onAbort(() => {
             closed = true;

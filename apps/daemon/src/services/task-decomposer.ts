@@ -10,6 +10,7 @@
 import { EventEmitter } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import pino from "pino";
 import { z } from "zod";
 import type {
   PluginLoader,
@@ -21,6 +22,7 @@ import type {
 } from "@fennec/core";
 import { resolvePlugins } from "../plugin-resolver.js";
 import type { DecisionRecord } from "../routes/decisions.js";
+import type { Logger } from "../logger.js";
 
 // ── Types ──────────────────────────────────────────────
 
@@ -298,6 +300,7 @@ export interface TaskDecomposerDeps {
   decisionStore: DecomposerDecisionStore;
   knowledgeSearch?: KnowledgeSearchFn;
   onDecisionCreated?: (decision: DecisionRecord) => void;
+  log?: Logger;
 }
 
 // ── Public interface ───────────────────────────────────
@@ -438,7 +441,10 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     decisionStore,
     knowledgeSearch,
     onDecisionCreated,
+    log: injectedLog,
   } = deps;
+
+  const log = injectedLog ?? pino({ name: "task-decomposer", level: "info" });
 
   // In-memory caches
   const sessions = new Map<string, DecompositionSession>();
@@ -686,9 +692,13 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     // 7. Set up emitter and subscribe to agent events
     const planId = sessionId;
     const emitter = new EventEmitter();
+    // Safety net: prevent ERR_UNHANDLED_ERROR if "error" is ever emitted with no listeners
+    emitter.on("error", () => { /* intentional no-op */ });
     const unsubscribe = subscribeAgentEvents(agent, sessionId, emitter);
 
-    // 8. Build the async pipeline: wait → collect → parse → cache → emit done/error
+    log.info({ planId, projectId, intent, strategy }, "Decomposition started");
+
+    // 8. Build the async pipeline: wait → collect → parse → cache → emit done/fail
     const done = (async (): Promise<DecompositionPlan> => {
       try {
         emitter.emit("stage", { stage: "exploring", message: "Agent is exploring the codebase..." });
@@ -701,6 +711,8 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
         const plan = parseAgentOutput(rawOutput, projectId, intent, strategy);
         if (proposalId) plan.proposalId = proposalId;
 
+        log.info({ planId, taskCount: plan.tasks.length, warnings: plan.warnings }, "Decomposition plan parsed");
+
         // Cache plan with TTL
         cleanExpired();
         planCache.set(planId, { plan, expiresAt: Date.now() + PLAN_TTL_MS });
@@ -708,9 +720,10 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
         emitter.emit("done", { planId, plan });
         return plan;
       } catch (err) {
+        log.error({ err, planId }, "Decomposition failed");
         await killAgent(handle, agent, runtimePlugin);
         const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
-        emitter.emit("error", { error: errorMsg });
+        emitter.emit("fail", { error: errorMsg });
         throw err;
       } finally {
         unsubscribe?.();
@@ -728,6 +741,8 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   // ── approve ──
 
   async function approve(plan: DecompositionPlan): Promise<MaterializationResult> {
+    log.info({ projectId: plan.projectId, intent: plan.intent, taskCount: plan.tasks.length }, "Approving decomposition plan");
+
     // 1. Create task group
     const group = await taskGroupStore.create({
       projectId: plan.projectId,
@@ -805,6 +820,8 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     if (onDecisionCreated) {
       onDecisionCreated(decision);
     }
+
+    log.info({ groupId: group.id, taskCount: createdTasks.length, dependenciesCreated }, "Decomposition materialized");
 
     return {
       groupId: group.id,

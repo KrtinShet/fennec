@@ -13,7 +13,7 @@ import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Scheduler } from "./scheduler.js";
-import { authMiddleware, errorHandler } from "./middleware/index.js";
+import { authMiddleware, auditLogger, errorHandler } from "./middleware/index.js";
 import {
   healthRoutes,
   projectRoutes,
@@ -184,6 +184,7 @@ export async function createDaemon(
   // Global middleware
   app.use("/*", cors());
   app.use("/*", errorHandler(log));
+  app.use("/*", auditLogger(log));
   app.use("/*", authMiddleware(config));
 
   // Health route (always available — auth is skipped for /api/health)
@@ -212,6 +213,7 @@ export async function createDaemon(
       pluginLoader: deps.pluginLoader,
       projectStore,
       taskStore,
+      log,
       costStore: costStore && "createCostEvent" in costStore
         ? costStore as typeof costStore & { createCostEvent: (data: { sessionId: string; inputTokens: number; outputTokens: number; cost: string; model: string }) => Promise<unknown> }
         : undefined,
@@ -373,6 +375,7 @@ export async function createDaemon(
       taskGroupStore: taskGroupStore as DrizzleTaskGroupStore,
       decisionStore,
       knowledgeSearch: semanticSearch,
+      log,
       onDecisionCreated: knowledgeIndexer
         ? (d) => { void knowledgeIndexer!.indexDecision(d); }
         : undefined,

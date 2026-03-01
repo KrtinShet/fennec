@@ -8,6 +8,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { EventEmitter } from "node:events";
+import pino from "pino";
 import type {
   EventBus,
   AgentPlugin,
@@ -24,6 +25,7 @@ import type {
 import type { ContextBuilder, TaskInput } from "./context-builder.js";
 import { parseAgentOutput, type ParsedOutput } from "./output-parser.js";
 import { resolvePlugins, type PluginSelection } from "../plugin-resolver.js";
+import type { Logger } from "../logger.js";
 
 /** Project shape as returned by the store (config may be null) */
 interface ProjectData {
@@ -178,6 +180,7 @@ export interface TaskExecutorDeps {
   pluginLoader?: PluginLoader;
   maxConcurrency?: number;
   pollIntervalMs?: number;
+  log?: Logger;
 }
 
 // --- Implementation ---
@@ -224,7 +227,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     pluginLoader,
     maxConcurrency = MAX_CONCURRENCY,
     pollIntervalMs = POLL_INTERVAL_MS,
+    log: injectedLog,
   } = deps;
+
+  const log = injectedLog ?? pino({ name: "task-executor", level: "info" });
 
   const executions = new Map<string, ExecutionStatus>();
 
@@ -714,6 +720,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         throw new Error(`Task ${taskId} is already being executed.`);
       }
 
+      log.info({ taskId }, "Starting task execution");
+
       const startedAt = Date.now();
       const abortController = new AbortController();
       const emitter = new EventEmitter();
@@ -772,6 +780,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         });
         status.workspace = workspace;
         const worktreePath = resolvedWs.getPath(workspace);
+        log.debug({ taskId, branch: workspace.branch, path: worktreePath }, "Workspace created");
 
         // 4. Build context
         setStage(taskId, "building_context");
@@ -792,6 +801,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             // On retry, prepend error context to the prompt
             let prompt = agentContext.taskPrompt;
             if (attempt > 1 && lastError) {
+              log.warn({ taskId, attempt, previousError: lastError }, "Retrying task execution");
               prompt =
                 `PREVIOUS ATTEMPT FAILED: ${lastError}. Please try a different approach.\n\n` +
                 prompt;
@@ -856,6 +866,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         if (!parsed) {
           const duration = Date.now() - startedAt;
           const error = lastError ?? "Agent failed after all retry attempts";
+          log.error({ taskId, error, duration }, "Task execution failed — retries exhausted");
 
           setStage(taskId, "failed");
 
@@ -896,6 +907,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         setStage(taskId, "verifying");
         const verificationError = await verifyInWorktree(worktreePath, project);
         if (verificationError) {
+          log.warn({ taskId, verificationError: verificationError.slice(0, 500) }, "Verification failed");
           void eventBus.emit("task.executing", {
             taskId,
             stage: `verification_warning: ${verificationError.slice(0, 200)}`,
@@ -934,6 +946,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
         // Update task status with completedAt timestamp
         await taskStore.updateTask(taskId, { status: "done", completedAt: new Date() });
         setStage(taskId, "completed");
+        log.info({ taskId, duration, prUrl, filesChanged: parsed.filesChanged.length }, "Task execution completed");
 
         if (status.handle) agentRegistry?.unregister(status.handle.sessionId);
         void eventBus.emit("task.completed", result);
@@ -956,6 +969,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       } catch (err) {
         const duration = Date.now() - startedAt;
         const error = err instanceof Error ? err.message : String(err);
+        log.error({ err, taskId, duration }, "Task execution failed");
 
         setStage(taskId, "failed");
 
@@ -1007,6 +1021,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     },
 
     async executeGroup(groupId: string): Promise<ExecutionResult[]> {
+      log.info({ groupId }, "Starting group execution");
+
       if (!taskGroupStore) {
         throw new Error("Task group store not available");
       }
@@ -1222,6 +1238,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
           }
         }
 
+        log.info({ groupId, taskCount: groupTasks.length, succeeded: results.filter(r => r.status === "completed").length, failed: results.filter(r => r.status === "failed").length, prUrl }, "Group execution finished");
+
         void eventBus.emit("task.executing", {
           taskId: groupId,
           stage: allSucceeded ? "group_completed" : "group_failed",
@@ -1250,6 +1268,8 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     },
 
     async cancel(taskId: string): Promise<void> {
+      log.info({ taskId }, "Cancelling task execution");
+
       const status = executions.get(taskId);
       if (!status) {
         throw new Error(`No active execution for task ${taskId}`);
