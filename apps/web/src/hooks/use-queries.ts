@@ -67,6 +67,7 @@ export function useTaskGroup(id: string) {
     queryKey: ["task-groups", id],
     queryFn: () => api.taskGroups.get(id),
     enabled: !!id,
+    refetchInterval: 5_000,
   });
 }
 

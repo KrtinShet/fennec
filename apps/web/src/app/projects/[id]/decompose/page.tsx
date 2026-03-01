@@ -69,7 +69,7 @@ export default function DecomposePage({
       void queryClient.invalidateQueries({ queryKey: ["task-groups"] });
       void queryClient.invalidateQueries({ queryKey: ["decisions"] });
       toast.success(`Created ${result.tasks.length} tasks`);
-      router.push(`/projects/${id}/board`);
+      router.push(`/projects/${id}/groups/${result.groupId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Approval failed");
     } finally {

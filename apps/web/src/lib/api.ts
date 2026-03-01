@@ -41,6 +41,7 @@ import type {
   Proposal,
   Task,
   TaskGroup,
+  TaskGroupWithTasks,
   TaskTimelineResult,
   VelocityTrendPoint,
   WorkflowInstance,
@@ -162,7 +163,7 @@ export const api = {
   taskGroups: {
     list: (params?: { projectId?: string; status?: string }) =>
       request<TaskGroup[]>(`/task-groups${qs({ projectId: params?.projectId, status: params?.status })}`),
-    get: (id: string) => request<TaskGroup>(`/task-groups/${id}`),
+    get: (id: string) => request<TaskGroupWithTasks>(`/task-groups/${id}`),
     create: (data: { projectId: string; title: string; description?: string }) =>
       request<TaskGroup>("/task-groups", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Pick<TaskGroup, "title" | "description" | "status">>) =>

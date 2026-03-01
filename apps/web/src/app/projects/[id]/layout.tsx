@@ -3,11 +3,12 @@
 import { use, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useProject, useTasks, useAgents, useIdeas, useProposals } from "@/hooks/use-queries";
+import { useProject, useTasks, useAgents, useIdeas, useProposals, useTaskGroups } from "@/hooks/use-queries";
 
 const TABS = [
   { href: "", label: "Overview" },
   { href: "/board", label: "Board" },
+  { href: "/groups", label: "Groups" },
   { href: "/chat", label: "Chat" },
   { href: "/ideas", label: "Ideas" },
   { href: "/proposals", label: "Proposals" },
@@ -35,6 +36,7 @@ export default function ProjectLayout({
   const { data: agents } = useAgents();
   const { data: ideas } = useIdeas({ projectId: id });
   const { data: proposals } = useProposals({ projectId: id });
+  const { data: taskGroups } = useTaskGroups({ projectId: id });
 
   const taskCount = tasks?.length ?? 0;
   const openIdeaCount = (ideas ?? []).filter((i) => i.status === "open" || i.status === "elaborating").length;
@@ -43,8 +45,11 @@ export default function ProjectLayout({
     (a) => a.taskId && tasks?.some((t) => t.id === a.taskId),
   );
 
+  const groupCount = taskGroups?.length ?? 0;
+
   const tabCounts: Record<string, number> = {
     "/board": taskCount,
+    "/groups": groupCount,
     "/ideas": openIdeaCount,
     "/proposals": pendingProposalCount,
     "/agents": projectAgents.length,

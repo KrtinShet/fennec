@@ -117,8 +117,15 @@ export interface TaskGroup {
   title: string;
   description: string | null;
   status: TaskGroupStatus;
+  proposalId: string | null;
+  branchName: string | null;
+  prUrl: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TaskGroupWithTasks extends TaskGroup {
+  tasks: Task[];
 }
 
 /* ─── Ideas ─────────────────────────────────────────────── */
