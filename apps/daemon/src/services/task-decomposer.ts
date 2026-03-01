@@ -17,8 +17,6 @@ import type {
   AgentPlugin,
   AgentSession,
   AgentHandle,
-  RuntimePlugin,
-  RuntimeHandle,
 } from "@fennec/core";
 import { resolvePlugins } from "../plugin-resolver.js";
 import type { DecisionRecord } from "../routes/decisions.js";
@@ -291,10 +289,6 @@ export interface DecomposerElaborationStore {
 // ── Agent interaction types (duck-typed to avoid modifying core types) ──
 
 type InteractivePlugin = AgentPlugin & {
-  spawnInteractive?: (session: AgentSession) => Promise<AgentHandle>;
-  attachToRuntime?: (sessionId: string, runtime: RuntimePlugin, handle: RuntimeHandle) => void;
-  getLaunchCommand: (session: AgentSession) => { command: string; args: string[]; initialStdin?: string };
-  getEnvironment: () => Record<string, string>;
   getMessages?: (sessionId: string) => Array<{ raw: unknown }>;
   onEvent?: (sessionId: string, callback: (msg: unknown) => void) => () => void;
 };
@@ -537,53 +531,6 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     }
   }
 
-  /** Spawn agent via runtime plugin (follows TaskExecutor.spawnViaRuntime pattern) */
-  async function spawnViaRuntime(
-    session: AgentSession,
-    runtimePlugin: RuntimePlugin,
-    agent: InteractivePlugin,
-  ): Promise<{ handle: AgentHandle; runtimeHandle: RuntimeHandle }> {
-    const launchCmd = agent.getLaunchCommand(session);
-    const env = agent.getEnvironment();
-
-    log.debug({ sessionId: session.sessionId, command: launchCmd.command, args: launchCmd.args }, "Spawning agent via runtime plugin");
-
-    const runtimeHandle = await runtimePlugin.create({
-      sessionId: session.sessionId,
-      workspacePath: session.workspacePath,
-      launchCommand: launchCmd.command,
-      args: launchCmd.args,
-      environment: env,
-    });
-
-    // Wire agent's NDJSON parser to runtime's stdout stream
-    agent.attachToRuntime?.(session.sessionId, runtimePlugin, runtimeHandle);
-
-    // Send initial prompt via stdin if specified
-    if (launchCmd.initialStdin) {
-      await runtimePlugin.sendMessage(runtimeHandle, launchCmd.initialStdin);
-    }
-
-    const pid = runtimeHandle.data["pid"] as number | undefined;
-    const handle: AgentHandle = { sessionId: session.sessionId, pid };
-    log.info({ sessionId: session.sessionId, pid }, "Agent spawned via runtime");
-
-    return { handle, runtimeHandle };
-  }
-
-  /** Spawn agent via legacy path (direct spawn on agent plugin) */
-  async function spawnLegacy(
-    session: AgentSession,
-    agent: InteractivePlugin,
-  ): Promise<AgentHandle> {
-    log.debug({ sessionId: session.sessionId, method: agent.spawnInteractive ? "interactive" : "standard" }, "Spawning agent via legacy path");
-    const handle = agent.spawnInteractive
-      ? await agent.spawnInteractive(session)
-      : await agent.spawn(session);
-    log.info({ sessionId: session.sessionId, pid: handle.pid }, "Agent spawned via legacy path");
-    return handle;
-  }
-
   /** Check if a process is still alive via signal 0 (no actual signal sent) */
   function isProcessAlive(pid: number | undefined): boolean {
     if (!pid) return false;
@@ -675,20 +622,10 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
   async function killAgent(
     handle: AgentHandle,
     agent: AgentPlugin,
-    runtimePlugin: RuntimePlugin | undefined,
   ): Promise<void> {
-    log.debug({ sessionId: handle.sessionId, pid: handle.pid, via: runtimePlugin ? "runtime" : "agent" }, "Killing agent");
+    log.debug({ sessionId: handle.sessionId, pid: handle.pid }, "Killing agent");
     try {
-      if (runtimePlugin) {
-        const rh: RuntimeHandle = {
-          id: handle.sessionId,
-          runtimeName: runtimePlugin.name ?? "process",
-          data: { pid: handle.pid },
-        };
-        await runtimePlugin.destroy(rh);
-      } else {
-        await agent.kill(handle);
-      }
+      await agent.kill(handle);
       log.debug({ sessionId: handle.sessionId }, "Agent killed successfully");
     } catch (err) {
       log.warn({ err, sessionId: handle.sessionId }, "Failed to kill agent — best effort cleanup");
@@ -791,8 +728,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
     // 2. Resolve plugins
     const resolved = resolvePlugins(pluginLoader, {});
     const agent = resolved.agent as InteractivePlugin;
-    const runtimePlugin = resolved.runtime;
-    log.info({ agentPlugin: resolved.agentName, hasRuntime: !!runtimePlugin }, "Plugins resolved for decomposition");
+    log.info({ agentPlugin: resolved.agentName }, "Plugins resolved for decomposition");
 
     // 3. Gather context
     const config = project.config ?? {};
@@ -838,17 +774,11 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
       context: fullPrompt,
     };
 
-    // 6. Spawn agent
-    let handle: AgentHandle;
-    const spawnMethod = runtimePlugin && agent.attachToRuntime ? "runtime" : "legacy";
-    log.info({ sessionId, spawnMethod, workspacePath: project.repoPath }, "Spawning decomposition agent");
-
-    if (runtimePlugin && agent.attachToRuntime) {
-      const result = await spawnViaRuntime(agentSession, runtimePlugin, agent);
-      handle = result.handle;
-    } else {
-      handle = await spawnLegacy(agentSession, agent);
-    }
+    // 6. Spawn agent — always use single-turn spawn (agent.spawn) so stdin is
+    //    closed after the prompt. The runtime path leaves stdin open, which
+    //    prevents the Claude CLI process from exiting after producing output.
+    log.info({ sessionId, workspacePath: project.repoPath }, "Spawning decomposition agent (single-turn)");
+    const handle = await agent.spawn(agentSession);
 
     // 7. Set up emitter and subscribe to agent events
     const planId = sessionId;
@@ -895,7 +825,7 @@ export function createTaskDecomposer(deps: TaskDecomposerDeps): TaskDecomposer {
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
         log.error({ err, planId, projectId, intent }, "Decomposition pipeline failed");
-        await killAgent(handle, agent, runtimePlugin);
+        await killAgent(handle, agent);
         emitter.emit("fail", { error: errorMsg });
         throw err;
       } finally {
