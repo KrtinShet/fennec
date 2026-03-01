@@ -37,15 +37,20 @@ export function useDecompositionStream(
   const accumulatingRef = useRef(false);
   const startTimeRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Track stream completion so we stop reconnecting after done/error
+  const [streamComplete, setStreamComplete] = useState(false);
 
-  const url = useMemo(
+  const baseUrl = useMemo(
     () => (projectId && planId ? api.decompose.streamUrl(projectId, planId) : null),
     [projectId, planId],
   );
 
-  // Manage the elapsed-time timer based on url changes
+  // Null out URL when stream is complete to prevent useSSEStream from reconnecting
+  const url = streamComplete ? null : baseUrl;
+
+  // Manage the elapsed-time timer based on baseUrl changes
   useEffect(() => {
-    if (url) {
+    if (baseUrl) {
       // Reset state for a new stream
       setMessages([]);
       setStage(null);
@@ -53,6 +58,7 @@ export function useDecompositionStream(
       setIsDone(false);
       setDomainError(null);
       setElapsed(0);
+      setStreamComplete(false);
       accumulatingRef.current = false;
 
       startTimeRef.current = Date.now();
@@ -66,7 +72,7 @@ export function useDecompositionStream(
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [url]);
+  }, [baseUrl]);
 
   const onEvent = useCallback((event: string, data: string) => {
     try {
@@ -131,6 +137,7 @@ export function useDecompositionStream(
           if (donePlan) setPlan(donePlan);
           setIsDone(true);
           setStage("completed");
+          setStreamComplete(true);
           if (timerRef.current) clearInterval(timerRef.current);
           break;
         }
@@ -143,6 +150,7 @@ export function useDecompositionStream(
           setDomainError(errMsg);
           setIsDone(true);
           setStage("failed");
+          setStreamComplete(true);
           if (timerRef.current) clearInterval(timerRef.current);
           break;
         }
