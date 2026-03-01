@@ -95,6 +95,13 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Global focus-visible ring — keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--color-teal-400);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);

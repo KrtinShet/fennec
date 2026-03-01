@@ -1,14 +1,94 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { useMission } from "@/hooks/use-queries";
-import { Card, SectionHeader, EmptyState, Button } from "@/components/ui";
+import { Card, SectionHeader, EmptyState, Button, Skeleton } from "@/components/ui";
 import { MissionHeader } from "@/components/views/missions/mission-header";
 import { MissionProgress } from "@/components/views/missions/mission-progress";
 import { MilestoneTimeline } from "@/components/views/missions/milestone-timeline";
 import { ValidationResult } from "@/components/views/missions/validation-result";
 import { relativeTime } from "@/lib/format";
+
+/* ─── Human-readable event label map ──────────────────────── */
+
+const EVENT_LABELS: Record<string, string> = {
+  "mission.started": "Mission started",
+  "mission.completed": "Mission completed",
+  "mission.failed": "Mission failed",
+  "mission.paused": "Mission paused",
+  "milestone.started": "Milestone started",
+  "milestone.completed": "Milestone completed",
+  "milestone.failed": "Milestone validation failed",
+  "task.started": "Task started",
+  "task.completed": "Task completed",
+  "task.failed": "Task failed",
+  "agent.spawned": "Agent spawned",
+  "agent.finished": "Agent finished",
+  "validation.passed": "Validation passed",
+  "validation.failed": "Validation failed",
+};
+
+function humanEventType(type: string): string {
+  return EVENT_LABELS[type] ?? type.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function PayloadSummary({ payload }: { payload: Record<string, unknown> }) {
+  const [open, setOpen] = useState(false);
+  const keys = Object.keys(payload);
+  if (keys.length === 0) return null;
+
+  // Pick a few meaningful top-level fields to show inline
+  const inline = keys
+    .filter((k) => ["taskId", "milestoneIndex", "status", "error"].includes(k))
+    .slice(0, 3)
+    .map((k) => {
+      const v = payload[k];
+      const display = typeof v === "string" && v.length > 20 ? `${v.slice(0, 8)}…` : String(v);
+      return `${k}: ${display}`;
+    })
+    .join(" · ");
+
+  return (
+    <div className="mt-0.5">
+      {inline && (
+        <span className="text-xs text-text-muted/60">{inline}</span>
+      )}
+      <button
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+        className="ml-2 text-[10px] text-text-muted/40 hover:text-text-muted transition-colors cursor-pointer"
+      >
+        {open ? "hide" : "details"}
+      </button>
+      {open && (
+        <div className="mt-1 rounded bg-bg-sunken px-2 py-1.5">
+          {keys.map((k) => (
+            <div key={k} className="flex gap-2 text-[11px]">
+              <span className="text-text-muted/50 shrink-0">{k}</span>
+              <span className="font-mono text-text-muted truncate">{String(payload[k])}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MissionEventRow({ event }: { event: { id: string; type: string; payload: Record<string, unknown>; createdAt: string } }) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-2.5">
+      <span className="mt-0.5 shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums w-16">
+        {relativeTime(event.createdAt)}
+      </span>
+      <div className="flex-1 min-w-0">
+        <span className="text-xs font-medium text-text-secondary">
+          {humanEventType(event.type)}
+        </span>
+        <PayloadSummary payload={event.payload} />
+      </div>
+    </div>
+  );
+}
 
 export default function MissionDetailPage({
   params,
@@ -20,11 +100,16 @@ export default function MissionDetailPage({
 
   if (isLoading || !mission) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <EmptyState
-          title="Loading mission..."
-          description="Fetching mission data from the daemon"
-        />
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-5xl space-y-6 px-6 py-6">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-28 w-full" />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+          <Skeleton className="h-64 w-full" />
+        </div>
       </div>
     );
   }
@@ -97,21 +182,7 @@ export default function MissionDetailPage({
             ) : (
               <div className="max-h-96 overflow-y-auto divide-y divide-border-subtle">
                 {mission.events.map((event) => (
-                  <div key={event.id} className="flex items-start gap-3 px-4 py-2.5">
-                    <span className="mt-0.5 shrink-0 font-mono text-[10px] text-text-muted/40 tabular-nums">
-                      {relativeTime(event.createdAt)}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-xs font-medium text-text-secondary">
-                        {event.type}
-                      </span>
-                      {Object.keys(event.payload).length > 0 && (
-                        <pre className="mt-0.5 font-mono text-[10px] text-text-muted/60 truncate">
-                          {JSON.stringify(event.payload)}
-                        </pre>
-                      )}
-                    </div>
-                  </div>
+                  <MissionEventRow key={event.id} event={event} />
                 ))}
               </div>
             )}

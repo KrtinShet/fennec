@@ -8,9 +8,21 @@ import { useProject, useTasks, useAgents, useIdeas, useProposals, useCostSummary
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import type { AgentHandle, Task } from "@/lib/types";
 import { formatUsd, relativeTime } from "@/lib/format";
-import { Card, Metric, SectionHeader, EmptyState, StatusDot, Button } from "@/components/ui";
+import { Card, Metric, SectionHeader, EmptyState, StatusDot, Button, Skeleton } from "@/components/ui";
 import { SDLCPipeline } from "@/components/views/project-cockpit/sdlc-pipeline";
+
+function formatUptime(startedAt: number): string {
+  const seconds = Math.floor((Date.now() - startedAt) / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  if (minutes < 60) return `${minutes}m ${secs}s`;
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${hours}h ${mins}m`;
+}
 
 export default function ProjectOverviewPage({
   params,
@@ -61,11 +73,15 @@ export default function ProjectOverviewPage({
 
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <EmptyState
-          title="Loading project..."
-          description="Fetching project data from the daemon"
-        />
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-6xl space-y-6 px-6 py-6">
+          <div className="flex items-center gap-6">
+            {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-14 flex-1" />)}
+          </div>
+          <Skeleton className="h-10 w-80" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
       </div>
     );
   }
@@ -79,17 +95,6 @@ export default function ProjectOverviewPage({
   const decisionList = decisions ?? [];
   const recentDecisions = decisionList.slice(0, 5);
   const scanResult = project.config?.["scanResult"] as Record<string, unknown> | undefined;
-
-  function formatUptime(startedAt: number): string {
-    const seconds = Math.floor((Date.now() - startedAt) / 1000);
-    if (seconds < 60) return `${seconds}s`;
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    if (minutes < 60) return `${minutes}m ${secs}s`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return `${hours}h ${mins}m`;
-  }
 
   // Attention items
   const stuckTasks = taskList.filter((t) => {
@@ -114,7 +119,7 @@ export default function ProjectOverviewPage({
                 {stuckTasks.map((t) => (
                   <div
                     key={t.id}
-                    className="flex items-center gap-2 cursor-pointer hover:bg-amber-500/5 rounded px-2 py-1 -mx-2 transition-colors"
+                    className="flex items-center gap-2 cursor-pointer hover:bg-amber-500/5 rounded px-2 py-1 -mx-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
                     onClick={() => openPanel("task-detail", { taskId: t.id })}
                   >
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
@@ -125,7 +130,7 @@ export default function ProjectOverviewPage({
                 {pendingProposals.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center gap-2 cursor-pointer hover:bg-amber-500/5 rounded px-2 py-1 -mx-2 transition-colors"
+                    className="flex items-center gap-2 cursor-pointer hover:bg-amber-500/5 rounded px-2 py-1 -mx-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
                     onClick={() => router.push(`/projects/${id}/proposals`)}
                   >
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
@@ -267,38 +272,14 @@ export default function ProjectOverviewPage({
           <section>
             <SectionHeader title="Active Agents" count={agentList.length} action={<Link href={`/projects/${id}/agents`} className="text-[11px] text-teal-400 hover:text-teal-300 transition-colors">View all</Link>} />
             <div className="mt-3 space-y-1.5">
-              {agentList.map((handle) => {
-                const elapsed = handle.startedAt ? formatUptime(handle.startedAt) : "--";
-                const task = taskList.find((t) => t.id === handle.taskId);
-
-                return (
-                  <Card
-                    key={handle.sessionId}
-                    className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-bg-surface/80 transition-colors"
-                    onClick={() => openPanel("agent-theater", { sessionId: handle.sessionId })}
-                  >
-                    <StatusDot status="active" pulse />
-                    <span className="font-mono text-xs text-text-primary truncate">
-                      {handle.sessionId.slice(0, 12)}
-                    </span>
-                    {task && (
-                      <span className="text-[11px] text-text-muted truncate flex-1 min-w-0">
-                        {task.title}
-                      </span>
-                    )}
-                    <span className="font-mono text-[10px] text-text-muted/40 tabular-nums shrink-0">
-                      {elapsed}
-                    </span>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={(e) => { e.stopPropagation(); void api.agents.kill(handle.sessionId); }}
-                    >
-                      Kill
-                    </Button>
-                  </Card>
-                );
-              })}
+              {agentList.map((handle) => (
+                <AgentCard
+                  key={handle.sessionId}
+                  handle={handle}
+                  task={taskList.find((t) => t.id === handle.taskId)}
+                  onInspect={() => openPanel("agent-theater", { sessionId: handle.sessionId })}
+                />
+              ))}
             </div>
           </section>
         )}
@@ -336,5 +317,61 @@ export default function ProjectOverviewPage({
         </section>
       </div>
     </div>
+  );
+}
+
+/* ─── Agent Card (with guarded Kill) ──────────────────────── */
+
+function AgentCard({
+  handle,
+  task,
+  onInspect,
+}: {
+  handle: AgentHandle;
+  task: Task | undefined;
+  onInspect: () => void;
+}) {
+  const [confirmKill, setConfirmKill] = useState(false);
+  const elapsed = handle.startedAt ? formatUptime(handle.startedAt) : "--";
+
+  function handleKill(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!confirmKill) {
+      setConfirmKill(true);
+      // Auto-reset confirmation after 3s
+      setTimeout(() => setConfirmKill(false), 3000);
+      return;
+    }
+    void api.agents.kill(handle.sessionId);
+  }
+
+  return (
+    <Card
+      className="flex items-center gap-3 px-4 py-3 hover:bg-bg-surface/80 transition-colors"
+      onClick={onInspect}
+    >
+      <StatusDot status="active" pulse />
+      <span className="font-mono text-xs text-text-primary truncate">
+        {handle.sessionId.slice(0, 12)}
+      </span>
+      {task && (
+        <span className="text-xs text-text-muted truncate flex-1 min-w-0">
+          {task.title}
+        </span>
+      )}
+      <span className="font-mono text-[10px] text-text-muted/40 tabular-nums shrink-0">
+        {elapsed}
+      </span>
+      <button
+        onClick={handleKill}
+        className={`shrink-0 rounded px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer ${
+          confirmKill
+            ? "bg-fennec-red-500 text-white animate-pulse"
+            : "bg-fennec-red-500/10 text-fennec-red-400 hover:bg-fennec-red-500/20 border border-fennec-red-500/20"
+        }`}
+      >
+        {confirmKill ? "Confirm kill?" : "Kill"}
+      </button>
+    </Card>
   );
 }

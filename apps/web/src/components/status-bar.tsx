@@ -1,7 +1,6 @@
 "use client";
 
 import { useHealth, useAgents, useTasks, useCostSummary } from "@/hooks/use-queries";
-import { useTheme } from "@/hooks/use-theme";
 import { StatusDot } from "@/components/ui/status-dot";
 import { formatUsd } from "@/lib/format";
 
@@ -17,7 +16,6 @@ export function StatusBar({ connected }: { connected: boolean }) {
   const { data: tasks } = useTasks();
   const { data: costSummary } = useCostSummary();
 
-  const { theme, setTheme } = useTheme();
   const agentList = agents ?? [];
   const pendingCount = (tasks ?? []).filter(
     (t) => t.status === "open" || t.status === "assigned",
@@ -101,23 +99,8 @@ export function StatusBar({ connected }: { connected: boolean }) {
         </span>
       )}
 
-      {/* Right side: theme toggle + Cmd+K hint + version */}
+      {/* Right side: Cmd+K hint + version */}
       <div className="ml-auto flex items-center gap-3">
-        <button
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="flex items-center justify-center rounded p-0.5 text-cream-500/60 transition-colors hover:text-cream-200"
-        >
-          {theme === "dark" ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-            </svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-            </svg>
-          )}
-        </button>
         <kbd className="flex items-center gap-0.5 rounded bg-charcoal-300 px-1.5 py-0.5 font-mono text-[10px] text-cream-500/60 border border-charcoal-50/20">
           <span className="text-[10px]">&#8984;</span>K
         </kbd>
