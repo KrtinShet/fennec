@@ -20,3 +20,5 @@ export { DrizzleObservabilityStore, type ObservabilityStoreInterface, type Dashb
 export { DrizzleNotificationStore } from "./notification-store.js";
 export { DrizzlePRStore } from "./pr-store.js";
 export { DrizzleDocumentStore } from "./document-store.js";
+export { DrizzleUserStore, type UserStore } from "./user-store.js";
+export { DrizzleOrgStore, type OrgStore } from "./org-store.js";
