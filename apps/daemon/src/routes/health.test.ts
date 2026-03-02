@@ -6,6 +6,7 @@ function makeDeps(overrides?: Partial<HealthDeps>): HealthDeps {
     lifecycle: { status: () => ({ running: true, pid: 123, uptime: 60 }) } as HealthDeps["lifecycle"],
     activeAgentCount: () => 2,
     wsClientCount: () => 5,
+    authEnabled: false,
     ...overrides,
   };
 }
@@ -29,5 +30,19 @@ describe("GET /api/health", () => {
     const body = await res.json();
     expect(body.activeAgents).toBe(0);
     expect(body.wsClients).toBe(0);
+  });
+
+  it("returns authEnabled false when auth is disabled", async () => {
+    const app = healthRoutes(makeDeps({ authEnabled: false }));
+    const res = await app.request("/api/health");
+    const body = await res.json();
+    expect(body.authEnabled).toBe(false);
+  });
+
+  it("returns authEnabled true when auth is enabled", async () => {
+    const app = healthRoutes(makeDeps({ authEnabled: true }));
+    const res = await app.request("/api/health");
+    const body = await res.json();
+    expect(body.authEnabled).toBe(true);
   });
 });

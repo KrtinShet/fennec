@@ -60,6 +60,55 @@ export interface HealthStatus {
   pid: number;
   uptime: number;
   activeAgents: number;
+  authEnabled: boolean;
+}
+
+/* ─── Auth ──────────────────────────────────────────────── */
+
+export type Role = "viewer" | "developer" | "admin" | "owner";
+
+export const ROLE_HIERARCHY: Record<Role, number> = {
+  viewer: 0,
+  developer: 1,
+  admin: 2,
+  owner: 3,
+};
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  orgId: string;
+  role: Role;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrgMember {
+  id: string;
+  orgId: string;
+  userId: string;
+  email: string;
+  name: string;
+  role: Role;
+  joinedAt: string;
+}
+
+export interface ApiKey {
+  id: string;
+  orgId: string;
+  name: string;
+  prefix: string;
+  createdBy: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
 }
 
 /* ─── Events ────────────────────────────────────────────── */

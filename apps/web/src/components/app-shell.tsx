@@ -3,15 +3,18 @@
 import { type ReactNode } from "react";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { useKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { Sidebar } from "@/components/sidebar";
+import { useAuth } from "@/hooks/use-auth";
+import { Sidebar } from "@/components/Sidebar";
 import { StatusBar } from "@/components/status-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CommandBar } from "@/components/command-bar";
 import { ContextPanel } from "@/components/panel/context-panel";
 import { KeyboardHelpModal } from "@/components/keyboard-help-modal";
+import { PresenceBar } from "@/components/presence/presence-bar";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { connected } = useRealtimeSync();
+  const { authEnabled } = useAuth();
   useKeyboardNav();
 
   return (
@@ -27,6 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Breadcrumbs />
 
             <div className="flex items-center gap-2">
+              {authEnabled && <PresenceBar />}
               <button
                 onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
                 className="flex items-center gap-1.5 rounded-md border border-border-default bg-bg-surface px-2.5 py-1 text-[11px] text-text-muted transition-colors hover:border-border-default hover:text-text-secondary"

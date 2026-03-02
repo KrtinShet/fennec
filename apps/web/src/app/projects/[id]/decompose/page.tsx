@@ -12,6 +12,7 @@ import { ExplorationView } from "@/components/views/decompose/exploration-view";
 import { PlanReview } from "@/components/views/decompose/plan-review";
 import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
 import { Button } from "@/components/ui";
+import { usePermissions } from "@/hooks/use-auth";
 
 type Phase = "input" | "exploring" | "review";
 
@@ -34,6 +35,7 @@ export default function DecomposePage({
   const [submitting, setSubmitting] = useState(false);
   const [approving, setApproving] = useState(false);
   const [finalPlan, setFinalPlan] = useState<DecompositionPlan | null>(null);
+  const { allowed: canDecompose, reason: decomposeReason } = usePermissions("developer");
 
   const stream = useDecompositionStream(
     phase === "exploring" ? id : null,
@@ -96,7 +98,13 @@ export default function DecomposePage({
         </div>
 
         {phase === "input" && (
-          <IntentForm onSubmit={handleSubmit} loading={submitting} defaultIntent={prefillIntent} />
+          canDecompose ? (
+            <IntentForm onSubmit={handleSubmit} loading={submitting} defaultIntent={prefillIntent} />
+          ) : (
+            <div className="mx-auto max-w-2xl text-center py-12">
+              <p className="text-sm text-text-muted">{decomposeReason}</p>
+            </div>
+          )
         )}
 
         {phase === "exploring" && (

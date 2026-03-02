@@ -6,6 +6,7 @@ import { Badge, Button, Pill, StatusDot, EmptyState } from "@/components/ui";
 import { useTasks, useAgents } from "@/hooks/use-queries";
 import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
+import { usePermissions } from "@/hooks/use-auth";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import type { Task, TaskStatus, TaskPriority } from "@/lib/types";
@@ -85,6 +86,7 @@ export function TaskList({ projectId }: { projectId: string }) {
   const { openPanel } = usePanelState();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { allowed: canEdit, reason: editReason } = usePermissions("developer");
 
   const [sortKey, setSortKey] = useState<SortKey>("createdAt");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -162,9 +164,15 @@ export function TaskList({ projectId }: { projectId: string }) {
         <span className="ml-auto font-mono text-[11px] text-text-muted/40 tabular-nums">
           {sorted.length}
         </span>
-        <Button size="sm" onClick={() => openPanel("create-task", { projectId })}>
-          + Task
-        </Button>
+        {canEdit ? (
+          <Button size="sm" onClick={() => openPanel("create-task", { projectId })}>
+            + Task
+          </Button>
+        ) : (
+          <span title={editReason} className="rounded-lg bg-bg-surface px-3 py-1.5 text-xs text-text-muted cursor-not-allowed">
+            + Task
+          </span>
+        )}
       </div>
 
       {/* Table */}
@@ -266,7 +274,7 @@ export function TaskList({ projectId }: { projectId: string }) {
 
                 {/* Execute action */}
                 <div className="w-[80px] shrink-0 flex justify-end">
-                  {canExecute && (
+                  {canEdit && canExecute && (
                     <Button
                       size="sm"
                       variant="ghost"

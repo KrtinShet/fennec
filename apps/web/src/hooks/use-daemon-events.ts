@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DaemonEvent } from "@/lib/types";
+import { getStoredToken } from "@/lib/api";
 
 const MAX_RETRIES = 10;
 const BASE_DELAY = 1_000;
@@ -21,7 +22,14 @@ export function useDaemonEvents(onEvent?: (event: DaemonEvent) => void) {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
     const daemonUrl = process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567";
-    const wsUrl = daemonUrl.replace(/^http/, "ws") + "/ws/events";
+    let wsUrl = daemonUrl.replace(/^http/, "ws") + "/ws/events";
+
+    // Attach JWT token for org-scoped event filtering
+    const token = getStoredToken();
+    if (token) {
+      wsUrl += `?token=${encodeURIComponent(token)}`;
+    }
+
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {

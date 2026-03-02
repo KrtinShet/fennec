@@ -9,9 +9,10 @@ interface ChatInputProps {
   disabled?: boolean;
   isStreaming?: boolean;
   initialMessage?: string;
+  placeholder?: string;
 }
 
-export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = false, initialMessage }: ChatInputProps) {
+export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = false, initialMessage, placeholder }: ChatInputProps) {
   const [value, setValue] = useState(initialMessage ?? "");
   const initializedRef = useRef(false);
 
@@ -70,9 +71,11 @@ export function ChatInput({ onSend, onCancel, disabled = false, isStreaming = fa
             onKeyDown={handleKeyDown}
             disabled={disabled}
             placeholder={
-              isStreaming
-                ? "Agent is processing... You can still type."
-                : "Type a message... (Enter to send, Shift+Enter for newline)"
+              placeholder
+                ? placeholder
+                : isStreaming
+                  ? "Agent is processing... You can still type."
+                  : "Type a message... (Enter to send, Shift+Enter for newline)"
             }
             rows={1}
             className="w-full resize-none rounded-lg border border-border-default bg-bg-page px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted/60 outline-none transition-colors focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20 disabled:opacity-50 disabled:cursor-not-allowed"

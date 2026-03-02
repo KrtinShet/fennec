@@ -292,6 +292,7 @@ export async function createDaemon(
       lifecycle,
       activeAgentCount: () => agentManager?.listAgents().length ?? 0,
       wsClientCount: () => eventStream.clientCount(),
+      authEnabled: config.auth.mode !== "local",
     }),
   );
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useProjects } from "@/hooks/use-queries";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/hooks/use-auth";
 import { NotificationCenter } from "./notification-center";
 
 /* ─── Nav config ────────────────────────────────────────── */
@@ -91,6 +92,13 @@ function NavIcon({ icon, size = 18 }: { icon: string; size?: number }) {
 
 /* ─── Sidebar ───────────────────────────────────────────── */
 
+const ROLE_COLORS: Record<string, string> = {
+  owner: "bg-fennec-red-500/20 text-fennec-red-400",
+  admin: "bg-violet-500/20 text-violet-400",
+  developer: "bg-teal-500/20 text-teal-400",
+  viewer: "bg-text-secondary/10 text-text-secondary",
+};
+
 export function Sidebar() {
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -98,6 +106,7 @@ export function Sidebar() {
   const router = useRouter();
   const { data: projects } = useProjects();
   const { theme, setTheme } = useTheme();
+  const { user } = useAuth();
 
   const expanded = pinned || hovered;
   const isProjectRoute = pathname.startsWith("/projects/");
@@ -258,18 +267,29 @@ export function Sidebar() {
           </span>
         </button>
 
-        {/* User + version */}
+        {/* User info */}
         <div className="flex items-center gap-3">
           <div className="h-7 w-7 flex-shrink-0 rounded-full bg-teal-500/20 flex items-center justify-center">
-            <span className="text-[10px] font-bold text-teal-400">K</span>
+            <span className="text-[10px] font-bold text-teal-400">
+              {user?.name?.charAt(0)?.toUpperCase() ?? "?"}
+            </span>
           </div>
-          <span
-            className={`text-xs text-cream-500 whitespace-nowrap transition-opacity duration-200 ${
-              expanded ? "opacity-100" : "opacity-0"
+          <div
+            className={`min-w-0 flex-1 transition-opacity duration-200 ${
+              expanded ? "opacity-100" : "opacity-0 w-0 overflow-hidden"
             }`}
           >
-            v0.1.0
-          </span>
+            {user ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-cream-300 truncate">{user.name}</span>
+                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${ROLE_COLORS[user.role] ?? ROLE_COLORS["viewer"]}`}>
+                  {user.role}
+                </span>
+              </div>
+            ) : (
+              <span className="text-xs text-cream-500">v0.1.0</span>
+            )}
+          </div>
         </div>
       </div>
     </aside>

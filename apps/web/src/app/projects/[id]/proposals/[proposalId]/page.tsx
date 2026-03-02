@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { usePermissions } from "@/hooks/use-auth";
 import type { Proposal, ProposalStatus } from "@/lib/types";
 import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
 
@@ -34,6 +35,7 @@ export default function ProposalDetailPage({
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [confirmReject, setConfirmReject] = useState(false);
+  const { allowed: canManage, reason: manageReason } = usePermissions("developer");
 
   useEffect(() => {
     setLoading(true);
@@ -187,51 +189,61 @@ export default function ProposalDetailPage({
 
         {/* Actions */}
         <div className="flex items-center gap-3">
-          {proposal.status === "draft" && (
-            <Button size="sm" variant="secondary" onClick={() => void handleSubmit()} disabled={acting}>
-              {acting ? "Submitting..." : "Submit for Review"}
-            </Button>
-          )}
-
-          {proposal.status === "pending" && (
+          {canManage ? (
             <>
-              <button
-                onClick={() => {
-                  if (!confirmApprove) {
-                    setConfirmApprove(true);
-                    setTimeout(() => setConfirmApprove(false), 3000);
-                    return;
-                  }
-                  void handleApprove();
-                }}
-                disabled={acting}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  confirmApprove
-                    ? "bg-teal-500 text-white animate-pulse"
-                    : "bg-teal-500/10 text-teal-400 hover:bg-teal-500/20 border border-teal-500/20"
-                }`}
-              >
-                {confirmApprove ? "Confirm approve?" : "Approve"}
-              </button>
-              <button
-                onClick={() => {
-                  if (!confirmReject) {
-                    setConfirmReject(true);
-                    setTimeout(() => setConfirmReject(false), 3000);
-                    return;
-                  }
-                  setShowRejectForm(!showRejectForm);
-                }}
-                disabled={acting}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  confirmReject
-                    ? "bg-fennec-red-500 text-white animate-pulse"
-                    : "bg-fennec-red-500/10 text-fennec-red-400 hover:bg-fennec-red-500/20 border border-fennec-red-500/20"
-                }`}
-              >
-                {confirmReject ? "Confirm reject?" : "Reject"}
-              </button>
+              {proposal.status === "draft" && (
+                <Button size="sm" variant="secondary" onClick={() => void handleSubmit()} disabled={acting}>
+                  {acting ? "Submitting..." : "Submit for Review"}
+                </Button>
+              )}
+
+              {proposal.status === "pending" && (
+                <>
+                  <button
+                    onClick={() => {
+                      if (!confirmApprove) {
+                        setConfirmApprove(true);
+                        setTimeout(() => setConfirmApprove(false), 3000);
+                        return;
+                      }
+                      void handleApprove();
+                    }}
+                    disabled={acting}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      confirmApprove
+                        ? "bg-teal-500 text-white animate-pulse"
+                        : "bg-teal-500/10 text-teal-400 hover:bg-teal-500/20 border border-teal-500/20"
+                    }`}
+                  >
+                    {confirmApprove ? "Confirm approve?" : "Approve"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (!confirmReject) {
+                        setConfirmReject(true);
+                        setTimeout(() => setConfirmReject(false), 3000);
+                        return;
+                      }
+                      setShowRejectForm(!showRejectForm);
+                    }}
+                    disabled={acting}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      confirmReject
+                        ? "bg-fennec-red-500 text-white animate-pulse"
+                        : "bg-fennec-red-500/10 text-fennec-red-400 hover:bg-fennec-red-500/20 border border-fennec-red-500/20"
+                    }`}
+                  >
+                    {confirmReject ? "Confirm reject?" : "Reject"}
+                  </button>
+                </>
+              )}
             </>
+          ) : (
+            (proposal.status === "draft" || proposal.status === "pending") && (
+              <span className="text-xs text-text-muted" title={manageReason}>
+                {manageReason}
+              </span>
+            )
           )}
         </div>
 
