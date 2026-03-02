@@ -6,6 +6,17 @@ import { parse as parseYaml } from "yaml";
 
 const PluginRefSchema = z.string().optional();
 
+const AuthConfigSchema = z
+  .object({
+    /** Authentication mode: local (no auth), api-key, or jwt. */
+    mode: z.enum(["local", "api-key", "jwt"]).default("local"),
+    /** Secret used to verify JWT signatures (required when mode is "jwt"). */
+    jwtSecret: z.string().optional(),
+    /** Default org ID assigned to API-key authenticated requests. */
+    defaultOrg: z.string().optional(),
+  })
+  .default({ mode: "local" });
+
 const ConfigSchema = z.object({
   port: z.number().int().min(1).max(65535).default(4567),
   dataDir: z.string().default(join(homedir(), ".fennec")),
@@ -14,6 +25,7 @@ const ConfigSchema = z.object({
     .default("info"),
   apiKey: z.string().optional(),
   databaseUrl: z.string().default(process.env["DATABASE_URL"] ?? ""),
+  auth: AuthConfigSchema,
   scheduler: z
     .object({
       intervalMs: z.number().int().min(1000).default(10_000),
