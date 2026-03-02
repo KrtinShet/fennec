@@ -604,11 +604,14 @@ export class DrizzleObservabilityStore implements ObservabilityStoreInterface {
   }
 
   async completeStageExit(taskId: string, attempt: number, stage: string, exitedAt: Date): Promise<void> {
+    // Convert Date to ISO string for the SQL expression — postgres.js can't
+    // serialize a Date object in raw sql`` template literals.
+    const exitedAtIso = exitedAt.toISOString();
     await this.db
       .update(executionStageTimings)
       .set({
         exitedAt,
-        durationMs: sql<number>`EXTRACT(EPOCH FROM (${exitedAt}::timestamptz - ${executionStageTimings.enteredAt})) * 1000`,
+        durationMs: sql<number>`EXTRACT(EPOCH FROM (${exitedAtIso}::timestamptz - ${executionStageTimings.enteredAt})) * 1000`,
       })
       .where(
         and(

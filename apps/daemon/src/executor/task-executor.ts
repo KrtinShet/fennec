@@ -559,51 +559,6 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     });
   }
 
-  /** Spawn agent via runtime plugin (new path) */
-  async function spawnViaRuntime(
-    session: AgentSession,
-    runtimePluginRef: RuntimePlugin,
-    ext: InteractivePlugin,
-  ): Promise<{ handle: AgentHandle; runtimeHandle: RuntimeHandle }> {
-    const launchCmd = ext.getLaunchCommand(session);
-    const env = ext.getEnvironment();
-
-    log.debug({ sessionId: session.sessionId, command: launchCmd.command, args: launchCmd.args, hasInitialStdin: !!launchCmd.initialStdin }, "Launching agent via runtime plugin");
-
-    const runtimeHandle = await runtimePluginRef.create({
-      sessionId: session.sessionId,
-      workspacePath: session.workspacePath,
-      launchCommand: launchCmd.command,
-      args: launchCmd.args,
-      environment: env,
-    });
-
-    // Wire agent's NDJSON parser to runtime's stdout stream
-    ext.attachToRuntime?.(session.sessionId, runtimePluginRef, runtimeHandle);
-
-    // Send initial prompt via stdin if specified
-    if (launchCmd.initialStdin) {
-      await runtimePluginRef.sendMessage(runtimeHandle, launchCmd.initialStdin);
-    }
-
-    const pid = runtimeHandle.data["pid"] as number | undefined;
-    const handle: AgentHandle = { sessionId: session.sessionId, pid };
-    log.debug({ sessionId: session.sessionId, pid }, "Runtime agent launched");
-
-    return { handle, runtimeHandle };
-  }
-
-  /** Spawn agent via legacy path — always use single-turn spawn (closes stdin
-   *  after prompt). Using spawnInteractive keeps stdin open which prevents the
-   *  Claude CLI from exiting after producing output. */
-  async function spawnLegacy(
-    session: AgentSession,
-    _ext: InteractivePlugin,
-    resolvedAgent: AgentPlugin = agentPlugin,
-  ): Promise<AgentHandle> {
-    return resolvedAgent.spawn(session);
-  }
-
   /** Run agent in worktree: spawn, monitor, collect output. Returns parsed output on success. */
   async function runAgent(
     taskId: string,
@@ -615,7 +570,6 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
   ): Promise<ParsedOutput> {
     // Use per-execution resolved plugins if available, otherwise fall back to deps
     const resolvedAgent = execStatus.resolvedAgent ?? agentPlugin;
-    const resolvedRuntime = runtimePlugin; // runtime resolved at execute() level
 
     setStage(taskId, "spawning_agent");
     const sessionId = execStatus.attempt === 1
@@ -631,19 +585,12 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     };
 
     const ext = resolvedAgent as InteractivePlugin;
-    let handle: AgentHandle;
 
-    const spawnMethod = resolvedRuntime && ext.attachToRuntime ? "runtime" : "legacy";
-    log.info({ taskId, sessionId, attempt: execStatus.attempt, spawnMethod, worktreePath, promptLength: contextPrompt.length, rulesCount: rules?.length ?? 0 }, "Spawning agent");
-
-    // Use runtime plugin if available (new orchestration path)
-    if (resolvedRuntime && ext.attachToRuntime) {
-      const result = await spawnViaRuntime(session, resolvedRuntime, ext);
-      handle = result.handle;
-    } else {
-      // Legacy path: agent plugin spawns directly
-      handle = await spawnLegacy(session, ext, resolvedAgent);
-    }
+    // Always use single-turn spawn (agent.spawn) so stdin is closed after the
+    // prompt. The runtime path leaves stdin open (for interactive use), which
+    // prevents the Claude CLI from exiting after producing output.
+    log.info({ taskId, sessionId, attempt: execStatus.attempt, spawnMethod: "single-turn", worktreePath, promptLength: contextPrompt.length, rulesCount: rules?.length ?? 0 }, "Spawning agent");
+    const handle = await resolvedAgent.spawn(session);
 
     log.info({ taskId, sessionId, pid: handle.pid, agentPlugin: execStatus.resolvedAgentName }, "Agent spawned — monitoring");
 
