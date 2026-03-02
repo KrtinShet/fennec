@@ -5,6 +5,7 @@ export interface HealthDeps {
   lifecycle: Lifecycle;
   activeAgentCount: () => number;
   wsClientCount: () => number;
+  authEnabled: boolean;
 }
 
 export function healthRoutes(deps: HealthDeps): Hono {
@@ -18,6 +19,7 @@ export function healthRoutes(deps: HealthDeps): Hono {
       uptime: status.uptime,
       activeAgents: deps.activeAgentCount(),
       wsClients: deps.wsClientCount(),
+      authEnabled: deps.authEnabled,
     });
   });
 
