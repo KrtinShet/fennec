@@ -369,6 +369,18 @@ CRITICAL RULES:
 5. Every task needs clear, specific acceptance criteria.
 6. File scope entries can be directories (e.g., "src/services/") or specific files (e.g., "src/routes/auth.ts"). Use directories when a task owns an entire area.
 
+FULL-STACK COVERAGE:
+When decomposing, consider ALL layers of the application that need changes:
+- Database schema and migrations
+- Backend API routes, stores, services, middleware
+- Frontend pages, components, hooks, and API client updates
+- CLI and MCP tooling updates
+
+If the project has a web frontend (e.g., Next.js in apps/web/), include tasks for
+the necessary UI changes (new pages, components, API client methods). Frontend tasks
+should be in a separate parallel group from backend tasks since they touch different
+directories.
+
 EXPLORATION INSTRUCTIONS:
 - Read key files: package.json, CLAUDE.md, tsconfig.json
 - Understand the project's architecture, conventions, and existing patterns

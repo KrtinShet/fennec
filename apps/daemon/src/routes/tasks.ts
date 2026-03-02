@@ -149,8 +149,16 @@ export function taskRoutes(store: TaskStoreRoutes, taskExecutor?: TaskExecutor, 
     // DELETE /api/tasks/:id/execute — cancel execution
     app.delete("/api/tasks/:id/execute", async (c) => {
       const taskId = c.req.param("id");
-      const status = taskExecutor.getStatus(taskId);
-      if (!status) {
+      const execStatus = taskExecutor.getStatus(taskId);
+      if (!execStatus) {
+        // No active execution — check if the task already finished
+        const task = await store.getTask(taskId) as { status?: string } | null;
+        if (task?.status === "failed") {
+          return c.json({ message: "Execution already failed", status: "failed" }, 200);
+        }
+        if (task?.status === "done") {
+          return c.json({ message: "Execution already completed", status: "done" }, 200);
+        }
         return c.json({ error: "No active execution for this task" }, 404);
       }
 

@@ -255,16 +255,14 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<string> {
     const pluginWithMessages = resolvedAgent as AgentPlugin & {
-      getMessages?: (sessionId: string) => Array<{ raw: unknown }>;
+      getMessages?: (sessionId: string) => Array<{ type: string; content: string; raw: unknown }>;
     };
     if (pluginWithMessages.getMessages) {
       const messages = pluginWithMessages.getMessages(handle.sessionId);
+      // Extract only assistant text — skip tool_use, tool_result, system, result, text_delta
       return messages
-        .map((m) => {
-          if (typeof m.raw === "string") return m.raw;
-          try { return JSON.stringify(m.raw); } catch { return ""; }
-        })
-        .filter(Boolean)
+        .filter((m) => m.type === "assistant" && m.content)
+        .map((m) => m.content)
         .join("\n");
     }
     return "";
@@ -301,6 +299,17 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     log.debug({ sessionId: handle.sessionId }, "Agent killed");
   }
 
+  /** Check if a process is still alive via signal 0 (no actual signal sent) */
+  function isProcessAlive(pid: number | undefined): boolean {
+    if (!pid) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function waitForAgent(
     handle: AgentHandle,
     taskId: string,
@@ -308,6 +317,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<void> {
     let pollCount = 0;
+    let stuckSince: number | null = null;
     const waitStartTime = Date.now();
     log.debug({ taskId, pid: handle.pid, pollIntervalMs }, "Waiting for agent to complete");
 
@@ -335,14 +345,26 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             log.debug({ taskId, pid: handle.pid, pollCount, waitDuration: Date.now() - waitStartTime }, "Agent poll: exited");
             resolve();
           } else if (activity === "stuck") {
-            clearInterval(timer);
-            log.warn({ taskId, pid: handle.pid, pollCount, waitDuration: Date.now() - waitStartTime }, "Agent poll: stuck — no output for extended period");
-            void eventBus.emit("agent.stuck", {
-              handle,
-              taskId,
-              reason: "Agent appears stuck (no output for extended period)",
-            });
-            reject(new AgentStuckError(taskId));
+            // Process liveness check — don't kill if the process is still alive
+            const alive = isProcessAlive(handle.pid);
+            if (!alive) {
+              clearInterval(timer);
+              log.error({ taskId, pid: handle.pid, pollCount }, "Agent process is dead but never reported exit — treating as crash");
+              void eventBus.emit("agent.stuck", {
+                handle,
+                taskId,
+                reason: "Agent process died unexpectedly",
+              });
+              reject(new AgentStuckError(taskId));
+              return;
+            }
+            // Process alive but quiet — log warning and keep polling
+            if (!stuckSince) stuckSince = Date.now();
+            const quietMs = Date.now() - stuckSince;
+            log.warn({ taskId, pid: handle.pid, pollCount, quietMs, processAlive: true }, "Agent quiet but process alive — still waiting");
+          } else {
+            // Reset stuck tracker on any non-stuck activity
+            stuckSince = null;
           }
         } catch (err) {
           clearInterval(timer);
@@ -571,15 +593,15 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     return { handle, runtimeHandle };
   }
 
-  /** Spawn agent via legacy path (direct spawn on agent plugin) */
+  /** Spawn agent via legacy path — always use single-turn spawn (closes stdin
+   *  after prompt). Using spawnInteractive keeps stdin open which prevents the
+   *  Claude CLI from exiting after producing output. */
   async function spawnLegacy(
     session: AgentSession,
-    ext: InteractivePlugin,
+    _ext: InteractivePlugin,
     resolvedAgent: AgentPlugin = agentPlugin,
   ): Promise<AgentHandle> {
-    return ext.spawnInteractive
-      ? ext.spawnInteractive(session)
-      : resolvedAgent.spawn(session);
+    return resolvedAgent.spawn(session);
   }
 
   /** Run agent in worktree: spawn, monitor, collect output. Returns parsed output on success. */
@@ -610,7 +632,6 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
     const ext = resolvedAgent as InteractivePlugin;
     let handle: AgentHandle;
-    let runtimeHandle: RuntimeHandle | undefined;
 
     const spawnMethod = resolvedRuntime && ext.attachToRuntime ? "runtime" : "legacy";
     log.info({ taskId, sessionId, attempt: execStatus.attempt, spawnMethod, worktreePath, promptLength: contextPrompt.length, rulesCount: rules?.length ?? 0 }, "Spawning agent");
@@ -619,7 +640,6 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     if (resolvedRuntime && ext.attachToRuntime) {
       const result = await spawnViaRuntime(session, resolvedRuntime, ext);
       handle = result.handle;
-      runtimeHandle = result.runtimeHandle;
     } else {
       // Legacy path: agent plugin spawns directly
       handle = await spawnLegacy(session, ext, resolvedAgent);
@@ -666,10 +686,6 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     } finally {
       // Clean up event subscription
       unsubscribe?.();
-      // Close stdin if we used legacy interactive spawn (runtime handles its own lifecycle)
-      if (!runtimeHandle) {
-        ext.closeStdin?.(handle);
-      }
     }
 
     log.debug({ taskId, sessionId }, "Collecting agent output");
