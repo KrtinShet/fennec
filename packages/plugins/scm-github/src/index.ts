@@ -111,6 +111,7 @@ function createGitHubPlugin(config: unknown): ScmPlugin {
         "creating pull request",
       );
 
+      // gh pr create outputs the PR URL on stdout (no --json support)
       const { stdout } = await ghCmd(repo.path, [
         "pr",
         "create",
@@ -122,20 +123,21 @@ function createGitHubPlugin(config: unknown): ScmPlugin {
         pr.head,
         "--base",
         pr.base,
-        "--json",
-        "number,url",
       ], log);
 
-      const result = JSON.parse(stdout) as { number: number; url: string };
+      const url = stdout.trim();
+      // Extract PR number from URL: https://github.com/owner/repo/pull/123
+      const prNumberMatch = url.match(/\/pull\/(\d+)/);
+      const prNumber = prNumberMatch ? parseInt(prNumberMatch[1]!, 10) : 0;
 
       log.info(
-        { owner: repo.owner, repo: repo.repo, prNumber: result.number, url: result.url },
+        { owner: repo.owner, repo: repo.repo, prNumber, url },
         "pull request created",
       );
 
       return {
-        id: result.number,
-        url: result.url,
+        id: prNumber,
+        url,
         owner: repo.owner,
         repo: repo.repo,
       };

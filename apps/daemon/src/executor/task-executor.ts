@@ -259,10 +259,10 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     };
     if (pluginWithMessages.getMessages) {
       const messages = pluginWithMessages.getMessages(handle.sessionId);
-      // Extract only assistant text — skip tool_use, tool_result, system, result, text_delta
+      // Return raw JSONL so the output parser can extract tool calls, file paths, and cost data.
+      // Each message's `.raw` field is the original NDJSON object from Claude CLI.
       return messages
-        .filter((m) => m.type === "assistant" && m.content)
-        .map((m) => m.content)
+        .map((m) => typeof m.raw === "string" ? m.raw : JSON.stringify(m.raw))
         .join("\n");
     }
     return "";
@@ -384,35 +384,51 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
   async function commitChanges(
     worktreePath: string,
     task: TaskInput,
+    baseBranch: string,
   ): Promise<{ hasChanges: boolean; commitSha: string | null }> {
-    // Check for changes
+    // 1. Stage and commit any uncommitted changes left by the agent
     const { stdout: statusOut } = await gitInWorktree(worktreePath, [
       "status",
       "--porcelain",
     ]);
 
-    if (!statusOut.trim()) {
+    if (statusOut.trim()) {
+      const changedFiles = statusOut.trim().split("\n").length;
+      log.debug({ taskId: task.id, changedFiles }, "Staging and committing uncommitted changes");
+
+      await gitInWorktree(worktreePath, ["add", "-A"]);
+
+      const commitMsg = `feat: ${task.title}\n\nAutomated by Fennec task executor (task ${task.id})`;
+      await gitInWorktree(worktreePath, ["commit", "-m", commitMsg]);
+    }
+
+    // 2. Check if the branch has ANY commits beyond the base (including agent-made commits)
+    let hasNewCommits = false;
+    try {
+      const { stdout: logOut } = await gitInWorktree(worktreePath, [
+        "rev-list", "--count", `${baseBranch}..HEAD`,
+      ]);
+      const commitCount = parseInt(logOut.trim(), 10);
+      hasNewCommits = commitCount > 0;
+      log.debug({ taskId: task.id, baseBranch, commitCount }, "Checked for new commits on branch");
+    } catch (err) {
+      // Fallback: if rev-list fails (e.g. base branch not found), check if we committed above
+      log.warn({ taskId: task.id, baseBranch, error: (err as Error).message }, "rev-list failed, falling back to status check");
+      hasNewCommits = !!statusOut.trim();
+    }
+
+    if (!hasNewCommits) {
       log.info({ taskId: task.id }, "No changes to commit");
       return { hasChanges: false, commitSha: null };
     }
 
-    const changedFiles = statusOut.trim().split("\n").length;
-    log.debug({ taskId: task.id, changedFiles }, "Staging and committing changes");
-
-    // Stage all changes
-    await gitInWorktree(worktreePath, ["add", "-A"]);
-
-    // Commit
-    const commitMsg = `feat: ${task.title}\n\nAutomated by Fennec task executor (task ${task.id})`;
-    await gitInWorktree(worktreePath, ["commit", "-m", commitMsg]);
-
-    // Get commit SHA
+    // Get current HEAD SHA
     const { stdout: sha } = await gitInWorktree(worktreePath, [
       "rev-parse",
       "HEAD",
     ]);
 
-    log.info({ taskId: task.id, commitSha: sha.trim(), changedFiles }, "Changes committed");
+    log.info({ taskId: task.id, commitSha: sha.trim(), hadUncommitted: !!statusOut.trim() }, "Changes ready for PR");
     return { hasChanges: true, commitSha: sha.trim() };
   }
 
@@ -420,6 +436,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
     project: ProjectData,
     workspace: WorkspaceHandle,
     task: TaskInput,
+    baseBranch: string,
   ): Promise<string | undefined> {
     if (!scmPlugin) {
       log.info({ taskId: task.id }, "PR creation skipped — no SCM plugin loaded");
@@ -452,8 +469,6 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
       return undefined;
     }
 
-    // Detect default branch for PR base
-    const baseBranch = await detectDefaultBranch(workspace.path);
     log.debug({ taskId: task.id, baseBranch, headBranch: workspace.branch }, "Creating pull request");
 
     // Create PR
@@ -945,13 +960,13 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
         // 7. Commit changes in worktree
         setStage(taskId, "committing");
-        const { hasChanges } = await commitChanges(worktreePath, task);
+        const { hasChanges } = await commitChanges(worktreePath, task, baseBranch);
 
         // 8. Create PR if there are changes
         let prUrl: string | undefined;
         if (hasChanges) {
           setStage(taskId, "creating_pr");
-          prUrl = await pushAndCreatePR(project, workspace, task);
+          prUrl = await pushAndCreatePR(project, workspace, task, baseBranch);
         }
 
         // 9. Write cost event
@@ -1184,7 +1199,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
 
             // Commit changes for THIS task
             setStage(task.id, "committing");
-            await commitChanges(worktreePath, taskInput);
+            await commitChanges(worktreePath, taskInput, baseBranch);
 
             // Write cost
             await writeCostEvent(task.id, parsed);
@@ -1267,7 +1282,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps): TaskExecutor {
             projectId: group.projectId,
             title: group.title,
             description: prBody,
-          } as TaskInput);
+          } as TaskInput, baseBranch);
         }
 
         // Update group with result

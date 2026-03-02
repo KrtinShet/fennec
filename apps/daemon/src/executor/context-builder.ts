@@ -166,7 +166,7 @@ function buildTaskPrompt(task: TaskInput): string {
   parts.push("3. Implement the changes required.");
   parts.push("4. Verify your changes build and pass tests.");
   parts.push(
-    "5. Commit your work with a conventional commit message (feat:, fix:, refactor:, etc.).",
+    "5. Do NOT run git commit, git add, or git push. The orchestrator handles committing and PR creation automatically.",
   );
 
   return parts.join("\n");
