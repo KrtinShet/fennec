@@ -5,7 +5,10 @@ import type { ProjectStore } from "../routes/projects.js";
 export class DrizzleProjectStore implements ProjectStore {
   constructor(private db: Database) {}
 
-  async listProjects() {
+  async listProjects(filter?: { orgId?: string }) {
+    if (filter?.orgId) {
+      return this.db.select().from(projects).where(eq(projects.orgId, filter.orgId));
+    }
     return this.db.select().from(projects);
   }
 

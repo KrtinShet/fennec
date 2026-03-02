@@ -23,6 +23,7 @@ export class DrizzleEventStore implements EventStoreRoutes {
     projectId?: string;
     type?: string;
     limit?: number;
+    orgId?: string;
   }): Promise<EventRecord[]> {
     const limit = filter?.limit ?? 50;
     const conditions = [];
@@ -34,6 +35,12 @@ export class DrizzleEventStore implements EventStoreRoutes {
       // projectId is stored inside the JSONB payload
       conditions.push(
         sql`${events.payload}->>'projectId' = ${filter.projectId}`,
+      );
+    }
+    if (filter?.orgId) {
+      // orgId filter: match events whose projectId payload references a project in the given org
+      conditions.push(
+        sql`${events.payload}->>'projectId' IN (SELECT id FROM projects WHERE org_id = ${filter.orgId})`,
       );
     }
 

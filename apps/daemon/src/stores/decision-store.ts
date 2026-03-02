@@ -1,11 +1,28 @@
-import { eq } from "drizzle-orm";
-import { decisions, type Database } from "@fennec/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { decisions, projects, type Database } from "@fennec/db";
 import type { DecisionStore, DecisionRecord } from "../routes/decisions.js";
 
 export class DrizzleDecisionStore implements DecisionStore {
   constructor(private db: Database) {}
 
-  async listDecisions(projectId?: string): Promise<DecisionRecord[]> {
+  async listDecisions(projectId?: string, orgId?: string): Promise<DecisionRecord[]> {
+    // orgId filter: get decisions for projects belonging to the org
+    if (orgId) {
+      const orgProjects = await this.db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.orgId, orgId));
+      const projectIds = orgProjects.map(p => p.id);
+      if (projectIds.length === 0) return [];
+      const conditions = [inArray(decisions.projectId, projectIds)];
+      if (projectId) conditions.push(eq(decisions.projectId, projectId));
+      const rows = await this.db
+        .select()
+        .from(decisions)
+        .where(conditions.length === 1 ? conditions[0]! : and(...conditions));
+      return rows.map(toRecord);
+    }
+
     const rows = projectId
       ? await this.db.select().from(decisions).where(eq(decisions.projectId, projectId))
       : await this.db.select().from(decisions);

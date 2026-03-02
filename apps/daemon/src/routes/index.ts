@@ -21,3 +21,5 @@ export { skillRoutes } from "./skills.js";
 export { notificationRoutes, type NotificationStoreRoutes, type NotificationRow } from "./notifications.js";
 export { prRoutes, type PRStoreRoutes, type PRListItem, type PRDetail, type ShellExecutor } from "./prs.js";
 export { documentRoutes, type DocumentStoreRoutes, type DocumentRecord, type DocumentVersionRecord } from "./documents.js";
+export { authRoutes, type UserStore as AuthUserStore } from "./auth.js";
+export { orgRoutes, type OrgStore as OrgRoutesStore } from "./orgs.js";

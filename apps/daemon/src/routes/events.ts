@@ -5,6 +5,7 @@ import type { Logger } from "../logger.js";
 interface TrackedClient {
   ws: WSContext;
   filters: string[];
+  orgId?: string;
   pingTimer: ReturnType<typeof setInterval> | null;
 }
 
@@ -32,8 +33,18 @@ export function setupEventStreaming(
 
   const handler = (event: EventName, data: EventMap[EventName]) => {
     const message = JSON.stringify({ event, data, ts: Date.now() });
+    // Extract orgId from event data for org-scoped filtering
+    const eventOrgId = data && typeof data === "object" && "orgId" in data
+      ? (data as Record<string, unknown>)["orgId"] as string | undefined
+      : undefined;
 
     for (const [, client] of clients) {
+      // Org-scoped filtering: if client has orgId, only send events from same org
+      // Events without orgId are broadcast to all (system-level events)
+      if (client.orgId && eventOrgId && client.orgId !== eventOrgId) {
+        continue;
+      }
+
       // If the client has filters, check if this event matches any
       if (client.filters.length > 0) {
         const matches = client.filters.some((f) => matchesFilter(event, f));
@@ -78,10 +89,11 @@ export function createClientTracker(
   log: Logger,
 ) {
   return {
-    onOpen(_evt: unknown, ws: WSContext) {
+    onOpen(_evt: unknown, ws: WSContext, orgId?: string) {
       const client: TrackedClient = {
         ws,
         filters: [],
+        orgId,
         pingTimer: setInterval(() => {
           try {
             ws.send(JSON.stringify({ type: "ping", ts: Date.now() }));
@@ -95,7 +107,7 @@ export function createClientTracker(
         }, 30_000),
       };
       state.clients.set(ws, client);
-      log.debug({ clientCount: state.clients.size }, "WebSocket client connected");
+      log.debug({ clientCount: state.clients.size, orgId }, "WebSocket client connected");
     },
 
     onMessage(evt: { data: unknown }, ws: WSContext) {

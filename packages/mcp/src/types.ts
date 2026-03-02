@@ -6,6 +6,8 @@ import type { z } from "zod";
 export interface FennecMCPConfig {
   /** Base URL of the Fennec daemon HTTP API. */
   daemonUrl: string;
+  /** Optional auth token sent as Bearer header on all daemon API requests. */
+  authToken?: string;
 }
 
 /**

@@ -10,7 +10,7 @@ export function createFennecMCPServer(config: FennecMCPConfig): {
   server: McpServer;
   client: DaemonClient;
 } {
-  const client = createDaemonClient(config.daemonUrl);
+  const client = createDaemonClient(config.daemonUrl, config.authToken);
 
   const server = new McpServer(
     { name: "fennec", version: "0.1.0" },

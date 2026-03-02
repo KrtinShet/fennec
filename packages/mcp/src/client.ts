@@ -3,10 +3,13 @@ import type { DaemonClient } from "./types.js";
 /**
  * HTTP client for communicating with the Fennec daemon API.
  */
-export function createDaemonClient(baseUrl: string): DaemonClient {
+export function createDaemonClient(baseUrl: string, authToken?: string): DaemonClient {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const url = `${baseUrl}${path}`;
     const headers: Record<string, string> = {};
+    if (authToken) {
+      headers["Authorization"] = `Bearer ${authToken}`;
+    }
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
     }
