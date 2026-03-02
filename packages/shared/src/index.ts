@@ -1,3 +1,4 @@
+// Fennec pipeline test: 2026-03-02T08:00
 // @fennec/shared — Shared utilities for Fennec plugins and packages
 
 /**
