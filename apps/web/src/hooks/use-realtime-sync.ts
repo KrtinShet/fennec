@@ -64,6 +64,14 @@ export function useRealtimeSync() {
         void queryClient.invalidateQueries({ queryKey: ["proposals"] });
       }
 
+      // Presence events → invalidate presence queries
+      if (name === "presence.updated") {
+        void queryClient.invalidateQueries({ queryKey: ["presence"] });
+      }
+      if (name === "agent.spawned" || name === "agent.completed") {
+        void queryClient.invalidateQueries({ queryKey: ["presence", "agents"] });
+      }
+
       // Notification events → invalidate notification queries
       if (name === "notification.created") {
         void queryClient.invalidateQueries({ queryKey: ["notifications"] });
