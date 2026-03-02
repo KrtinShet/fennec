@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { useKeyboardNav } from "@/hooks/use-keyboard-nav";
 import { useAuth } from "@/hooks/use-auth";
-import { Sidebar } from "@/components/sidebar";
+import { Sidebar } from "@/components/Sidebar";
 import { StatusBar } from "@/components/status-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CommandBar } from "@/components/command-bar";

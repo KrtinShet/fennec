@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Pill, SectionHeader } from "@/components/ui";
 import { WorkflowBreadcrumb } from "@/components/workflow-breadcrumb";
+import { usePermissions } from "@/hooks/use-auth";
 import type { IdeaStatus } from "@/lib/types";
 
 const STATUS_FILTERS: { id: IdeaStatus | "all"; label: string }[] = [
@@ -44,6 +45,7 @@ export default function IdeasPage({
   const { openPanel } = usePanelState();
   const toast = useToast();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const { allowed: canCreate, reason: createReason } = usePermissions("developer");
 
   const handleDelete = useCallback(async (ideaId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -107,9 +109,15 @@ export default function IdeasPage({
           title="Ideas"
           count={ideaList.length}
           action={
-            <Button size="sm" variant="secondary" onClick={() => setShowForm(!showForm)}>
-              {showForm ? "Cancel" : "New Idea"}
-            </Button>
+            canCreate ? (
+              <Button size="sm" variant="secondary" onClick={() => setShowForm(!showForm)}>
+                {showForm ? "Cancel" : "New Idea"}
+              </Button>
+            ) : (
+              <span title={createReason} className="rounded-lg bg-bg-surface px-3 py-1.5 text-xs text-text-muted cursor-not-allowed">
+                New Idea
+              </span>
+            )
           }
         />
 

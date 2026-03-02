@@ -14,6 +14,7 @@ import { ExecutionBanner } from "./execution-banner";
 import { ThreadSidebar } from "./thread-sidebar";
 import { MessageArea } from "./message-area";
 import { ChatInput } from "./chat-input";
+import { usePermissions } from "@/hooks/use-auth";
 
 interface ChatLayoutProps {
   projectId?: string;
@@ -27,6 +28,7 @@ export function ChatLayout({ projectId, threadId, initialMessage }: ChatLayoutPr
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: project } = useProject(projectId ?? "");
+  const { allowed: canChat, reason: chatReason } = usePermissions("developer");
 
   const { data: thread } = useChatThread(threadId ?? "");
   const { data: persistedMessages } = useChatMessages(threadId ?? "");
@@ -289,9 +291,10 @@ export function ChatLayout({ projectId, threadId, initialMessage }: ChatLayoutPr
         <ChatInput
           onSend={handleSend}
           onCancel={isStreaming ? handleCancel : undefined}
-          disabled={isSending}
+          disabled={isSending || !canChat}
           isStreaming={isStreaming}
           initialMessage={initialMessage}
+          placeholder={!canChat ? (chatReason ?? "Requires developer role") : undefined}
         />
       </div>
     </div>

@@ -17,6 +17,7 @@ import { usePanelState } from "@/hooks/use-panel";
 import { useToast } from "@/hooks/use-toast";
 import { Pill, EmptyState, StatusDot, Button } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
+import { usePermissions } from "@/hooks/use-auth";
 
 /* ─── Design tokens (theme-aware) ────────────────────────── */
 
@@ -131,6 +132,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
   const { data: agents } = useAgents();
   const { theme } = useTheme();
   const themeVariant: ThemeVariant = theme === "light" ? "light" : "dark";
+  const { allowed: canEdit, reason: editReason } = usePermissions("developer");
 
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState("");
@@ -300,7 +302,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
         <span className="ml-auto font-mono text-[11px] text-text-muted/40 tabular-nums">
           {filteredTasks.length}
         </span>
-        {openTasks.length > 0 && (
+        {canEdit && openTasks.length > 0 && (
           <Button
             size="sm"
             variant="secondary"
@@ -310,12 +312,18 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
             {batchExecuting ? "Starting..." : `Execute ${openTasks.length} Open`}
           </Button>
         )}
-        <Button
-          size="sm"
-          onClick={() => openPanel("create-task", { projectId })}
-        >
-          + Task
-        </Button>
+        {canEdit ? (
+          <Button
+            size="sm"
+            onClick={() => openPanel("create-task", { projectId })}
+          >
+            + Task
+          </Button>
+        ) : (
+          <span title={editReason} className="rounded-lg bg-bg-surface px-3 py-1.5 text-xs text-text-muted cursor-not-allowed">
+            + Task
+          </span>
+        )}
       </div>
 
       {/* Columns */}
@@ -373,7 +381,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
                         </div>
                       ) : (
                         items.map((task, index) => (
-                          <Draggable key={task.id} draggableId={task.id} index={index}>
+                          <Draggable key={task.id} draggableId={task.id} index={index} isDragDisabled={!canEdit}>
                             {(dragProvided, dragSnapshot) => (
                               <div
                                 ref={dragProvided.innerRef}
@@ -387,6 +395,7 @@ export function KanbanBoard({ projectId }: KanbanBoardProps) {
                                   isDragging={dragSnapshot.isDragging}
                                   projectId={projectId}
                                   themeVariant={themeVariant}
+                                  canEdit={canEdit}
                                 />
                               </div>
                             )}
@@ -415,6 +424,7 @@ function KanbanCard({
   isDragging,
   projectId,
   themeVariant,
+  canEdit = true,
 }: {
   task: Task;
   agent?: { sessionId: string; startedAt?: number };
@@ -422,6 +432,7 @@ function KanbanCard({
   isDragging: boolean;
   projectId: string;
   themeVariant: ThemeVariant;
+  canEdit?: boolean;
 }) {
   const [executing, setExecuting] = useState(false);
   const queryClient = useQueryClient();
@@ -523,25 +534,27 @@ function KanbanCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          {task.status === "open" && (
-            <button
-              onClick={handleExecute}
-              disabled={executing}
-              className="rounded-md px-2 py-0.5 text-[10px] font-medium text-teal-400 bg-teal-500/10 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
-            >
-              {executing ? "..." : "Run"}
-            </button>
-          )}
-          {task.status === "review" && (
-            <button
-              onClick={(e) => void handleApprove(e)}
-              className="rounded-md px-2 py-0.5 text-[10px] font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors"
-            >
-              Approve
-            </button>
-          )}
-        </div>
+        {canEdit && (
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            {task.status === "open" && (
+              <button
+                onClick={handleExecute}
+                disabled={executing}
+                className="rounded-md px-2 py-0.5 text-[10px] font-medium text-teal-400 bg-teal-500/10 hover:bg-teal-500/20 transition-colors disabled:opacity-40"
+              >
+                {executing ? "..." : "Run"}
+              </button>
+            )}
+            {task.status === "review" && (
+              <button
+                onClick={(e) => void handleApprove(e)}
+                className="rounded-md px-2 py-0.5 text-[10px] font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors"
+              >
+                Approve
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
