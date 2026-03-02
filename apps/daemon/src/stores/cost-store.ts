@@ -29,7 +29,37 @@ export class DrizzleCostStore implements CostStoreRoutes {
     sessionId?: string;
     projectId?: string;
     taskId?: string;
+    orgId?: string;
   }): Promise<CostRecord[]> {
+    // orgId filter: join cost_events -> agent_sessions -> tasks -> projects
+    if (filter?.orgId) {
+      const { tasks, projects } = await import("@fennec/db");
+      const rows = await this.db
+        .select({
+          id: costEvents.id,
+          sessionId: costEvents.sessionId,
+          inputTokens: costEvents.inputTokens,
+          outputTokens: costEvents.outputTokens,
+          cost: costEvents.cost,
+          model: costEvents.model,
+          timestamp: costEvents.timestamp,
+        })
+        .from(costEvents)
+        .innerJoin(agentSessions, eq(costEvents.sessionId, agentSessions.id))
+        .innerJoin(tasks, eq(agentSessions.taskId, tasks.id))
+        .innerJoin(projects, eq(tasks.projectId, projects.id))
+        .where(eq(projects.orgId, filter.orgId));
+      return rows.map((r) => ({
+        id: r.id,
+        sessionId: r.sessionId,
+        inputTokens: r.inputTokens,
+        outputTokens: r.outputTokens,
+        cost: r.cost,
+        model: r.model,
+        timestamp: r.timestamp.toISOString(),
+      }));
+    }
+
     // Join through agentSessions to filter by projectId or taskId
     if (filter?.projectId || filter?.taskId) {
       const conditions = [];

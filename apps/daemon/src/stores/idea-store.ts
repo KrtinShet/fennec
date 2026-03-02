@@ -1,11 +1,28 @@
-import { eq, and } from "drizzle-orm";
-import { ideas, type Database } from "@fennec/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { ideas, projects, type Database } from "@fennec/db";
 import type { IdeaStore } from "../routes/ideas.js";
 
 export class DrizzleIdeaStore implements IdeaStore {
   constructor(private db: Database) {}
 
-  async list(filter?: { projectId?: string; status?: string }) {
+  async list(filter?: { projectId?: string; status?: string; orgId?: string }) {
+    // orgId filter: get ideas for projects belonging to the org
+    if (filter?.orgId) {
+      const orgProjects = await this.db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.orgId, filter.orgId));
+      const projectIds = orgProjects.map(p => p.id);
+      if (projectIds.length === 0) return [];
+      const conditions = [inArray(ideas.projectId, projectIds)];
+      if (filter.projectId) conditions.push(eq(ideas.projectId, filter.projectId));
+      if (filter.status) conditions.push(eq(ideas.status, filter.status as typeof ideas.status.enumValues[number]));
+      return this.db
+        .select()
+        .from(ideas)
+        .where(conditions.length === 1 ? conditions[0]! : and(...conditions));
+    }
+
     const conditions = [];
     if (filter?.projectId) {
       conditions.push(eq(ideas.projectId, filter.projectId));

@@ -13,7 +13,8 @@ import { loadConfig, type DaemonConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Scheduler } from "./scheduler.js";
-import { authMiddleware, auditLogger, errorHandler } from "./middleware/index.js";
+import { authMiddleware, requireRole, auditLogger, errorHandler } from "./middleware/index.js";
+import type { AuthUser } from "./middleware/auth-context.js";
 import {
   healthRoutes,
   projectRoutes,
@@ -39,6 +40,8 @@ import {
   setupEventStreaming,
   createClientTracker,
   createTerminalHandler,
+  authRoutes,
+  orgRoutes,
 } from "./routes/index.js";
 import { SkillScanner } from "./services/skill-scanner.js";
 import { SkillRegistry } from "./services/skill-registry.js";
@@ -64,7 +67,9 @@ import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
 import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore, DrizzleUserStore, DrizzleOrgStore } from "./stores/index.js";
+import type { UserStore as AuthUserStore } from "./routes/auth.js";
+import type { OrgStore as OrgRoutesStore } from "./routes/orgs.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -81,6 +86,8 @@ export interface DaemonDeps {
   workflowStore?: WorkflowStore;
   chatStore?: ChatStore;
   taskGroupStore?: TaskGroupStoreRoutes;
+  userStore?: DrizzleUserStore;
+  orgStore?: DrizzleOrgStore;
   db?: DbType;
   agentPlugin?: AgentPlugin;
   pluginLoader?: PluginLoader;
@@ -119,6 +126,8 @@ export async function createDaemon(
   const notificationStore = db ? new DrizzleNotificationStore(db) : undefined;
   const prStore = db ? new DrizzlePRStore(db) : undefined;
   const documentStore = db ? new DrizzleDocumentStore(db) : undefined;
+  const userStore = deps?.userStore ?? (db ? new DrizzleUserStore(db) : undefined);
+  const orgStore = deps?.orgStore ?? (db ? new DrizzleOrgStore(db) : undefined);
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
 
   // Skill system — scanner + registry
@@ -187,6 +196,95 @@ export async function createDaemon(
   app.use("/*", auditLogger(log));
   app.use("/*", authMiddleware(config));
 
+  // RBAC: guard write endpoints (POST/PATCH/DELETE) with developer+ role
+  const rbacDeveloper = requireRole("developer");
+  const rbacAdmin = requireRole("admin");
+  app.use("/api/projects", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/tasks/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/tasks", async (c, next) => {
+    if (c.req.method === "POST") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/ideas/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/ideas", async (c, next) => {
+    if (c.req.method === "POST") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/proposals/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/proposals", async (c, next) => {
+    if (c.req.method === "POST") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/decisions/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/decisions", async (c, next) => {
+    if (c.req.method === "POST") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/diagrams/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/diagrams", async (c, next) => {
+    if (c.req.method === "POST") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/task-groups/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  app.use("/api/task-groups", async (c, next) => {
+    if (c.req.method === "POST") {
+      return rbacDeveloper(c, next);
+    }
+    return next();
+  });
+  // Org management requires admin+ role
+  app.use("/api/orgs/:id/members/*", async (c, next) => {
+    if (c.req.method === "POST" || c.req.method === "PATCH" || c.req.method === "DELETE") {
+      return rbacAdmin(c, next);
+    }
+    return next();
+  });
+
   // Health route (always available — auth is skipped for /api/health)
   app.route(
     "",
@@ -196,6 +294,84 @@ export async function createDaemon(
       wsClientCount: () => eventStream.clientCount(),
     }),
   );
+
+  // Auth routes (register, login, refresh, me) — mounted early, before data routes
+  if (userStore && orgStore && config.auth.jwtSecret) {
+    const authUserStoreAdapter: AuthUserStore = {
+      getUserByEmail: async (email) => {
+        const u = await userStore.getUserByEmail(email);
+        if (!u) return null;
+        return { id: u.id, email: u.email, name: u.name, passwordHash: u.passwordHash, createdAt: u.createdAt.toISOString(), updatedAt: u.updatedAt.toISOString() };
+      },
+      getUserById: async (id) => {
+        const u = await userStore.getUserById(id);
+        if (!u) return null;
+        return { id: u.id, email: u.email, name: u.name, passwordHash: u.passwordHash, createdAt: u.createdAt.toISOString(), updatedAt: u.updatedAt.toISOString() };
+      },
+      createUser: async (data) => {
+        const u = await userStore.createUser(data);
+        return { id: u.id, email: u.email, name: u.name, passwordHash: u.passwordHash, createdAt: u.createdAt.toISOString(), updatedAt: u.updatedAt.toISOString() };
+      },
+      getMemberships: async (userId) => {
+        const memberships = await orgStore.listUserOrgs(userId);
+        return memberships.map(m => ({ orgId: m.orgId, role: m.role as "owner" | "admin" | "developer" | "viewer" }));
+      },
+    };
+    app.route("", authRoutes(authUserStoreAdapter, { jwtSecret: config.auth.jwtSecret }));
+  }
+
+  // Org routes (create, list, members, API keys)
+  if (userStore && orgStore) {
+    const orgRoutesStoreAdapter: OrgRoutesStore = {
+      createOrg: async (data) => {
+        const o = await orgStore.createOrg(data);
+        return { id: o.id, name: o.name, slug: o.slug ?? "", createdAt: o.createdAt.toISOString(), updatedAt: o.updatedAt.toISOString() };
+      },
+      getOrg: async (id) => {
+        const o = await orgStore.getOrgById(id);
+        if (!o) return null;
+        return { id: o.id, name: o.name, slug: o.slug ?? "", createdAt: o.createdAt.toISOString(), updatedAt: o.updatedAt.toISOString() };
+      },
+      listOrgsForUser: async (userId) => {
+        const memberships = await orgStore.listUserOrgs(userId);
+        const orgs = await Promise.all(memberships.map(m => orgStore.getOrgById(m.orgId)));
+        return orgs.filter((o): o is NonNullable<typeof o> => o !== null).map(o => ({
+          id: o.id, name: o.name, slug: o.slug ?? "", createdAt: o.createdAt.toISOString(), updatedAt: o.updatedAt.toISOString(),
+        }));
+      },
+      addMember: async (data) => {
+        const m = await orgStore.addMember(data);
+        return { id: m.id, userId: m.userId, orgId: m.orgId, role: m.role as "owner" | "admin" | "developer" | "viewer", createdAt: m.createdAt.toISOString() };
+      },
+      getMember: async (orgId, userId) => {
+        const m = await orgStore.getMembership(userId, orgId);
+        if (!m) return null;
+        return { id: m.id, userId: m.userId, orgId: m.orgId, role: m.role as "owner" | "admin" | "developer" | "viewer", createdAt: m.createdAt.toISOString() };
+      },
+      updateMemberRole: async (orgId, userId, role) => {
+        const m = await orgStore.updateMemberRole(userId, orgId, role);
+        if (!m) return null;
+        return { id: m.id, userId: m.userId, orgId: m.orgId, role: m.role as "owner" | "admin" | "developer" | "viewer", createdAt: m.createdAt.toISOString() };
+      },
+      removeMember: async (orgId, userId) => orgStore.removeMember(userId, orgId),
+      listMembers: async (orgId) => {
+        const members = await orgStore.listMembers(orgId);
+        return members.map(m => ({ id: m.id, userId: m.userId, orgId: m.orgId, role: m.role as "owner" | "admin" | "developer" | "viewer", createdAt: m.createdAt.toISOString() }));
+      },
+      createApiKey: async (data) => {
+        const k = await userStore.createApiKey(data);
+        return { id: k.id, userId: k.userId, orgId: k.orgId, keyHash: k.keyHash, label: k.label, lastUsedAt: k.lastUsedAt?.toISOString() ?? null, createdAt: k.createdAt.toISOString() };
+      },
+      deleteApiKey: async (id) => userStore.deleteApiKey(id),
+      listApiKeys: async (orgId, userId) => {
+        const keys = await userStore.listApiKeys(userId);
+        return keys.filter(k => k.orgId === orgId).map(k => ({
+          id: k.id, userId: k.userId, orgId: k.orgId, label: k.label, lastUsedAt: k.lastUsedAt?.toISOString() ?? null, createdAt: k.createdAt.toISOString(),
+        }));
+      },
+    };
+    app.route("", orgRoutes(orgRoutesStoreAdapter));
+  }
 
   // Task executor — created when agent + workspace plugins are available
   let taskExecutor: TaskExecutor | undefined;
@@ -473,11 +649,18 @@ export async function createDaemon(
 
   app.get(
     "/ws/events",
-    upgradeWebSocket(() => ({
-      onOpen: tracker.onOpen,
-      onMessage: tracker.onMessage,
-      onClose: tracker.onClose,
-    })),
+    upgradeWebSocket((c) => {
+      // Extract orgId from auth context for org-scoped event filtering
+      const authUser = c.get("user") as AuthUser | undefined;
+      const orgId = authUser?.orgId;
+      return {
+        onOpen: (evt, ws) => {
+          tracker.onOpen(evt, ws, orgId);
+        },
+        onMessage: tracker.onMessage,
+        onClose: tracker.onClose,
+      };
+    }),
   );
 
   // Terminal PTY WebSocket

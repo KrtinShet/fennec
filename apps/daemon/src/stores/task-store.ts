@@ -1,5 +1,5 @@
 import { eq, and, inArray } from "drizzle-orm";
-import { tasks, taskDependencies, type Database } from "@fennec/db";
+import { tasks, taskDependencies, projects, type Database } from "@fennec/db";
 import type { TaskStoreRoutes, DependencyStoreRoutes } from "../routes/tasks.js";
 import type { TaskStore, TaskRecord } from "../scheduler.js";
 import type { ImportTaskStore } from "../import/index.js";
@@ -9,7 +9,38 @@ export class DrizzleTaskStore implements TaskStoreRoutes, DependencyStoreRoutes,
 
   // --- TaskStoreRoutes (HTTP API) ---
 
-  async listTasks(filter?: { projectId?: string; status?: string; priority?: string }) {
+  async listTasks(filter?: { projectId?: string; status?: string; priority?: string; orgId?: string }) {
+    // orgId filter requires join through projects
+    if (filter?.orgId) {
+      const conditions = [eq(projects.orgId, filter.orgId)];
+      if (filter.projectId) conditions.push(eq(tasks.projectId, filter.projectId));
+      if (filter.status) conditions.push(eq(tasks.status, filter.status as typeof tasks.status.enumValues[number]));
+      if (filter.priority) conditions.push(eq(tasks.priority, filter.priority as typeof tasks.priority.enumValues[number]));
+      return this.db
+        .select({
+          id: tasks.id,
+          projectId: tasks.projectId,
+          title: tasks.title,
+          description: tasks.description,
+          status: tasks.status,
+          priority: tasks.priority,
+          workflowType: tasks.workflowType,
+          acceptanceCriteria: tasks.acceptanceCriteria,
+          assignedTo: tasks.assignedTo,
+          groupId: tasks.groupId,
+          agentPlugin: tasks.agentPlugin,
+          runtimePlugin: tasks.runtimePlugin,
+          workspacePlugin: tasks.workspacePlugin,
+          startedAt: tasks.startedAt,
+          completedAt: tasks.completedAt,
+          createdAt: tasks.createdAt,
+          updatedAt: tasks.updatedAt,
+        })
+        .from(tasks)
+        .innerJoin(projects, eq(tasks.projectId, projects.id))
+        .where(conditions.length === 1 ? conditions[0]! : and(...conditions));
+    }
+
     const conditions = [];
     if (filter?.projectId) {
       conditions.push(eq(tasks.projectId, filter.projectId));
