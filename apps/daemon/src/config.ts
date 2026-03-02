@@ -2,6 +2,7 @@ import { z } from "zod";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { randomBytes } from "node:crypto";
 import { parse as parseYaml } from "yaml";
 
 const PluginRefSchema = z.string().optional();
@@ -56,5 +57,12 @@ export function loadConfig(overrides?: Partial<DaemonConfig>): DaemonConfig {
     }
   }
 
-  return ConfigSchema.parse({ ...fileData, ...overrides });
+  const config = ConfigSchema.parse({ ...fileData, ...overrides });
+
+  // Auto-generate jwtSecret at runtime if not explicitly configured.
+  if (!config.auth.jwtSecret) {
+    config.auth.jwtSecret = randomBytes(32).toString("hex");
+  }
+
+  return config;
 }

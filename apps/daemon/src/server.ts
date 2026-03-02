@@ -42,7 +42,11 @@ import {
   createTerminalHandler,
   authRoutes,
   orgRoutes,
+  presenceRoutes,
+  auditRoutes,
+  inviteRoutes,
 } from "./routes/index.js";
+import { PresenceService } from "./services/presence-service.js";
 import { SkillScanner } from "./services/skill-scanner.js";
 import { SkillRegistry } from "./services/skill-registry.js";
 import { RoleConfigService } from "./services/role-config.js";
@@ -67,9 +71,9 @@ import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
 import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore, DrizzleUserStore, DrizzleOrgStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore, DrizzleUserStore, DrizzleOrgStore, DrizzleAuditStore, DrizzleInviteStore } from "./stores/index.js";
 import type { UserStore as AuthUserStore } from "./routes/auth.js";
-import type { OrgStore as OrgRoutesStore } from "./routes/orgs.js";
+import type { OrgStore as OrgRoutesStore, OrgUserStore } from "./routes/orgs.js";
 import type { Database as DbType } from "@fennec/db";
 
 export interface DaemonDeps {
@@ -128,7 +132,13 @@ export async function createDaemon(
   const documentStore = db ? new DrizzleDocumentStore(db) : undefined;
   const userStore = deps?.userStore ?? (db ? new DrizzleUserStore(db) : undefined);
   const orgStore = deps?.orgStore ?? (db ? new DrizzleOrgStore(db) : undefined);
+  const auditStore = db ? new DrizzleAuditStore(db) : undefined;
+  const inviteStore = db ? new DrizzleInviteStore(db) : undefined;
   const agentManager = deps?.agentManager ?? (deps?.agentPlugin ? new PluginAgentManager(deps.agentPlugin) : undefined);
+
+  // Presence service — tracks online users and active agents (in-memory, no DB)
+  const presenceService = new PresenceService(eventBus);
+  presenceService.start();
 
   // Skill system — scanner + registry
   const skillScanner = new SkillScanner();
@@ -193,7 +203,7 @@ export async function createDaemon(
   // Global middleware
   app.use("/*", cors());
   app.use("/*", errorHandler(log));
-  app.use("/*", auditLogger(log));
+  app.use("/*", auditLogger(log, auditStore));
   app.use("/*", authMiddleware(config));
 
   // RBAC: guard write endpoints (POST/PATCH/DELETE) with developer+ role
@@ -297,7 +307,7 @@ export async function createDaemon(
   );
 
   // Auth routes (register, login, refresh, me) — mounted early, before data routes
-  if (userStore && orgStore && config.auth.jwtSecret) {
+  if (userStore && orgStore) {
     const authUserStoreAdapter: AuthUserStore = {
       getUserByEmail: async (email) => {
         const u = await userStore.getUserByEmail(email);
@@ -318,7 +328,7 @@ export async function createDaemon(
         return memberships.map(m => ({ orgId: m.orgId, role: m.role as "owner" | "admin" | "developer" | "viewer" }));
       },
     };
-    app.route("", authRoutes(authUserStoreAdapter, { jwtSecret: config.auth.jwtSecret }));
+    app.route("", authRoutes(authUserStoreAdapter, { jwtSecret: config.auth.jwtSecret! }));
   }
 
   // Org routes (create, list, members, API keys)
@@ -371,7 +381,55 @@ export async function createDaemon(
         }));
       },
     };
-    app.route("", orgRoutes(orgRoutesStoreAdapter));
+    const orgUserStoreAdapter: OrgUserStore = {
+      getUserByEmail: async (email) => {
+        const u = await userStore.getUserByEmail(email);
+        if (!u) return null;
+        return { id: u.id };
+      },
+      getUserById: async (id) => {
+        const u = await userStore.getUserById(id);
+        if (!u) return null;
+        return { id: u.id, email: u.email, name: u.name };
+      },
+    };
+    app.route("", orgRoutes(orgRoutesStoreAdapter, orgUserStoreAdapter));
+  }
+
+  // Presence routes — always available (in-memory, no DB required)
+  app.route("", presenceRoutes(presenceService));
+
+  // Audit routes — GET /api/audit for admin users
+  if (auditStore) {
+    app.route("", auditRoutes(auditStore));
+  }
+
+  // Invite routes — org invitations
+  if (inviteStore && userStore && orgStore) {
+    const inviteOrgAdapter = {
+      addMember: (data: { orgId: string; userId: string; role: string }) =>
+        orgStore.addMember(data as { orgId: string; userId: string; role: "owner" | "admin" | "developer" | "viewer" }),
+      getMember: (orgId: string, userId: string) =>
+        orgStore.getMembership(userId, orgId),
+      getOrg: async (id: string) => {
+        const o = await orgStore.getOrgById(id);
+        if (!o) return null;
+        return { id: o.id, name: o.name, slug: o.slug ?? "" };
+      },
+    };
+    const inviteUserAdapter = {
+      getUserByEmail: async (email: string) => {
+        const u = await userStore.getUserByEmail(email);
+        if (!u) return null;
+        return { id: u.id };
+      },
+      getUserById: async (id: string) => {
+        const u = await userStore.getUserById(id);
+        if (!u) return null;
+        return { id: u.id, name: u.name };
+      },
+    };
+    app.route("", inviteRoutes(inviteStore, inviteUserAdapter, inviteOrgAdapter));
   }
 
   // Task executor — created when agent + workspace plugins are available

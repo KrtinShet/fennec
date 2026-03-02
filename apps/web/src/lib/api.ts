@@ -70,15 +70,33 @@ function setStoredToken(token: string | null): void {
   }
 }
 
+function getStoredRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("fennec_refresh_token");
+}
+
+function setStoredRefreshToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    localStorage.setItem("fennec_refresh_token", token);
+  } else {
+    localStorage.removeItem("fennec_refresh_token");
+  }
+}
+
 async function attemptTokenRefresh(): Promise<boolean> {
   try {
+    const refreshToken = getStoredRefreshToken();
+    if (!refreshToken) return false;
     const res = await fetch(`${BASE_URL}/api/auth/refresh`, {
       method: "POST",
-      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: refreshToken }),
     });
     if (!res.ok) return false;
-    const data = (await res.json()) as { token?: string };
+    const data = (await res.json()) as { token?: string; refreshToken?: string };
     if (data.token) setStoredToken(data.token);
+    if (data.refreshToken) setStoredRefreshToken(data.refreshToken);
     return true;
   } catch {
     return false;
@@ -146,7 +164,7 @@ function qs(params: Record<string, string | number | undefined>): string {
   return s ? `?${s}` : "";
 }
 
-export { getStoredToken, setStoredToken };
+export { getStoredToken, setStoredToken, getStoredRefreshToken, setStoredRefreshToken };
 
 export const api = {
   health: () => request<HealthStatus>("/health"),
@@ -155,17 +173,17 @@ export const api = {
 
   auth: {
     login: (email: string, password: string) =>
-      request<{ token: string; user: AuthUser }>("/auth/login", {
+      request<{ token: string; refreshToken: string; user: AuthUser }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       }),
     register: (email: string, password: string, name: string) =>
-      request<{ token: string; user: AuthUser }>("/auth/register", {
+      request<{ token: string; refreshToken: string; user: AuthUser }>("/auth/register", {
         method: "POST",
         body: JSON.stringify({ email, password, name }),
       }),
     refresh: () =>
-      request<{ token: string }>("/auth/refresh", { method: "POST" }),
+      request<{ token: string; refreshToken: string }>("/auth/refresh", { method: "POST" }),
     me: () => request<AuthUser>("/auth/me"),
   },
 
@@ -190,7 +208,7 @@ export const api = {
       }),
     removeMember: (orgId: string, memberId: string) =>
       request<{ ok: boolean }>(`/orgs/${orgId}/members/${memberId}`, { method: "DELETE" }),
-    createApiKey: (orgId: string, data: { name: string; expiresInDays?: number }) =>
+    createApiKey: (orgId: string, data: { label?: string }) =>
       request<ApiKey & { key: string }>(`/orgs/${orgId}/api-keys`, {
         method: "POST",
         body: JSON.stringify(data),

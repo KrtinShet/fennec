@@ -82,8 +82,8 @@ export function useApiKeys(orgId: string) {
 export function useCreateApiKey() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ orgId, name, expiresInDays }: { orgId: string; name: string; expiresInDays?: number }) =>
-      api.orgs.createApiKey(orgId, { name, expiresInDays }),
+    mutationFn: ({ orgId, label }: { orgId: string; label?: string }) =>
+      api.orgs.createApiKey(orgId, { label }),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ["orgs", vars.orgId, "api-keys"] });
     },

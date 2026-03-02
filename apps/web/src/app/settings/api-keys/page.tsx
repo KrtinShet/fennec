@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useApiKeys, useCreateApiKey, useDeleteApiKey } from "@/hooks/use-org";
-import { Card, SectionHeader, Badge, Button, Skeleton } from "@/components/ui";
+import { Card, SectionHeader, Button, Skeleton } from "@/components/ui";
 import { relativeTime } from "@/lib/format";
 
 export default function ApiKeysPage() {
@@ -14,20 +14,20 @@ export default function ApiKeysPage() {
   const createMutation = useCreateApiKey();
   const deleteMutation = useDeleteApiKey();
 
-  const [keyName, setKeyName] = useState("");
+  const [keyLabel, setKeyLabel] = useState("");
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (!keyName.trim()) return;
+    if (!keyLabel.trim()) return;
     createMutation.mutate(
-      { orgId, name: keyName.trim() },
+      { orgId, label: keyLabel.trim() },
       {
         onSuccess: (data) => {
           setNewKeyValue(data.key);
-          setKeyName("");
+          setKeyLabel("");
         },
       },
     );
@@ -70,8 +70,8 @@ export default function ApiKeysPage() {
             <label className="mb-1 block text-xs text-text-muted">Label</label>
             <input
               type="text"
-              value={keyName}
-              onChange={(e) => setKeyName(e.target.value)}
+              value={keyLabel}
+              onChange={(e) => setKeyLabel(e.target.value)}
               placeholder="e.g. CI/CD Pipeline"
               required
               className="w-full rounded-lg border border-border-default bg-bg-sunken px-3 py-2 text-sm text-text-primary placeholder:text-text-muted/50 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
@@ -134,23 +134,13 @@ export default function ApiKeysPage() {
               <div className="flex items-center gap-3">
                 {/* Key info */}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-medium text-text-primary">
-                      {apiKey.name}
-                    </p>
-                    <Badge variant="muted" size="sm">
-                      {apiKey.prefix}...
-                    </Badge>
-                  </div>
+                  <p className="truncate text-sm font-medium text-text-primary">
+                    {apiKey.label ?? "Untitled key"}
+                  </p>
                   <div className="mt-0.5 flex items-center gap-3 text-[11px] text-text-muted">
                     <span>Created {relativeTime(apiKey.createdAt)}</span>
                     {apiKey.lastUsedAt && (
                       <span>Last used {relativeTime(apiKey.lastUsedAt)}</span>
-                    )}
-                    {apiKey.expiresAt && (
-                      <span>
-                        Expires {new Date(apiKey.expiresAt).toLocaleDateString()}
-                      </span>
                     )}
                   </div>
                 </div>

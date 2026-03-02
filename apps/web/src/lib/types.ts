@@ -95,18 +95,16 @@ export interface OrgMember {
   orgId: string;
   userId: string;
   email: string;
-  name: string;
+  name: string | null;
   role: Role;
-  joinedAt: string;
+  createdAt: string;
 }
 
 export interface ApiKey {
   id: string;
   orgId: string;
-  name: string;
-  prefix: string;
-  createdBy: string;
-  expiresAt: string | null;
+  userId: string;
+  label: string | null;
   lastUsedAt: string | null;
   createdAt: string;
 }

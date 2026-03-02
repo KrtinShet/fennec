@@ -91,10 +91,10 @@ describe("authRoutes", () => {
       });
 
       expect(res.status).toBe(201);
-      const body = await res.json() as { user: { id: string; email: string; name: string }; accessToken: string; refreshToken: string };
+      const body = await res.json() as { user: { id: string; email: string; name: string | null; orgId: string; role: string }; token: string; refreshToken: string };
       expect(body.user.email).toBe("bob@example.com");
       expect(body.user.name).toBe("Bob");
-      expect(body.accessToken).toBeTruthy();
+      expect(body.token).toBeTruthy();
       expect(body.refreshToken).toBeTruthy();
       expect(store.createUser).toHaveBeenCalledWith(
         expect.objectContaining({ email: "bob@example.com", name: "Bob" }),
@@ -174,9 +174,10 @@ describe("authRoutes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json() as { accessToken: string; refreshToken: string };
-      expect(body.accessToken).toBeTruthy();
+      const body = await res.json() as { token: string; refreshToken: string; user: { id: string } };
+      expect(body.token).toBeTruthy();
       expect(body.refreshToken).toBeTruthy();
+      expect(body.user).toBeTruthy();
     });
 
     it("returns 401 for wrong password", async () => {
@@ -257,8 +258,8 @@ describe("authRoutes", () => {
       });
 
       expect(res.status).toBe(200);
-      const body = await res.json() as { accessToken: string; refreshToken: string };
-      expect(body.accessToken).toBeTruthy();
+      const body = await res.json() as { token: string; refreshToken: string };
+      expect(body.token).toBeTruthy();
       expect(body.refreshToken).toBeTruthy();
     });
 

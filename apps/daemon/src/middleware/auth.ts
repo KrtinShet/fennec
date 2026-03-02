@@ -5,7 +5,15 @@ import type { AuthUser, Role } from "./auth-context.js";
 import { ROLE_HIERARCHY } from "./auth-context.js";
 
 /** Paths that never require authentication. */
-const PUBLIC_PATHS = new Set(["/api/health"]);
+const PUBLIC_PATHS = new Set([
+  "/api/health",
+  "/api/auth/register",
+  "/api/auth/login",
+  "/api/auth/refresh",
+]);
+
+/** Path prefixes that never require authentication. */
+const PUBLIC_PREFIXES = ["/api/invites/"];
 
 /**
  * Multi-mode auth middleware. Behavior depends on `config.auth.mode`:
@@ -27,12 +35,25 @@ export function authMiddleware(config: DaemonConfig) {
 
   return createMiddleware(async (c, next) => {
     // Public paths always bypass auth.
-    if (PUBLIC_PATHS.has(c.req.path)) {
+    if (PUBLIC_PATHS.has(c.req.path) || PUBLIC_PREFIXES.some((p) => c.req.path.startsWith(p))) {
       return next();
     }
 
-    // --- Local mode: no auth required ---
+    // --- Local mode: no auth required, but honor JWT if present ---
     if (mode === "local") {
+      if (jwtSecret) {
+        const header = c.req.header("Authorization");
+        const match = header?.match(/^Bearer\s+(.+)$/);
+        const token = match?.[1];
+        if (token) {
+          try {
+            const { payload } = await jwtVerify(token, jwtSecret);
+            c.set("user", extractUser(payload, config));
+          } catch {
+            // In local mode, invalid tokens are silently ignored.
+          }
+        }
+      }
       return next();
     }
 

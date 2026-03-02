@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, setStoredToken } from "@/lib/api";
+import { api, setStoredToken, setStoredRefreshToken } from "@/lib/api";
 import type { AuthUser } from "@/lib/types";
 
 const DEFAULT_ADMIN_USER: AuthUser = {
@@ -82,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const result = await api.auth.login(email, password);
     setStoredToken(result.token);
+    setStoredRefreshToken(result.refreshToken);
     setUser(result.user);
   }, []);
 
@@ -89,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string, name: string) => {
       const result = await api.auth.register(email, password, name);
       setStoredToken(result.token);
+      setStoredRefreshToken(result.refreshToken);
       setUser(result.user);
     },
     [],
@@ -96,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     setStoredToken(null);
+    setStoredRefreshToken(null);
     setUser(null);
     if (typeof window !== "undefined" && authEnabled) {
       window.location.href = "/login";
@@ -105,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshToken = useCallback(async () => {
     const result = await api.auth.refresh();
     setStoredToken(result.token);
+    setStoredRefreshToken(result.refreshToken);
   }, []);
 
   const value = useMemo<AuthContextValue>(

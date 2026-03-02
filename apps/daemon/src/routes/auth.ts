@@ -146,11 +146,18 @@ export function authRoutes(store: UserStore, jwtConfig: JwtConfig): Hono<{ Varia
       jwtConfig,
     );
 
+    const membership = memberships[0];
     return c.json(
       {
-        user: { id: user.id, email: user.email, name: user.name },
-        accessToken,
+        token: accessToken,
         refreshToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          orgId: membership?.orgId,
+          role: membership?.role,
+        },
       },
       201,
     );
@@ -184,7 +191,18 @@ export function authRoutes(store: UserStore, jwtConfig: JwtConfig): Hono<{ Varia
       jwtConfig,
     );
 
-    return c.json({ accessToken, refreshToken });
+    const membership = memberships[0];
+    return c.json({
+      token: accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        orgId: membership?.orgId,
+        role: membership?.role,
+      },
+    });
   });
 
   // --- POST /api/auth/refresh ---
@@ -225,7 +243,7 @@ export function authRoutes(store: UserStore, jwtConfig: JwtConfig): Hono<{ Varia
         jwtConfig,
       );
 
-      return c.json({ accessToken, refreshToken });
+      return c.json({ token: accessToken, refreshToken });
     } catch {
       return c.json({ error: "Invalid or expired refresh token" }, 401);
     }
@@ -249,8 +267,9 @@ export function authRoutes(store: UserStore, jwtConfig: JwtConfig): Hono<{ Varia
       id: user.id,
       email: user.email,
       name: user.name,
+      orgId: memberships[0]?.orgId ?? "",
+      role: memberships[0]?.role ?? "viewer",
       memberships,
-      createdAt: user.createdAt,
     });
   });
 

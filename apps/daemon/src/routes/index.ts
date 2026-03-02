@@ -22,4 +22,7 @@ export { notificationRoutes, type NotificationStoreRoutes, type NotificationRow 
 export { prRoutes, type PRStoreRoutes, type PRListItem, type PRDetail, type ShellExecutor } from "./prs.js";
 export { documentRoutes, type DocumentStoreRoutes, type DocumentRecord, type DocumentVersionRecord } from "./documents.js";
 export { authRoutes, type UserStore as AuthUserStore } from "./auth.js";
-export { orgRoutes, type OrgStore as OrgRoutesStore } from "./orgs.js";
+export { orgRoutes, type OrgStore as OrgRoutesStore, type OrgUserStore } from "./orgs.js";
+export { presenceRoutes } from "./presence.js";
+export { auditRoutes, type AuditStore, type AuditRecord, type AuditLogFilter } from "./audit.js";
+export { inviteRoutes, type InviteStore, type InviteUserStore, type InviteOrgStore } from "./invites.js";

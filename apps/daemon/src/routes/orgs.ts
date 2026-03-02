@@ -63,9 +63,10 @@ const createOrgSchema = z.object({
 });
 
 const addMemberSchema = z.object({
-  userId: z.string().min(1, "userId is required"),
+  email: z.string().email().optional(),
+  userId: z.string().min(1).optional(),
   role: z.enum(["viewer", "developer", "admin", "owner"]).optional().default("developer"),
-});
+}).refine(d => d.email || d.userId, { message: "email or userId is required" });
 
 const updateMemberSchema = z.object({
   role: z.enum(["viewer", "developer", "admin", "owner"]),
@@ -100,10 +101,19 @@ function getAuthUser(c: HonoContext): AuthUser | null {
 }
 
 // ---------------------------------------------------------------------------
+// User store for email lookup + member enrichment
+// ---------------------------------------------------------------------------
+
+export interface OrgUserStore {
+  getUserByEmail(email: string): Promise<{ id: string } | null>;
+  getUserById(id: string): Promise<{ id: string; email: string; name: string | null } | null>;
+}
+
+// ---------------------------------------------------------------------------
 // Route factory
 // ---------------------------------------------------------------------------
 
-export function orgRoutes(store: OrgStore): Hono<{ Variables: AuthVariables }> {
+export function orgRoutes(store: OrgStore, userStore?: OrgUserStore): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
 
   // --- POST /api/orgs ---
@@ -191,15 +201,32 @@ export function orgRoutes(store: OrgStore): Hono<{ Variables: AuthVariables }> {
       return c.json({ error: "Cannot assign a role higher than your own" }, 403);
     }
 
+    // Resolve userId — from email if provided, otherwise direct
+    let resolvedUserId = parsed.data.userId;
+    if (parsed.data.email && !resolvedUserId) {
+      if (!userStore) {
+        return c.json({ error: "Email-based lookup not available" }, 500);
+      }
+      const found = await userStore.getUserByEmail(parsed.data.email);
+      if (!found) {
+        return c.json({ error: "User not found. Send an invite instead." }, 404);
+      }
+      resolvedUserId = found.id;
+    }
+
+    if (!resolvedUserId) {
+      return c.json({ error: "email or userId is required" }, 400);
+    }
+
     // Check if already a member
-    const existing = await store.getMember(orgId, parsed.data.userId);
+    const existing = await store.getMember(orgId, resolvedUserId);
     if (existing) {
       return c.json({ error: "User is already a member" }, 409);
     }
 
     const member = await store.addMember({
       orgId,
-      userId: parsed.data.userId,
+      userId: resolvedUserId,
       role: parsed.data.role,
     });
 
@@ -288,6 +315,18 @@ export function orgRoutes(store: OrgStore): Hono<{ Variables: AuthVariables }> {
     }
 
     const members = await store.listMembers(orgId);
+
+    // Enrich members with user email/name if userStore is available
+    if (userStore) {
+      const enriched = await Promise.all(
+        members.map(async (m) => {
+          const u = await userStore.getUserById(m.userId);
+          return { ...m, email: u?.email ?? null, name: u?.name ?? null };
+        }),
+      );
+      return c.json(enriched);
+    }
+
     return c.json(members);
   });
 

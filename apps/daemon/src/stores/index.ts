@@ -22,3 +22,5 @@ export { DrizzlePRStore } from "./pr-store.js";
 export { DrizzleDocumentStore } from "./document-store.js";
 export { DrizzleUserStore, type UserStore } from "./user-store.js";
 export { DrizzleOrgStore, type OrgStore } from "./org-store.js";
+export { DrizzleAuditStore } from "./audit-store.js";
+export { DrizzleInviteStore } from "./invite-store.js";
