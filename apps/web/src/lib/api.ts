@@ -4,6 +4,8 @@ import type {
   AgentSession,
   AgentStatus,
   AgentWorkloadEntry,
+  ApiKey,
+  AuthUser,
   ChatMessage,
   ChatMessageRole,
   ChatThread,
@@ -31,6 +33,8 @@ import type {
   MissionEvent,
   MissionMilestone,
   MissionWithDetails,
+  Organization,
+  OrgMember,
   PluginSlotMap,
   PRCheck,
   PRDetail,
@@ -49,14 +53,83 @@ import type {
 
 const BASE_URL = process.env.NEXT_PUBLIC_DAEMON_URL ?? "http://localhost:4567";
 
+let isRefreshing = false;
+let refreshPromise: Promise<boolean> | null = null;
+
+function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("fennec_token");
+}
+
+function setStoredToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    localStorage.setItem("fennec_token", token);
+  } else {
+    localStorage.removeItem("fennec_token");
+  }
+}
+
+async function attemptTokenRefresh(): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { token?: string };
+    if (data.token) setStoredToken(data.token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   const res = await fetch(`${BASE_URL}/api${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
+    headers,
+    credentials: "include",
   });
+
+  if (res.status === 401 && !path.startsWith("/auth/")) {
+    if (!isRefreshing) {
+      isRefreshing = true;
+      refreshPromise = attemptTokenRefresh().finally(() => {
+        isRefreshing = false;
+        refreshPromise = null;
+      });
+    }
+    const refreshed = await (refreshPromise ?? Promise.resolve(false));
+    if (refreshed) {
+      // Retry the original request with the new token
+      const newToken = getStoredToken();
+      const retryHeaders: Record<string, string> = { ...headers };
+      if (newToken) retryHeaders["Authorization"] = `Bearer ${newToken}`;
+      const retryRes = await fetch(`${BASE_URL}/api${path}`, {
+        ...init,
+        headers: retryHeaders,
+        credentials: "include",
+      });
+      if (retryRes.ok) return retryRes.json() as Promise<T>;
+    }
+    // Refresh failed or retry still 401 — redirect to login
+    setStoredToken(null);
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
+    }
+    throw new Error("Authentication required");
+  }
+
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`${res.status} ${res.statusText}: ${body}`);
@@ -73,8 +146,60 @@ function qs(params: Record<string, string | number | undefined>): string {
   return s ? `?${s}` : "";
 }
 
+export { getStoredToken, setStoredToken };
+
 export const api = {
   health: () => request<HealthStatus>("/health"),
+
+  /* ─── Auth ─────────────────────────────────────────── */
+
+  auth: {
+    login: (email: string, password: string) =>
+      request<{ token: string; user: AuthUser }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      }),
+    register: (email: string, password: string, name: string) =>
+      request<{ token: string; user: AuthUser }>("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ email, password, name }),
+      }),
+    refresh: () =>
+      request<{ token: string }>("/auth/refresh", { method: "POST" }),
+    me: () => request<AuthUser>("/auth/me"),
+  },
+
+  /* ─── Organizations ────────────────────────────────── */
+
+  orgs: {
+    list: () => request<Organization[]>("/orgs"),
+    get: (id: string) => request<Organization>(`/orgs/${id}`),
+    create: (data: { name: string; slug?: string }) =>
+      request<Organization>("/orgs", { method: "POST", body: JSON.stringify(data) }),
+    listMembers: (orgId: string) =>
+      request<OrgMember[]>(`/orgs/${orgId}/members`),
+    addMember: (orgId: string, data: { email: string; role: string }) =>
+      request<OrgMember>(`/orgs/${orgId}/members`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    updateMemberRole: (orgId: string, memberId: string, role: string) =>
+      request<OrgMember>(`/orgs/${orgId}/members/${memberId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      }),
+    removeMember: (orgId: string, memberId: string) =>
+      request<{ ok: boolean }>(`/orgs/${orgId}/members/${memberId}`, { method: "DELETE" }),
+    createApiKey: (orgId: string, data: { name: string; expiresInDays?: number }) =>
+      request<ApiKey & { key: string }>(`/orgs/${orgId}/api-keys`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    listApiKeys: (orgId: string) =>
+      request<ApiKey[]>(`/orgs/${orgId}/api-keys`),
+    deleteApiKey: (orgId: string, keyId: string) =>
+      request<{ ok: boolean }>(`/orgs/${orgId}/api-keys/${keyId}`, { method: "DELETE" }),
+  },
 
   /* ─── Projects ───────────────────────────────────────── */
 
