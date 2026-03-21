@@ -62,6 +62,58 @@ export interface ChatOrchestratorDeps {
   eventBus: {
     emit(event: string, data: unknown): void;
   };
+  taskDecomposer?: {
+    startDecompose(input: {
+      projectId: string;
+      intent: string;
+      strategy?: "parallel" | "sequential" | "auto";
+    }): Promise<{
+      planId: string;
+      projectId: string;
+      intent: string;
+      done: Promise<{
+        projectId: string;
+        intent: string;
+        strategy: string;
+        tasks: Array<{
+          id: string;
+          title: string;
+          description: string;
+          priority: string;
+          fileScope: string[];
+        }>;
+        rationale: string;
+        estimatedComplexity: string;
+        warnings: string[];
+      }>;
+    }>;
+    approve(plan: {
+      projectId: string;
+      intent: string;
+      strategy: string;
+      tasks: Array<{
+        id: string;
+        title: string;
+        description: string;
+        priority: string;
+        acceptanceCriteria: string;
+        fileScope: string[];
+        dependsOn: string[];
+        parallelGroup: number;
+      }>;
+      rationale: string;
+      estimatedComplexity: string;
+      warnings: string[];
+    }): Promise<{
+      groupId: string;
+      tasks: Array<{ id: string; title: string; localId: string }>;
+      dependenciesCreated: number;
+      decisionId: string;
+    }>;
+  };
+  taskExecutor?: {
+    executeGroup(groupId: string): Promise<unknown[]>;
+  };
 }
 
 export interface OrchestrateRequest {
@@ -427,6 +479,88 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
     }
 
     if (pending.type === "execute") {
+      const projectId = pending.payload["projectId"] as string | undefined;
+
+      // If a task decomposer is available and we have a projectId, decompose the intent
+      if (deps.taskDecomposer && projectId) {
+        try {
+          deps.eventBus.emit("chat:decomposing", {
+            message: pending.description,
+            projectId,
+          });
+
+          const session = await deps.taskDecomposer.startDecompose({
+            projectId,
+            intent: pending.description,
+            strategy: "auto",
+          });
+
+          const plan = await session.done;
+
+          const taskSummary = plan.tasks
+            .map((t) => `- **${t.title}** (${t.priority}) — ${t.fileScope.join(", ")}`)
+            .join("\n");
+
+          // Approve the plan to create tasks in DB
+          const materialized = await deps.taskDecomposer.approve(plan as Parameters<NonNullable<ChatOrchestratorDeps["taskDecomposer"]>["approve"]>[0]);
+
+          deps.eventBus.emit("chat:tasks_created", {
+            groupId: materialized.groupId,
+            taskCount: materialized.tasks.length,
+            projectId,
+          });
+
+          // If a task executor is available, kick off execution
+          if (deps.taskExecutor) {
+            deps.eventBus.emit("chat:execution_started", {
+              groupId: materialized.groupId,
+              projectId,
+            });
+
+            // Fire-and-forget: execute group in background
+            void deps.taskExecutor.executeGroup(materialized.groupId).catch((err: unknown) => {
+              deps.eventBus.emit("chat:execution_failed", {
+                groupId: materialized.groupId,
+                error: err instanceof Error ? err.message : "Execution failed",
+              });
+            });
+          }
+
+          const warningText = plan.warnings.length > 0
+            ? `\n\n**Warnings:**\n${plan.warnings.map((w) => `- ${w}`).join("\n")}`
+            : "";
+
+          return {
+            message: `Decomposed "${pending.description}" into ${materialized.tasks.length} tasks (${plan.estimatedComplexity} complexity):\n\n${taskSummary}${warningText}\n\nGroup ID: ${materialized.groupId}${deps.taskExecutor ? " — execution started." : " — ready for execution."}`,
+            actions: [
+              {
+                type: "decomposition_complete",
+                label: "Tasks created",
+                payload: {
+                  groupId: materialized.groupId,
+                  tasks: materialized.tasks,
+                  projectId,
+                },
+              },
+            ],
+            suggestions: ["Show status", "Show tasks"],
+          };
+        } catch (err: unknown) {
+          const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
+          deps.eventBus.emit("chat:decomposition_failed", {
+            error: errorMsg,
+            projectId,
+          });
+
+          return {
+            message: `Failed to decompose: ${errorMsg}`,
+            actions: [],
+            suggestions: ["Try again", "Show status"],
+          };
+        }
+      }
+
+      // Fallback: no decomposer available, emit event as before
       deps.eventBus.emit("chat:execute", pending.payload);
 
       return {

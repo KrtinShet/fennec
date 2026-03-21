@@ -27,6 +27,8 @@ export {
 export interface GeminiConfig {
   /** Path to gemini CLI binary. Defaults to "gemini". */
   cliBin?: string;
+  /** Model to use. Defaults to "gemini-2.5-pro". */
+  model?: string;
   /** Timeout (ms) before marking agent as "stuck". Default 5min. */
   stuckTimeout?: number;
   /** Timeout (ms) for SIGKILL after SIGTERM. Default 10s. */
@@ -37,6 +39,27 @@ export interface GeminiConfig {
 
 const DEFAULT_STUCK_TIMEOUT = 5 * 60 * 1000;
 const DEFAULT_KILL_GRACE = 10 * 1000;
+const DEFAULT_MODEL = "gemini-2.5-pro";
+
+/**
+ * Status of the Gemini CLI integration.
+ *
+ * The Gemini CLI (https://github.com/google-gemini/gemini-cli) is under active
+ * development.  This plugin implements the full AgentPlugin interface and will
+ * launch `gemini` with the flags documented below.  Because the CLI's output
+ * format may still change, callers should be prepared for parse errors and
+ * should treat this plugin as experimental until the Gemini CLI reaches a
+ * stable release.
+ *
+ * Gemini CLI invocation pattern:
+ *   gemini -p "<prompt>" -m <model> --sandbox -y
+ *
+ * Flags:
+ *   -p           Prompt text (non-interactive single-shot mode)
+ *   -m           Model selection
+ *   --sandbox    Run with full sandbox permissions (auto-approve tools)
+ *   -y           Auto-confirm prompts
+ */
 
 // --- Internal state per running process ---
 
@@ -86,10 +109,27 @@ function buildCleanEnv(): Record<string, string | undefined> {
   return env;
 }
 
+// --- Build CLI args ---
+
+function buildArgs(
+  session: AgentSession,
+  model: string,
+  extraArgs: string[],
+): string[] {
+  return [
+    "-p", session.context,
+    "-m", model,
+    "--sandbox",
+    "-y",
+    ...extraArgs,
+  ];
+}
+
 // --- Plugin Implementation ---
 
 function createPlugin(config: GeminiConfig = {}): GeminiPlugin {
   const cliBin = config.cliBin ?? "gemini";
+  const model = config.model ?? DEFAULT_MODEL;
   const stuckTimeout = config.stuckTimeout ?? DEFAULT_STUCK_TIMEOUT;
   const killGracePeriod = config.killGracePeriod ?? DEFAULT_KILL_GRACE;
   const extraArgs = config.extraArgs ?? [];
@@ -115,13 +155,7 @@ function createPlugin(config: GeminiConfig = {}): GeminiPlugin {
   }
 
   function doSpawn(session: AgentSession): AgentHandle {
-    const args: string[] = [
-      "-p", session.context,
-      "-o", "stream-json",
-      "-y",
-      "--approval-mode", "yolo",
-      ...extraArgs,
-    ];
+    const args = buildArgs(session, model, extraArgs);
 
     const proc = cpSpawn(cliBin, args, {
       cwd: session.workspacePath,
@@ -142,7 +176,7 @@ function createPlugin(config: GeminiConfig = {}): GeminiPlugin {
 
     processes.set(session.sessionId, state);
 
-    // Close stdin immediately — prompt is passed via -p flag, not via stdin
+    // Close stdin immediately -- prompt is passed via -p flag
     proc.stdin?.end();
 
     proc.stdout?.on("data", (chunk: Buffer) => {
@@ -187,14 +221,7 @@ function createPlugin(config: GeminiConfig = {}): GeminiPlugin {
 
   const plugin: GeminiPlugin = {
     getLaunchCommand(session: AgentSession): AgentLaunchCommand {
-      const args: string[] = [
-        "-p", session.context,
-        "-o", "stream-json",
-        "-y",
-        "--approval-mode", "yolo",
-        ...extraArgs,
-      ];
-
+      const args = buildArgs(session, model, extraArgs);
       return { command: cliBin, args };
     },
 
@@ -272,6 +299,10 @@ function createPlugin(config: GeminiConfig = {}): GeminiPlugin {
     },
 
     async spawn(session: AgentSession): Promise<AgentHandle> {
+      // NOTE: Gemini CLI support is experimental. This will attempt to spawn
+      // the gemini CLI process but may fail if the CLI is not installed or
+      // if the output format changes. Prefer using getLaunchCommand() with
+      // a RuntimePlugin for production use.
       return doSpawn(session);
     },
 
@@ -368,7 +399,7 @@ function createPlugin(config: GeminiConfig = {}): GeminiPlugin {
 export const manifest: PluginManifest = {
   name: "gemini",
   slot: "agent",
-  version: "0.1.0",
+  version: "0.2.0",
 };
 
 export function create(config: unknown): GeminiPlugin {

@@ -5,6 +5,8 @@ export {
   type TaskInput,
   type ProjectRecord,
   type KnowledgeSearchFn,
+  type DNAStoreLike,
+  type AutoDevContext,
 } from "./context-builder.js";
 
 export {

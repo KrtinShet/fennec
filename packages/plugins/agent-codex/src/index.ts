@@ -27,6 +27,8 @@ export {
 export interface CodexConfig {
   /** Path to codex CLI binary. Defaults to "codex". */
   cliBin?: string;
+  /** Model to use. Defaults to "o4-mini". */
+  model?: string;
   /** Timeout (ms) before marking agent as "stuck". Default 5min. */
   stuckTimeout?: number;
   /** Timeout (ms) for SIGKILL after SIGTERM. Default 10s. */
@@ -37,6 +39,7 @@ export interface CodexConfig {
 
 const DEFAULT_STUCK_TIMEOUT = 5 * 60 * 1000;
 const DEFAULT_KILL_GRACE = 10 * 1000;
+const DEFAULT_MODEL = "o4-mini";
 
 // --- Internal state per running process ---
 
@@ -86,10 +89,27 @@ function buildCleanEnv(): Record<string, string | undefined> {
   return env;
 }
 
+// --- Build CLI args ---
+
+function buildArgs(
+  session: AgentSession,
+  model: string,
+  extraArgs: string[],
+): string[] {
+  return [
+    "--quiet",
+    "--model", model,
+    "--full-auto",
+    ...extraArgs,
+    session.context,
+  ];
+}
+
 // --- Plugin Implementation ---
 
 function createPlugin(config: CodexConfig = {}): CodexPlugin {
   const cliBin = config.cliBin ?? "codex";
+  const model = config.model ?? DEFAULT_MODEL;
   const stuckTimeout = config.stuckTimeout ?? DEFAULT_STUCK_TIMEOUT;
   const killGracePeriod = config.killGracePeriod ?? DEFAULT_KILL_GRACE;
   const extraArgs = config.extraArgs ?? [];
@@ -106,6 +126,9 @@ function createPlugin(config: CodexConfig = {}): CodexPlugin {
   }
 
   function processBuffer(state: Pick<ProcessState, "buffer" | "messages" | "emitter">): void {
+    // Codex in --quiet mode outputs plain text or JSON depending on flags.
+    // We parse each complete line: valid JSON goes through NDJSON parser,
+    // plain text becomes assistant messages.
     const { messages, remainder } = parseChunk(state.buffer);
     state.buffer = remainder;
     for (const msg of messages) {
@@ -115,14 +138,7 @@ function createPlugin(config: CodexConfig = {}): CodexPlugin {
   }
 
   function doSpawn(session: AgentSession): AgentHandle {
-    const args: string[] = [
-      "exec",
-      session.context,
-      "--json",
-      "--dangerously-bypass-approvals-and-sandbox",
-      "-C", session.workspacePath,
-      ...extraArgs,
-    ];
+    const args = buildArgs(session, model, extraArgs);
 
     const proc = cpSpawn(cliBin, args, {
       cwd: session.workspacePath,
@@ -143,7 +159,7 @@ function createPlugin(config: CodexConfig = {}): CodexPlugin {
 
     processes.set(session.sessionId, state);
 
-    // Close stdin immediately — prompt is passed as arg, not via stdin
+    // Close stdin immediately -- prompt is passed as positional arg
     proc.stdin?.end();
 
     proc.stdout?.on("data", (chunk: Buffer) => {
@@ -188,15 +204,7 @@ function createPlugin(config: CodexConfig = {}): CodexPlugin {
 
   const plugin: CodexPlugin = {
     getLaunchCommand(session: AgentSession): AgentLaunchCommand {
-      const args: string[] = [
-        "exec",
-        session.context,
-        "--json",
-        "--dangerously-bypass-approvals-and-sandbox",
-        "-C", session.workspacePath,
-        ...extraArgs,
-      ];
-
+      const args = buildArgs(session, model, extraArgs);
       return { command: cliBin, args };
     },
 
@@ -370,7 +378,7 @@ function createPlugin(config: CodexConfig = {}): CodexPlugin {
 export const manifest: PluginManifest = {
   name: "codex",
   slot: "agent",
-  version: "0.1.0",
+  version: "0.2.0",
 };
 
 export function create(config: unknown): CodexPlugin {

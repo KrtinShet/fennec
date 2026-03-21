@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import pino from "pino";
 import type { Logger } from "../logger.js";
@@ -218,11 +218,101 @@ export interface SkillInvocationCallback {
   onSkillsInjected(taskId: string, skillIds: string[]): void;
 }
 
+export interface DNAStoreLike {
+  get(projectId: string): Promise<{
+    id: string;
+    projectId: string;
+    name: string;
+    description: string | null;
+    stack: string[];
+    packageManager: string | null;
+    testFramework: string | null;
+    buildTool: string | null;
+    language: string | null;
+    monorepo: boolean;
+    conventions: Record<string, unknown>;
+  } | null>;
+}
+
+export interface AutoDevContext {
+  projectId: string;
+  projectName: string;
+  dna?: {
+    stack: string[];
+    packageManager: string | null;
+    testFramework: string | null;
+    buildTool: string | null;
+    language: string | null;
+    monorepo: boolean;
+    conventions: Record<string, unknown>;
+  };
+  task: {
+    id: string;
+    title: string;
+    description: string | null;
+    priority: string;
+  };
+}
+
+function buildAutoDevContext(
+  task: TaskInput,
+  project: ProjectRecord,
+  dna: NonNullable<Awaited<ReturnType<DNAStoreLike["get"]>>>,
+): AutoDevContext {
+  return {
+    projectId: project.id,
+    projectName: project.name,
+    dna: {
+      stack: dna.stack,
+      packageManager: dna.packageManager,
+      testFramework: dna.testFramework,
+      buildTool: dna.buildTool,
+      language: dna.language,
+      monorepo: dna.monorepo,
+      conventions: dna.conventions,
+    },
+    task: {
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      priority: task.priority,
+    },
+  };
+}
+
+function buildDnaSystemPromptSection(dna: {
+  stack: string[];
+  packageManager: string | null;
+  testFramework: string | null;
+  buildTool: string | null;
+  language: string | null;
+  monorepo: boolean;
+  conventions: Record<string, unknown>;
+}): string {
+  const parts: string[] = [];
+  parts.push("# Project DNA");
+  parts.push("");
+  if (dna.language) parts.push(`- Language: ${dna.language}`);
+  if (dna.packageManager) parts.push(`- Package manager: ${dna.packageManager}`);
+  if (dna.buildTool) parts.push(`- Build tool: ${dna.buildTool}`);
+  if (dna.testFramework) parts.push(`- Test framework: ${dna.testFramework}`);
+  if (dna.stack.length > 0) parts.push(`- Stack: ${dna.stack.join(", ")}`);
+  if (dna.monorepo) parts.push("- Monorepo: yes");
+  if (Object.keys(dna.conventions).length > 0) {
+    parts.push("- Conventions:");
+    for (const [key, value] of Object.entries(dna.conventions)) {
+      parts.push(`  - ${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+    }
+  }
+  return parts.join("\n");
+}
+
 export function createContextBuilder(
   knowledgeSearch?: KnowledgeSearchFn,
   skillRegistry?: SkillRegistryLike,
   invocationCallback?: SkillInvocationCallback,
   log?: Logger,
+  dnaStore?: DNAStoreLike,
 ): ContextBuilder {
   const ctxLog = log ?? pino({ name: "context-builder", level: "info" });
   return {
@@ -295,7 +385,38 @@ export function createContextBuilder(
         invocationCallback.onSkillsInjected(task.id, injectedSkillIds);
       }
 
-      const systemPrompt = buildSystemPrompt(project, claudeMd) + knowledgeContext + skillContext;
+      // Look up project DNA and inject auto-context
+      let dnaContext = "";
+      if (dnaStore) {
+        try {
+          const dna = await dnaStore.get(project.id);
+          if (dna) {
+            ctxLog.debug({ taskId: task.id, projectId: project.id, dnaId: dna.id }, "Project DNA found");
+
+            // Build DNA section for system prompt
+            dnaContext = "\n\n" + buildDnaSystemPromptSection(dna);
+
+            // Write .autodev-context.json to workspace
+            const autoDevCtx = buildAutoDevContext(task, project, dna);
+            try {
+              await writeFile(
+                join(project.repoPath, ".autodev-context.json"),
+                JSON.stringify(autoDevCtx, null, 2),
+                "utf-8",
+              );
+              ctxLog.debug({ taskId: task.id, workspacePath: project.repoPath }, "Wrote .autodev-context.json");
+            } catch (writeErr: unknown) {
+              ctxLog.warn({ err: writeErr, taskId: task.id }, "Failed to write .autodev-context.json — proceeding without it");
+            }
+          } else {
+            ctxLog.debug({ taskId: task.id, projectId: project.id }, "No project DNA found");
+          }
+        } catch (err: unknown) {
+          ctxLog.warn({ err, taskId: task.id }, "DNA lookup failed — proceeding without DNA context");
+        }
+      }
+
+      const systemPrompt = buildSystemPrompt(project, claudeMd) + knowledgeContext + skillContext + dnaContext;
       const taskPrompt = buildTaskPrompt(task);
       const rules = extractRules(claudeMd);
 
@@ -306,6 +427,7 @@ export function createContextBuilder(
         rulesCount: rules?.length ?? 0,
         hasKnowledge: knowledgeContext.length > 0,
         injectedSkillCount: injectedSkillIds.length,
+        hasDna: dnaContext.length > 0,
       }, "Agent context built");
 
       return {
