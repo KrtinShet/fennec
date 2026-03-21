@@ -1,10 +1,20 @@
 /**
  * Chat Orchestrator — the brain of the natural language interface.
  *
- * Receives user messages, classifies intent via regex patterns, and routes
- * to the appropriate handler. Supports a pending-action confirmation flow:
- * user says "add auth" -> orchestrator proposes -> user says "yes" -> execute.
+ * Receives user messages, classifies intent via regex patterns (or LLM when
+ * available), and routes to the appropriate handler. Supports:
+ * - Pending-action confirmation flow
+ * - Autonomy suggestions after approvals
+ * - Cost awareness for execute intents
+ * - Skill recommendations
+ * - Conflict warnings from team coordinator
+ * - Progress tracking for running agents
  */
+
+import type { LLMIntentClassifier } from "./llm-intent-classifier.js";
+import type { SkillRecommender } from "./skill-recommender.js";
+import type { CostAnalyzer } from "./cost-analyzer.js";
+import type { TeamCoordinator } from "./team-coordinator.js";
 
 // ── Types ──────────────────────────────────────────────
 
@@ -31,12 +41,16 @@ export type IntentType =
   | "reject_action"
   | "help_request"
   | "project_management"
+  | "autonomy_config"
   | "general_question";
 
 export interface ClassifiedIntent {
   type: IntentType;
   confidence: number;
   raw: string;
+  entities?: Record<string, unknown>;
+  clarificationNeeded?: boolean;
+  clarificationMessage?: string;
 }
 
 export interface PendingAction {
@@ -44,6 +58,19 @@ export interface PendingAction {
   description: string;
   payload: Record<string, unknown>;
   createdAt: number;
+}
+
+export interface AutonomyLearnerLike {
+  getSuggestions(projectId: string): Promise<{
+    projectId: string;
+    suggestions: Array<{
+      patternType: string;
+      patternValue: string;
+      action: string;
+      emaApprovalRate: number;
+      totalOccurrences: number;
+    }>;
+  }>;
 }
 
 export interface ChatOrchestratorDeps {
@@ -114,6 +141,16 @@ export interface ChatOrchestratorDeps {
   taskExecutor?: {
     executeGroup(groupId: string): Promise<unknown[]>;
   };
+  /** Optional LLM-powered intent classifier. Falls back to regex when absent or on failure. */
+  llmClassifier?: LLMIntentClassifier;
+  /** Optional autonomy learner for suggesting auto-approval rules. */
+  autonomyLearner?: AutonomyLearnerLike;
+  /** Optional skill recommender for suggesting relevant skills. */
+  skillRecommender?: SkillRecommender;
+  /** Optional cost analyzer for cost estimates. */
+  costAnalyzer?: CostAnalyzer;
+  /** Optional team coordinator for conflict warnings and progress tracking. */
+  teamCoordinator?: TeamCoordinator;
 }
 
 export interface OrchestrateRequest {
@@ -155,6 +192,17 @@ const INTENT_PATTERNS: IntentPattern[] = [
       /^(help|h|\?)$/i,
       /\b(help|what can you do|how do I|how to|usage|commands)\b/i,
       /\bwhat\s+(are|is)\s+(your|the)\s+(capabilities|features|commands)\b/i,
+    ],
+    confidence: 0.9,
+  },
+  {
+    type: "autonomy_config",
+    patterns: [
+      /\bauto[- ]?approve\b/i,
+      /\brequire\s+approval\b/i,
+      /\bapproval\s+(settings|config|rules|preferences)\b/i,
+      /\bshow\s+(me\s+)?(what\s+)?(I\s+)?(can\s+)?auto[- ]?approve\b/i,
+      /\bautonomy\s+(settings|config|rules)\b/i,
     ],
     confidence: 0.9,
   },
@@ -260,6 +308,29 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
     return { type: "general_question", confidence: 0.1, raw: trimmed };
   }
 
+  /**
+   * Classify using the LLM classifier if available, with regex fallback.
+   */
+  async function classifyWithLLM(
+    message: string,
+    context?: {
+      projectNames?: string[];
+      conversationHistory?: Array<{ role: string; content: string }>;
+    },
+  ): Promise<ClassifiedIntent> {
+    if (deps.llmClassifier) {
+      try {
+        const llmResult = await deps.llmClassifier.classify(message, context);
+        if (llmResult) {
+          return llmResult;
+        }
+      } catch {
+        // Fall through to regex
+      }
+    }
+    return classifyIntent(message);
+  }
+
   // ── Intent handlers ────────────────────────────────
 
   async function handleStatusQuery(
@@ -273,10 +344,22 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
     const projectCount = projects.length;
     const taskCount = tasks.length;
 
-    const message =
+    let message =
       projectCount === 0
         ? "No projects found. Create a project to get started."
         : `You have ${projectCount} project${projectCount === 1 ? "" : "s"} and ${taskCount} task${taskCount === 1 ? "" : "s"}.`;
+
+    // Add progress tracking if team coordinator is available
+    if (deps.teamCoordinator) {
+      try {
+        const workload = await deps.teamCoordinator.getWorkloadDistribution();
+        if (workload.totalActiveAgents > 0) {
+          message += `\n\n${workload.totalActiveAgents} agent${workload.totalActiveAgents === 1 ? "" : "s"} running across ${workload.totalActiveTasks} task${workload.totalActiveTasks === 1 ? "" : "s"}.`;
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
 
     return {
       message,
@@ -384,8 +467,55 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
     };
     pendingActions.set(key, pending);
 
+    let message = `I can help with that: "${request.message}". Shall I proceed?`;
+
+    // Add cost estimate if available
+    if (deps.costAnalyzer && request.projectId) {
+      try {
+        const estimate = await deps.costAnalyzer.estimateCost(
+          request.message,
+          request.projectId,
+        );
+        message += `\n\nEstimated cost: ~$${estimate.estimatedCost.toFixed(4)} (${estimate.confidence} confidence, based on ${estimate.basedOn} past sessions).`;
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    // Add skill recommendations if available
+    if (deps.skillRecommender) {
+      try {
+        const recommendations = await deps.skillRecommender.recommend(
+          request.message,
+          request.projectId,
+        );
+        if (recommendations.length > 0) {
+          const topSkill = recommendations[0]!;
+          message += `\n\nI know a pattern for this from a previous task: "${topSkill.skillName}" (${topSkill.reason}).`;
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    // Add conflict warnings if team coordinator is available
+    if (deps.teamCoordinator && request.projectId) {
+      try {
+        const conflicts = await deps.teamCoordinator.detectConflicts();
+        const relevantConflicts = conflicts.filter(
+          (c) => c.type === "file_overlap" || c.type === "same_feature",
+        );
+        if (relevantConflicts.length > 0) {
+          const firstConflict = relevantConflicts[0]!;
+          message += `\n\nNote: ${firstConflict.description}`;
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
     return {
-      message: `I can help with that: "${request.message}". Shall I proceed?`,
+      message,
       actions: [
         {
           type: "confirm",
@@ -465,7 +595,7 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
       });
       deps.eventBus.emit("task:created", task);
 
-      return {
+      const response: OrchestrateResponse = {
         message: `Task created: "${pending.payload["title"] as string}".`,
         actions: [
           {
@@ -476,6 +606,11 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
         ],
         suggestions: ["Show tasks", "Create another task"],
       };
+
+      // Check for autonomy suggestions after approval
+      await appendAutonomySuggestions(response, request.projectId);
+
+      return response;
     }
 
     if (pending.type === "execute") {
@@ -530,7 +665,7 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
             ? `\n\n**Warnings:**\n${plan.warnings.map((w) => `- ${w}`).join("\n")}`
             : "";
 
-          return {
+          const response: OrchestrateResponse = {
             message: `Decomposed "${pending.description}" into ${materialized.tasks.length} tasks (${plan.estimatedComplexity} complexity):\n\n${taskSummary}${warningText}\n\nGroup ID: ${materialized.groupId}${deps.taskExecutor ? " — execution started." : " — ready for execution."}`,
             actions: [
               {
@@ -545,6 +680,11 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
             ],
             suggestions: ["Show status", "Show tasks"],
           };
+
+          // Check for autonomy suggestions after approval
+          await appendAutonomySuggestions(response, projectId);
+
+          return response;
         } catch (err: unknown) {
           const errorMsg = err instanceof Error ? err.message : "Decomposition failed";
           deps.eventBus.emit("chat:decomposition_failed", {
@@ -563,7 +703,7 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
       // Fallback: no decomposer available, emit event as before
       deps.eventBus.emit("chat:execute", pending.payload);
 
-      return {
+      const response: OrchestrateResponse = {
         message: `Executing: "${pending.description}".`,
         actions: [
           {
@@ -574,6 +714,11 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
         ],
         suggestions: ["Show status", "Show tasks"],
       };
+
+      // Check for autonomy suggestions after approval
+      await appendAutonomySuggestions(response, projectId);
+
+      return response;
     }
 
     return {
@@ -616,6 +761,7 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
         "- **Agents** — check running agent sessions",
         "- **Execute** — describe what you want to build and I'll propose actions",
         "- **Approve / Reject** — confirm or cancel proposed actions",
+        "- **Autonomy** — configure auto-approval rules (e.g. \"auto-approve test changes\")",
         "",
         'Try saying "show status", "list tasks", or "add authentication to the API".',
       ].join("\n"),
@@ -644,12 +790,123 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
     };
   }
 
+  /**
+   * Handle autonomy configuration requests.
+   */
+  async function handleAutonomyConfig(
+    request: OrchestrateRequest,
+  ): Promise<OrchestrateResponse> {
+    if (!deps.autonomyLearner) {
+      return {
+        message: "Autonomy configuration is not available yet.",
+        actions: [],
+        suggestions: ["Show status", "Help"],
+      };
+    }
+
+    const projectId = request.projectId ?? "_default";
+    const msg = request.message.toLowerCase();
+
+    // Show current settings
+    if (msg.includes("show") || msg.includes("settings") || msg.includes("list") || msg.includes("what")) {
+      try {
+        const result = await deps.autonomyLearner.getSuggestions(projectId);
+        const autoApproved = result.suggestions.filter((s) => s.action === "auto_approve");
+        const needsMore = result.suggestions.filter((s) => s.action === "needs_more_data");
+
+        if (result.suggestions.length === 0) {
+          return {
+            message: "No autonomy patterns learned yet. I'll start learning from your approval decisions.",
+            actions: [],
+            suggestions: ["Show status", "Help"],
+          };
+        }
+
+        const lines: string[] = [];
+        if (autoApproved.length > 0) {
+          lines.push("**Auto-approvable patterns:**");
+          for (const s of autoApproved) {
+            lines.push(`- ${s.patternType}: ${s.patternValue} (${Math.round(s.emaApprovalRate * 100)}% approval rate)`);
+          }
+        }
+        if (needsMore.length > 0) {
+          lines.push("\n**Needs more data:**");
+          for (const s of needsMore) {
+            lines.push(`- ${s.patternType}: ${s.patternValue} (${s.totalOccurrences} occurrences so far)`);
+          }
+        }
+
+        return {
+          message: lines.join("\n"),
+          actions: [],
+          suggestions: ["Auto-approve all suggested", "Show status"],
+        };
+      } catch {
+        return {
+          message: "Failed to retrieve autonomy settings.",
+          actions: [],
+          suggestions: ["Show status", "Help"],
+        };
+      }
+    }
+
+    // Handle "auto-approve X" request
+    deps.eventBus.emit("autonomy:config_requested", {
+      message: request.message,
+      projectId,
+    });
+
+    return {
+      message: `Autonomy configuration request noted: "${request.message}". I'll update the auto-approval rules.`,
+      actions: [],
+      suggestions: ["Show auto-approve settings", "Show status"],
+    };
+  }
+
+  // ── Autonomy suggestions helper ───────────────────
+
+  /**
+   * After an approval, check if the autonomy learner has suggestions
+   * and append them to the response.
+   */
+  async function appendAutonomySuggestions(
+    response: OrchestrateResponse,
+    projectId?: string,
+  ): Promise<void> {
+    if (!deps.autonomyLearner || !projectId) return;
+
+    try {
+      const result = await deps.autonomyLearner.getSuggestions(projectId);
+      const autoApprovable = result.suggestions.filter(
+        (s) => s.action === "auto_approve",
+      );
+
+      if (autoApprovable.length > 0) {
+        const topSuggestion = autoApprovable[0]!;
+        const patternDesc =
+          topSuggestion.patternType === "file_extension"
+            ? `${topSuggestion.patternValue} files`
+            : topSuggestion.patternType === "directory"
+              ? `changes in ${topSuggestion.patternValue}`
+              : `${topSuggestion.patternValue} actions`;
+
+        response.message += `\n\nI noticed you always approve ${patternDesc}. Want to auto-approve those in the future?`;
+        response.suggestions.push("Yes, auto-approve", "No thanks");
+      }
+    } catch {
+      // Non-fatal: don't break the approval flow for suggestion failures
+    }
+  }
+
   // ── Main orchestration ─────────────────────────────
 
   async function orchestrate(
     request: OrchestrateRequest,
   ): Promise<OrchestrateResponse> {
-    const intent = classifyIntent(request.message);
+    // Use LLM classifier if available, with automatic regex fallback
+    const intent = await classifyWithLLM(request.message, {
+      conversationHistory: request.history,
+    });
 
     switch (intent.type) {
       case "status_query":
@@ -672,6 +929,8 @@ export function createChatOrchestrator(deps: ChatOrchestratorDeps) {
         return handleHelp();
       case "project_management":
         return handleProjectManagement(request);
+      case "autonomy_config":
+        return handleAutonomyConfig(request);
       case "general_question":
         return handleGeneralQuestion(request);
       default: {
