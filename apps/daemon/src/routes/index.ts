@@ -41,3 +41,5 @@ export { approvalRoutes } from "./approvals.js";
 export { replayRoutes } from "./replay.js";
 export { impactGraphRoutes } from "./impact-graph.js";
 export { autonomyRoutes } from "./autonomy.js";
+export { webhookRoutes, type WebhookRouteDeps } from "./webhooks.js";
+export { unifiedViewRoutes, type UnifiedViewDeps, type UnifiedProjectRecord, type UnifiedTaskRecord, type UnifiedAgentRecord } from "./unified-view.js";

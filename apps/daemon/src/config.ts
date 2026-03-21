@@ -41,6 +41,19 @@ const ConfigSchema = z.object({
       notifier: PluginRefSchema,
     })
     .default({}),
+
+  // Slack integration
+  slackSigningSecret: z.string().optional(),
+  slackBotToken: z.string().optional(),
+  slackFeedbackChannels: z.array(z.string()).optional(),
+  slackProjectMapping: z.record(z.string(), z.string()).optional(),
+
+  // Discord integration
+  discordWebhookUrl: z.string().optional(),
+  discordBotToken: z.string().optional(),
+  discordGuildId: z.string().optional(),
+  discordFeedbackChannels: z.array(z.string()).optional(),
+  discordProjectMapping: z.record(z.string(), z.string()).optional(),
 });
 
 export type DaemonConfig = z.infer<typeof ConfigSchema>;

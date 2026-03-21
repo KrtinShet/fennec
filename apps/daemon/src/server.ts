@@ -59,7 +59,11 @@ import {
   replayRoutes,
   impactGraphRoutes,
   autonomyRoutes,
+  webhookRoutes,
 } from "./routes/index.js";
+import { createSlackBot } from "./integrations/slack-bot.js";
+import { createDiscordBot } from "./integrations/discord-bot.js";
+import { createNotificationManager } from "./services/notification-manager.js";
 import { SessionManager } from "./services/session-manager.js";
 import { BudgetManager } from "./services/budget-manager.js";
 import { PresenceService } from "./services/presence-service.js";
@@ -736,6 +740,60 @@ export async function createDaemon(
   const feedbackStore = new DrizzleFeedbackStore();
   const feedbackPipeline = new FeedbackPipeline({ feedbackStore, eventBus: eventBus as unknown as import("./services/feedback-pipeline.js").EventBusLike });
   app.route("", feedbackRoutes(feedbackStore, feedbackPipeline));
+
+  // Integration bots (Slack, Discord)
+  const slackBot = config.slackSigningSecret || config.slackBotToken
+    ? createSlackBot(
+        {
+          signingSecret: config.slackSigningSecret,
+          botToken: config.slackBotToken,
+          feedbackChannels: config.slackFeedbackChannels,
+          projectMapping: config.slackProjectMapping,
+        },
+        {
+          feedbackPipeline,
+          eventBus: eventBus as unknown as { emit(event: string, data: unknown): void },
+          log: log.child({ service: "slack-bot" }) as unknown as { info(msg: string, ...args: unknown[]): void; error(msg: string, ...args: unknown[]): void; warn(msg: string, ...args: unknown[]): void },
+        },
+      )
+    : undefined;
+
+  const discordBot = config.discordWebhookUrl || config.discordBotToken
+    ? createDiscordBot(
+        {
+          webhookUrl: config.discordWebhookUrl,
+          botToken: config.discordBotToken,
+          guildId: config.discordGuildId,
+          feedbackChannels: config.discordFeedbackChannels,
+          projectMapping: config.discordProjectMapping,
+        },
+        {
+          feedbackPipeline: feedbackPipeline as unknown as { ingest(feedback: import("./services/feedback-pipeline.js").RawFeedback): Promise<import("./services/feedback-pipeline.js").ProcessedFeedback> },
+          eventBus: eventBus as unknown as { emit(event: string, data: unknown): void; on(event: string, handler: (data: unknown) => void): void },
+          log: log.child({ service: "discord-bot" }) as unknown as { info(msg: string, ...args: unknown[]): void; error(msg: string, ...args: unknown[]): void },
+        },
+      )
+    : undefined;
+
+  if (discordBot) {
+    discordBot.autoWire();
+  }
+
+  // Webhook routes (Slack, Discord, GitHub, generic)
+  app.route("", webhookRoutes({
+    slackBot,
+    discordBot,
+    feedbackPipeline: feedbackPipeline as unknown as { ingest(feedback: import("./services/feedback-pipeline.js").RawFeedback): Promise<import("./services/feedback-pipeline.js").ProcessedFeedback> },
+    log: log.child({ service: "webhooks" }) as unknown as { info(msg: string, ...args: unknown[]): void; error(msg: string, ...args: unknown[]): void; warn(msg: string, ...args: unknown[]): void },
+  }));
+
+  // Unified notification manager
+  const notificationManager = createNotificationManager({
+    slackBot,
+    discordBot,
+    eventBus: eventBus as unknown as { on(event: string, handler: (data: unknown) => void): void },
+  });
+  notificationManager.autoWire();
 
   // Approval service
   const approvalStore = new DrizzleApprovalStore();
