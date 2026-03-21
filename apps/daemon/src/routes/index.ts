@@ -26,3 +26,18 @@ export { orgRoutes, type OrgStore as OrgRoutesStore, type OrgUserStore } from ".
 export { presenceRoutes } from "./presence.js";
 export { auditRoutes, type AuditStore, type AuditRecord, type AuditLogFilter } from "./audit.js";
 export { inviteRoutes, type InviteStore, type InviteUserStore, type InviteOrgStore } from "./invites.js";
+export { attentionRoutes, type AttentionEntryRecord } from "./attention.js";
+export { timelineRoutes, type TimelineEventRecord } from "./timeline.js";
+export { executionV2Routes, type TaskLookupStore, type ProjectLookupStore, type OrchestrationStatusRecord, type RoleExecutionRecord } from "./execution-v2.js";
+export { roleRoutes } from "./roles.js";
+export { budgetRoutes } from "./budgets.js";
+export { sessionRoutes } from "./sessions.js";
+export { contextRoutes } from "./context.js";
+export { shellHookRoutes } from "./shell-hooks.js";
+export { dnaRoutes, type TaskStoreForDNA } from "./dna.js";
+export { chatOrchestrateRoutes } from "./chat-orchestrate.js";
+export { feedbackRoutes } from "./feedback.js";
+export { approvalRoutes } from "./approvals.js";
+export { replayRoutes } from "./replay.js";
+export { impactGraphRoutes } from "./impact-graph.js";
+export { autonomyRoutes } from "./autonomy.js";

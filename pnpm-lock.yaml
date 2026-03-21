@@ -69,6 +69,9 @@ importers:
       '@fennec/notifier-desktop':
         specifier: workspace:*
         version: link:../../packages/plugins/notifier-desktop
+      '@fennec/roles':
+        specifier: workspace:*
+        version: link:../../packages/roles
       '@fennec/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/plugins/runtime-docker
@@ -207,6 +210,30 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/context:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/context-protocol:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
   packages/core:
     devDependencies:
       '@types/node':
@@ -237,6 +264,18 @@ importers:
       drizzle-kit:
         specifier: ^0.31.9
         version: 0.31.9
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/dna:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -371,6 +410,22 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
 
+  packages/plugins/notifier-slack:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
   packages/plugins/runtime-docker:
     dependencies:
       '@fennec/core':
@@ -441,6 +496,22 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
 
+  packages/plugins/tracker-linear:
+    dependencies:
+      '@fennec/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
   packages/plugins/workspace-docker-volume:
     dependencies:
       '@fennec/core':
@@ -481,6 +552,18 @@ importers:
       '@fennec/shared':
         specifier: workspace:*
         version: link:../../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^25.3.1
+        version: 25.3.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@25.3.1)(jiti@2.6.1)(lightningcss@1.31.1)(yaml@2.8.2)
+
+  packages/roles:
     devDependencies:
       '@types/node':
         specifier: ^25.3.1

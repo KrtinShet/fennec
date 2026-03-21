@@ -63,7 +63,7 @@ export function usePresence(): PresenceData {
 
   const users: UserPresence[] = (members ?? []).map((m) => ({
     userId: m.userId,
-    name: m.name,
+    name: m.name ?? "Unknown",
     email: m.email,
     role: m.role,
     online: m.userId === user?.id, // Current user is always online; others would need presence tracking

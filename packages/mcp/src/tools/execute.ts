@@ -47,6 +47,34 @@ Examples:
   // Skill management
   return await fennec.skills.list({ projectId: "abc" });
 
+  // Role management — classify a task to determine which agent role handles it
+  return await fennec.roles.classify({ title: "Fix auth bug", description: "JWT token validation is broken" });
+
+  // Route a task — get classification + execution sequence
+  return await fennec.roles.route({ title: "Refactor DB layer", description: "Move to Drizzle ORM", tags: ["refactor"] });
+
+  // Budget management
+  await fennec.budgets.set("project-id", { ceilingDollars: 50, enforcement: "warn" });
+  return await fennec.budgets.status("project-id");
+
+  // Execution sessions — monitor running agents
+  return await fennec.sessions.active();
+
+  // Attention — check what needs human input
+  return await fennec.attention.needsInput();
+
+  // Timeline — see what tools an agent session used
+  return await fennec.timeline.get("session-id", { limit: 50 });
+
+  // Orchestrate — start role-routed task execution
+  return await fennec.orchestrate.start("task-id");
+
+  // Context — compile execution context for a task
+  return await fennec.context.compile({ taskId: "t1", projectId: "p1", projectPath: "/path", title: "Fix bug", description: "Details..." });
+
+  // Shell hooks — record tool execution events from agent processes
+  await fennec.hooks.preTool({ sessionId: "s1", toolName: "Edit", toolInput: "file.ts" });
+
 Available API:
 ${FENNEC_API_TYPES}`,
   inputSchema: {

@@ -387,6 +387,121 @@ const routes: Record<string, Record<string, RouteConfig>> = {
       body: (projectId: unknown, projectPath: unknown) => ({ projectId, projectPath }),
     },
   },
+
+  roles: {
+    list: { method: "GET", path: () => "/api/roles" },
+    get: { method: "GET", path: (name: unknown) => `/api/roles/${name}` },
+    classify: {
+      method: "POST",
+      path: () => "/api/roles/classify",
+      body: (input: unknown) => input,
+    },
+    route: {
+      method: "POST",
+      path: () => "/api/roles/route",
+      body: (input: unknown) => input,
+    },
+  },
+
+  budgets: {
+    status: { method: "GET", path: (projectId: unknown) => `/api/budgets/${projectId}` },
+    set: {
+      method: "POST",
+      path: (projectId: unknown) => `/api/budgets/${projectId}`,
+      body: (_projectId: unknown, config: unknown) => config,
+    },
+    entries: { method: "GET", path: (projectId: unknown) => `/api/budgets/${projectId}/entries` },
+    remove: { method: "DELETE", path: (projectId: unknown) => `/api/budgets/${projectId}` },
+  },
+
+  sessions: {
+    list: {
+      method: "GET",
+      path: () => "/api/sessions",
+      query: (filters: unknown) => {
+        const f = (filters ?? {}) as Record<string, unknown>;
+        return {
+          status: f["status"] as string | undefined,
+          taskId: f["taskId"] as string | undefined,
+          role: f["role"] as string | undefined,
+        };
+      },
+    },
+    get: { method: "GET", path: (sessionId: unknown) => `/api/sessions/${sessionId}` },
+    active: { method: "GET", path: () => "/api/sessions/active" },
+    byTask: { method: "GET", path: (taskId: unknown) => `/api/sessions/task/${taskId}` },
+  },
+
+  attention: {
+    list: { method: "GET", path: () => "/api/attention" },
+    needsInput: { method: "GET", path: () => "/api/attention/needs-input" },
+    update: {
+      method: "PATCH",
+      path: (sessionId: unknown) => `/api/attention/${sessionId}`,
+      body: (_sessionId: unknown, state: unknown) => state,
+    },
+    dismiss: { method: "DELETE", path: (sessionId: unknown) => `/api/attention/${sessionId}` },
+  },
+
+  timeline: {
+    get: {
+      method: "GET",
+      path: (sessionId: unknown) => `/api/timeline/${sessionId}`,
+      query: (_sessionId: unknown, options: unknown) => {
+        const o = (options ?? {}) as Record<string, unknown>;
+        return {
+          limit: o["limit"] !== undefined ? String(o["limit"]) : undefined,
+          offset: o["offset"] !== undefined ? String(o["offset"]) : undefined,
+        };
+      },
+    },
+    project: {
+      method: "GET",
+      path: (projectId: unknown) => `/api/timeline/project/${projectId}`,
+      query: (_projectId: unknown, options: unknown) => {
+        const o = (options ?? {}) as Record<string, unknown>;
+        return {
+          limit: o["limit"] !== undefined ? String(o["limit"]) : undefined,
+          since: o["since"] as string | undefined,
+        };
+      },
+    },
+    stats: { method: "GET", path: (sessionId: unknown) => `/api/timeline/${sessionId}/stats` },
+  },
+
+  context: {
+    compile: {
+      method: "POST",
+      path: () => "/api/context/compile",
+      body: (input: unknown) => input,
+    },
+    memories: { method: "GET", path: (projectId: unknown) => `/api/context/memories/${projectId}` },
+  },
+
+  orchestrate: {
+    start: { method: "POST", path: (taskId: unknown) => `/api/orchestrate/${taskId}` },
+    status: { method: "GET", path: (taskId: unknown) => `/api/orchestrate/${taskId}` },
+    cancel: { method: "DELETE", path: (taskId: unknown) => `/api/orchestrate/${taskId}` },
+    active: { method: "GET", path: () => "/api/orchestrate/active" },
+  },
+
+  hooks: {
+    preTool: {
+      method: "POST",
+      path: () => "/api/hooks/pre-tool",
+      body: (event: unknown) => event,
+    },
+    postTool: {
+      method: "POST",
+      path: () => "/api/hooks/post-tool",
+      body: (event: unknown) => event,
+    },
+    attention: {
+      method: "POST",
+      path: () => "/api/hooks/attention",
+      body: (event: unknown) => event,
+    },
+  },
 };
 
 // ── Dispatch helper ────────────────────────────────────
@@ -534,6 +649,50 @@ export interface FennecProxy {
     delete(id: string): Promise<unknown>;
     match(description: string): Promise<unknown>;
     sync(projectId: string, projectPath: string): Promise<unknown>;
+  };
+  roles: {
+    list(): Promise<unknown>;
+    get(name: string): Promise<unknown>;
+    classify(input: { title: string; description: string; fileScope?: string[]; tags?: string[] }): Promise<unknown>;
+    route(input: { title: string; description: string; fileScope?: string[]; tags?: string[] }): Promise<unknown>;
+  };
+  budgets: {
+    status(projectId: string): Promise<unknown>;
+    set(projectId: string, config: { ceilingDollars: number; enforcement: string; alertThresholds?: number[] }): Promise<unknown>;
+    entries(projectId: string): Promise<unknown>;
+    remove(projectId: string): Promise<unknown>;
+  };
+  sessions: {
+    list(filters?: { status?: string; taskId?: string; role?: string }): Promise<unknown>;
+    get(sessionId: string): Promise<unknown>;
+    active(): Promise<unknown>;
+    byTask(taskId: string): Promise<unknown>;
+  };
+  attention: {
+    list(): Promise<unknown>;
+    needsInput(): Promise<unknown>;
+    update(sessionId: string, state: { state: string; reason?: string }): Promise<unknown>;
+    dismiss(sessionId: string): Promise<unknown>;
+  };
+  timeline: {
+    get(sessionId: string, options?: { limit?: number; offset?: number }): Promise<unknown>;
+    project(projectId: string, options?: { limit?: number; since?: string }): Promise<unknown>;
+    stats(sessionId: string): Promise<unknown>;
+  };
+  context: {
+    compile(input: { taskId: string; projectId: string; projectPath: string; title: string; description: string; fileScope?: string[] }): Promise<unknown>;
+    memories(projectId: string): Promise<unknown>;
+  };
+  orchestrate: {
+    start(taskId: string): Promise<unknown>;
+    status(taskId: string): Promise<unknown>;
+    cancel(taskId: string): Promise<unknown>;
+    active(): Promise<unknown>;
+  };
+  hooks: {
+    preTool(event: { sessionId: string; toolName: string; toolInput?: string }): Promise<unknown>;
+    postTool(event: { sessionId: string; toolUseId: string; status: string; durationMs?: number }): Promise<unknown>;
+    attention(event: { sessionId: string; reason: string }): Promise<unknown>;
   };
 }
 

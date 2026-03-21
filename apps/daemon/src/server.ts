@@ -45,8 +45,28 @@ import {
   presenceRoutes,
   auditRoutes,
   inviteRoutes,
+  attentionRoutes,
+  timelineRoutes,
+  roleRoutes,
+  budgetRoutes,
+  sessionRoutes,
+  contextRoutes,
+  shellHookRoutes,
+  dnaRoutes,
+  chatOrchestrateRoutes,
+  feedbackRoutes,
+  approvalRoutes,
+  replayRoutes,
+  impactGraphRoutes,
+  autonomyRoutes,
 } from "./routes/index.js";
+import { SessionManager } from "./services/session-manager.js";
+import { BudgetManager } from "./services/budget-manager.js";
 import { PresenceService } from "./services/presence-service.js";
+import { AttentionService } from "./services/attention-service.js";
+import { TimelineService } from "./services/timeline-service.js";
+import { InMemoryAttentionStore } from "./stores/attention-store.js";
+import { InMemoryTimelineStore } from "./stores/timeline-store.js";
 import { SkillScanner } from "./services/skill-scanner.js";
 import { SkillRegistry } from "./services/skill-registry.js";
 import { RoleConfigService } from "./services/role-config.js";
@@ -71,7 +91,15 @@ import type { ProposalStore } from "./routes/proposals.js";
 import type { WorkflowStore } from "./routes/workflows.js";
 import type { ChatStore } from "./routes/chat.js";
 import type { TaskGroupStoreRoutes } from "./routes/task-groups.js";
-import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore, DrizzleUserStore, DrizzleOrgStore, DrizzleAuditStore, DrizzleInviteStore } from "./stores/index.js";
+import { DrizzleProjectStore, DrizzleTaskStore, DrizzleDiagramStore, DrizzleCostStore, DrizzleDecisionStore, DrizzleKnowledgeSearchStore, DrizzleEventStore, PluginAgentManager, DrizzleIdeaStore, DrizzleProposalStore, DrizzleElaborationStore, DrizzleWorkflowStore, DrizzleChatStore, ChatAgentManager, DrizzleAgentSessionStore, DrizzleTaskGroupStore, DrizzleMissionStore, DrizzleSkillStore, DrizzleObservabilityStore, DrizzleNotificationStore, DrizzlePRStore, DrizzleDocumentStore, DrizzleUserStore, DrizzleOrgStore, DrizzleAuditStore, DrizzleInviteStore, DrizzleDNAStore, DrizzleFeedbackStore, DrizzleApprovalStore, DrizzleReplayStore } from "./stores/index.js";
+import { createChatOrchestrator } from "./services/chat-orchestrator.js";
+import { FeedbackPipeline } from "./services/feedback-pipeline.js";
+import { ApprovalService } from "./services/approval-service.js";
+import { AgentReplay } from "./services/agent-replay.js";
+import { ImpactGraph } from "./services/impact-graph.js";
+import { AutonomyLearner } from "./services/autonomy-learner.js";
+import { InMemoryDependencyStore } from "./stores/dependency-store.js";
+import { InMemoryAutonomyPatternStore } from "./stores/autonomy-pattern-store.js";
 import type { UserStore as AuthUserStore } from "./routes/auth.js";
 import type { OrgStore as OrgRoutesStore, OrgUserStore } from "./routes/orgs.js";
 import type { Database as DbType } from "@fennec/db";
@@ -139,6 +167,12 @@ export async function createDaemon(
   // Presence service — tracks online users and active agents (in-memory, no DB)
   const presenceService = new PresenceService(eventBus);
   presenceService.start();
+
+  // Attention + Timeline services — in-memory with optional store backing
+  const attentionStore = new InMemoryAttentionStore();
+  const timelineStore = new InMemoryTimelineStore();
+  const attentionService = new AttentionService(attentionStore);
+  const timelineService = new TimelineService(timelineStore);
 
   // Skill system — scanner + registry
   const skillScanner = new SkillScanner();
@@ -665,6 +699,71 @@ export async function createDaemon(
     app.route("", prRoutes(prStore, shellExec));
   }
   if (documentStore) app.route("", documentRoutes(documentStore));
+
+  // Attention + Timeline routes — always available (in-memory, no DB required)
+  app.route("", attentionRoutes(attentionService));
+  app.route("", timelineRoutes(timelineService));
+
+  // New v2 routes — roles, budgets, sessions, context, shell hooks
+  const sessionManager = new SessionManager();
+  const budgetManager = new BudgetManager();
+  app.route("", roleRoutes());
+  app.route("", budgetRoutes(budgetManager));
+  app.route("", sessionRoutes(sessionManager));
+  app.route("", contextRoutes());
+  app.route("", shellHookRoutes({ timelineService, attentionService }));
+
+  // --- AutoDev services and routes ---
+
+  // DNA store + routes
+  const dnaStore = db ? new DrizzleDNAStore(db) : undefined;
+  if (dnaStore && projectStore && taskStore) {
+    app.route("", dnaRoutes(dnaStore, projectStore, taskStore));
+  }
+
+  // Chat Orchestrator — natural language interface
+  if (projectStore && taskStore) {
+    const chatOrchestrator = createChatOrchestrator({
+      projectStore: projectStore as unknown as { list(): Promise<Array<{ id: string; name: string; description?: string; repoPath: string }>> },
+      taskStore: taskStore as unknown as { list(filter?: { projectId?: string }): Promise<unknown[]>; create(data: unknown): Promise<unknown> },
+      agentSessionStore: agentSessionStore as { list(filter?: Record<string, unknown>): Promise<unknown[]> } | undefined,
+      eventBus,
+    });
+    app.route("", chatOrchestrateRoutes(chatOrchestrator));
+  }
+
+  // Feedback pipeline
+  const feedbackStore = new DrizzleFeedbackStore();
+  const feedbackPipeline = new FeedbackPipeline({ feedbackStore, eventBus: eventBus as unknown as import("./services/feedback-pipeline.js").EventBusLike });
+  app.route("", feedbackRoutes(feedbackStore, feedbackPipeline));
+
+  // Approval service
+  const approvalStore = new DrizzleApprovalStore();
+  const approvalService = new ApprovalService({ approvalStore, eventBus: eventBus as unknown as import("./services/approval-service.js").EventBusLike });
+  app.route("", approvalRoutes(approvalStore, approvalService));
+
+  // Agent replay
+  const replayStore = new DrizzleReplayStore();
+  const agentReplay = new AgentReplay({ replayStore, eventBus: eventBus as unknown as import("./services/agent-replay.js").EventBusLike });
+  agentReplay.autoWire();
+  app.route("", replayRoutes(replayStore, agentReplay));
+
+  // Cross-project impact graph
+  const dependencyStore = new InMemoryDependencyStore();
+  {
+    const impactGraph = new ImpactGraph({
+      dependencyStore,
+      eventBus,
+    });
+    impactGraph.autoWire();
+    app.route("", impactGraphRoutes(impactGraph));
+  }
+
+  // Adaptive autonomy learner
+  const autonomyPatternStore = new InMemoryAutonomyPatternStore();
+  const autonomyLearner = new AutonomyLearner({ patternStore: autonomyPatternStore, eventBus });
+  autonomyLearner.autoWire();
+  app.route("", autonomyRoutes(autonomyLearner, autonomyPatternStore));
 
   // Auto-remediation engine — listens for ci.failed and review.commented
   const remediationConfig: Partial<RemediationConfig> = {

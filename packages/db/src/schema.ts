@@ -12,6 +12,7 @@ import {
   index,
   pgEnum,
   numeric,
+  real,
   customType,
 } from "drizzle-orm/pg-core";
 
@@ -946,3 +947,450 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 export type NewApiKey = typeof apiKeys.$inferInsert;
 export type Session = typeof sessions.$inferSelect;
 export type NewSession = typeof sessions.$inferInsert;
+
+// --- Context Engine, Agent Roles, Execution Engine, Attention, Timeline Tables ---
+
+export const agentMemories = pgTable(
+  "agent_memories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    category: text("category").notNull(), // 'gotcha' | 'convention' | 'pattern' | 'architecture' | 'environment' | 'preference'
+    content: text("content").notNull(),
+    confidence: real("confidence").notNull().default(0.5),
+    hitCount: integer("hit_count").notNull().default(0),
+    source: text("source"), // session ID that extracted this
+    supersededBy: uuid("superseded_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("agent_memories_project_id_idx").on(t.projectId),
+    index("agent_memories_category_idx").on(t.category),
+  ],
+);
+
+export const contextCache = pgTable(
+  "context_cache",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cacheKey: text("cache_key").notNull().unique(),
+    taskId: uuid("task_id").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    compiledContext: text("compiled_context").notNull(),
+    chunks: jsonb("chunks").notNull(),
+    totalTokens: integer("total_tokens").notNull(),
+    sources: jsonb("sources").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("context_cache_task_id_idx").on(t.taskId),
+    index("context_cache_project_id_idx").on(t.projectId),
+    index("context_cache_expires_at_idx").on(t.expiresAt),
+  ],
+);
+
+export const timelineEvents = pgTable(
+  "timeline_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: text("session_id").notNull(),
+    taskId: uuid("task_id"),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // 'tool_start' | 'tool_end' | 'prompt_submit' | 'attention_change' | 'error' | 'session_start' | 'session_end'
+    toolName: text("tool_name"),
+    toolInput: text("tool_input"),
+    status: text("status"), // 'pending' | 'success' | 'failure'
+    durationMs: integer("duration_ms"),
+    metadata: jsonb("metadata"),
+    timestamp: timestamp("timestamp", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("timeline_events_session_id_idx").on(t.sessionId),
+    index("timeline_events_task_id_idx").on(t.taskId),
+    index("timeline_events_project_id_idx").on(t.projectId),
+    index("timeline_events_kind_idx").on(t.kind),
+  ],
+);
+
+export const attentionStates = pgTable(
+  "attention_states",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: text("session_id").notNull().unique(),
+    taskId: uuid("task_id"),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    state: text("state").notNull().default("idle"), // 'idle' | 'working' | 'needs_input' | 'completed' | 'failed' | 'stuck'
+    title: text("title").notNull(),
+    reason: text("reason"),
+    metadata: jsonb("metadata"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("attention_states_project_id_idx").on(t.projectId),
+    index("attention_states_state_idx").on(t.state),
+  ],
+);
+
+export const budgetEntries = pgTable(
+  "budget_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id"),
+    sessionId: text("session_id"),
+    model: text("model").notNull(),
+    promptTokens: integer("prompt_tokens").notNull(),
+    completionTokens: integer("completion_tokens").notNull(),
+    cost: real("cost").notNull(),
+    timestamp: timestamp("timestamp", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("budget_entries_project_id_idx").on(t.projectId),
+    index("budget_entries_task_id_idx").on(t.taskId),
+  ],
+);
+
+export const budgetConfigs = pgTable("budget_configs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id")
+    .notNull()
+    .unique()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  ceilingDollars: real("ceiling_dollars").notNull(),
+  enforcement: text("enforcement").notNull().default("warn"), // 'warn' | 'pause' | 'halt'
+  alertThresholds: jsonb("alert_thresholds").notNull().default([0.5, 0.75, 0.9]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const executionSessions = pgTable(
+  "execution_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    taskId: uuid("task_id").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    role: text("role").notNull(), // 'scout' | 'researcher' | 'architect' | 'worker' | 'reviewer' | 'verifier' | 'fixer'
+    modelTier: text("model_tier").notNull(), // 'light' | 'standard' | 'heavy'
+    status: text("status").notNull().default("pending"), // 'pending' | 'running' | 'completed' | 'failed' | 'stuck' | 'timeout'
+    tokensUsed: integer("tokens_used").default(0),
+    cost: real("cost").default(0),
+    retryCount: integer("retry_count").notNull().default(0),
+    error: text("error"),
+    compiledContextKey: text("compiled_context_key"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("execution_sessions_task_id_idx").on(t.taskId),
+    index("execution_sessions_project_id_idx").on(t.projectId),
+    index("execution_sessions_status_idx").on(t.status),
+  ],
+);
+
+export const executionLocks = pgTable("execution_locks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  pid: integer("pid").notNull(),
+  hostname: text("hostname").notNull(),
+  activeSessions: jsonb("active_sessions").notNull().default([]),
+  lastHeartbeat: timestamp("last_heartbeat", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// --- Context Engine, Execution, Attention inferred types ---
+
+export type AgentMemory = typeof agentMemories.$inferSelect;
+export type NewAgentMemory = typeof agentMemories.$inferInsert;
+export type ContextCacheEntry = typeof contextCache.$inferSelect;
+export type NewContextCacheEntry = typeof contextCache.$inferInsert;
+export type TimelineEvent = typeof timelineEvents.$inferSelect;
+export type NewTimelineEvent = typeof timelineEvents.$inferInsert;
+export type AttentionState = typeof attentionStates.$inferSelect;
+export type NewAttentionState = typeof attentionStates.$inferInsert;
+export type BudgetEntry = typeof budgetEntries.$inferSelect;
+export type NewBudgetEntry = typeof budgetEntries.$inferInsert;
+export type BudgetConfig = typeof budgetConfigs.$inferSelect;
+export type NewBudgetConfig = typeof budgetConfigs.$inferInsert;
+export type ExecutionSession = typeof executionSessions.$inferSelect;
+export type NewExecutionSession = typeof executionSessions.$inferInsert;
+export type ExecutionLock = typeof executionLocks.$inferSelect;
+export type NewExecutionLock = typeof executionLocks.$inferInsert;
+
+// --- Project DNA, Context Protocol, Feedback, Approvals, Agent Replay, Autonomy Learning Enums ---
+
+export const dnaStatusEnum = pgEnum("dna_status", [
+  "draft",
+  "active",
+  "stale",
+  "archived",
+]);
+
+export const autonomyLevelEnum = pgEnum("autonomy_level", [
+  "full_auto",
+  "approve_ticket",
+  "approve_spec",
+  "manual",
+]);
+
+export const contextEntryTypeEnum = pgEnum("context_entry_type", [
+  "decision",
+  "feedback",
+  "roadmap",
+  "convention",
+  "architecture",
+  "dependency",
+]);
+
+export const feedbackStatusEnum = pgEnum("feedback_status", [
+  "new",
+  "triaged",
+  "approved",
+  "in_progress",
+  "resolved",
+  "rejected",
+]);
+
+export const feedbackSourceEnum = pgEnum("feedback_source", [
+  "slack",
+  "discord",
+  "github",
+  "email",
+  "manual",
+]);
+
+export const approvalStatusEnum = pgEnum("approval_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
+
+// --- Project DNA Tables ---
+
+export const projectDna = pgTable(
+  "project_dna",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .unique()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    version: integer("version").notNull().default(1),
+    status: dnaStatusEnum("status").default("draft"),
+    architecture: jsonb("architecture").$type<Record<string, unknown>>(),
+    conventions: jsonb("conventions").$type<Record<string, unknown>>(),
+    roadmap: jsonb("roadmap").$type<Record<string, unknown>>(),
+    guardrails: jsonb("guardrails").$type<Record<string, unknown>>(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    generatedAt: timestamp("generated_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("project_dna_project_id_idx").on(t.projectId),
+    index("project_dna_status_idx").on(t.status),
+  ],
+);
+
+export const dnaDecisions = pgTable(
+  "dna_decisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dnaId: uuid("dna_id").references(() => projectDna.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    context: text("context"),
+    decision: text("decision").notNull(),
+    consequences: text("consequences"),
+    pinned: boolean("pinned").default(false),
+    relevanceScore: real("relevance_score").default(1.0),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("dna_decisions_dna_id_idx").on(t.dnaId),
+    index("dna_decisions_pinned_idx").on(t.pinned),
+  ],
+);
+
+export const projectDependencies = pgTable(
+  "project_dependencies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceProjectId: uuid("source_project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    targetProjectId: uuid("target_project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    dependencyType: text("dependency_type").notNull(),
+    sharedPaths: jsonb("shared_paths").$type<string[]>(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("project_deps_source_target_type_idx").on(
+      t.sourceProjectId,
+      t.targetProjectId,
+      t.dependencyType,
+    ),
+    index("project_deps_source_project_id_idx").on(t.sourceProjectId),
+    index("project_deps_target_project_id_idx").on(t.targetProjectId),
+  ],
+);
+
+// --- Context Protocol Tables ---
+
+export const contextEntries = pgTable(
+  "context_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    type: contextEntryTypeEnum("type").notNull(),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    pinned: boolean("pinned").default(false),
+    relevanceScore: real("relevance_score").default(1.0),
+    decayRate: real("decay_rate").default(0.01),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("context_entries_project_id_idx").on(t.projectId),
+    index("context_entries_type_idx").on(t.type),
+    index("context_entries_pinned_idx").on(t.pinned),
+  ],
+);
+
+// --- Feedback Tables ---
+
+export const feedbackItems = pgTable(
+  "feedback_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    source: feedbackSourceEnum("source").notNull(),
+    sourceMessageId: text("source_message_id"),
+    authorName: text("author_name"),
+    authorId: text("author_id"),
+    rawContent: text("raw_content").notNull(),
+    processedContent: text("processed_content"),
+    category: text("category"),
+    priority: taskPriorityEnum("priority"),
+    status: feedbackStatusEnum("status").default("new"),
+    linkedTaskId: uuid("linked_task_id").references(() => tasks.id, { onDelete: "set null" }),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("feedback_items_project_id_idx").on(t.projectId),
+    index("feedback_items_source_idx").on(t.source),
+    index("feedback_items_status_idx").on(t.status),
+    index("feedback_items_linked_task_id_idx").on(t.linkedTaskId),
+  ],
+);
+
+// --- Approval Tables ---
+
+export const approvalGates = pgTable(
+  "approval_gates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    gateType: text("gate_type").notNull(),
+    status: approvalStatusEnum("status").default("pending"),
+    requestedBy: text("requested_by").notNull(),
+    reviewedBy: text("reviewed_by"),
+    context: jsonb("context").$type<Record<string, unknown>>(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("approval_gates_project_id_idx").on(t.projectId),
+    index("approval_gates_task_id_idx").on(t.taskId),
+    index("approval_gates_status_idx").on(t.status),
+  ],
+);
+
+// --- Agent Replay Tables ---
+
+export const agentSessionsExtended = pgTable(
+  "agent_sessions_extended",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => agentSessions.id, { onDelete: "cascade" }),
+    agentType: text("agent_type"),
+    contextSnapshot: jsonb("context_snapshot").$type<Record<string, unknown>>(),
+    filesModified: jsonb("files_modified").$type<string[]>(),
+    toolCalls: jsonb("tool_calls").$type<Record<string, unknown>[]>(),
+    costData: jsonb("cost_data").$type<Record<string, unknown>>(),
+    outcome: text("outcome"),
+    learnings: text("learnings"),
+    duration: integer("duration"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("agent_sessions_ext_session_id_idx").on(t.sessionId),
+    index("agent_sessions_ext_agent_type_idx").on(t.agentType),
+  ],
+);
+
+// --- Autonomy Learning Tables ---
+
+export const autonomyPatterns = pgTable(
+  "autonomy_patterns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    patternType: text("pattern_type").notNull(),
+    patternValue: text("pattern_value").notNull(),
+    autoApproveRate: real("auto_approve_rate").default(0.0),
+    totalOccurrences: integer("total_occurrences").default(0),
+    approvedCount: integer("approved_count").default(0),
+    rejectedCount: integer("rejected_count").default(0),
+    lastOccurrence: timestamp("last_occurrence", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index("autonomy_patterns_project_id_idx").on(t.projectId),
+    index("autonomy_patterns_pattern_type_idx").on(t.patternType),
+  ],
+);
+
+// --- Project DNA, Context, Feedback, Approvals, Replay, Autonomy inferred types ---
+
+export type ProjectDna = typeof projectDna.$inferSelect;
+export type NewProjectDna = typeof projectDna.$inferInsert;
+export type DnaDecision = typeof dnaDecisions.$inferSelect;
+export type NewDnaDecision = typeof dnaDecisions.$inferInsert;
+export type ProjectDependency = typeof projectDependencies.$inferSelect;
+export type NewProjectDependency = typeof projectDependencies.$inferInsert;
+export type ContextEntry = typeof contextEntries.$inferSelect;
+export type NewContextEntry = typeof contextEntries.$inferInsert;
+export type FeedbackItem = typeof feedbackItems.$inferSelect;
+export type NewFeedbackItem = typeof feedbackItems.$inferInsert;
+export type ApprovalGate = typeof approvalGates.$inferSelect;
+export type NewApprovalGate = typeof approvalGates.$inferInsert;
+export type AgentSessionExtended = typeof agentSessionsExtended.$inferSelect;
+export type NewAgentSessionExtended = typeof agentSessionsExtended.$inferInsert;
+export type AutonomyPattern = typeof autonomyPatterns.$inferSelect;
+export type NewAutonomyPattern = typeof autonomyPatterns.$inferInsert;
